@@ -75,12 +75,13 @@ Your tools should say `installed`. Start a **new chat** in your AI tool and try 
 
 ---
 
-## All 6 skills at a glance
+## All 7 skills at a glance
 
 | Skill | When to use | Example prompt |
 | :--- | :--- | :--- |
 | **`faber-discuss`** | Second-opinion design & spec review with another AI model | *"Run `faber-discuss` on this design."* |
 | **`faber-pr-review`** | Deep 5-axis PR or branch review (`standalone` or `cross-model`) | *"Run `faber-pr-review` on PR #42."* |
+| **`faber-standards`** | Load universal + matching stack coding standards before coding | *"Run `faber-standards` before implementing this feature."* |
 | **`faber-new-feature`** | Quick 1-page PRD + BDD checklist before building a feature | *"Run `faber-new-feature` for: users can export their data."* |
 | **`faber-init-arch`** | Document (or refresh) how an existing codebase is built | *"Run `faber-init-arch`."* → `docs/architecture.md` |
 | **`faber-init-prd`** | Capture product vision, users, journeys, non-goals and gaps | *"Run `faber-init-prd`."* → `docs/master-prd.md` |
@@ -114,9 +115,21 @@ Run `faber-spec status` first. Then check [Troubleshooting](docs/guide.md#troubl
 
 ---
 
+## On-demand coding standards (`faber-standards`)
+
+Load a compact, stack-aware engineering checklist right before you start coding — **zero idle tokens** in everyday chats. `faber-standards` loads 40 universal invariants (`DATA-*`, `ERR-*`, `SEC-*`, `ARCH-*`, `CODE-*`, `API-*`, `TEST-*`), automatically detects matching stack pack(s) from your repo manifests (including per-directory resolution in monorepos), and honors any scoped exceptions recorded under `## Coding Standard Exceptions` in your repo's `docs/architecture.md`.
+
+**Try it in your AI tool:**
+
+> *"Run `faber-standards` before implementing this feature."*
+
+Working in a monorepo or want an optional topic pack? Pass paths or a topic in plain language: *"Run `faber-standards` for `api/src/`."* See [Coding standards (`faber-standards`)](docs/guide.md#coding-standards-faber-standards) for the pack layout and exception table format.
+
+---
+
 ## Going further
 
-- **[User guide and reference](docs/guide.md):** what gets installed where, every command and flag, and deep dives into `faber-discuss` and `faber-pr-review`.
+- **[User guide and reference](docs/guide.md):** what gets installed where, every command and flag, and deep dives into `faber-discuss`, `faber-pr-review`, and `faber-standards`.
 - **[How this project is specified](docs/features/README.md):** FaberSEP Spec is documented with its own standard ([Master PRD](docs/master-prd.md), [architecture](docs/architecture.md)).
 - **[Contributing](CONTRIBUTING.md)** and **[Changelog](CHANGELOG.md)**.
 

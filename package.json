@@ -1,6 +1,6 @@
 {
   "name": "@fabersep/spec",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": false,
   "description": "Spec-driven engineering templates, documentation rules, and faber-* agent skills (Antigravity, Claude Code, Codex, Cursor) with a one-command interactive installer.",
   "license": "Apache-2.0",
@@ -34,6 +34,7 @@
     "plugin.json",
     ".claude-plugin",
     "rules",
+    "standards",
     "templates",
     "skills",
     "!skills/**/__pycache__",
