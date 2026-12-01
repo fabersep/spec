@@ -1,0 +1,15 @@
+# FaberSEP Spec — Skill Reference
+
+Each skill in `@fabersep/spec` loads on demand (zero idle tokens in chats that do not invoke it). Pick a skill below for invocation examples (from simplest to advanced), full parameter tables, step-by-step workflows, and output details.
+
+| Skill | Purpose | Typical Stage | Reference |
+| :--- | :--- | :--- | :--- |
+| **`faber-init-arch`** | Reverse-engineer (or draft) `docs/architecture.md` from verified code | Onboarding / Refresh | [faber-init-arch.md](faber-init-arch.md) |
+| **`faber-init-prd`** | Synthesize `docs/master-prd.md` (vision, personas, journeys, non-goals, gaps) | Onboarding / Refresh | [faber-init-prd.md](faber-init-prd.md) |
+| **`faber-extract-features`** | Extract per-feature `prd.md` + `acceptance_criteria.md` from an existing codebase | Brownfield adoption | [faber-extract-features.md](faber-extract-features.md) |
+| **`faber-new-feature`** | Clarify a feature idea and write its 1-page PRD + BDD checklist | Before coding | [faber-new-feature.md](faber-new-feature.md) |
+| **`faber-discuss`** | Cross-model second-opinion design & spec review loop with a read-only external reviewer | Before coding (high-risk / complex) | [faber-discuss.md](faber-discuss.md) |
+| **`faber-standards`** | Load universal + matching stack coding standards and repo exceptions | Start of implementation | [faber-standards.md](faber-standards.md) |
+| **`faber-pr-review`** | Five-axis spec-aware PR / branch review (`standalone` or `cross-model`, `review` or `fix`) | Before merging | [faber-pr-review.md](faber-pr-review.md) |
+
+See also: [Main README](../../README.md) · [User Guide & CLI Reference](../guide.md)

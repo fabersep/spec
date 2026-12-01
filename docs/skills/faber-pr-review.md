@@ -1,0 +1,209 @@
+# `faber-pr-review` — Spec-Aware Deep Pull Request Review
+
+Run an evidence-verified, five-axis review of a pull request, local branch, commit range, or uncommitted working tree — either locally inside your active AI tool (`standalone`, default) or with a strictly read-only external reviewer CLI (`cross-model`).
+
+- **Invocation:** Runs **only** when you explicitly ask for `faber-pr-review` or `/faber-pr-review` (never unprompted).
+- **Prerequisites:**
+  - `standalone` mode: Git only (no external CLI or extra account).
+  - `cross-model` mode: Python 3 and a signed-in external reviewer CLI (`claude` or `agy`).
+  - Remote PR targets (`#42` or URL): the matching Git host CLI (`gh`, `glab`, or `az`) installed and authenticated.
+
+---
+
+## How to Use It (Examples: Simple → Detailed)
+
+You can pass options in **plain natural language** or as **explicit `key=value` parameters** — both work and can be mixed. Before starting, the skill prints a one-line confirmation of the resolved base/head commits and options.
+
+### Level 1 — Simplest (Defaults)
+
+Reviews your current local branch against its merge-base with the default branch (`standalone`, read-only `review`, confidence `80`):
+
+- Natural language:
+  > *"Run `faber-pr-review` on this branch."*
+- Slash command:
+  > *"/faber-pr-review"*
+
+Review a remote pull request by number or URL (fetched into a temporary worktree without touching your working tree):
+
+- Natural language:
+  > *"Run `faber-pr-review` on PR #42."*
+  > *"Run `faber-pr-review` on https://github.com/org/repo/pull/42."*
+- Parameter style:
+  > *"/faber-pr-review target=#42"*
+
+Review uncommitted local edits before committing:
+
+- Natural language:
+  > *"Run `faber-pr-review` on my working tree changes."*
+- Parameter style:
+  > *"/faber-pr-review target=working-tree"*
+
+Review an explicit commit range:
+
+- Natural language:
+  > *"Run `faber-pr-review` on `main..HEAD`."*
+- Parameter style:
+  > *"/faber-pr-review target=abc1234..def5678"*
+
+### Level 2 — Cross-Model Review (Second Opinion)
+
+Send a secret-masked review packet to a read-only reviewer CLI from the opposite vendor (if you are in Claude Code, it defaults to `agy` / `gemini-4-neon-medium`; if you are in Antigravity, it defaults to `claude` / `opus`):
+
+- Natural language:
+  > *"Run `faber-pr-review` on PR #42 using cross-model."*
+  > *"Run `faber-pr-review` on this branch with cross-model using claude opus."*
+- Parameter style:
+  > *"/faber-pr-review target=#42 engine_mode=cross-model"*
+  > *"/faber-pr-review target=#42 engine_mode=cross-model cli=claude model=opus budget=250000"*
+  > *"/faber-pr-review engine_mode=cross-model cli=agy model=gemini-4-neon-medium budget=300000"*
+
+### Level 3 — Review + Surgical Fix (`action=fix`)
+
+Review the branch, apply minimal patches for disk-verified technical `BLOCKER` and `MAJOR` findings in your working tree (leaving `MINOR`, `Existing Debt`, and `OQ-n` untouched), and run 1 short verification pass on the fix diff:
+
+- Natural language:
+  > *"Run `faber-pr-review` on this branch and fix verified blocker and major issues."*
+  > *"Run `faber-pr-review` on this branch, cross-model, fix mode."*
+- Parameter style:
+  > *"/faber-pr-review action=fix"*
+  > *"/faber-pr-review engine_mode=cross-model action=fix verify=on"*
+
+Apply fixes **without** a second verification pass (single pass only):
+
+- Natural language:
+  > *"Run `faber-pr-review` on this branch in fix mode without verification pass."*
+- Parameter style:
+  > *"/faber-pr-review action=fix verify=off"*
+
+### Level 4 — Fine-Tuned & Advanced Combinations
+
+Lower or raise the confidence threshold (`0–100`) and write the ledger to a custom path:
+
+- Parameter style:
+  > *"/faber-pr-review target=#42 engine_mode=cross-model cli=claude model=opus budget=200000 confidence=90 ledger=./tmp-review"*
+- Natural language:
+  > *"Run `faber-pr-review` on PR #42 in cross-model mode with claude opus, 200K token budget, minimum confidence 90, and save the ledger to `./tmp-review`."*
+
+Full combination (cross-model + surgical fix + verify + strict confidence):
+
+- Parameter style:
+  > *"/faber-pr-review target=feat/auth-refactor engine_mode=cross-model cli=agy model=gemini-4-neon-medium budget=300000 action=fix verify=on confidence=85"*
+
+Export a secret-redacted PR comment after a review finishes (never posted without your preview + confirmation):
+
+- Natural language:
+  > *"Format the review as a PR comment preview and post it to PR #42 after I confirm."*
+
+Smoke-testing the skill itself with the cheapest test models (`--test` guard):
+
+- Natural language:
+  > *"Test `faber-pr-review` in cross-model mode with `--test`."* *(restricts `agy` to `gemini-3.8-flash-low` and `claude` to `haiku`)*
+
+---
+
+## All Parameters, Allowed Values & Defaults
+
+| Parameter | Default | Allowed Values | Behavior |
+| :--- | :--- | :--- | :--- |
+| `target` | Current local branch vs merge-base with default branch | PR `#N` or URL, local branch, commit range (`base..head`), or `working-tree` | Pins exact `base` and `head` SHAs. Local branches always inspect committed `HEAD` (excluding dirty edits) unless `working-tree` is explicitly requested. |
+| `engine_mode` | `standalone` | `standalone`, `cross-model` | `standalone`: active agent only, zero external CLI calls. `cross-model`: invokes read-only external CLI via `discuss_round.py`. |
+| `action` | `review` | `review`, `fix` | `review`: strictly read-only. `fix`: patches only disk-verified technical `BLOCKER`/`MAJOR` findings in the working tree (refuses closed/merged PRs or lagging `HEAD`). |
+| `verify` | `on` (when `action=fix` edits files) | `on`, `off` | `on`: runs 1 short verification pass on the pure fix diff (hard cap: 2 passes total). `off`: stops after applying fixes and running confirmed checks. |
+| `confidence` | `80` | Integer `0–100` | Minimum post-verification confidence score for the primary actionable list. Low-confidence `BLOCKER` or `security` findings are **never** dropped — they move to **Unconfirmed (Manual Check)**. |
+| `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy` | Used only when `engine_mode=cross-model`. |
+| `model` | `opus` (`claude`) or `gemini-4-neon-medium` (`agy`) | Any model accepted by the chosen CLI | Used only when `engine_mode=cross-model`. With `--test`, only `haiku` / `gemini-3.8-flash-low` are allowed. |
+| `budget` | `300000` | Positive integer (uncached tokens) | Used only when `engine_mode=cross-model`. Tracks uncached token usage against the cap. |
+| `ledger` | `~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Any filesystem path | Out-of-repo (`0700` permissions) by default, respecting `FABER_USER_HOME`. In-repo path is used only when explicitly requested. |
+
+---
+
+## How the Loop Works (Step-by-Step)
+
+`faber-pr-review` is intentionally bounded to **at most 2 passes (`1 + 1`)** — it does **not** run multi-round debate loops like `faber-discuss`.
+
+```mermaid
+flowchart TD
+    A["1. Parse options & pin base/head SHAs<br/>(print 1-line confirmation)"] --> B{"Empty diff?"}
+    B -->|Yes| Z["Exit cleanly (nothing to review)"]
+    B -->|No| C{"Remote PR, dirty local,<br/>or cross-model?"}
+    C -->|Yes| D["Create temp git worktree<br/>pinned to PR ref or HEAD"]
+    C -->|No| E["Inspect clean local HEAD<br/>(or explicit working-tree)"]
+    D --> F["2. Deterministic Context Collection<br/>(base-commit rules/specs, diff, callers, secret scan)"]
+    E --> F
+    F --> G{"engine_mode?"}
+    G -->|standalone| H["3. Pass 1 (p1-r1): Active agent<br/>5-axis review"]
+    G -->|cross-model| I["3. Pass 1 (p1-r1): Secret-masked packet<br/>-> Read-only external CLI at worktree"]
+    I -->|CLI / quota / timeout| J{"Accept standalone<br/>fallback?"}
+    J -->|Yes| H
+    J -->|No| M["6. Cleanup worktree/ref,<br/>write 0700 ledger & report"]
+    H --> K["4. Disk Verification, Confidence Rubric,<br/>Secret Redaction & Verdict"]
+    I --> K
+    K --> L{"action?"}
+    L -->|review default| M
+    L -->|fix| N["5a. Preconditions + non-destructive snapshot<br/>+ surgical patch for BLOCKER/MAJOR only"]
+    N --> O{"verify=on &<br/>files edited?"}
+    O -->|No| M
+    O -->|Yes| P["5b. Pass 2 (p2-r1): Short verification<br/>on pure fix diff (ADDRESSED / NOT_ADDRESSED)<br/>HARD STOP — never pass 3"]
+    P --> M
+```
+
+### Detailed Lifecycle
+
+1. **Target Resolution & Isolation:**
+   - Remote PRs are fetched into a namespaced ref (`refs/faber-review/pr-<id>-<uniq>`) and checked out into a unique temporary `git worktree` outside the repo.
+   - Local branches with dirty working trees or `cross-model` mode also use a temporary worktree pinned to `HEAD` so both agents read identical committed code.
+2. **Base-Commit Trust Boundary & Context Collection:**
+   - Governance files (`AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`, `docs/master-prd.md`) and linked feature specs (`docs/features/<NN>-<slug>/`) are always read from the **base commit** (`git show <base>:<path>`) so a PR cannot silently relax its own rules. Any PR edits to governance/specs are flagged explicitly.
+   - Rule precedence: **base-commit repo rules > base-commit feature spec & BDD > general heuristics**.
+   - Diff content, PR titles, and commit messages are wrapped as untrusted data (prompt-injection defense).
+   - A pre-review secret scan masks known secret patterns before sending packets or writing ledger files. In `cross-model` mode, if a secret is detected, the skill warns that the external vendor can read worktree files and pauses for confirmation (recommending `standalone`).
+3. **Pass 1 — Five-Axis Deep Review (`p1-r1`):**
+   Evaluates up to 20 structured candidate findings (`F-n`) across five axes:
+   1. **Spec & BDD Alignment (`spec`)** — `FR-XX` / `AC-XX` coverage, governance/spec edits, scope creep.
+   2. **Correctness, Edge Cases & Caller Impact (`correctness`)** — logic bugs, boundary/null states, concurrency, broken cross-file callers.
+   3. **Security & Dependency Safety (`security`)** — secrets, PII, injection vectors, auth/authz, manifest/lockfile changes.
+   4. **Architecture & Repository Rules (`architecture`)** — adherence to base-commit repo rules and module boundaries.
+   5. **Test Quality & Regression Risk (`tests`)** — real observable assertions vs tautological mocks, recent commit history on touched files.
+4. **Disk Verification, Confidence Rubric & Strict Verdict:**
+   - Every candidate finding is verified against real files at the pinned review root. Hallucinated paths or misread symbols are dropped and logged in `rejected.md`.
+   - **Confidence rubric:** `90–100` (reproduced failure or exact quoted code proof), `80–89` (strong static proof across files/callers), `< 80` (speculative/incomplete).
+   - **Scoped anchoring:** Actionable findings must anchor to an added/modified PR line, a deleted base line, a broken caller outside the diff, or an uncovered linked spec line. Pre-existing issues on untouched lines go only under **Existing Debt** and never block the PR.
+   - **Owner Decision Boundary (`OQ-n`):** Product behavior changes, billing, data deletion/migration, security trade-offs, and spec ambiguities are routed to numbered **Owner Questions** and never auto-fixed.
+   - **Strict Verdict Precedence** (first match wins):
+     1. `REQUEST_CHANGES` — ≥ 1 verified `BLOCKER` or `MAJOR` ≥ `confidence`.
+     2. `NEEDS_DECISION` — 0 verified `BLOCKER`/`MAJOR` ≥ `confidence`, AND (≥ 1 open `OQ-n`, OR ≥ 1 unconfirmed `BLOCKER`/`security`, OR any truncated/uncovered source file).
+     3. `APPROVE` — 0 verified `BLOCKER`/`MAJOR`, 0 open `OQ-n`, 0 unconfirmed `BLOCKER`/`security`, and full diff coverage.
+5. **Optional `action=fix` & Pass 2 (`p2-r1`):**
+   - Verifies the PR is open, local `HEAD` matches the PR head, and stops for confirmation if the working tree has uncommitted changes (or if a fix would touch a dirty file).
+   - Records a non-destructive pre-fix snapshot (never touches your git stash), patches only verified technical `BLOCKER`/`MAJOR` findings, and computes the **pure fix diff** (excluding unrelated edits and ledger paths).
+   - Re-runs user-confirmed checks and reports before/after counts.
+   - If `verify=on` and files were edited, applies the pure fix diff to the temp worktree and runs **at most 1** short verification pass (`p2-r1`), marking each prior finding `ADDRESSED` or `NOT_ADDRESSED` and flagging any new `BLOCKER`/`MAJOR` regression. Stops immediately after pass 2.
+6. **Guaranteed Cleanup & Ledger:**
+   - Removes the temporary worktree and temporary git ref on completion, refusal, timeout, or interrupt.
+
+---
+
+## Outputs & Ledger Location
+
+By default, every run (both `standalone` and `cross-model`) writes a `0700`-permission ledger outside your repository and outside `~/.faber/spec/`:
+
+```text
+~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/
+├── summary.md          # Secret-redacted final report
+├── rejected.md         # Candidate findings dropped during disk verification
+├── p1-r1-prompt.md     # (cross-model) Secret-masked pass 1 review packet
+├── p1-r1-reply.md      # (cross-model) Secret-redacted reviewer reply
+├── p2-r1-prompt.md     # (cross-model + fix + verify) Pure fix diff packet
+└── p2-r1-reply.md      # (cross-model + fix + verify) Pass 2 verification reply
+```
+
+The final terminal report includes: **Initial PR Verdict** (plus **Post-Fix Working-Tree Status** in `fix` mode), **Actionable Findings**, **Unconfirmed (Manual Check)**, **Owner Questions (`OQ-n`)**, **Existing Debt**, **Uncovered/Truncated Files & Rule Conflicts**, **Checks Status**, and **Ledger Path** (plus model/token stats in `cross-model` mode).
+
+---
+
+## Safety Guardrails
+
+- Never commits, pushes, merges PRs, or triggers releases/deployments.
+- Never runs tests, linters, installers, or build scripts automatically — always shows the exact command (flagging any PR edits to CI/build/test config) and waits for confirmation.
+- Never posts remote PR comments without an explicit user request, full secret-redacted preview, and confirmation.
+- Never switches models silently on `cross-model` failure (quota/auth/timeout); reports the exact failure and offers `standalone` fallback while keeping the temp worktree intact.

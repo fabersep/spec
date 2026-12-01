@@ -1,0 +1,47 @@
+# `faber-init-prd` — Master PRD Synthesis
+
+Generate or refresh `docs/master-prd.md` — defining **WHAT** the product does and **WHY** (vision, personas, core user journeys, capabilities, non-goals, KPIs, and gaps) in domain-authentic product language.
+
+- **Invocation:** Use when creating or refreshing a repository's Master PRD (ideally right after `faber-init-arch` on existing codebases).
+- **Prerequisites:** None. Uses [FaberSEP Atlas](https://github.com/fabersep/atlas) MCP (`map`, `hubs`) automatically if connected.
+
+---
+
+## How to Use It (Examples: Simple → Detailed)
+
+### Level 1 — Simplest (Existing Codebase)
+
+Reads `docs/architecture.md` (if present), `README.md`, `ROADMAP.md`, package manifest, and existing `docs/features/`, then writes `docs/master-prd.md`:
+
+- Natural language:
+  > *"Run `faber-init-prd`."*
+  > *"Create the Master PRD for this repository using `faber-init-prd`."*
+- Slash command:
+  > *"/faber-init-prd"*
+
+### Level 2 — Refreshing an Existing Master PRD
+
+- Natural language:
+  > *"Run `faber-init-prd` to refresh `docs/master-prd.md` with the new CLI capabilities and updated non-goals."*
+
+### Level 3 — Greenfield Product (No Code Yet)
+
+If no code or README exists yet, the skill asks 3–5 focused questions (problem, primary persona, core workflow, non-goals, target platform) before drafting:
+
+- Natural language:
+  > *"Run `faber-init-prd` for a new developer CLI that validates OpenAPI specs in CI. Primary persona: backend engineers. Non-goals: hosted dashboard, code generation."*
+
+---
+
+## How the Flow Works
+
+1. Loads `rules/documentation-rules.md` and `templates/master-prd.md`.
+2. Gathers ground truth from `docs/architecture.md` (recommends running `faber-init-arch` first if missing on a brownfield repo, or inspects the codebase directly if you prefer), `README.md`, `ROADMAP.md`, manifests, and `docs/features/`.
+3. Drafts `docs/master-prd.md` (`status: draft`) tailored to the real product archetype (CLI, library, MCP server, API, web/mobile app, plugin) — without injecting irrelevant boilerplate.
+4. Numbers all non-goals (`NG-01`, `NG-02`, …) and context gaps (`GAP-01`, `GAP-02`, …) and presents a short key-point summary for quick approval.
+
+---
+
+## Outputs
+
+- **`docs/master-prd.md`** (`status: draft`, `last_updated: YYYY-MM-DD`) — product-centric "WHAT & WHY" document with zero hallucinated metrics/formulas and zero unresolved placeholders.

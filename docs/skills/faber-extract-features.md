@@ -1,0 +1,64 @@
+# `faber-extract-features` — Brownfield Feature Extraction
+
+Scan an existing codebase to discover its discrete, user-facing or core domain capabilities and generate a verified `prd.md` and `acceptance_criteria.md` (BDD) for each, plus a master index at `docs/features/README.md`.
+
+- **Invocation:** Use when bringing an existing (brownfield) repository into FaberSEP's spec-driven standard.
+- **Prerequisites:** None. Works best after `faber-init-arch` and `faber-init-prd`, and uses [FaberSEP Atlas](https://github.com/fabersep/atlas) MCP (`map`, `hubs`) automatically if connected.
+
+---
+
+## How to Use It (Examples: Simple → Detailed)
+
+### Level 1 — Simplest (Full Repository Extraction)
+
+Discovers 3–10 cohesive feature slices across the repository and generates specs for each without duplicating any already-documented `docs/features/` folders:
+
+- Natural language:
+  > *"Run `faber-extract-features`."*
+  > *"Extract feature specs for this codebase using `faber-extract-features`."*
+- Slash command:
+  > *"/faber-extract-features"*
+
+### Level 2 — Confirming the Feature List First
+
+If you want to review the proposed feature slices before files are created:
+
+- Natural language:
+  > *"Run `faber-extract-features`, show me the proposed feature list first before writing files."*
+
+### Level 3 — Scoping to Specific Subsystems or Adding Missing Features
+
+- Natural language:
+  > *"Run `faber-extract-features` only for the billing and authentication modules under `src/billing/` and `src/auth/`."*
+  > *"Run `faber-extract-features` to extract any new capabilities not yet listed in `docs/features/README.md`."*
+
+---
+
+## How the Flow Works
+
+1. Loads `rules/documentation-rules.md`, `templates/feature-prd.md`, and `templates/feature-bdd.md`.
+2. Reads existing `docs/master-prd.md`, `docs/architecture.md`, `README.md`, and any existing `docs/features/` folders (never duplicates already-documented features).
+3. Maps the codebase (via Atlas MCP `map` / `hubs` when available, or by inspecting source entry points and test suites) and groups capabilities into **3–10 cohesive feature slices** (ignoring trivial helper utilities or pure internal plumbing).
+4. If the list is large (> 6 features) or ambiguous, confirms the numbered list with you first (unless you asked for full extraction directly).
+5. Generates `<NN>-<slug>/prd.md` and `acceptance_criteria.md` for each feature, grounding every `FR-XX` in verified implemented behavior (marking planned/missing items explicitly as `Planned`), and updates `docs/features/README.md`.
+
+---
+
+## Outputs
+
+```text
+docs/features/
+├── README.md                          # Summary table linking every feature, status, and 1-line summary
+├── 01-<feature-slug>/
+│   ├── prd.md                         # Verified functional requirements (FR-XX)
+│   └── acceptance_criteria.md         # Atomic GIVEN / WHEN / THEN scenarios (AC-XX) mapped to FR-XX
+└── 02-<feature-slug>/
+    ├── prd.md
+    └── acceptance_criteria.md
+```
+
+### Quality Guarantees
+
+- Zero invented features — every `FR-XX` is verified against real code and tests.
+- Zero internal variable, function, or class names in BDD scenarios.
+- Every `FR-XX` maps to at least one `AC-XX` scenario.
