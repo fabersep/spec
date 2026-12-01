@@ -371,6 +371,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         run_cwd = str(cwd_path.resolve())
 
+    resolved_add_dirs = [str(Path(d).resolve()) for d in args.add_dir] if run_cwd else list(args.add_dir)
+
     ledger = Path(args.ledger)
     prompt = (ledger / f"{args.tag}-prompt.md").read_text()
     command, stdin_text = build_command(
@@ -378,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
         model=model,
         prompt=prompt,
         timeout=args.timeout,
-        add_dirs=args.add_dir,
+        add_dirs=resolved_add_dirs,
         conversation=args.conversation,
         effort=args.effort,
     )
@@ -396,7 +398,7 @@ def main(argv: list[str] | None = None) -> int:
     except FileNotFoundError:
         print(f"ERROR: reviewer CLI '{cli}' not found on PATH", file=sys.stderr)
         _log_round(
-            ledger, args.tag, cli, model, args.test, args.conversation, args.add_dir,
+            ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
             args.timeout, started, {"status": "ERROR", "error": f"{cli} not found"}, 2,
             len(prompt), verdicts=verdicts, cwd=run_cwd or "",
         )
@@ -404,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     except subprocess.TimeoutExpired:
         print("TIMEOUT: no answer within the limit")
         _log_round(
-            ledger, args.tag, cli, model, args.test, args.conversation, args.add_dir,
+            ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
             args.timeout, started, {}, 3, len(prompt), verdicts=verdicts, cwd=run_cwd or "",
         )
         return 3
@@ -426,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"NEW CONVERSATION: asked to resume {args.conversation}, reviewer answered in {reply.get('conversation_id')}")
         code = 5
     _log_round(
-        ledger, args.tag, cli, model, args.test, args.conversation, args.add_dir,
+        ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
         args.timeout, started, reply, code, len(prompt), verdicts=verdicts, cwd=run_cwd or "",
     )
     return code

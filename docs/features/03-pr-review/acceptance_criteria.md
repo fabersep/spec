@@ -47,10 +47,10 @@ last_updated: 2026-12-01
 | `AC-21` | `FR-04` | Security | Redact secret values in final report, ledger files after the run, and comment preview | `Pending` |
 | `AC-21b` | `FR-05` | Security | Detected secret in `cross-model` mode pauses and asks before external call (default `standalone`) | `Pending` |
 | `AC-22` | `FR-05` | Execution Mode | Run full review in `standalone` mode without any external reviewer CLI | `Pending` |
-| `AC-23` | `FR-05` | Execution Mode | Cross-model reviewer quotes PR-head content even when user checkout is on `main` | `Pending` |
+| `AC-23` | `FR-05` | Execution Mode | Cross-model reviewer quotes PR-head content even when user checkout is on `main` | `Verified` |
 | `AC-23b` | `FR-05` | Execution Mode | Cross-model local-branch review quotes pinned `HEAD` even when working tree has uncommitted edits | `Pending` |
-| `AC-24` | `FR-05` | Execution Mode | Clean `APPROVE` reply with zero findings completes with no format-error retry | `Pending` |
-| `AC-25` | `FR-05` | Execution Mode | `--test` guard restricts `cross-model` runner to cheapest test models | `Pending` |
+| `AC-24` | `FR-05` | Execution Mode | Clean `APPROVE` reply with zero findings completes with no format-error retry | `Verified` |
+| `AC-25` | `FR-05` | Execution Mode | `--test` guard restricts `cross-model` runner to cheapest test models | `Verified` |
 | `AC-26` | `FR-05` | Error Handling | External reviewer failure offers `standalone` fallback while preserving temp worktree until run ends | `Pending` |
 | `AC-27` | `FR-06` | Action Mode | Default `review` mode leaves working tree, commits, and remote PR untouched | `Pending` |
 | `AC-28` | `FR-06` | Action Mode | `fix` mode patches verified technical `BLOCKER`/`MAJOR` only and skips `MINOR`/`OQ-n` | `Pending` |
@@ -64,11 +64,11 @@ last_updated: 2026-12-01
 | `AC-32b` | `FR-06` | Action Mode | Bounded `1 + 1` verification reviews only the fix diff and stops after pass 2 even if unresolved | `Pending` |
 | `AC-32c` | `FR-06` | Action Mode | `standalone` verification report explicitly notes same-model re-read limitation | `Pending` |
 | `AC-32d` | `FR-06` | Action Mode | Pass 2 in `cross-model` inspects patched code via updated temporary worktree | `Pending` |
-| `AC-33a` | `FR-07` | Ledger & Export | Out-of-repo ledger under `~/.faber/reviews/` (`0700`) survives re-running `npx @fabersep/spec init` | `Pending` |
+| `AC-33a` | `FR-07` | Ledger & Export | Out-of-repo ledger under `~/.faber/reviews/` (`0700`) survives re-running `npx @fabersep/spec init` | `Verified` |
 | `AC-33b` | `FR-07` | Ledger & Export | Ledger is written inside the target repository only when explicitly requested | `Pending` |
 | `AC-34a` | `FR-07` | Ledger & Export | Remote PR comment is never posted without an explicit user request | `Pending` |
 | `AC-34b` | `FR-07` | Ledger & Export | Posting a remote PR comment shows full redacted preview and waits for confirmation | `Pending` |
-| `AC-35` | `FR-08` | Packaging | `npx @fabersep/spec init` installs `faber-pr-review` across supported tools and `status` lists it | `Pending` |
+| `AC-35` | `FR-08` | Packaging | `npx @fabersep/spec init` installs `faber-pr-review` across supported tools and `status` lists it | `Verified` |
 
 ---
 

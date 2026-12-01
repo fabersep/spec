@@ -16,14 +16,14 @@ last_updated: 2026-12-01
 
 | Capability | Target Release | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Flexible PR & Local Diff Target Resolution (with Temp Worktree)** | `v0.3.0` | `P0 (Must Have)` | Developer / Tech Lead reviewing a PR or branch | `Planned` |
-| **Deterministic Context, Base-Commit Specs & Untrusted-Check Gate** | `v0.3.0` | `P0 (Must Have)` | Active AI coding agent running `faber-pr-review` | `Planned` |
-| **Five-Axis Spec-Aware Deep Review** | `v0.3.0` | `P0 (Must Have)` | Active agent or external read-only reviewer | `Planned` |
-| **Evidence Verification, Confidence Rubric & Secret Redaction** | `v0.3.0` | `P0 (Must Have)` | Active AI coding agent | `Planned` |
-| **Dual Mode: `standalone` and `cross-model`** | `v0.3.0` | `P0 (Must Have)` | Developer (single-agent or cross-vendor review) | `Planned` |
-| **Action Modes (`review` default, `fix` with bounded 1+1 verify)** | `v0.3.0` | `P0 (Must Have)` | Developer wanting report-only or surgical fixes | `Planned` |
-| **Out-of-Repo Run Ledger & Explicit PR Comment Export** | `v0.3.0` | `P1 (Should Have)` | Developer / Team auditing or sharing review output | `Planned` |
-| **Multi-Agent Installer & Documentation Integration** | `v0.3.0` | `P0 (Must Have)` | Developer running `npx @fabersep/spec init` | `Planned` |
+| **Flexible PR & Local Diff Target Resolution (with Temp Worktree)** | `v0.3.0` | `P0 (Must Have)` | Developer / Tech Lead reviewing a PR or branch | `Implemented` |
+| **Deterministic Context, Base-Commit Specs & Untrusted-Check Gate** | `v0.3.0` | `P0 (Must Have)` | Active AI coding agent running `faber-pr-review` | `Implemented` |
+| **Five-Axis Spec-Aware Deep Review** | `v0.3.0` | `P0 (Must Have)` | Active agent or external read-only reviewer | `Implemented` |
+| **Evidence Verification, Confidence Rubric & Secret Redaction** | `v0.3.0` | `P0 (Must Have)` | Active AI coding agent | `Implemented` |
+| **Dual Mode: `standalone` and `cross-model`** | `v0.3.0` | `P0 (Must Have)` | Developer (single-agent or cross-vendor review) | `Implemented` |
+| **Action Modes (`review` default, `fix` with bounded 1+1 verify)** | `v0.3.0` | `P0 (Must Have)` | Developer wanting report-only or surgical fixes | `Implemented` |
+| **Out-of-Repo Run Ledger & Explicit PR Comment Export** | `v0.3.0` | `P1 (Should Have)` | Developer / Team auditing or sharing review output | `Implemented` |
+| **Multi-Agent Installer & Documentation Integration** | `v0.3.0` | `P0 (Must Have)` | Developer running `npx @fabersep/spec init` | `Implemented` |
 
 ---
 

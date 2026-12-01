@@ -192,6 +192,59 @@ class TestDiscussRound(unittest.TestCase):
             row = json.loads((ledger / "rounds.jsonl").read_text().strip())
             self.assertEqual(row["exit_code"], 2)
 
+    def test_main_resolves_relative_add_dir_when_cwd_is_set(self) -> None:
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            caller_dir = root / "caller"
+            rel_ledger = caller_dir / "rel-ledger"
+            worktree = root / "worktree"
+            rel_ledger.mkdir(parents=True)
+            worktree.mkdir()
+            (rel_ledger / "p1-r1-prompt.md").write_text("Review PR diff.")
+
+            fake_stdout = json.dumps(
+                {
+                    "session_id": "sess-pr-2",
+                    "result": "VERDICT: APPROVE",
+                    "num_turns": 1,
+                    "usage": {"input_tokens": 50, "output_tokens": 10},
+                    "is_error": False,
+                }
+            )
+            fake_done = mock.Mock(stdout=fake_stdout, stderr="", returncode=0)
+
+            old_cwd = os.getcwd()
+            try:
+                os.chdir(caller_dir)
+                with mock.patch("discuss_round.subprocess.run", return_value=fake_done) as run_mock:
+                    code = discuss_round.main(
+                        [
+                            "rel-ledger",
+                            "p1-r1",
+                            "--cli",
+                            "claude",
+                            "--test",
+                            "--cwd",
+                            str(worktree),
+                            "--add-dir",
+                            "rel-ledger",
+                            "--verdicts",
+                            "APPROVE,REQUEST_CHANGES,NEEDS_DECISION",
+                        ]
+                    )
+            finally:
+                os.chdir(old_cwd)
+
+            self.assertEqual(code, 0)
+            cmd = run_mock.call_args.args[0]
+            add_dir_value = cmd[cmd.index("--add-dir") + 1]
+            self.assertEqual(add_dir_value, str(rel_ledger.resolve()))
+            row = json.loads((rel_ledger / "rounds.jsonl").read_text().strip())
+            self.assertEqual(row["add_dir"], [str(rel_ledger.resolve())])
+
 
 class TestDiscussLog(unittest.TestCase):
     def test_parse_findings_and_stats(self) -> None:

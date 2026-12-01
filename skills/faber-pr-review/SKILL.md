@@ -176,7 +176,7 @@ Evaluate the change across all five axes:
      - If `verify=off` or no files were edited, stop cleanly after pass 1.
      - If `verify=on` and files were edited:
        - Whenever a temporary worktree is in use, apply the pure fix diff (including newly created files) to the temporary worktree so pass 2 inspects the exact patched code without unrelated user edits.
-       - Run at most **one** follow-up pass (`p2-r1`) sending only the pure fix diff and prior finding IDs.
+       - Run at most **one** follow-up pass (`p2-r1`) sending only the pure fix diff and prior finding IDs. In `cross-model` mode, invoke `discuss_round.py` with the same `--cwd <worktree_path> --add-dir <ledger> --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION` flags as pass 1.
        - Mark each prior finding `ADDRESSED` or `NOT_ADDRESSED` and flag any new `BLOCKER`/`MAJOR` regression in the fix diff.
        - In `standalone` mode, explicitly state in the report that pass 2 was a same-model re-read plus check re-run.
        - Terminate immediately after pass 2 even if findings remain `NOT_ADDRESSED` — never start a third pass.
