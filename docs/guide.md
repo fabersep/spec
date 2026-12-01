@@ -7,6 +7,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start. Thi
 - [Commands and flags](#commands-and-flags)
 - [The documents it writes](#the-documents-it-writes)
 - [The skills](#the-skills)
+- [Coding standards (`faber-standards`)](#coding-standards-faber-standards)
 - [faber-discuss in detail](#faber-discuss-in-detail)
 - [Updating and removing](#updating-and-removing)
 - [Safety: what it never touches](#safety-what-it-never-touches)
@@ -19,7 +20,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start. Thi
 
 `npx @fabersep/spec init` does two things:
 
-1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the four templates (`templates/`), the five `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
+1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the four templates (`templates/`), the six `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
 2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code, one link per skill for Codex and Cursor. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`.
 
 Nothing is written into your project repositories. Skills write only the `docs/` files you ask them for.
@@ -82,8 +83,33 @@ The full rule set is in [`rules/documentation-rules.md`](../rules/documentation-
 | `faber-extract-features` | Bringing an existing repository up to the standard, feature by feature | `docs/features/README.md` + one `prd.md` and `acceptance_criteria.md` per feature |
 | `faber-new-feature` | Before building something new: it asks 3–5 questions, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
 | `faber-discuss` | A second opinion from another AI model on a design and its spec | Review ledger + reviewed PRD and BDD |
+| `faber-standards` | Before writing or changing code: loads universal + matching stack coding standards and repo exceptions | Active Rule ID checklist (zero idle tokens) |
 
 Skills load only when you call them, so they cost no tokens in a chat that does not use them. If [FaberSEP Atlas](https://github.com/fabersep/atlas) is connected as an MCP server, `faber-init-arch`, `faber-init-prd` and `faber-extract-features` use its code map and read far fewer files.
+
+## Coding standards (`faber-standards`)
+
+FaberSEP Spec ships tiered coding standards under `standards/` (staged into `~/.faber/spec/standards/`):
+
+- **`standards/universal.md`** — 40 compact, stack-agnostic engineering invariants (`<= 8 KB`) with stable Rule IDs across seven domains (`DATA`, `ERR`, `SEC`, `ARCH`, `CODE`, `API`, `TEST`).
+- **`standards/stacks/*.md`** — stack-specific packs (starting with `node-typescript.md`) matched deterministically by walking upward from each target path to the nearest ancestor directory whose `detect` manifests match.
+- **`standards/topics/*.md`** — optional cross-cutting topic packs loaded when explicitly requested.
+
+`faber-standards` runs the bundled zero-dependency resolver (`skills/faber-standards/resolve.mjs --root <repo> <paths...>`) to resolve active packs, deprecated IDs, and repository exceptions.
+
+### Project-level exceptions
+
+To except a specific rule within a scope, add a `## Coding Standard Exceptions` table to your repository-root `docs/architecture.md`:
+
+```markdown
+## Coding Standard Exceptions
+
+| Rule ID | Scope | Reason |
+| :--- | :--- | :--- |
+| `DATA-03` | `scripts/**` | One-off migration scripts iterate full tables intentionally. |
+```
+
+`Scope` uses gitignore-style globs relative to the repository root (`**` crosses directories, `*` matches within one path segment). Unknown rule IDs or malformed rows emit warnings and are ignored without breaking resolution.
 
 ## faber-discuss in detail
 

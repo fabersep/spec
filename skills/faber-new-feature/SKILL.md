@@ -49,3 +49,4 @@ Evaluate the user's request across 5 dimensions:
 - [ ] Every `FR-XX` maps to at least one atomic `AC-XX` scenario.
 - [ ] Zero code identifiers in BDD scenarios and zero unresolved placeholders.
 - [ ] Present a short key-point summary of the spec so the owner can approve it before implementation starts.
+- [ ] **Next step handoff:** Remind the developer/agent to invoke `faber-standards` before starting implementation so the universal and matching stack coding standards load on demand.

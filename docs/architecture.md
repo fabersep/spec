@@ -2,20 +2,20 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-11-27
+last_updated: 2026-12-01
 ---
 
 # FaberSEP Spec — Architecture Guide
 
-> **Purpose:** Documents the verified technical architecture of `fabersep/spec` (`@fabersep/spec`) — zero-dependency CLI installer, canonical `~/.faber/spec/` store, multi-agent plugin/skill layout, `faber-discuss` runner, and architectural invariants. Grounded strictly in repository reality.
+> **Purpose:** Documents the verified technical architecture of `fabersep/spec` (`@fabersep/spec`) — zero-dependency CLI installer, canonical `~/.faber/spec/` store, multi-agent plugin/skill layout, tiered coding standards with deterministic resolution, `faber-discuss` runner, and architectural invariants. Grounded strictly in repository reality.
 
 ---
 
 ## 1. System Overview & Runtime Topology
 
-FaberSEP Spec (`v0.2.0`) combines:
-1. **A pure-Markdown spec kit** (`rules/`, `templates/`, `skills/faber-*/`) plus native plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code / Desktop).
-2. **A zero-dependency Node.js (>=20) CLI installer** (`src/cli.mjs`, `src/installer.mjs`, `src/prompt.mjs`) distributed as `@fabersep/spec` on npm. It stages a single canonical copy under `~/.faber/spec/` and links it into whichever AI coding tools the user selects (Antigravity, Claude Code / Desktop, OpenAI Codex, Cursor).
+FaberSEP Spec (`v0.3.0`) combines:
+1. **A pure-Markdown spec & standards kit** (`rules/`, `standards/`, `templates/`, `skills/faber-*/`) plus native plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code / Desktop).
+2. **A zero-dependency Node.js (>=20) CLI installer & standards resolver** (`src/cli.mjs`, `src/installer.mjs`, `src/prompt.mjs`, `skills/faber-standards/resolve.mjs`) distributed as `@fabersep/spec` on npm. It stages a single canonical copy under `~/.faber/spec/` and links it into whichever AI coding tools the user selects (Antigravity, Claude Code / Desktop, OpenAI Codex, Cursor).
 3. **A Python 3 read-only reviewer runner** (`skills/faber-discuss/discuss_round.py`, `discuss_log.py`) used only when the user explicitly invokes `faber-discuss`.
 
 No background daemon, database, build step, or runtime npm dependencies are required.
@@ -39,8 +39,9 @@ flowchart TD
 | `src/` | Interactive CLI installer, engine detection, staging, status, uninstall | Node.js built-ins only (`fs`, `os`, `path`, `readline`, `url`) | Zero runtime dependencies, zero build step |
 | `plugin.json`, `.claude-plugin/plugin.json` | Native plugin manifests for Antigravity and Claude Code/Desktop | None | Versions stay synchronized with `package.json` |
 | `rules/` | Universal documentation invariants loaded on demand | None | Never injected globally on idle turns |
+| `standards/` | Tiered coding standards (`universal.md`, `stacks/*.md`, `topics/*.md`) with stable Rule IDs | None | Loaded on demand by `faber-standards`; version synced with `package.json` |
 | `templates/` | Canonical Markdown skeletons for generated project docs | None | Project-type agnostic; zero stack-specific hardcoding |
-| `skills/faber-*/` | Procedural instructions for each workflow command | `rules/`, `templates/`, optional Atlas MCP; `faber-discuss` uses Python 3 stdlib + `agy`/`claude` CLI | All skills prefixed with `faber-`; dual path lookup (`../../` and `~/.faber/spec/`) |
+| `skills/faber-*/` | Procedural instructions for each workflow command (including `faber-standards/resolve.mjs` zero-dep deterministic resolver) | `rules/`, `standards/`, `templates/`, optional Atlas MCP; `resolve.mjs` uses Node built-ins; `faber-discuss` uses Python 3 stdlib + `agy`/`claude` CLI | All skills prefixed with `faber-`; 3-step lookup (`../../`, symlink-resolved `../../`, `~/.faber/spec/`) |
 | `tests/` | Automated Node + Python test suites | `node:test`, Python `unittest` | Zero external test framework dependencies |
 | `docs/` | Living specs for `fabersep/spec` itself | Follows `templates/` and `rules/` | Dogfooding reference |
 
@@ -97,13 +98,14 @@ sequenceDiagram
   - `uninstall [--engine <list>] [--dry-run]` — Cleanly removes managed links and `~/.faber/spec/`
   - `--help`, `--version`
 - **Plugin Manifests:**
-  - `plugin.json` (Antigravity) and `.claude-plugin/plugin.json` (Claude Code / Desktop), synchronized to `0.2.0`
-- **Agent Skills (`skills/faber-*/SKILL.md`):**
+  - `plugin.json` (Antigravity) and `.claude-plugin/plugin.json` (Claude Code / Desktop), synchronized to `0.3.0`
+- **Agent Skills (`skills/faber-*/SKILL.md`, 6 total):**
   - `faber-init-arch` -> writes `docs/architecture.md`
   - `faber-init-prd` -> writes `docs/master-prd.md`
   - `faber-extract-features` -> writes `docs/features/README.md` and `docs/features/<NN>-<slug>/{prd.md,acceptance_criteria.md}`
-  - `faber-new-feature` -> clarifies scope, then writes `docs/features/<NN>-<slug>/{prd.md,acceptance_criteria.md}` and updates `docs/features/README.md`
+  - `faber-new-feature` -> clarifies scope, writes `docs/features/<NN>-<slug>/{prd.md,acceptance_criteria.md}`, updates `docs/features/README.md`, and hands off to `faber-standards`
   - `faber-discuss` -> runs a read-only cross-model design/spec review loop via `discuss_round.py` and logs structured stats via `discuss_log.py`
+  - `faber-standards` -> loads universal and nearest-ancestor stack coding standards plus repo-root `docs/architecture.md` exceptions via `skills/faber-standards/resolve.mjs`
 - **Generated Document Frontmatter Contract:** Every generated document starts with YAML frontmatter containing `id`, `type`, `status`, and `last_updated`.
 
 ---
@@ -125,7 +127,7 @@ sequenceDiagram
 
 ### Invariants (Must Hold)
 - **Zero target-repo pollution:** Skills write only generated project docs under `docs/`; they never copy templates, rules, or plugin manifests into the user's repository.
-- **Zero idle token tax:** Do not add an always-on global rules file; rules load only when a `faber-*` skill runs.
+- **Zero idle token tax:** Zero idle tokens by default; rules and coding standards load only when a `faber-*` skill runs (optional per-engine always-on opt-in is specified for `v0.3.x` as a single managed trigger line).
 - **Zero runtime npm dependencies:** `src/` uses only Node.js >=20 standard library modules so `npx @fabersep/spec init` stays fast and auditable.
 - **Collision-safe naming:** Every skill name must start with `faber-`.
 - **Single source of truth:** All four supported agent environments point to the same canonical `~/.faber/spec/` (or local checkout with `--link`) without duplicating content across `rules/` and `templates/`.

@@ -2,7 +2,7 @@
 id: project.master_prd
 type: master_prd
 status: draft
-last_updated: 2026-11-27
+last_updated: 2026-12-01
 ---
 
 # FaberSEP Spec — Master Product Requirements Document (PRD)
@@ -14,7 +14,7 @@ last_updated: 2026-11-27
 ## 1. Executive Summary & Vision
 
 ### 1.1 What is FaberSEP Spec?
-FaberSEP Spec (`@fabersep/spec`) is a standalone, open-source (Apache-2.0) spec-driven documentation kit for any software project. It packages project-agnostic documentation templates, governance rules, and five `faber-*` AI coding agent skills into a single zero-dependency npm package with a one-command interactive installer (`npx @fabersep/spec init`).
+FaberSEP Spec (`@fabersep/spec`) is a standalone, open-source (Apache-2.0) spec-driven documentation and coding-standards kit for any software project. It packages project-agnostic documentation templates, governance rules, tiered coding standards, and six `faber-*` AI coding agent skills into a single zero-dependency npm package with a one-command interactive installer (`npx @fabersep/spec init`).
 
 ### 1.2 Core Value Proposition
 - **For Developers Using AI Coding Agents:** Install once with `npx @fabersep/spec init` across Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor, then turn any undocumented repo or raw feature idea into structured, verifiable specs in minutes.
@@ -40,7 +40,7 @@ AI coding agents move fast, but without clear architecture docs, Master PRDs, an
 ```mermaid
 flowchart LR
     Dev["Developer / Maintainer"] <--> Agent["AI Coding Agent<br/>(Antigravity, Claude, Codex, Cursor)"]
-    Agent <--> Spec["@fabersep/spec<br/>(5 faber-* skills)"]
+    Agent <--> Spec["@fabersep/spec<br/>(6 faber-* skills)"]
     Agent <-.->|Layer 0| Mem["@fabersep/memory"]
     Agent <-.->|Layer 2| Atlas["@fabersep/atlas"]
     Agent --> Repo["User Project (docs/)"]
@@ -80,7 +80,8 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Core Spec Plugin (`v0.1`)** | `Implemented` | [01-antigravity-spec-plugin](features/01-antigravity-spec-plugin/prd.md) | Antigravity plugin manifest, 4 project-agnostic templates, documentation rules, and 4 `faber-*` workflow skills |
 | **Multi-Agent CLI Installer & `faber-discuss` (`v0.2`)** | `Implemented` | [02-cli-installer-and-cross-model-discuss](features/02-cli-installer-and-cross-model-discuss/prd.md) | Interactive `npx @fabersep/spec init` for Antigravity, Claude Code/Desktop, Codex, and Cursor; Claude plugin manifest; model-agnostic `faber-discuss` review loop |
-| **Thin Spec MCP Server (`@fabersep/spec mcp`)** | `Planned` | — | Optional MCP server and deterministic spec linter (`v0.3`) |
+| **Coding Standards (`v0.3`)** | `Implemented` | [04-coding-standards](features/04-coding-standards/prd.md) | Tiered `standards/` catalog (`universal.md` + stack/topic packs), stable Rule IDs, deterministic `resolve.mjs`, and on-demand `faber-standards` skill |
+| **Thin Spec MCP Server (`@fabersep/spec mcp`)** | `Planned` | — | Optional MCP server and deterministic spec linter (`v0.3.x`) |
 
 ---
 
@@ -95,7 +96,7 @@ flowchart LR
 ## 7. Explicit Non-Goals (Scope Containment)
 
 - **NG-01 (No Heavy Web UI or Orchestration Server):** FaberSEP Spec is a lightweight plugin + CLI kit, never a standalone agency dashboard or multi-agent server.
-- **NG-02 (No Code Scaffolds or Stack Recipes):** Stack-specific code generation and build-verified recipes belong in FaberSEP Blueprints, not Spec.
+- **NG-02 (No Code Scaffolds or Stack Recipes):** Stack-specific code generation, boilerplate templates, and build-verified recipes belong in FaberSEP Blueprints, not Spec. Coding standards state concise quality invariants and violation signals only.
 - **NG-03 (No Codebase AST Indexing):** Deterministic code mapping and import graphs belong in FaberSEP Atlas; Spec integrates with Atlas optionally rather than duplicating it.
 - **NG-04 (No Bulk Coding Standards Dump):** Language/framework coding standards are pulled in incrementally only as real needs arise.
 
@@ -107,7 +108,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **KPI-01** | Zero target-repo clutter | 0 template/plugin files written into target user repos | Dogfooding checks on `spec` and `memory` |
 | **KPI-02** | Fast zero-friction onboarding | Single `npx @fabersep/spec init` command wires all detected tools | Automated installer tests (`npm test`) |
-| **KPI-03** | Zero idle token overhead | 0 tokens injected when no `faber-*` skill is active | Plugin structure test (no always-on rules file) |
+| **KPI-03** | Zero idle token overhead (default install) | 0 tokens injected on default install when no `faber-*` skill is active | Plugin structure & default installer tests (no always-on rules file or global block) |
 | **KPI-04** | Spec completeness & traceability | 100% of `FR-XX` mapped to atomic `AC-XX` with 0 unresolved placeholders | Automated doc & manifest tests |
 
 ---

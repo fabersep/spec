@@ -88,6 +88,16 @@ Document the external surfaces that users or other tools rely on (keep only the 
 
 ---
 
+## Coding Standard Exceptions
+
+> Optional: list intentional, scoped exceptions to `faber-standards` rules (relative to the repository root; gitignore-style globs). Omit this section if the project has no exceptions.
+
+| Rule ID | Scope | Reason |
+| :--- | :--- | :--- |
+| `DATA-03` | `scripts/**` | [Why this rule does not apply within this scope] |
+
+---
+
 ## 7. Technical Debt & Open Architectural Questions
 
 - **GAP-01:** [Known architectural debt, missing coverage, or unresolved scaling question]

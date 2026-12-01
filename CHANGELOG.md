@@ -2,6 +2,14 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 (unreleased)
+
+### Added
+- Tiered coding standards catalog under `standards/` (`universal.md` with 40 stack-agnostic rules <= 8 KB across `DATA`, `ERR`, `SEC`, `ARCH`, `CODE`, `API`, `TEST`, plus pilot `stacks/node-typescript.md` pack), packaged in npm and staged to `~/.faber/spec/standards/`.
+- `faber-standards` on-demand skill (zero idle token cost by default) with 3-step standards lookup, advisory archetype `N/A` filtering, and no-shell manual fallback.
+- Zero-dependency deterministic resolver (`skills/faber-standards/resolve.mjs`) supporting nearest-ancestor monorepo stack detection, explicit topic packs, deprecated rule exclusion, and normative `## Coding Standard Exceptions` tables in repo-root `docs/architecture.md`.
+- Optional `## Coding Standard Exceptions` table in `templates/architecture.md` and a closing `faber-standards` handoff reminder in `skills/faber-new-feature/SKILL.md`.
+
 ## 0.2.1 (unreleased)
 
 ### Fixed

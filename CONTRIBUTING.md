@@ -21,9 +21,9 @@ node src/cli.mjs init --link   # point your AI tools at this checkout while you 
 
 - **Specs come first.** This repository uses its own standard: behavior is defined in `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md`. A change in behavior updates its spec in the same pull request; a new capability gets a new feature folder.
 - **Zero runtime dependencies.** The installer uses only Node.js built-ins; the `faber-discuss` helpers use only the Python 3 standard library.
-- **Zero idle tokens.** Nothing may load into an agent's context until a skill is invoked: no always-on rules, no instruction files written into the user's repositories.
-- **Tests:** `npm test` runs the Node installer tests and the Python `faber-discuss` tests. Add a test for every fix or scenario, named after its `AC-XX`.
-- **Versions:** `package.json`, `plugin.json`, `.claude-plugin/plugin.json` and the rules' `version` move together; a test checks the manifests.
+- **Zero idle tokens.** By default, nothing may load into an agent's context until a skill is invoked: no always-on rules, no instruction files written into the user's repositories (any future always-on opt-in adds at most one explicit managed trigger line).
+- **Tests:** `npm test` runs the Node installer & coding-standards tests and the Python `faber-discuss` tests. Add a test for every fix or scenario, named after its `AC-XX`.
+- **Versions:** `package.json`, `plugin.json`, `.claude-plugin/plugin.json`, the rules' `version`, and `standards/` frontmatter `version` move together; tests check all of them.
 - **Docs:** the README is for non-technical users and tells the story; technical detail goes in `docs/guide.md`. Add a line to `CHANGELOG.md` under the unreleased version.
 
 ## License

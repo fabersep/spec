@@ -1,0 +1,669 @@
+#!/usr/bin/env node
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export const RULE_ID_REGEX = /^[A-Z][A-Z0-9]*-\d{2,3}$/;
+const RULE_HEADING_REGEX = /^###\s+([A-Z][A-Z0-9]*-\d{2,3})\s+—\s+(.+)$/;
+
+export function getUserHome() {
+  return process.env.FABER_USER_HOME || os.homedir();
+}
+
+function parseYamlValue(raw) {
+  const trimmed = raw.trim();
+  if (trimmed === '') return '';
+  if (trimmed === 'true') return true;
+  if (trimmed === 'false') return false;
+  if (
+    (trimmed.startsWith('[') && trimmed.endsWith(']')) ||
+    (trimmed.startsWith('{') && trimmed.endsWith('}'))
+  ) {
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      // Fall back to single-quote normalization for simple YAML inline arrays.
+      const normalized = trimmed.replace(/'([^']*)'/g, '"$1"');
+      return JSON.parse(normalized);
+    }
+  }
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed;
+}
+
+export function parseFrontmatter(markdown) {
+  const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) {
+    return { data: null, body: markdown };
+  }
+  const block = match[1];
+  const body = markdown.slice(match[0].length);
+  const data = {};
+  const lines = block.split(/\r?\n/);
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    const kv = line.match(/^([a-zA-Z0-9_-]+):\s*(.*)$/);
+    if (!kv) continue;
+    const key = kv[1];
+    const rest = kv[2].trim();
+    if (rest === '') {
+      const items = [];
+      while (i + 1 < lines.length && /^\s+-\s+/.test(lines[i + 1])) {
+        i++;
+        items.push(parseYamlValue(lines[i].replace(/^\s+-\s+/, '')));
+      }
+      data[key] = items;
+    } else {
+      data[key] = parseYamlValue(rest);
+    }
+  }
+
+  return { data, body };
+}
+
+export function parseStandardFile(filePath) {
+  const raw = fs.readFileSync(filePath, 'utf8');
+  const { data: frontmatter, body } = parseFrontmatter(raw);
+  const lines = body.split(/\r?\n/);
+  const rules = [];
+  let current = null;
+
+  for (const line of lines) {
+    const headingMatch = line.match(RULE_HEADING_REGEX);
+    if (headingMatch) {
+      if (current) rules.push(current);
+      current = {
+        id: headingMatch[1],
+        statement: headingMatch[2].trim(),
+        violation: null,
+        deprecated: false,
+      };
+      continue;
+    }
+
+    if (/^##\s+/.test(line)) {
+      if (current) {
+        rules.push(current);
+        current = null;
+      }
+      continue;
+    }
+
+    if (current) {
+      const violationMatch = line.match(/^-\s+\*\*Violation:\*\*\s+(.+)$/);
+      if (violationMatch) {
+        current.violation = violationMatch[1].trim();
+        continue;
+      }
+      const deprecatedMatch = line.match(/^-\s+\*\*Deprecated:\*\*\s+(true|false)\s*$/i);
+      if (deprecatedMatch) {
+        current.deprecated = deprecatedMatch[1].toLowerCase() === 'true';
+      }
+    }
+  }
+
+  if (current) rules.push(current);
+
+  return {
+    path: filePath,
+    frontmatter,
+    rules,
+  };
+}
+
+export function findStandardsRoot({
+  standardsRoot,
+  invokedScriptPath,
+  userHome = getUserHome(),
+} = {}) {
+  if (standardsRoot) {
+    const resolved = path.resolve(standardsRoot);
+    if (fs.existsSync(path.join(resolved, 'universal.md'))) {
+      return resolved;
+    }
+    throw new Error(
+      `Standards not found at "${resolved}" (missing universal.md). Run "npx @fabersep/spec init" to restore the standards files.`,
+    );
+  }
+
+  const candidates = [];
+
+  // Step 1: ../../standards/ relative to the invoked path (as read before symlink resolution)
+  if (invokedScriptPath) {
+    candidates.push(path.resolve(path.dirname(invokedScriptPath), '..', '..', 'standards'));
+  }
+
+  // Step 2: ../../standards/ relative to the symlink-resolved real path of this script
+  try {
+    const realDir = path.dirname(fs.realpathSync(__filename));
+    candidates.push(path.resolve(realDir, '..', '..', 'standards'));
+  } catch {
+    candidates.push(path.resolve(__dirname, '..', '..', 'standards'));
+  }
+
+  // Step 3: Canonical ~/.faber/spec/standards/ fallback
+  candidates.push(path.join(userHome, '.faber', 'spec', 'standards'));
+
+  const seen = new Set();
+  for (const dir of candidates) {
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    if (fs.existsSync(path.join(dir, 'universal.md'))) {
+      return dir;
+    }
+  }
+
+  throw new Error(
+    `Standards not found (missing standards/universal.md across all lookup paths: ${[...seen].join(', ')}). Run "npx @fabersep/spec init" to restore the standards files.`,
+  );
+}
+
+export function loadStandardsCatalog(standardsRoot) {
+  const universalPath = path.join(standardsRoot, 'universal.md');
+  if (!fs.existsSync(universalPath)) {
+    throw new Error(
+      `Standards not found at "${standardsRoot}" (missing universal.md). Run "npx @fabersep/spec init" to restore the standards files.`,
+    );
+  }
+
+  const universal = {
+    ...parseStandardFile(universalPath),
+    relFile: 'universal.md',
+  };
+
+  const stacks = [];
+  const stacksDir = path.join(standardsRoot, 'stacks');
+  if (fs.existsSync(stacksDir)) {
+    const files = fs
+      .readdirSync(stacksDir)
+      .filter((f) => f.endsWith('.md'))
+      .sort();
+    for (const f of files) {
+      stacks.push({
+        ...parseStandardFile(path.join(stacksDir, f)),
+        relFile: `stacks/${f}`,
+        slug: f.slice(0, -3),
+      });
+    }
+  }
+
+  const topics = [];
+  const topicsDir = path.join(standardsRoot, 'topics');
+  if (fs.existsSync(topicsDir)) {
+    const files = fs
+      .readdirSync(topicsDir)
+      .filter((f) => f.endsWith('.md'))
+      .sort();
+    for (const f of files) {
+      topics.push({
+        ...parseStandardFile(path.join(topicsDir, f)),
+        relFile: `topics/${f}`,
+        slug: f.slice(0, -3),
+      });
+    }
+  }
+
+  const allKnownIds = new Set();
+  for (const pack of [universal, ...stacks, ...topics]) {
+    for (const rule of pack.rules) {
+      allKnownIds.add(rule.id);
+    }
+  }
+
+  return { universal, stacks, topics, allKnownIds };
+}
+
+export function findRepoRoot(startDir = process.cwd()) {
+  let cur = path.resolve(startDir);
+  while (true) {
+    if (fs.existsSync(path.join(cur, '.git'))) {
+      return cur;
+    }
+    const parent = path.dirname(cur);
+    if (parent === cur) {
+      return path.resolve(startDir);
+    }
+    cur = parent;
+  }
+}
+
+function filenameGlobToRegex(pattern) {
+  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  const regexStr = '^' + escaped.replace(/\*/g, '.*').replace(/\?/g, '.') + '$';
+  return new RegExp(regexStr);
+}
+
+function matchesFilenamePattern(entries, pattern) {
+  if (!pattern.includes('*') && !pattern.includes('?')) {
+    return entries.includes(pattern);
+  }
+  const re = filenameGlobToRegex(pattern);
+  return entries.some((name) => re.test(name));
+}
+
+function matchesDetect(entries, detectAlternatives) {
+  if (!Array.isArray(detectAlternatives) || detectAlternatives.length === 0) {
+    return false;
+  }
+  return detectAlternatives.some(
+    (alt) => Array.isArray(alt) && alt.length > 0 && alt.every((pat) => matchesFilenamePattern(entries, pat)),
+  );
+}
+
+export function matchScopeGlob(pattern, targetRelPath) {
+  let normPattern = pattern.trim().replace(/^`+|`+$/g, '').replace(/^\.\//, '');
+  const normTarget = targetRelPath.replace(/\\/g, '/').replace(/^\.\//, '');
+
+  if (normPattern === '*' || normPattern === '**' || normPattern === '.') {
+    return true;
+  }
+  if (normPattern.endsWith('/')) {
+    normPattern = `${normPattern}**`;
+  }
+
+  // Convert gitignore-style glob to RegExp:
+  // ** crosses path boundaries; * matches within a single path segment.
+  let regexStr = '^';
+  let i = 0;
+  while (i < normPattern.length) {
+    const ch = normPattern[i];
+    if (ch === '*') {
+      if (normPattern[i + 1] === '*') {
+        if (normPattern[i + 2] === '/') {
+          regexStr += '(?:.+/)?';
+          i += 3;
+        } else {
+          regexStr += '.*';
+          i += 2;
+        }
+      } else {
+        regexStr += '[^/]*';
+        i += 1;
+      }
+    } else if (ch === '?') {
+      regexStr += '[^/]';
+      i += 1;
+    } else if (/[.+^${}()|[\]\\]/.test(ch)) {
+      regexStr += '\\' + ch;
+      i += 1;
+    } else {
+      regexStr += ch;
+      i += 1;
+    }
+  }
+  regexStr += '$';
+  return new RegExp(regexStr).test(normTarget);
+}
+
+function stripCell(cell) {
+  return cell.trim().replace(/^`+|`+$/g, '').trim();
+}
+
+function parseExceptionsTable(archPath) {
+  if (!fs.existsSync(archPath)) {
+    return { rows: [], warnings: [] };
+  }
+
+  const content = fs.readFileSync(archPath, 'utf8');
+  const lines = content.split(/\r?\n/);
+
+  let sectionStart = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^##\s+Coding Standard Exceptions\s*$/.test(lines[i].trim())) {
+      sectionStart = i + 1;
+      break;
+    }
+  }
+  if (sectionStart === -1) {
+    return { rows: [], warnings: [] };
+  }
+
+  const rows = [];
+  const warnings = [];
+  let sawHeader = false;
+  let sawSeparator = false;
+
+  for (let i = sectionStart; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (/^##\s+/.test(line)) break;
+    if (!line.startsWith('|')) continue;
+
+    // Split on | removing leading and trailing pipes.
+    const rawCells = line
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((c) => c.trim());
+
+    if (!sawHeader) {
+      if (
+        rawCells.length >= 3 &&
+        rawCells[0].toLowerCase() === 'rule id' &&
+        rawCells[1].toLowerCase() === 'scope' &&
+        rawCells[2].toLowerCase() === 'reason'
+      ) {
+        sawHeader = true;
+        continue;
+      }
+    }
+
+    if (sawHeader && !sawSeparator && rawCells.every((c) => /^:?-{2,}:?$/.test(c))) {
+      sawSeparator = true;
+      continue;
+    }
+
+    const lineNo = i + 1;
+    if (rawCells.length < 3) {
+      warnings.push(`Malformed row in Coding Standard Exceptions (line ${lineNo}): expected 3 columns (Rule ID | Scope | Reason).`);
+      continue;
+    }
+
+    const ruleId = stripCell(rawCells[0]);
+    const scope = stripCell(rawCells[1]);
+    const reason = rawCells[2].trim();
+
+    // Ignore template placeholder rows if someone left an example untouched.
+    if (!ruleId || !scope || !reason) {
+      warnings.push(
+        `Malformed row in Coding Standard Exceptions (line ${lineNo}): missing Rule ID, Scope, or Reason.`,
+      );
+      continue;
+    }
+
+    rows.push({ ruleId, scope, reason, lineNo });
+  }
+
+  return { rows, warnings };
+}
+
+function isInside(child, parent) {
+  const rel = path.relative(parent, child);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+export function resolveStandards({
+  root,
+  targets = [],
+  topics = [],
+  standardsRoot,
+  invokedScriptPath,
+  userHome = getUserHome(),
+} = {}) {
+  const resolvedStandardsRoot = findStandardsRoot({
+    standardsRoot,
+    invokedScriptPath,
+    userHome,
+  });
+  const catalog = loadStandardsCatalog(resolvedStandardsRoot);
+  const repoRoot = root ? path.resolve(root) : findRepoRoot(process.cwd());
+
+  const warnings = [];
+  const dirCache = new Map();
+  const readDirEntries = (dir) => {
+    if (dirCache.has(dir)) return dirCache.get(dir);
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir);
+    } catch {
+      entries = [];
+    }
+    dirCache.set(dir, entries);
+    return entries;
+  };
+
+  const rawTargets = targets.length > 0 ? targets : ['.'];
+  const normalizedTargets = [];
+  const stackScopes = new Map(); // packId -> Set<scope>
+
+  for (const t of rawTargets) {
+    const absTarget = path.isAbsolute(t) ? path.resolve(t) : path.resolve(repoRoot, t);
+    const relTarget = path.relative(repoRoot, absTarget).split(path.sep).join('/') || '.';
+    normalizedTargets.push(relTarget);
+
+    let startDir;
+    if (fs.existsSync(absTarget) && fs.statSync(absTarget).isDirectory()) {
+      startDir = absTarget;
+    } else {
+      startDir = path.dirname(absTarget);
+    }
+
+    if (!isInside(startDir, repoRoot)) {
+      startDir = repoRoot;
+    }
+
+    // Walk upward from startDir to repoRoot (inclusive), stopping at nearest matching ancestor.
+    let cur = startDir;
+    while (true) {
+      const entries = readDirEntries(cur);
+      const matchedHere = catalog.stacks.filter((pack) =>
+        matchesDetect(entries, pack.frontmatter?.detect),
+      );
+
+      if (matchedHere.length > 0) {
+        const relDir = path.relative(repoRoot, cur).split(path.sep).join('/');
+        const scopeLabel = relDir === '' ? '.' : `${relDir}/`;
+        for (const pack of matchedHere) {
+          const packId = pack.frontmatter.id;
+          if (!stackScopes.has(packId)) stackScopes.set(packId, new Set());
+          stackScopes.get(packId).add(scopeLabel);
+        }
+        break;
+      }
+
+      if (cur === repoRoot) break;
+      const parent = path.dirname(cur);
+      if (parent === cur || !isInside(parent, repoRoot)) break;
+      cur = parent;
+    }
+  }
+
+  const loadedPacks = [
+    {
+      pack: catalog.universal,
+      scopes: ['.'],
+    },
+  ];
+
+  for (const stack of catalog.stacks) {
+    const scopes = stackScopes.get(stack.frontmatter.id);
+    if (scopes && scopes.size > 0) {
+      loadedPacks.push({
+        pack: stack,
+        scopes: [...scopes].sort(),
+      });
+    }
+  }
+
+  const loadedTopicIds = new Set();
+  for (const requested of topics) {
+    const slug = requested.trim().toLowerCase();
+    if (!slug) continue;
+    const found = catalog.topics.find(
+      (t) =>
+        t.slug.toLowerCase() === slug ||
+        (Array.isArray(t.frontmatter?.applies_to) &&
+          t.frontmatter.applies_to.some((tok) => String(tok).toLowerCase() === slug)),
+    );
+    if (!found) {
+      warnings.push(`Requested topic pack "${requested}" was not found under standards/topics/.`);
+      continue;
+    }
+    if (!loadedTopicIds.has(found.frontmatter.id)) {
+      loadedTopicIds.add(found.frontmatter.id);
+      loadedPacks.push({
+        pack: found,
+        scopes: ['.'],
+      });
+    }
+  }
+
+  const activePackRuleIds = new Set();
+  const deprecatedIds = [];
+  const candidateActiveIds = [];
+
+  for (const { pack } of loadedPacks) {
+    for (const rule of pack.rules) {
+      activePackRuleIds.add(rule.id);
+      if (rule.deprecated) {
+        deprecatedIds.push(rule.id);
+      } else {
+        candidateActiveIds.push(rule.id);
+      }
+    }
+  }
+
+  // Normative exceptions from repo-root docs/architecture.md
+  const archPath = path.join(repoRoot, 'docs', 'architecture.md');
+  const parsedExceptions = parseExceptionsTable(archPath);
+  warnings.push(...parsedExceptions.warnings);
+
+  const seenExceptionKeys = new Set();
+  const matchedExceptions = [];
+  const exceptedPathsByRule = new Map(); // ruleId -> Set<relTarget>
+
+  for (const row of parsedExceptions.rows) {
+    if (!catalog.allKnownIds.has(row.ruleId)) {
+      warnings.push(
+        `Unknown rule ID "${row.ruleId}" in Coding Standard Exceptions (line ${row.lineNo}).`,
+      );
+      continue;
+    }
+
+    const dedupeKey = `${row.ruleId}::${row.scope}`;
+    if (seenExceptionKeys.has(dedupeKey)) {
+      warnings.push(
+        `Duplicate exception row for "${row.ruleId}" with scope "${row.scope}" (line ${row.lineNo}).`,
+      );
+      continue;
+    }
+    seenExceptionKeys.add(dedupeKey);
+
+    // Valid shipped ID for an inactive stack/topic pack: ignore silently with zero warnings.
+    if (!activePackRuleIds.has(row.ruleId)) {
+      continue;
+    }
+
+    const matchedPaths = normalizedTargets.filter((t) => matchScopeGlob(row.scope, t));
+    if (matchedPaths.length > 0) {
+      matchedExceptions.push({
+        id: row.ruleId,
+        scope: row.scope,
+        reason: row.reason,
+        matched_paths: matchedPaths,
+      });
+      if (!exceptedPathsByRule.has(row.ruleId)) {
+        exceptedPathsByRule.set(row.ruleId, new Set());
+      }
+      for (const mp of matchedPaths) {
+        exceptedPathsByRule.get(row.ruleId).add(mp);
+      }
+    }
+  }
+
+  // Exclude rules that are excepted across all target paths from active_ids.
+  const activeIds = candidateActiveIds.filter((id) => {
+    const covered = exceptedPathsByRule.get(id);
+    if (!covered) return true;
+    return !normalizedTargets.every((t) => covered.has(t));
+  });
+
+  return {
+    packs: loadedPacks.map(({ pack, scopes }) => ({
+      id: pack.frontmatter.id,
+      file: pack.relFile,
+      scopes,
+    })),
+    active_ids: activeIds,
+    deprecated_ids: deprecatedIds,
+    exceptions: matchedExceptions,
+    warnings,
+    standards_root: resolvedStandardsRoot,
+  };
+}
+
+function parseCliArgs(argv) {
+  const args = argv.slice(2);
+  let root = null;
+  let standardsRoot = null;
+  const topics = [];
+  const targets = [];
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--root') {
+      root = args[++i];
+      if (!root) throw new Error('--root requires a directory path');
+    } else if (arg.startsWith('--root=')) {
+      root = arg.slice('--root='.length);
+    } else if (arg === '--standards') {
+      standardsRoot = args[++i];
+      if (!standardsRoot) throw new Error('--standards requires a directory path');
+    } else if (arg.startsWith('--standards=')) {
+      standardsRoot = arg.slice('--standards='.length);
+    } else if (arg === '--topic' || arg === '--topics') {
+      const val = args[++i];
+      if (!val) throw new Error(`${arg} requires a topic slug`);
+      topics.push(...val.split(',').map((s) => s.trim()).filter(Boolean));
+    } else if (arg.startsWith('--topic=')) {
+      topics.push(
+        ...arg
+          .slice('--topic='.length)
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      );
+    } else if (arg === '-h' || arg === '--help') {
+      return { help: true };
+    } else if (arg.startsWith('-')) {
+      throw new Error(`Unknown option: ${arg}`);
+    } else {
+      targets.push(arg);
+    }
+  }
+
+  return { help: false, root, standardsRoot, topics, targets };
+}
+
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(__filename);
+  }
+}
+
+if (isMainModule()) {
+  try {
+    const parsed = parseCliArgs(process.argv);
+    if (parsed.help) {
+      console.log(
+        'Usage: node resolve.mjs [--root <dir>] [--topic <slug>[,<slug>...]] [--standards <dir>] [path...]',
+      );
+      process.exit(0);
+    }
+    const result = resolveStandards({
+      root: parsed.root || undefined,
+      standardsRoot: parsed.standardsRoot || undefined,
+      topics: parsed.topics,
+      targets: parsed.targets,
+      invokedScriptPath: process.argv[1],
+    });
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(0);
+  } catch (err) {
+    console.error(`Error: ${err.message}`);
+    process.exit(1);
+  }
+}

@@ -115,6 +115,7 @@ export function stageCanonicalInstall({
     'plugin.json',
     '.claude-plugin',
     'rules',
+    'standards',
     'templates',
     'skills',
     'LICENSE',
