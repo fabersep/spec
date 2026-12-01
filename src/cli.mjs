@@ -20,9 +20,9 @@ function printHelp() {
   console.log(`${bold(`FaberSEP Spec v${version}`)} — Spec-driven templates & faber-* skills for AI coding agents
 
 ${bold('Usage:')}
-  npx @fabersep/spec init [options]       Detect installed AI tools and install faber-* skills
-  npx @fabersep/spec status               Show installed version, skills, and connected tools
-  npx @fabersep/spec uninstall [options]  Remove FaberSEP Spec links/files from AI tools
+  faber-spec init [options]       Detect installed AI tools and install faber-* skills
+  faber-spec status               Show installed version, skills, and connected tools
+  faber-spec uninstall [options]  Remove FaberSEP Spec links/files from AI tools
 
 ${bold('Init options:')}
   -y, --yes                  Skip interactive prompt and install into all detected tools
@@ -33,12 +33,12 @@ ${bold('Init options:')}
   --undo                     Alias for uninstall
 
 ${bold('Examples:')}
-  npx @fabersep/spec init
-  npx @fabersep/spec init --yes
-  npx @fabersep/spec init --engine antigravity,claude-code
-  npx @fabersep/spec init --preview
-  npx @fabersep/spec status
-  npx @fabersep/spec uninstall
+  faber-spec init
+  faber-spec init --yes
+  faber-spec init --engine antigravity,claude-code
+  faber-spec init --preview
+  faber-spec status
+  faber-spec uninstall
 `);
 }
 
@@ -122,7 +122,7 @@ async function runInit(flags) {
           ),
         );
         console.log(
-          'Specify targets explicitly, e.g.: npx @fabersep/spec init --engine claude-code,antigravity',
+          'Specify targets explicitly, e.g.: faber-spec init --engine claude-code,antigravity',
         );
         return 1;
       }

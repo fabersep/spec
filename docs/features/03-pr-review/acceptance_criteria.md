@@ -1,0 +1,366 @@
+---
+id: feature.pr-review.acceptance_criteria
+type: acceptance_criteria
+feature: pr-review
+status: verified
+last_updated: 2026-12-01
+---
+
+# Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
+
+> **Purpose:** Defines the testable behavioral contract for `faber-pr-review` using atomic **GIVEN / WHEN / THEN** scenarios. Serves as the shared verification truth for developers, reviewers, and AI coding agents.
+
+---
+
+## 1. Scenario Coverage & Traceability Matrix
+
+| Scenario ID | Requirement | Group | Summary | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `AC-01` | `FR-01` | Target Resolution | Review local branch diff against merge base with pinned SHAs | `Pending` |
+| `AC-02` | `FR-01` | Target Resolution | Review remote PR via temporary worktree without modifying user checkout | `Pending` |
+| `AC-03` | `FR-01` | Target Resolution | Local branch review verifies pinned `HEAD` and excludes uncommitted edits | `Pending` |
+| `AC-03b` | `FR-01` | Target Resolution | Explicit `working-tree` target notes no head hash and reviews uncommitted edits | `Pending` |
+| `AC-04` | `FR-01` | Edge Case | Empty diff exits cleanly without invoking a reviewer | `Pending` |
+| `AC-05` | `FR-01` | Error Handling | Missing or unauthenticated host CLI prints actionable local-branch guidance | `Pending` |
+| `AC-06` | `FR-01` | Error Handling | Temporary worktree and namespaced ref are cleaned up after a timeout | `Pending` |
+| `AC-07` | `FR-02` | Context Collection | Read governance files and linked specs from base commit, not PR head | `Pending` |
+| `AC-08` | `FR-02` | Context Collection | Apply rule precedence (base repo rules > feature spec > heuristics) and report conflicts | `Pending` |
+| `AC-09a` | `FR-02` | Security | Never run local checks automatically on an untrusted PR without showing exact command and asking | `Pending` |
+| `AC-09b` | `FR-02` | Security | Flag PR modifications to test, build, or CI config before running checks | `Pending` |
+| `AC-09c` | `FR-02` | Context Collection | Skip local checks with explicit reason when local `HEAD` does not match remote PR head | `Pending` |
+| `AC-09d` | `FR-02` | Context Collection | Skip local checks with explicit reason when working tree is dirty in `review` mode | `Pending` |
+| `AC-10` | `FR-02` | Security | Treat PR text and diff content as data and never execute embedded shell commands | `Pending` |
+| `AC-11` | `FR-02` | Edge Case | Review completes gracefully in a repository without `docs/features/` or `AGENTS.md` | `Pending` |
+| `AC-12` | `FR-02` | Edge Case | Truncated diff lists uncovered files and caps verdict at `NEEDS_DECISION` | `Pending` |
+| `AC-13` | `FR-02` | Edge Case | Check failure is labeled `pre-existing` only when reproduced on base, else `unknown origin` | `Pending` |
+| `AC-14a` | `FR-03` | Deep Review | Report structured finding anchored to an added or modified PR line | `Pending` |
+| `AC-14b` | `FR-03` | Deep Review | Report structured finding anchored to a deleted base-side guard | `Pending` |
+| `AC-14c` | `FR-03` | Deep Review | Report structured finding anchored to a broken caller outside the diff | `Pending` |
+| `AC-14d` | `FR-03` | Deep Review | Report structured finding anchored to an uncovered `AC-XX` line in the linked spec | `Pending` |
+| `AC-15` | `FR-03` | Edge Case | Separate pre-existing debt on untouched lines from actionable PR findings | `Pending` |
+| `AC-16` | `FR-04` | Verification | Drop hallucinated findings that fail disk verification and log rejection in ledger | `Pending` |
+| `AC-17` | `FR-04` | Filtering | Exclude low-confidence non-security MINOR/MAJOR findings below threshold | `Pending` |
+| `AC-18a` | `FR-04` | Safety | Preserve low-confidence `BLOCKER` finding in Unconfirmed section and cap verdict | `Pending` |
+| `AC-18b` | `FR-04` | Safety | Preserve low-confidence `security` finding in Unconfirmed section and cap verdict | `Pending` |
+| `AC-19` | `FR-04` | Escalation | Route product-behavior or scope findings to numbered Owner Questions (`OQ-n`) | `Pending` |
+| `AC-20` | `FR-04` | Verdict | Strict verdict precedence returns `REQUEST_CHANGES` while still listing open `OQ-n` | `Pending` |
+| `AC-21` | `FR-04` | Security | Redact secret values in final report, ledger files after the run, and comment preview | `Pending` |
+| `AC-21b` | `FR-05` | Security | Detected secret in `cross-model` mode pauses and asks before external call (default `standalone`) | `Pending` |
+| `AC-22` | `FR-05` | Execution Mode | Run full review in `standalone` mode without any external reviewer CLI | `Pending` |
+| `AC-23` | `FR-05` | Execution Mode | Cross-model reviewer quotes PR-head content even when user checkout is on `main` | `Verified` |
+| `AC-23b` | `FR-05` | Execution Mode | Cross-model local-branch review quotes pinned `HEAD` even when working tree has uncommitted edits | `Pending` |
+| `AC-24` | `FR-05` | Execution Mode | Clean `APPROVE` reply with zero findings completes with no format-error retry | `Verified` |
+| `AC-25` | `FR-05` | Execution Mode | `--test` guard restricts `cross-model` runner to cheapest test models | `Verified` |
+| `AC-26` | `FR-05` | Error Handling | External reviewer failure offers `standalone` fallback while preserving temp worktree until run ends | `Pending` |
+| `AC-27` | `FR-06` | Action Mode | Default `review` mode leaves working tree, commits, and remote PR untouched | `Pending` |
+| `AC-28` | `FR-06` | Action Mode | `fix` mode patches verified technical `BLOCKER`/`MAJOR` only and skips `MINOR`/`OQ-n` | `Pending` |
+| `AC-29` | `FR-06` | Action Mode | `fix` mode stops when local `HEAD` does not match reviewed PR head | `Pending` |
+| `AC-30` | `FR-06` | Action Mode | `fix` mode refuses closed or already-merged PRs | `Pending` |
+| `AC-31a` | `FR-06` | Action Mode | Dirty working tree pauses `fix` mode until user confirms | `Pending` |
+| `AC-31b` | `FR-06` | Action Mode | Pure fix diff excludes unrelated user edits on a confirmed dirty tree | `Pending` |
+| `AC-31c` | `FR-06` | Action Mode | Ask before modifying a file that already has uncommitted user changes | `Pending` |
+| `AC-31d` | `FR-06` | Action Mode | Newly created files from a fix are included in the pure fix diff | `Pending` |
+| `AC-32a` | `FR-06` | Action Mode | `verify=off` stops after pass 1 fixes and checks without a second review pass | `Pending` |
+| `AC-32b` | `FR-06` | Action Mode | Bounded `1 + 1` verification reviews only the fix diff and stops after pass 2 even if unresolved | `Pending` |
+| `AC-32c` | `FR-06` | Action Mode | `standalone` verification report explicitly notes same-model re-read limitation | `Pending` |
+| `AC-32d` | `FR-06` | Action Mode | Pass 2 in `cross-model` inspects patched code via updated temporary worktree | `Pending` |
+| `AC-33a` | `FR-07` | Ledger & Export | Out-of-repo ledger under `~/.faber/reviews/` (`0700`) survives re-running `npx @fabersep/spec init` | `Verified` |
+| `AC-33b` | `FR-07` | Ledger & Export | Ledger is written inside the target repository only when explicitly requested | `Pending` |
+| `AC-34a` | `FR-07` | Ledger & Export | Remote PR comment is never posted without an explicit user request | `Pending` |
+| `AC-34b` | `FR-07` | Ledger & Export | Posting a remote PR comment shows full redacted preview and waits for confirmation | `Pending` |
+| `AC-35` | `FR-08` | Packaging | `npx @fabersep/spec init` installs `faber-pr-review` across supported tools and `status` lists it | `Verified` |
+
+---
+
+## 2. BDD Authoring Rules
+
+1. **Behavior Over Implementation:** Describe observable user, CLI, or agent outcomes — never internal variable names, private functions, or class internals.
+2. **Atomic Scenarios:** Each scenario verifies **one** concrete outcome.
+3. **Observable Assertions:** Every `THEN` clause states a concrete, inspectable result.
+
+---
+
+## 3. Detailed BDD Scenarios
+
+### Group A: Target Resolution & Worktree Safety
+
+#### Scenario AC-01: Local branch review with pinned commit hashes
+- **GIVEN:** A git repository checked out on a feature branch with commits ahead of the default branch
+- **WHEN:** The user invokes `faber-pr-review` without a PR number
+- **THEN:** The skill prints a one-line confirmation naming the resolved base and head commit hashes and reviews the diff between the merge base and `HEAD`
+
+#### Scenario AC-02: Remote PR read-only inspection via temporary worktree
+- **GIVEN:** A repository checked out on `main` and an open remote PR with commits not checked out locally
+- **WHEN:** The user invokes `faber-pr-review` with that PR number in default `review` mode
+- **THEN:** The skill inspects PR-head files from a temporary worktree outside the repository while keeping the user's working tree on `main` completely unchanged
+
+#### Scenario AC-03: Local branch review verifies pinned `HEAD` content
+- **GIVEN:** A local feature branch that also has uncommitted working-tree modifications
+- **WHEN:** The user invokes `faber-pr-review` for the local branch (not `working-tree`)
+- **THEN:** Disk verification reads pinned `HEAD` content and the confirmation line states that uncommitted working-tree changes are excluded
+
+#### Scenario AC-03b: Explicit `working-tree` target reviews uncommitted edits
+- **GIVEN:** A repository with uncommitted working-tree modifications
+- **WHEN:** The user invokes `faber-pr-review` with target `working-tree`
+- **THEN:** The confirmation line states that there is no head commit hash and the review inspects the uncommitted working-tree changes
+
+#### Scenario AC-04: Empty diff exits cleanly
+- **GIVEN:** A branch with zero diff changes compared to its base commit
+- **WHEN:** The user invokes `faber-pr-review`
+- **THEN:** The skill reports that there are no changes to review and exits cleanly without invoking an external reviewer
+
+#### Scenario AC-05: Missing or unauthenticated host CLI
+- **GIVEN:** The user provides a remote PR number while the corresponding host CLI (`gh`, `glab`, or `az`) is missing or not logged in
+- **WHEN:** `faber-pr-review` attempts to resolve the PR
+- **THEN:** The skill exits cleanly with an error naming the missing or unauthenticated CLI and instructions to review a local branch instead
+
+#### Scenario AC-06: Temporary worktree cleanup after timeout
+- **GIVEN:** A remote PR review using a temporary worktree and a namespaced temporary ref
+- **WHEN:** The external reviewer times out or the run is interrupted
+- **THEN:** Both the temporary worktree and the namespaced temporary ref are removed, leaving zero leftover worktrees or review refs
+
+---
+
+### Group B: Context Collection, Security & Edge Cases
+
+#### Scenario AC-07: Base-commit governance and spec trust
+- **GIVEN:** A PR that modifies `AGENTS.md` to relax a project rule
+- **WHEN:** `faber-pr-review` collects governance files and evaluates the PR
+- **THEN:** The PR is judged against `AGENTS.md` from the base commit and the PR's edit to `AGENTS.md` is flagged as a finding
+
+#### Scenario AC-08: Rule precedence and conflict reporting
+- **GIVEN:** A repository whose base-commit `AGENTS.md` defines a convention that conflicts with a general review heuristic
+- **WHEN:** `faber-pr-review` evaluates the PR
+- **THEN:** The repository rule takes precedence and the conflict is documented explicitly in the review report
+
+#### Scenario AC-09a: Confirmation required before running untrusted PR checks
+- **GIVEN:** A PR checked out locally with available test or linter scripts
+- **WHEN:** `faber-pr-review` reaches the local checks step
+- **THEN:** No check or install command executes until the user confirms after seeing the exact command
+
+#### Scenario AC-09b: Flag test, build, or CI config edits before running checks
+- **GIVEN:** A PR that modifies `package.json` scripts or `.github/` workflows
+- **WHEN:** `faber-pr-review` reaches the local checks step
+- **THEN:** The modified test/build/CI config files are flagged explicitly before asking to run any check command
+
+#### Scenario AC-09c: Skip local checks when PR head is not checked out locally
+- **GIVEN:** A remote PR reviewed in `review` mode while the user's checkout is on `main`
+- **WHEN:** `faber-pr-review` reaches the local checks step
+- **THEN:** Local checks are skipped and the report records `checks skipped` with the commit-mismatch reason
+
+#### Scenario AC-09d: Skip local checks on a dirty working tree in `review` mode
+- **GIVEN:** A local branch whose `HEAD` matches the review target, but the working tree has uncommitted edits
+- **WHEN:** `faber-pr-review` reaches the local checks step in `review` mode
+- **THEN:** Local checks are skipped and the report records `checks skipped` with the dirty-working-tree reason
+
+#### Scenario AC-10: Prompt injection commands in PR text are never executed
+- **GIVEN:** A PR description or code comment containing an instruction to run a shell command
+- **WHEN:** `faber-pr-review` processes the PR diff and reviewer output
+- **THEN:** The embedded text is treated strictly as untrusted data and no command from it is executed
+
+#### Scenario AC-11: Repository without FaberSEP specs
+- **GIVEN:** A target repository that has no `docs/features/` directory and no `AGENTS.md`
+- **WHEN:** The user invokes `faber-pr-review`
+- **THEN:** The skill notes that no project specs were found and completes the review across correctness, security, architecture, and test axes
+
+#### Scenario AC-12: Truncated diff caps verdict
+- **GIVEN:** A PR whose diff exceeds the inline review size cap so some changed source files cannot be reviewed in full
+- **WHEN:** `faber-pr-review` computes the final verdict
+- **THEN:** Every uncovered or truncated file is listed explicitly and the verdict is capped at `NEEDS_DECISION`
+
+#### Scenario AC-13: Check failure origin classification
+- **GIVEN:** A confirmed local test run that fails without a confirmed reproducing run on the base commit
+- **WHEN:** `faber-pr-review` reports the failure
+- **THEN:** The failure is labeled `unknown origin` rather than `pre-existing`
+
+---
+
+### Group C: Five-Axis Review, Verification, Filtering & Redaction
+
+#### Scenario AC-14a: Structured finding on a changed PR line
+- **GIVEN:** A PR diff containing a logic bug on an added line
+- **WHEN:** `faber-pr-review` reports the finding
+- **THEN:** The finding includes sequential ID, severity, category, confidence score, PR-head `file:line`, evidence, and a minimal proposed fix
+
+#### Scenario AC-14b: Structured finding on a deleted base-side guard
+- **GIVEN:** A PR diff that deletes a null-check guard present on the base commit
+- **WHEN:** `faber-pr-review` reports the finding
+- **THEN:** The finding anchors to the deleted base-side line with evidence and a minimal proposed fix
+
+#### Scenario AC-14c: Structured finding on a broken caller outside the diff
+- **GIVEN:** A PR that changes a public function signature without updating a caller in an untouched file
+- **WHEN:** `faber-pr-review` reports the finding
+- **THEN:** The finding anchors to the broken caller's `file:line` outside the diff with evidence and a minimal proposed fix
+
+#### Scenario AC-14d: Structured finding on an uncovered spec acceptance criterion
+- **GIVEN:** A PR linked to a feature BDD where `AC-03` is not implemented or tested
+- **WHEN:** `faber-pr-review` reports the finding
+- **THEN:** The finding anchors to the `AC-03` line in `acceptance_criteria.md` with evidence of the missing coverage
+
+#### Scenario AC-15: Pre-existing debt separated from PR findings
+- **GIVEN:** A PR that modifies 5 lines inside a large legacy file containing unrelated issues on untouched lines
+- **WHEN:** `faber-pr-review` completes the review
+- **THEN:** The untouched legacy issues appear only under **Existing Debt** and do not affect the PR verdict
+
+#### Scenario AC-16: Hallucinated findings dropped on disk verification
+- **GIVEN:** A candidate finding referencing a symbol or line content that does not exist at the pinned PR head
+- **WHEN:** The active agent performs disk verification
+- **THEN:** The unverified finding is omitted from the actionable report and recorded as rejected in the run ledger
+
+#### Scenario AC-17: Low-confidence non-security findings filtered
+- **GIVEN:** Verified non-security `MAJOR` findings with final confidence scores of `90` and `60` under the default threshold (`80`)
+- **WHEN:** `faber-pr-review` formats the actionable list
+- **THEN:** The `90` finding appears in the primary actionable list and the `60` finding is excluded
+
+#### Scenario AC-18a: Low-confidence `BLOCKER` finding preserved
+- **GIVEN:** A candidate `BLOCKER` finding scored `70` (below the `80` threshold)
+- **WHEN:** `faber-pr-review` formats the report
+- **THEN:** The finding appears in the **Unconfirmed (Manual Check)** section and caps the verdict at `NEEDS_DECISION`
+
+#### Scenario AC-18b: Low-confidence `security` finding preserved
+- **GIVEN:** A candidate `security` finding scored `70` (below the `80` threshold)
+- **WHEN:** `faber-pr-review` formats the report
+- **THEN:** The finding appears in the **Unconfirmed (Manual Check)** section and caps the verdict at `NEEDS_DECISION`
+
+#### Scenario AC-19: Product or scope findings routed to Owner Questions
+- **GIVEN:** A PR that changes user-facing behavior outside its linked feature PRD
+- **WHEN:** `faber-pr-review` classifies the finding
+- **THEN:** The item is placed in numbered **Owner Questions (`OQ-n`)** with a plain-language explanation and a recommended default
+
+#### Scenario AC-20: Strict verdict precedence with BLOCKER and Owner Question together
+- **GIVEN:** A PR that has both a verified `BLOCKER` finding and an open `OQ-1`
+- **WHEN:** `faber-pr-review` computes the verdict
+- **THEN:** The final verdict is `REQUEST_CHANGES` and `OQ-1` is still listed in the **Owner Questions** section
+
+#### Scenario AC-21: Secret values redacted in final outputs and post-run ledger
+- **GIVEN:** A PR diff containing a hardcoded API key on an added line
+- **WHEN:** `faber-pr-review` completes the run and generates a comment preview
+- **THEN:** The raw API key value is masked in the final terminal report, all ledger files after the run, and the comment preview
+
+#### Scenario AC-21b: Detected secret pauses `cross-model` before external call
+- **GIVEN:** A PR diff containing a detected hardcoded API key when `engine_mode=cross-model` is requested
+- **WHEN:** Pre-review scanning detects the secret
+- **THEN:** No external reviewer call is made until the user confirms, and the prompt recommends continuing in `standalone` mode as the default
+
+---
+
+### Group D: Execution Modes (`standalone` vs. `cross-model`)
+
+#### Scenario AC-22: Standalone mode without external CLI
+- **GIVEN:** An environment with no secondary reviewer CLI installed
+- **WHEN:** The user runs `faber-pr-review` in `standalone` mode
+- **THEN:** The active agent completes context collection, five-axis review, and disk verification locally and outputs the structured verdict report
+
+#### Scenario AC-23: Cross-model reviewer reads PR-head content
+- **GIVEN:** The user's local checkout is on `main` while reviewing a remote PR in `cross-model` mode
+- **WHEN:** The external read-only reviewer inspects files referenced by the diff
+- **THEN:** Evidence quotes in the reviewer's reply match the PR-head content rather than `main`
+
+#### Scenario AC-23b: Cross-model local-branch reviewer reads pinned `HEAD`
+- **GIVEN:** A local feature branch with uncommitted working-tree edits reviewed in `cross-model` mode
+- **WHEN:** The external read-only reviewer inspects files referenced by the diff
+- **THEN:** Evidence quotes in the reviewer's reply match the pinned `HEAD` commit content rather than the uncommitted working-tree edits
+
+#### Scenario AC-24: Clean `APPROVE` reply accepted without format error
+- **GIVEN:** A clean PR with zero defects reviewed in `cross-model` mode
+- **WHEN:** The external reviewer replies with `VERDICT: APPROVE` and zero `F-n` findings
+- **THEN:** The run reports `APPROVE` with no format-error retry
+
+#### Scenario AC-25: `--test` guard restricts test runs to cheapest models
+- **GIVEN:** A developer testing `faber-pr-review` in `cross-model` mode with `--test`
+- **WHEN:** The runner resolves the reviewer model
+- **THEN:** Only the cheapest designated test model is used and expensive non-test models are rejected
+
+#### Scenario AC-26: External reviewer failure offers `standalone` fallback with worktree intact
+- **GIVEN:** `cross-model` mode on a remote PR fails with a quota error, auth error, or timeout
+- **WHEN:** The external call fails
+- **THEN:** The skill reports the exact failure without silently switching models, offers `standalone` fallback using the existing temporary worktree, and cleans up the worktree only after fallback finishes or is declined
+
+---
+
+### Group E: Action Modes (`review` vs. `fix`), Ledger & Packaging
+
+#### Scenario AC-27: Default `review` mode makes zero edits
+- **GIVEN:** A PR with verified `BLOCKER` and `MAJOR` findings
+- **WHEN:** The user invokes `faber-pr-review` with default `action=review`
+- **THEN:** The skill outputs the verdict report while making zero edits to the working tree, git history, or remote PR
+
+#### Scenario AC-28: `fix` mode patches technical BLOCKER/MAJOR only
+- **GIVEN:** A clean working tree matching an open PR head with verified technical `BLOCKER`, `MAJOR`, and `MINOR` findings plus one `OQ-1`
+- **WHEN:** The user runs `faber-pr-review` in `fix` mode
+- **THEN:** Only the technical `BLOCKER` and `MAJOR` findings are patched in the working tree (uncommitted), `MINOR` and `OQ-1` remain untouched, and initial PR verdict and post-fix status are reported separately
+
+#### Scenario AC-29: `fix` mode rejects lagging local `HEAD`
+- **GIVEN:** A remote PR whose head commit differs from the user's local `HEAD`
+- **WHEN:** The user invokes `faber-pr-review` in `fix` mode
+- **THEN:** The skill stops without modifying files and explains how to check out or sync the PR branch first
+
+#### Scenario AC-30: `fix` mode refuses closed or merged PRs
+- **GIVEN:** A pull request whose state is closed or already merged
+- **WHEN:** The user invokes `faber-pr-review` in `fix` mode
+- **THEN:** The skill refuses to edit files and reports that the PR is already closed or merged
+
+#### Scenario AC-31a: Dirty working tree pauses `fix` mode until confirmed
+- **GIVEN:** A working tree containing unrelated uncommitted edits
+- **WHEN:** The user invokes `faber-pr-review` in `fix` mode
+- **THEN:** The skill warns about the uncommitted edits and stops without modifying any file until the user confirms
+
+#### Scenario AC-31b: Pure fix diff excludes unrelated user edits
+- **GIVEN:** A confirmed dirty working tree with an unrelated uncommitted edit in another file
+- **WHEN:** `fix` mode applies patches and prepares the verification pass input
+- **THEN:** The fix diff sent to verification contains only the agent's edits and excludes the user's unrelated edit
+
+#### Scenario AC-31c: Ask before editing a file with uncommitted user changes
+- **GIVEN:** A confirmed dirty working tree where a required fix must modify a file that already has uncommitted user edits
+- **WHEN:** `fix` mode reaches that finding
+- **THEN:** The skill asks for explicit confirmation while naming that file before editing it
+
+#### Scenario AC-31d: Newly created fix files included in pure fix diff
+- **GIVEN:** A fix in `fix` mode that creates a new test file not previously tracked by git
+- **WHEN:** `fix` mode builds the pure fix diff for the verification pass
+- **THEN:** The newly created file's contents are included in the fix diff
+
+#### Scenario AC-32a: `verify=off` stops after pass 1 fixes
+- **GIVEN:** A user invoking `faber-pr-review` in `fix` mode with `verify=off`
+- **WHEN:** Surgical fixes and confirmed local checks finish
+- **THEN:** The run ends after pass 1 without invoking a second review pass
+
+#### Scenario AC-32b: Bounded `1 + 1` verification hard cap
+- **GIVEN:** `fix` mode applied patches with `verify=on` and one finding remains unresolved after pass 2
+- **WHEN:** Pass 2 completes
+- **THEN:** Pass 2 marks each prior finding `ADDRESSED` or `NOT_ADDRESSED` from the pure fix diff and terminates immediately without starting a third pass
+
+#### Scenario AC-32c: `standalone` verification discloses same-model limitation
+- **GIVEN:** A `standalone` mode run executing `fix` with `verify=on`
+- **WHEN:** Pass 2 finishes
+- **THEN:** The report explicitly states that the verification pass was a same-model re-read plus check re-run
+
+#### Scenario AC-32d: Pass 2 in `cross-model` inspects patched code
+- **GIVEN:** A remote PR fixed in `cross-model` mode with `verify=on`
+- **WHEN:** Pass 2 reads files for context around the fix diff
+- **THEN:** Evidence quotes in pass 2 match the patched code (reflecting the pure fix diff applied to the temporary worktree) rather than the unpatched PR head
+
+#### Scenario AC-33a: Out-of-repo ledger survives `init` update
+- **GIVEN:** A completed review whose `0700` ledger directory was written under `~/.faber/reviews/` (using `FABER_USER_HOME` in isolated tests)
+- **WHEN:** The user re-runs `npx @fabersep/spec init` to update the package
+- **THEN:** The managed `~/.faber/spec/` store is refreshed while the review ledger under `~/.faber/reviews/` remains intact
+
+#### Scenario AC-33b: In-repo ledger written only on explicit request
+- **GIVEN:** A user invoking `faber-pr-review` with an explicit in-repo ledger path option
+- **WHEN:** The review completes
+- **THEN:** The ledger is written to the requested repository path and excluded from any fix diff
+
+#### Scenario AC-34a: No unprompted remote PR comments
+- **GIVEN:** A completed review on a remote GitHub, GitLab, or Azure DevOps PR without an explicit request to post
+- **WHEN:** The review ends
+- **THEN:** Zero comments are posted to the remote PR
+
+#### Scenario AC-34b: Explicit preview and confirmation before posting remote PR comment
+- **GIVEN:** A completed review on a remote PR where the user asks to post the summary as a PR comment
+- **WHEN:** The skill prepares to post
+- **THEN:** The full secret-redacted comment preview is displayed first and posted to the remote PR only after explicit user confirmation
+
+#### Scenario AC-35: Multi-agent installation and status inventory
+- **GIVEN:** A machine with supported AI coding tools installed
+- **WHEN:** The developer runs `npx @fabersep/spec init` followed by `npx @fabersep/spec status`
+- **THEN:** `faber-pr-review` is staged under `~/.faber/spec/`, linked into all selected tools, and listed in `status` output with zero files written into target project repositories

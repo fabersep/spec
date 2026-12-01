@@ -190,7 +190,8 @@ test('AC-05 & repo invariants: manifests match version, all skills use faber- pr
     .filter((d) => d.isDirectory())
     .map((d) => d.name);
 
-  assert.ok(skillDirs.length >= 5);
+  assert.ok(skillDirs.length >= 6, 'expected at least 6 faber-* skills including faber-pr-review');
+  assert.ok(skillDirs.includes('faber-pr-review'), 'faber-pr-review must be shipped under skills/');
   for (const dir of skillDirs) {
     assert.ok(dir.startsWith('faber-'), `skill dir "${dir}" must start with faber-`);
     const content = fs.readFileSync(path.join(PACKAGE_ROOT, 'skills', dir, 'SKILL.md'), 'utf8');
@@ -200,6 +201,14 @@ test('AC-05 & repo invariants: manifests match version, all skills use faber- pr
       `skill "${dir}" must include ~/.faber/spec/ fallback path for standalone installs`,
     );
   }
+  const prReviewSkill = fs.readFileSync(
+    path.join(PACKAGE_ROOT, 'skills', 'faber-pr-review', 'SKILL.md'),
+    'utf8',
+  );
+  assert.ok(
+    prReviewSkill.includes('../faber-discuss/discuss_round.py'),
+    'faber-pr-review must reuse sibling ../faber-discuss/discuss_round.py',
+  );
 });
 
 const CLI = path.join(PACKAGE_ROOT, 'src', 'cli.mjs');
@@ -336,5 +345,46 @@ test('AC-15: every rule declares a trigger and the Antigravity manifest has at m
     assert.match(front[1], /^trigger:\s*(always_on|model_decision|glob|manual)\s*$/m, `${file} needs a trigger`);
     // Zero idle tokens: rules load only when a skill reads them.
     assert.doesNotMatch(front[1], /^trigger:\s*always_on/m);
+  }
+});
+
+test('AC-33a & AC-35: faber-pr-review installs and lists in status, and ~/.faber/reviews/ ledger survives init and uninstall', () => {
+  const home = makeTempHome();
+  try {
+    fs.mkdirSync(path.join(home, '.gemini'), { recursive: true });
+    fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+    fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
+    fs.mkdirSync(path.join(home, '.cursor'), { recursive: true });
+
+    const ledgerDir = path.join(home, '.faber', 'reviews', 'demo-repo', '2026-12-01-pr-42');
+    fs.mkdirSync(ledgerDir, { recursive: true, mode: 0o700 });
+    const summaryPath = path.join(ledgerDir, 'summary.md');
+    fs.writeFileSync(summaryPath, '# Review Summary\nVERDICT: APPROVE\n', 'utf8');
+
+    const init1 = runCli(home, ['init', '--yes']);
+    assert.equal(init1.code, 0);
+    const statusOut = runCli(home, ['status']).out;
+    assert.match(statusOut, /faber-pr-review/);
+    assert.equal(
+      fs.existsSync(path.join(home, '.codex', 'skills', 'faber-pr-review', 'SKILL.md')),
+      true,
+    );
+    assert.equal(
+      fs.existsSync(path.join(home, '.cursor', 'skills', 'faber-pr-review', 'SKILL.md')),
+      true,
+    );
+
+    // Re-run init (update) and verify out-of-repo ledger survives untouched.
+    const init2 = runCli(home, ['init', '--yes']);
+    assert.equal(init2.code, 0);
+    assert.equal(fs.readFileSync(summaryPath, 'utf8'), '# Review Summary\nVERDICT: APPROVE\n');
+
+    // Uninstall removes ~/.faber/spec/ but leaves ~/.faber/reviews/ untouched.
+    const uninst = runCli(home, ['uninstall']);
+    assert.equal(uninst.code, 0);
+    assert.equal(fs.existsSync(getCanonicalRoot(home)), false);
+    assert.equal(fs.readFileSync(summaryPath, 'utf8'), '# Review Summary\nVERDICT: APPROVE\n');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
   }
 });

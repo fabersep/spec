@@ -9,6 +9,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start. Thi
 - [The skills](#the-skills)
 - [Coding standards (`faber-standards`)](#coding-standards-faber-standards)
 - [faber-discuss in detail](#faber-discuss-in-detail)
+- [faber-pr-review in detail](#faber-pr-review-in-detail)
 - [Updating and removing](#updating-and-removing)
 - [Safety: what it never touches](#safety-what-it-never-touches)
 - [Working from source](#working-from-source)
@@ -18,9 +19,9 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start. Thi
 
 ## What gets installed
 
-`npx @fabersep/spec init` does two things:
+After `npm install -g @fabersep/spec`, running `faber-spec init` does two things:
 
-1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the four templates (`templates/`), the six `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
+1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the four templates (`templates/`), the seven `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
 2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code, one link per skill for Codex and Cursor. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`.
 
 Nothing is written into your project repositories. Skills write only the `docs/` files you ask them for.
@@ -39,24 +40,26 @@ Each skill finds the rules and templates next to itself (`../../rules/`, `../../
 To check that a tool really loads the plugin:
 
 ```bash
-agy plugin list                     # Antigravity: faber-spec (enabled), 5 skills, 1 rule
-claude plugin validate ~/.faber/spec  # Claude Code: lists the 5 faber-spec:* skills
+agy plugin list                     # Antigravity: faber-spec (enabled), 7 skills, 1 rule
+claude plugin validate ~/.faber/spec  # Claude Code: lists the 7 faber-spec:* skills
 ```
 
 ## Commands and flags
 
+Install once globally with `npm install -g @fabersep/spec` (or prefix any command below with `npx @fabersep/spec` for one-off runs):
+
 | Command | What it does |
 | :--- | :--- |
-| `npx @fabersep/spec init` | Finds your AI tools, shows a checklist (found tools pre-ticked) and installs. Unticking an installed tool removes it. |
-| `npx @fabersep/spec init --yes` | Installs into every found tool without asking. |
-| `npx @fabersep/spec init --engine <list>` | Installs into the tools you name: `antigravity`, `claude-code`, `codex`, `cursor` (comma-separated). |
-| `npx @fabersep/spec init --preview` | Shows what would change and writes nothing. `--dry-run` is the same. |
-| `npx @fabersep/spec init --apply` | Same as plain `init` (kept for scripts written for other FaberSEP tools). |
-| `npx @fabersep/spec init --link` | Links your tools to the current checkout instead of `~/.faber/spec/` (for contributors). |
-| `npx @fabersep/spec init --undo` | Same as `uninstall`. |
-| `npx @fabersep/spec status` | Shows the installed version, the skills and each tool's state: `installed`, `detected (not linked)`, `not detected`, or `not managed` when a folder FaberSEP Spec did not create sits at its path. |
-| `npx @fabersep/spec uninstall [--engine <list>]` | Removes FaberSEP Spec from all tools (or the ones named); removes `~/.faber/spec/` once no tool uses it. |
-| `npx @fabersep/spec --version` | Prints the version. |
+| `faber-spec init` | Finds your AI tools, shows a checklist (found tools pre-ticked) and installs. Unticking an installed tool removes it. |
+| `faber-spec init --yes` | Installs into every found tool without asking. |
+| `faber-spec init --engine <list>` | Installs into the tools you name: `antigravity`, `claude-code`, `codex`, `cursor` (comma-separated). |
+| `faber-spec init --preview` | Shows what would change and writes nothing. `--dry-run` is the same. |
+| `faber-spec init --apply` | Same as plain `init` (kept for scripts written for other FaberSEP tools). |
+| `faber-spec init --link` | Links your tools to the current checkout instead of `~/.faber/spec/` (for contributors). |
+| `faber-spec init --undo` | Same as `uninstall`. |
+| `faber-spec status` | Shows the installed version, the skills and each tool's state: `installed`, `detected (not linked)`, `not detected`, or `not managed` when a folder FaberSEP Spec did not create sits at its path. |
+| `faber-spec uninstall [--engine <list>]` | Removes FaberSEP Spec from all tools (or the ones named); removes `~/.faber/spec/` once no tool uses it. |
+| `faber-spec --version` | Prints the version. |
 
 Keys in the checklist: `↑`/`↓` move, `Space` toggles, `a` toggles all, `Enter` installs, `q`/`Esc`/`Ctrl+C` cancels without changes.
 
@@ -83,6 +86,7 @@ The full rule set is in [`rules/documentation-rules.md`](../rules/documentation-
 | `faber-extract-features` | Bringing an existing repository up to the standard, feature by feature | `docs/features/README.md` + one `prd.md` and `acceptance_criteria.md` per feature |
 | `faber-new-feature` | Before building something new: it asks 3–5 questions, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
 | `faber-discuss` | A second opinion from another AI model on a design and its spec | Review ledger + reviewed PRD and BDD |
+| `faber-pr-review` | Deep spec-aware review of a pull request or local branch (`standalone` or `cross-model`, read-only `review` or `fix`) | Verdict report + out-of-repo ledger under `~/.faber/reviews/` |
 | `faber-standards` | Before writing or changing code: loads universal + matching stack coding standards and repo exceptions | Active Rule ID checklist (zero idle tokens) |
 
 Skills load only when you call them, so they cost no tokens in a chat that does not use them. If [FaberSEP Atlas](https://github.com/fabersep/atlas) is connected as an MCP server, `faber-init-arch`, `faber-init-prd` and `faber-extract-features` use its code map and read far fewer files.
@@ -124,12 +128,23 @@ To except a specific rule within a scope, add a `## Coding Standard Exceptions` 
 
 Needs Python 3 and the reviewer's CLI (`agy` or `claude`) signed in.
 
+## faber-pr-review in detail
+
+`faber-pr-review` runs only when you ask for it on a PR number/URL, a local branch, or an explicit `working-tree` target.
+
+- **Two engine modes.** `standalone` (default) runs entirely inside your active agent with zero external CLI dependencies. `cross-model` sends a secret-masked review packet to a read-only external reviewer CLI (`agy` or `claude`) via the shared `discuss_round.py` runner rooted at a temporary PR-head worktree (`--cwd`).
+- **Base-commit trust & five axes.** Governance files (`AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`) and linked feature specs are read from the base commit so a PR cannot relax its own rules. Findings are verified on disk with a `0–100` confidence rubric (`>= 80` by default; low-confidence `BLOCKER` and `security` items are never dropped).
+- **Safe defaults.** Default `action=review` is strictly read-only. Local checks never run automatically without showing the exact command and asking. Remote PR comments are never posted without showing a full secret-redacted preview and getting confirmation.
+- **Surgical `fix` mode (`1+1` cap).** `action=fix` patches only verified technical `BLOCKER`/`MAJOR` findings in your working tree (leaving `MINOR`, `Existing Debt`, and `OQ-n` untouched) and runs at most one short verification pass (`verify=on` default, hard cap 2 passes total).
+- **Out-of-repo ledger.** Written by default under `~/.faber/reviews/` (`0700` permissions), outside both your repository and `~/.faber/spec/`, so your repo stays clean and review ledgers survive `init` updates and `uninstall`.
+
 ## Updating and removing
 
 ```bash
-npx @fabersep/spec@latest init --yes   # update: refreshes ~/.faber/spec/, keeps the links
-npx @fabersep/spec uninstall           # remove from every tool and delete ~/.faber/spec/
-npx @fabersep/spec uninstall --engine cursor   # remove from one tool only
+npm install -g @fabersep/spec@latest && faber-spec init --yes  # update: refreshes ~/.faber/spec/, keeps the links
+faber-spec uninstall                                           # remove from every tool and delete ~/.faber/spec/
+faber-spec uninstall --engine cursor                           # remove from one tool only
+npm uninstall -g @fabersep/spec                                # remove the global command
 ```
 
 When a newer version drops a skill, `init` removes its old link from Codex and Cursor. Start a new chat in your AI tool after updating so it loads the new skills.
@@ -156,8 +171,8 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rules (specs first, zero depen
 
 | What you see | What to do |
 | :--- | :--- |
-| `No supported AI coding tools were auto-detected` | Name the tool: `npx @fabersep/spec init --engine claude-code`. |
-| The skills don't show up in your AI tool | Start a new chat (or restart the tool). Then run `npx @fabersep/spec status`. |
+| `No supported AI coding tools were auto-detected` | Name the tool: `faber-spec init --engine claude-code`. |
+| The skills don't show up in your AI tool | Start a new chat (or restart the tool). Then run `faber-spec status`. |
 | `status` says `not managed` | Something else is at that path. Run `init` for that tool: it moves the folder to a `.bak` backup and links FaberSEP Spec. |
 | `backed up previous directory to: …` | `init` found a folder it did not create and kept it there. Look inside; delete it when you no longer need it. |
 | `faber-discuss` stops with a quota or sign-in error | Sign in to the reviewer's CLI (`agy` or `claude`) and run it again. |
