@@ -79,15 +79,17 @@ The full rule set is in [`rules/documentation-rules.md`](../rules/documentation-
 
 ## The skills
 
+Each skill has its own full reference page under [`docs/skills/`](skills/README.md) with invocation examples (simple to advanced), parameters, defaults, and step-by-step flows:
+
 | Skill | Use it when | Output |
 | :--- | :--- | :--- |
-| `faber-init-arch` | Documenting an existing codebase, or drafting the architecture of a new one | `docs/architecture.md` |
-| `faber-init-prd` | Writing down the product's vision, users, journeys, non-goals and KPIs | `docs/master-prd.md` |
-| `faber-extract-features` | Bringing an existing repository up to the standard, feature by feature | `docs/features/README.md` + one `prd.md` and `acceptance_criteria.md` per feature |
-| `faber-new-feature` | Before building something new: it asks 3–5 questions, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
-| `faber-discuss` | A second opinion from another AI model on a design and its spec | Review ledger + reviewed PRD and BDD |
-| `faber-pr-review` | Deep spec-aware review of a pull request or local branch (`standalone` or `cross-model`, read-only `review` or `fix`) | Verdict report + out-of-repo ledger under `~/.faber/reviews/` |
-| `faber-standards` | Before writing or changing code: loads universal + matching stack coding standards and repo exceptions | Active Rule ID checklist (zero idle tokens) |
+| [`faber-init-arch`](skills/faber-init-arch.md) | Documenting an existing codebase, or drafting the architecture of a new one | `docs/architecture.md` |
+| [`faber-init-prd`](skills/faber-init-prd.md) | Writing down the product's vision, users, journeys, non-goals and KPIs | `docs/master-prd.md` |
+| [`faber-extract-features`](skills/faber-extract-features.md) | Bringing an existing repository up to the standard, feature by feature | `docs/features/README.md` + one `prd.md` and `acceptance_criteria.md` per feature |
+| [`faber-new-feature`](skills/faber-new-feature.md) | Before building something new: it asks 3–5 questions, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
+| [`faber-discuss`](skills/faber-discuss.md) | A second opinion from another AI model on a design and its spec | Review ledger + reviewed PRD and BDD |
+| [`faber-pr-review`](skills/faber-pr-review.md) | Deep spec-aware review of a pull request or local branch (`standalone` or `cross-model`, read-only `review` or `fix`) | Verdict report + out-of-repo ledger under `~/.faber/reviews/` |
+| [`faber-standards`](skills/faber-standards.md) | Before writing or changing code: loads universal + matching stack coding standards and repo exceptions | Active Rule ID checklist (zero idle tokens) |
 
 Skills load only when you call them, so they cost no tokens in a chat that does not use them. If [FaberSEP Atlas](https://github.com/fabersep/atlas) is connected as an MCP server, `faber-init-arch`, `faber-init-prd` and `faber-extract-features` use its code map and read far fewer files.
 

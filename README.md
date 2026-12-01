@@ -24,7 +24,7 @@ Before writing code for a big or risky change, let a second AI model challenge y
 
 > *"Run `faber-discuss` on this design."*
 
-Customize rounds, model, or budget in plain language: *"Run `faber-discuss` with claude opus, 3 rounds, 300K."* Needs Python 3 and the reviewer CLI (`agy` or `claude`) signed in.
+Customize rounds, model, or budget in plain language: *"Run `faber-discuss` with claude opus, 3 rounds, 300K."* Needs Python 3 and the reviewer CLI (`agy` or `claude`) signed in. See the full [faber-discuss reference](docs/skills/faber-discuss.md) for all options, examples, and loop details.
 
 ---
 
@@ -43,6 +43,8 @@ Review any pull request, local branch, or working tree across five axes — **Sp
 Want a second model or surgical patches for verified `BLOCKER`/`MAJOR` findings?
 
 > *"Run `faber-pr-review` on this branch, `cross-model`, `action=fix`."* *(patches in your working tree + 1 verification pass; never auto-commits or merges)*
+
+See the full [faber-pr-review reference](docs/skills/faber-pr-review.md) for every parameter, default value, prompt example, and the `1 + 1` review loop.
 
 ---
 
@@ -78,15 +80,17 @@ Your tools should say `installed`. Start a **new chat** in your AI tool and try 
 
 ## All 7 skills at a glance
 
+Click any skill for its full reference (examples from simple to advanced, parameters, defaults, and workflow):
+
 | Skill | When to use | Example prompt |
 | :--- | :--- | :--- |
-| **`faber-discuss`** | Second-opinion design & spec review with another AI model | *"Run `faber-discuss` on this design."* |
-| **`faber-pr-review`** | Deep 5-axis PR or branch review (`standalone` or `cross-model`) | *"Run `faber-pr-review` on PR #42."* |
-| **`faber-standards`** | Load universal + matching stack coding standards before coding | *"Run `faber-standards` before implementing this feature."* |
-| **`faber-new-feature`** | Quick 1-page PRD + BDD checklist before building a feature | *"Run `faber-new-feature` for: users can export their data."* |
-| **`faber-init-arch`** | Document (or refresh) how an existing codebase is built | *"Run `faber-init-arch`."* → `docs/architecture.md` |
-| **`faber-init-prd`** | Capture product vision, users, journeys, non-goals and gaps | *"Run `faber-init-prd`."* → `docs/master-prd.md` |
-| **`faber-extract-features`** | Generate one short spec per feature in an existing repo | *"Run `faber-extract-features`."* → `docs/features/` |
+| **[`faber-discuss`](docs/skills/faber-discuss.md)** | Second-opinion design & spec review with another AI model | *"Run `faber-discuss` on this design."* |
+| **[`faber-pr-review`](docs/skills/faber-pr-review.md)** | Deep 5-axis PR or branch review (`standalone` or `cross-model`) | *"Run `faber-pr-review` on PR #42."* |
+| **[`faber-standards`](docs/skills/faber-standards.md)** | Load universal + matching stack coding standards before coding | *"Run `faber-standards` before implementing this feature."* |
+| **[`faber-new-feature`](docs/skills/faber-new-feature.md)** | Quick 1-page PRD + BDD checklist before building a feature | *"Run `faber-new-feature` for: users can export their data."* |
+| **[`faber-init-arch`](docs/skills/faber-init-arch.md)** | Document (or refresh) how an existing codebase is built | *"Run `faber-init-arch`."* → `docs/architecture.md` |
+| **[`faber-init-prd`](docs/skills/faber-init-prd.md)** | Capture product vision, users, journeys, non-goals and gaps | *"Run `faber-init-prd`."* → `docs/master-prd.md` |
+| **[`faber-extract-features`](docs/skills/faber-extract-features.md)** | Generate one short spec per feature in an existing repo | *"Run `faber-extract-features`."* → `docs/features/` |
 
 ---
 
@@ -124,12 +128,13 @@ Load a compact, stack-aware engineering checklist right before you start coding 
 
 > *"Run `faber-standards` before implementing this feature."*
 
-Working in a monorepo or want an optional topic pack? Pass paths or a topic in plain language: *"Run `faber-standards` for `api/src/`."* See [Coding standards (`faber-standards`)](docs/guide.md#coding-standards-faber-standards) for the pack layout and exception table format.
+Working in a monorepo or want an optional topic pack? Pass paths or a topic in plain language: *"Run `faber-standards` for `api/src/`."* See the full [faber-standards reference](docs/skills/faber-standards.md) for all examples, packs, and the exception table format.
 
 ---
 
 ## Going further
 
+- **[Per-skill reference docs](docs/skills/README.md):** full invocation examples (simple to advanced), parameters, defaults, and workflow diagrams for all 7 skills.
 - **[User guide and reference](docs/guide.md):** what gets installed where, every command and flag, and deep dives into `faber-discuss`, `faber-pr-review`, and `faber-standards`.
 - **[How this project is specified](docs/features/README.md):** FaberSEP Spec is documented with its own standard ([Master PRD](docs/master-prd.md), [architecture](docs/architecture.md)).
 - **[Contributing](CONTRIBUTING.md)** and **[Changelog](CHANGELOG.md)**.
