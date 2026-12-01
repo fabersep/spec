@@ -1,0 +1,252 @@
+---
+id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
+type: acceptance_criteria
+feature: pr-review-handoff-and-fix-loop
+status: verified
+last_updated: 2026-12-01
+---
+
+# PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
+
+> **Purpose:** Defines the testable behavioral contract for `faber-pr-review` compact output, the `result.json` handoff file, and the `faber-pr-review-and-fix` orchestration skill using atomic **GIVEN / WHEN / THEN** scenarios.
+
+---
+
+## 1. Scenario Coverage & Traceability Matrix
+
+| Scenario ID | Requirement | Group | Summary | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `AC-01` | `FR-01` | Happy Path | Compact output shows only verdict, verified `BLOCKER`/`MAJOR` findings, and ledger path | `Pending` |
+| `AC-02` | `FR-01` | Happy Path | Full output stays the default | `Pending` |
+| `AC-03` | `FR-02` | Happy Path | Every review writes a handoff file with the versioned field set | `Pending` |
+| `AC-04` | `FR-02` | Boundary | Handoff file lists only `BLOCKER`/`MAJOR` findings and counts the rest | `Pending` |
+| `AC-05` | `FR-02` | Boundary | Handoff file anchors are repository-relative | `Pending` |
+| `AC-06` | `FR-02` | Error Handling | Secrets are masked in the handoff file | `Pending` |
+| `AC-07` | `FR-03` | Happy Path | Clean `APPROVE` exits with zero edits and zero extra calls | `Pending` |
+| `AC-08` | `FR-03` | Boundary | `NEEDS_DECISION` exits without edits and lists owner questions | `Pending` |
+| `AC-09` | `FR-03` | Boundary | Owner questions alongside `REQUEST_CHANGES` are reported, never edited | `Pending` |
+| `AC-10` | `FR-04` | Happy Path | A disputed finding is debated on the same reviewer conversation | `Pending` |
+| `AC-11` | `FR-04` | Boundary | No debate when every finding is agreed | `Pending` |
+| `AC-12` | `FR-04` | Boundary | No debate in `standalone` mode | `Pending` |
+| `AC-31` | `FR-04` | Boundary | A finding still disputed at the debate cap becomes an owner question | `Pending` |
+| `AC-13` | `FR-04` | Boundary | Second rejection turns a finding into an owner question | `Pending` |
+| `AC-14` | `FR-04` | Boundary | No edits when debate leaves nothing to fix | `Pending` |
+| `AC-15` | `FR-05` | Happy Path | Loop stops after the cycle that closes all findings | `Pending` |
+| `AC-16` | `FR-05` | Boundary | Loop stops on a cycle with no progress | `Pending` |
+| `AC-17` | `FR-05` | Boundary | A regression is targeted next when the cycle still made progress | `Pending` |
+| `AC-18` | `FR-05` | Boundary | Loop stops at the cycle cap | `Pending` |
+| `AC-19` | `FR-05` | Boundary | Loop stops before a round that would exceed the budget | `Pending` |
+| `AC-20` | `FR-05` | Error Handling | Fix phase refused on a merged PR | `Pending` |
+| `AC-21` | `FR-05` | Error Handling | Fix phase refused when local checkout lags the PR head | `Pending` |
+| `AC-22` | `FR-05` | Error Handling | Dirty working tree needs confirmation and the stash is untouched | `Pending` |
+| `AC-23` | `FR-05` | Boundary | Checks are confirmed once and again only after a build/test/CI edit | `Pending` |
+| `AC-32` | `FR-05` | Boundary | A newly failing check prevents a clean stop | `Pending` |
+| `AC-33` | `FR-05` | Boundary | Declined checks still allow fixing | `Pending` |
+| `AC-24` | `FR-06` | Error Handling | Reviewer quota failure stops cross-model work without a silent switch | `Pending` |
+| `AC-25` | `FR-06` | Error Handling | Reviewer opening a new conversation is reported and recorded | `Pending` |
+| `AC-26` | `FR-06` | Error Handling | Secret in the diff pauses before any external call | `Pending` |
+| `AC-34` | `FR-06` | Error Handling | A malformed reviewer reply is retried once | `Pending` |
+| `AC-27` | `FR-07` | Happy Path | Verification sees the fix in the same review worktree | `Pending` |
+| `AC-28` | `FR-07` | Boundary | Review worktree is removed on every exit path | `Pending` |
+| `AC-29` | `FR-07` | Boundary | Budget counts the review pass, debate, and verification together | `Pending` |
+| `AC-30` | `FR-08` | Happy Path | New skill installs and is listed across supported tools | `Pending` |
+
+---
+
+## 2. BDD Authoring Rules
+
+1. **Behavior Over Implementation:** Describe observable user, CLI, file, or agent outcomes — never internal variable or function names.
+2. **Atomic Scenarios:** Each scenario verifies **one** concrete outcome.
+3. **Observable Assertions:** Every `THEN` clause states a concrete, verifiable result.
+
+---
+
+## 3. Detailed BDD Scenarios
+
+### Group A: Compact Output & Handoff File (`FR-01`, `FR-02`)
+
+#### Scenario AC-01: Compact output omits non-actionable noise
+- **GIVEN:** A pull request review finds one verified `MAJOR` defect, two `MINOR` suggestions, and three pre-existing debt items.
+- **WHEN:** The user runs `faber-pr-review` with `output=compact`.
+- **THEN:** The terminal report shows the verdict `REQUEST_CHANGES`, the one `MAJOR` finding, and the ledger path, and shows neither the `MINOR` suggestions nor the debt items.
+
+#### Scenario AC-02: Full output remains the default
+- **GIVEN:** A user runs `faber-pr-review` without an `output` option.
+- **WHEN:** The review completes.
+- **THEN:** The terminal report has the same eight sections as in `v0.3.0`.
+
+#### Scenario AC-03: Every review writes a versioned handoff file
+- **GIVEN:** A pull request with one verified `MAJOR` defect.
+- **WHEN:** `faber-pr-review` completes in `standalone` mode with `output=full`.
+- **THEN:** The ledger directory, readable only by the user, contains a `result.json` whose schema version is `1` and which holds every field listed in the PRD's handoff contract.
+
+#### Scenario AC-04: Handoff file carries only blocking findings
+- **GIVEN:** A review with one verified `MAJOR` finding, two `MINOR` findings, and three debt items.
+- **WHEN:** The user opens `result.json`.
+- **THEN:** The actionable findings list holds exactly the one `MAJOR` finding, the minor count is `2`, and the debt count is `3`.
+
+#### Scenario AC-05: Handoff anchors are repository-relative
+- **GIVEN:** A remote pull request reviewed from a temporary worktree.
+- **WHEN:** The user opens `result.json`.
+- **THEN:** Every finding anchor is a path relative to the repository root and none contains the temporary worktree path.
+
+#### Scenario AC-06: Secrets are masked in the handoff file
+- **GIVEN:** A pull request diff that contains a hardcoded API token next to a verified defect.
+- **WHEN:** `faber-pr-review` writes `result.json`.
+- **THEN:** The file contains the masked token and never the plaintext token.
+
+---
+
+### Group B: Orchestration Entry & Alignment (`FR-03`, `FR-04`)
+
+#### Scenario AC-07: Fast-path exit on clean `APPROVE`
+- **GIVEN:** A branch with no verified `BLOCKER`/`MAJOR` findings, no owner questions, and full diff coverage.
+- **WHEN:** The user runs `faber-pr-review-and-fix`.
+- **THEN:** The skill reports that no actionable issues were found, the working tree is unchanged, and the ledger shows exactly one review round.
+
+#### Scenario AC-08: Safe stop on `NEEDS_DECISION`
+- **GIVEN:** A review whose verdict is `NEEDS_DECISION` with owner questions `OQ-1` and `OQ-2` and no verified `BLOCKER`/`MAJOR` defect.
+- **WHEN:** The user runs `faber-pr-review-and-fix`.
+- **THEN:** The working tree is unchanged and the output lists `OQ-1` and `OQ-2` with their recommended defaults.
+
+#### Scenario AC-09: Owner questions survive a `REQUEST_CHANGES` run
+- **GIVEN:** A review with verdict `REQUEST_CHANGES`, one verified `MAJOR` defect, and one owner question `OQ-1`.
+- **WHEN:** `faber-pr-review-and-fix` finishes its fix loop with the defect fixed.
+- **THEN:** The final summary lists `OQ-1` as open and does not report the pull request as clean.
+
+#### Scenario AC-10: A disputed finding is debated on the same reviewer conversation
+- **GIVEN:** A `cross-model` run whose review reports two `MAJOR` findings, and the active agent shows on disk that one of them is a false positive.
+- **WHEN:** The alignment step runs within the warm-cache window.
+- **THEN:** The ledger shows a debate round sent to the same reviewer conversation as the review, carrying only the disputed finding and its disk evidence, and the settled ruling is recorded.
+
+#### Scenario AC-11: No debate when every finding is agreed
+- **GIVEN:** A `cross-model` run where the active agent confirms every verified `BLOCKER`/`MAJOR` finding on disk.
+- **WHEN:** The skill moves from review to fixing.
+- **THEN:** The ledger shows no debate round and the first fix cycle starts.
+
+#### Scenario AC-12: No debate in `standalone` mode
+- **GIVEN:** A `standalone` run whose review reports one verified `MAJOR` finding.
+- **WHEN:** The skill moves from review to fixing.
+- **THEN:** No external reviewer is called and the first fix cycle targets that finding.
+
+#### Scenario AC-31: A finding still disputed at the debate cap becomes an owner question
+- **GIVEN:** A `cross-model` run with `debate_rounds=1` where the reviewer still holds a disputed `MAJOR` finding open after that round.
+- **WHEN:** The debate round ends.
+- **THEN:** The finding appears in the owner question list and no file is edited for it.
+
+#### Scenario AC-13: Second rejection becomes an owner question
+- **GIVEN:** A disputed `MAJOR` finding that the reviewer still holds open after the active agent's second rejection.
+- **WHEN:** The second rejection is recorded.
+- **THEN:** The finding is marked `STALEMATE`, appears in the owner question list, and no file is edited for it.
+
+#### Scenario AC-14: No edits when debate leaves nothing to fix
+- **GIVEN:** A run where debate settles every `BLOCKER`/`MAJOR` finding as rejected or stalemate.
+- **WHEN:** Debate ends.
+- **THEN:** The skill stops, no pre-fix snapshot is taken, the working tree is unchanged, and the rulings are reported.
+
+---
+
+### Group C: Fix Loop (`FR-05`)
+
+#### Scenario AC-15: Loop stops after the cycle that closes all findings
+- **GIVEN:** A run with one settled `MAJOR` defect and the default cycle cap of `5`.
+- **WHEN:** Cycle 1 patches the defect, the confirmed checks pass, and verification marks the finding addressed with no regression.
+- **THEN:** No second cycle starts, the edits stay uncommitted, and the summary's stop reason is "clean".
+
+#### Scenario AC-16: Loop stops on a cycle with no progress
+- **GIVEN:** A run with two open `MAJOR` findings where cycle 1 addresses one finding and introduces one new `MAJOR` regression.
+- **WHEN:** Verification of cycle 1 completes.
+- **THEN:** No second cycle starts, the summary's stop reason is "zero progress", and the regression is listed as open.
+
+#### Scenario AC-17: A regression is targeted next when the cycle made progress
+- **GIVEN:** A run with three open `MAJOR` findings where cycle 1 addresses two and introduces one new `MAJOR` regression.
+- **WHEN:** Verification of cycle 1 completes.
+- **THEN:** Cycle 2 starts and its patch targets the remaining finding and the regression.
+
+#### Scenario AC-18: Loop stops at the cycle cap
+- **GIVEN:** A run with `max_fix_cycles=2` where each cycle addresses one of four open findings.
+- **WHEN:** Verification of cycle 2 completes.
+- **THEN:** No third cycle starts, the summary's stop reason is "cap", and the two unaddressed findings are listed.
+
+#### Scenario AC-19: Loop stops before a round that would exceed the budget
+- **GIVEN:** A run whose spent uncached tokens plus the uncached tokens of its most recent reviewer round exceed the budget.
+- **WHEN:** The skill prepares that round.
+- **THEN:** The round is not sent, the summary's stop reason is "budget", and the open findings are listed.
+
+#### Scenario AC-20: Fix phase refused on a merged PR
+- **GIVEN:** A remote pull request that is already merged.
+- **WHEN:** The user runs `faber-pr-review-and-fix`.
+- **THEN:** The review completes and writes `result.json`, no file is edited, and the output says the pull request is merged.
+
+#### Scenario AC-21: Fix phase refused when the local checkout lags
+- **GIVEN:** An open pull request whose head commit differs from the user's local `HEAD`.
+- **WHEN:** The skill reaches the fix phase.
+- **THEN:** No file is edited and the output explains how to check out the pull request head.
+
+#### Scenario AC-22: Dirty working tree needs confirmation
+- **GIVEN:** A local branch with uncommitted user edits.
+- **WHEN:** The skill reaches the fix phase.
+- **THEN:** The skill waits for explicit confirmation before editing, and the user's git stash list is the same before and after the run.
+
+#### Scenario AC-23: Checks are confirmed once per run
+- **GIVEN:** A run with three fix cycles where only cycle 2 edits a build configuration file.
+- **WHEN:** The skill re-runs the local checks in each cycle.
+- **THEN:** The user is asked to confirm the check command before cycle 1 and again before the checks of cycle 2, and not before cycle 3.
+
+#### Scenario AC-32: A newly failing check prevents a clean stop
+- **GIVEN:** A run where the confirmed tests pass before fix cycle 1 and one test fails after it, while verification marks every finding addressed.
+- **WHEN:** Verification of cycle 1 completes.
+- **THEN:** The summary does not report the stop reason "clean" and lists the failing test as an open regression.
+
+#### Scenario AC-33: Declined checks still allow fixing
+- **GIVEN:** A run with one settled `MAJOR` defect where the user declines to run local checks.
+- **WHEN:** The fix phase runs.
+- **THEN:** Cycle 1 patches the defect, and the summary and `result.json` show the checks as declined.
+
+---
+
+### Group D: Reviewer Failures, Worktree & Budget (`FR-06`, `FR-07`)
+
+#### Scenario AC-24: Reviewer quota failure stops cross-model work
+- **GIVEN:** A `cross-model` run whose external reviewer reports a quota error during a debate round.
+- **WHEN:** The skill receives the error.
+- **THEN:** The output names the error, no other model is called, any uncommitted edits remain, and the user is offered a `standalone` continuation or a clean exit.
+
+#### Scenario AC-25: Reviewer opening a new conversation is reported
+- **GIVEN:** A `cross-model` run where the reviewer answers a verification round in a new conversation instead of the requested one.
+- **WHEN:** The round completes.
+- **THEN:** The output shows the old and the new conversation ID, the same round is sent again with a compact summary in the new conversation, and the ledger records the new ID.
+
+#### Scenario AC-34: A malformed reviewer reply is retried once
+- **GIVEN:** A `cross-model` run whose reviewer answers a debate round with neither findings nor a verdict.
+- **WHEN:** The skill reads the reply.
+- **THEN:** The skill sends the round once more with a format reminder, and the ledger shows two attempts for that round.
+
+#### Scenario AC-26: Secret in the diff pauses before any external call
+- **GIVEN:** A `cross-model` run on a pull request diff that contains a hardcoded API token.
+- **WHEN:** The skill prepares the first reviewer round.
+- **THEN:** No external reviewer is called until the user confirms the secret warning.
+
+#### Scenario AC-27: Verification sees the fix in the same review worktree
+- **GIVEN:** A `cross-model` run on a remote pull request in fix cycle 2.
+- **WHEN:** The verification round is sent.
+- **THEN:** The reviewer works in the same review worktree as the review round, and that worktree contains the fixes of cycles 1 and 2 and no other user edits.
+
+#### Scenario AC-28: Review worktree is removed on every exit path
+- **GIVEN:** A run on a remote pull request that the user interrupts during fix cycle 1.
+- **WHEN:** The skill stops.
+- **THEN:** The temporary review worktree and its temporary ref no longer exist, or the output names the exact leftover.
+
+#### Scenario AC-29: Budget counts all phases together
+- **GIVEN:** A run with `budget=100000` whose review round spent 60000 uncached tokens and one debate round spent 30000.
+- **WHEN:** The skill prepares the first verification round.
+- **THEN:** The round is not sent and the summary reports 90000 tokens spent against the 100000 budget.
+
+---
+
+### Group E: Packaging (`FR-08`)
+
+#### Scenario AC-30: Multi-agent installation and status reporting
+- **GIVEN:** A developer machine with the supported AI coding tools installed.
+- **WHEN:** The developer runs `faber-spec init --yes` and then `faber-spec status`.
+- **THEN:** `faber-pr-review-and-fix` is installed next to the other `faber-*` skills, is listed by `faber-spec status`, and adds no always-on global rule.
