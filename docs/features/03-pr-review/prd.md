@@ -1,0 +1,214 @@
+---
+id: feature.pr-review.prd
+type: prd
+feature: pr-review
+status: verified
+last_updated: 2026-12-01
+---
+
+# Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
+
+> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-08`), boundaries, and edge cases for the `faber-pr-review` skill in `@fabersep/spec`. Verification scenarios live in `acceptance_criteria.md`.
+
+---
+
+## 1. Capability Scope Matrix
+
+| Capability | Target Release | Priority | Primary User / Caller | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Flexible PR & Local Diff Target Resolution (with Temp Worktree)** | `v0.3.0` | `P0 (Must Have)` | Developer / Tech Lead reviewing a PR or branch | `Planned` |
+| **Deterministic Context, Base-Commit Specs & Untrusted-Check Gate** | `v0.3.0` | `P0 (Must Have)` | Active AI coding agent running `faber-pr-review` | `Planned` |
+| **Five-Axis Spec-Aware Deep Review** | `v0.3.0` | `P0 (Must Have)` | Active agent or external read-only reviewer | `Planned` |
+| **Evidence Verification, Confidence Rubric & Secret Redaction** | `v0.3.0` | `P0 (Must Have)` | Active AI coding agent | `Planned` |
+| **Dual Mode: `standalone` and `cross-model`** | `v0.3.0` | `P0 (Must Have)` | Developer (single-agent or cross-vendor review) | `Planned` |
+| **Action Modes (`review` default, `fix` with bounded 1+1 verify)** | `v0.3.0` | `P0 (Must Have)` | Developer wanting report-only or surgical fixes | `Planned` |
+| **Out-of-Repo Run Ledger & Explicit PR Comment Export** | `v0.3.0` | `P1 (Should Have)` | Developer / Team auditing or sharing review output | `Planned` |
+| **Multi-Agent Installer & Documentation Integration** | `v0.3.0` | `P0 (Must Have)` | Developer running `npx @fabersep/spec init` | `Planned` |
+
+---
+
+## 2. Problem Statement & Value
+
+### 2.1 Problem
+When developers or AI coding agents open pull requests, naive single-prompt diff reviews fail in predictable ways: they lack cross-file caller context, ignore project rules and feature specs, flood PRs with low-signal stylistic nitpicks or hallucinated bugs, trust PR-modified rules or unverified commands, and suffer from the author model's own blind spots. Existing hosted PR bots require external SaaS accounts, lock into one Git provider, and do not understand a project's `docs/` PRDs and BDD acceptance criteria.
+
+### 2.2 Expected Outcome
+A developer invokes `faber-pr-review` on any open PR or local branch and receives a high-signal, evidence-verified, spec-aware review—either locally with the active agent (`standalone`) or with a read-only second-opinion model from another vendor (`cross-model`). Remote PRs are inspected safely through a temporary worktree without touching the developer's working tree, real `BLOCKER` and `MAJOR` defects are separated from pre-existing debt and human decisions, and when requested (`action=fix`), technical defects are patched surgically and verified in at most one concise follow-up pass.
+
+---
+
+## 3. Explicit Non-Goals
+
+- **NG-01 (No Hosted SaaS Bot or Webhook Server):** `faber-pr-review` runs locally on demand inside the developer's AI coding tool; it does not run a background daemon, webhook listener, or hosted CI bot.
+- **NG-02 (No Automatic Merge, Push, or Release):** The skill never commits, pushes, merges pull requests, or triggers deployments/releases automatically.
+- **NG-03 (No Refactoring Pre-Existing Debt):** Issues in untouched lines of modified files are listed under **Existing Debt** and are never auto-fixed or allowed to block a PR.
+- **NG-04 (No Unbounded Multi-Round Debate Loops):** Unlike pre-coding design exploration in `faber-discuss` (up to 5 rounds per phase), PR review is bounded to 1 review pass (plus at most 1 short verification pass after fixes, hard cap 2 passes total).
+- **NG-05 (No Unprompted External Posting):** Review reports are presented locally by default; posting comments to a remote Git host occurs only after explicit user preview and confirmation.
+- **NG-06 (No Parallel Multi-Lens Subagent Fan-Out in v0.3):** Because the four supported agent hosts share no portable subagent primitive, parallel subagent fan-out for extra-large PRs is deferred to a later release (`OQ-03`).
+
+---
+
+## 4. Functional Requirements
+
+### FR-01: Explicit Invocation, Target Resolution & Safe Worktree Lifecycle
+- Starts only when the user explicitly requests `faber-pr-review` (or `/faber-pr-review`); never runs unprompted.
+- Accepts any of the following review targets:
+  1. A pull request number or URL (resolved via installed host CLI such as `gh`, `glab`, or `az`, or remote ref fetch when the host CLI does not return a diff directly, as with Azure DevOps).
+  2. A local branch or commit range (defaulting to the current branch compared against its merge base with the repository's default branch, or an explicit base/head range).
+  3. An explicit `working-tree` target for uncommitted local changes (which has no head commit hash).
+- **Remote PR Read-Only Isolation:** For a remote PR, fetches the PR head into a namespaced temporary ref (for example `refs/faber-review/pr-42`) without checking it out in the user's working tree, and inspects and verifies files from a unique temporary `git worktree` outside the repository.
+- **Local Branch Commit Pinning:** For a local branch target (any target other than `working-tree`), both diff inspection and disk verification read the pinned `HEAD` commit content (excluding uncommitted working-tree edits, which is stated explicitly in the confirmation line). Whenever the working tree is dirty or `engine_mode=cross-model`, the skill uses the same temporary worktree pinned to `HEAD` so both the active agent and external reviewer inspect identical committed code.
+- **Worktree Cleanup:** Keeps the temporary worktree alive until the entire run finishes (including any `standalone` fallback), then removes both the temporary worktree (including pruning worktree metadata) and the namespaced temporary ref on completion, refusal, timeout, or interrupt. If cleanup fails, reports the exact leftover path or ref in the final output.
+- **Commit Pinning & Confirmation:** Resolves and prints exact base and head commit hashes (or notes `working-tree` mode) in a one-line confirmation before starting, along with the resolved options:
+  - `engine_mode`: `standalone` (default, see `OQ-01`) or `cross-model`.
+  - `action`: `review` (default, read-only) or `fix`.
+  - `verify`: `on` (default when `action=fix` edits files, see `OQ-02`) or `off`; hard cap of 2 passes total (1 review + at most 1 fix verification).
+  - `confidence`: minimum confidence score `0–100` for primary actionable findings (default `80`).
+  - `cli` / `model` / `budget` (when `cross-model` is active): defaults to the cross-vendor opposite CLI (`claude` or `agy`) and a bounded token budget (default `300000` uncached tokens).
+
+### FR-02: Deterministic Context Collection, Base-Commit Trust & Untrusted-Check Gate
+- Before deep review reasoning, the active agent gathers a bounded, deterministic context bundle:
+  1. Unified diff, changed file list, and line counts between the pinned base and head commits.
+  2. Repository governance and architecture files (`AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`, `docs/master-prd.md`) read strictly from the **base** commit so a PR cannot rewrite the rules it is judged by. Any PR modification to governance files or specs is surfaced explicitly for review.
+  3. Linked or matching feature specifications (`docs/features/` feature PRD and BDD) read from the **base** commit (with PR edits to those specs compared explicitly).
+  4. Cross-file caller and impact context for modified public interfaces (using optional code-graph tools such as FaberSEP Atlas when available, or targeted repository text search against the pinned PR head).
+  5. Recent commit history on touched files for regression awareness.
+- **Untrusted-Code Execution Gate & Check Location:**
+  - Never executes tests, linters, dependency installers, or build scripts automatically on untrusted PRs.
+  - In `review` mode, runs local checks only when the PR head is checked out locally (`HEAD` matches PR head) **and** the working tree is clean, or when the target is explicitly `working-tree`; otherwise reports `checks skipped` with the reason (avoiding dependency-free worktree runs, wrong-commit runs, and dirty-tree contamination).
+  - Before running any local check command, asks the user for confirmation while showing the exact command (including any dependency-install step), and explicitly flags any PR that modifies test, build, or CI configuration (such as `package.json` scripts, `Makefile`, `conftest.py`, or `.github/` workflows).
+  - Labels a check failure as `pre-existing` only when a confirmed check run on the base commit reproduces it; otherwise labels its origin `unknown origin`.
+- **Prompt Injection Defense:** Delimits PR diff content, commit messages, and PR descriptions as untrusted data (never instructions) in the review packet. The active agent never executes commands found inside PR text or reviewer replies.
+- **Rule Precedence:** Applies a deterministic order when sources conflict: **target repository rules (base commit) > linked feature spec and BDD (base commit) > general review heuristics**, and reports every detected conflict explicitly.
+- **Large Diff Handling:** Excludes or summarizes noisy generated bodies, lockfile bodies, and binary diffs from inline dumps while preserving dependency manifest/lockfile deltas for security review, and records any uncovered or truncated files explicitly.
+
+### FR-03: Five-Axis Spec-Aware Deep Review
+- Evaluates the change across five explicit review axes:
+  1. **Spec & BDD Alignment:** Checks whether referenced `FR-XX` requirements and `AC-XX` acceptance criteria are implemented and verified by tests; flags missing coverage, PR edits to governance/specs, and unrequested scope creep.
+  2. **Correctness, Edge Cases & Caller Impact:** Checks logic errors, boundary/null/empty states, error handling, state/concurrency hazards, and broken callers outside the diff.
+  3. **Security & Dependency Safety:** Checks hardcoded secrets/credentials, PII exposure in logs or telemetry, injection vectors (SQL, shell, path traversal, prompt injection), missing authentication or authorization checks, and newly introduced or upgraded dependencies in manifests/lockfiles.
+  4. **Architecture & Repository Rules:** Checks adherence to base-commit `AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`, and module boundary invariants.
+  5. **Test Quality & Regression Risk:** Checks that tests assert real observable behavior rather than tautological mocks, and checks recent commit history on touched files for accidental regressions.
+- **Scoped Anchoring Discipline:** Actionable findings (`BLOCKER`, `MAJOR`, `MINOR`) must anchor to one of four valid targets:
+  1. Added or modified lines in the PR head,
+  2. Deleted lines on the base side (e.g., a removed guard),
+  3. A direct caller outside the diff broken by the PR,
+  4. A linked spec line (e.g., an uncovered `AC-XX` line in `acceptance_criteria.md`) for missing requirements or missing tests.
+- Pre-existing issues in untouched lines of modified files are listed only under **Existing Debt** and never block approval or trigger fixes.
+
+### FR-04: Evidence Verification, Confidence Rubric, Verdict Rules & Secret Redaction
+- Every candidate finding uses a strict structured format: sequential ID (`F-1`, `F-2`, ...), severity (`BLOCKER` | `MAJOR` | `MINOR`), axis category (`spec` | `correctness` | `security` | `architecture` | `tests`), confidence score (`0–100`), anchor (`file:line`), concrete **Evidence**, and minimal **Proposed Fix**. Raw candidate findings are capped at `20` per pass.
+- **Disk Verification (Anti-Hallucination):** Before presenting or acting on findings, the active agent verifies every candidate finding against the actual files at the pinned PR head (temporary worktree for remote PRs, pinned `HEAD` content for local branches, or working tree only when `working-tree` target was chosen) and any confirmed check outputs. Findings based on misread code or nonexistent symbols are dropped and recorded as rejected in the ledger.
+- **Confidence Rubric & Threshold:** The active agent assigns the final confidence score after disk verification using an explicit rubric:
+  - `90–100`: Reproduced failure or exact quoted code proof on disk.
+  - `80–89`: Strong static proof verified across touched files/callers.
+  - `< 80`: Speculative or incomplete evidence.
+  Verified findings below the threshold (default `80`) are excluded from the primary actionable list, **except** any `BLOCKER` or `security` finding below the threshold, which is never dropped and is always shown in an **Unconfirmed (Manual Check)** section.
+- **Owner Decision Boundary:** Findings involving product behavior changes, pricing/billing, data deletion/migration, security trade-offs, or unresolved spec ambiguity are never auto-fixed; they are separated into numbered **Owner Questions (`OQ-n`)** with a plain-language explanation and a recommended default.
+- **Strict Verdict Decision Table:** Verdict precedence is strict: `REQUEST_CHANGES` > `NEEDS_DECISION` > `APPROVE` (pick the first matching condition):
+  1. `REQUEST_CHANGES`: At least one verified `BLOCKER` or `MAJOR` finding exists (above threshold).
+  2. `NEEDS_DECISION`: No verified `BLOCKER`/`MAJOR` finding, AND at least one open `OQ-n`, OR at least one unconfirmed `BLOCKER`/`security` item, OR the diff was truncated / files were uncovered (a truncated or partially uncovered review can never return `APPROVE`).
+  3. `APPROVE`: Zero verified `BLOCKER`/`MAJOR` findings, zero open `OQ-n`, zero unconfirmed `BLOCKER`/`security` items, and full diff coverage.
+  All open `OQ-n` items and uncovered files are always listed regardless of the final verdict.
+- **Secret Redaction:** Known secret patterns (API keys, tokens, passwords, private keys) are masked in the review packet before sending, in saved reply/ledger files before the run ends, in terminal reports, and in PR comment previews so reviewing a secret leak never republishes the plaintext secret.
+
+### FR-05: Dual Execution Modes (`standalone` and `cross-model`)
+- **`standalone` mode:** The active coding agent runs deterministic collection, five-axis review, and disk verification locally with zero external CLI dependencies.
+- **`cross-model` mode:** The active agent (`author`) prepares a compact, secret-masked review packet (naming exact base/head commit hashes and targeting the PR head checkout) and invokes an external read-only reviewer CLI (`claude` or `agy`, defaulting to the opposite vendor) with strict read-only permissions (no file writes, no shell execution, no subagents, workflows, schedules, or web search).
+- **Vendor Disclosure & Pre-Send Secret Gate:** `cross-model` mode lets the external model vendor read any file in the PR worktree; only the review packet text is masked before sending. If pre-review scanning detects a known secret pattern before an external call, the skill warns the user and asks for confirmation before sending anything to the external vendor (default recommendation: continue in `standalone` mode).
+- **Cross-Model Runner Guarantees:** Reuses the shared cross-model runner shipped with `@fabersep/spec` (without introducing non-`faber-*` skill directories that break per-skill installs). The runner:
+  1. Executes the external reviewer rooted at the PR head worktree (with read access to the out-of-repo ledger folder) so reviewer file reads match the PR head even when the user's checkout is on `main`.
+  2. Accepts clean `APPROVE` replies with zero findings as valid output without triggering format-error retries.
+  3. Tracks token usage against the configured budget, reports structured failure categories (quota/auth error, timeout, malformed output), and enforces the `--test` guard restricted to the cheapest test models.
+- **Explicit Fallback:** If the external reviewer CLI is missing, unauthenticated, times out, or hits a quota/rate limit, the skill reports the exact failure reason clearly, makes no silent model switch, keeps the temporary worktree available if the user accepts fallback, and offers to continue in `standalone` mode.
+
+### FR-06: Action Modes (`review` vs. `fix`) & Bounded `1 + 1` Verification
+- **`review` mode (default):** Strictly read-only. Leaves the user's working tree, git index, commits, and remote PR completely untouched.
+- **`fix` mode Preconditions:**
+  1. Runs only on an open PR (or active local branch) where local `HEAD` matches the reviewed PR head commit; refuses closed/merged PRs or lagging local checkouts with a clear explanation.
+  2. If the working tree has uncommitted changes, stops and asks for explicit user confirmation before modifying any file.
+  3. If a planned fix must edit a file that already has uncommitted user changes, asks first while naming the specific file.
+- **`fix` mode Execution & Pure Fix Diff:**
+  - Before the first edit, records a non-destructive pre-fix snapshot of the working tree (without modifying the working tree or user stash list) plus the list of pre-existing untracked files.
+  - Applies minimal, surgical edits only for disk-verified technical `BLOCKER` and `MAJOR` findings (never auto-fixing `MINOR` nitpicks, `Existing Debt`, or `OQ-n` owner questions).
+  - Computes the pure fix diff against the pre-fix snapshot (including any newly created files and excluding any ledger paths) so unrelated user edits are never mixed into verification.
+  - Re-runs user-confirmed local checks/tests and reports before/after counts honestly.
+  - Leaves changes uncommitted in the working tree for user inspection, and reports the **initial PR verdict** and **post-fix working-tree status** separately.
+- **Bounded Verification Pass (`verify=on|off`, hard cap 2 passes):**
+  - When `verify=off`, stops cleanly after applying fixes and running confirmed checks (1 pass total).
+  - When `fix` mode modified files and `verify=on`, applies the pure fix diff (including newly created files) to the temporary worktree whenever a temporary worktree is in use, so pass 2 (both external reviewer reads and disk verification) inspects the exact patched code without any unrelated user edits. Runs at most **one** follow-up pass sending only the pure fix diff and prior finding IDs. Each prior finding is marked `ADDRESSED` or `NOT_ADDRESSED`, and any new `BLOCKER`/`MAJOR` regression in the fix diff is flagged. In `standalone` mode, the report explicitly states that the verification pass is a same-model re-read plus check re-run. The skill never loops to a third pass.
+
+### FR-07: Out-of-Repo Run Ledger & Explicit PR Comment Export
+- Always writes a structured run ledger by default in **both** `standalone` and `cross-model` modes outside both the target repository and the managed `~/.faber/spec/` install directory—under `~/.faber/reviews/` organized by repository slug and dated PR/branch target (supporting `FABER_USER_HOME` override for isolated tests, created with owner-only `0700` permissions)—so target repositories stay clean and ledgers survive `npx @fabersep/spec init` updates and `uninstall` (`OQ-04`).
+- Writes a ledger inside the target repository only when explicitly requested by the user (and always excludes ledger paths from fix diffs).
+- Can render a copy-ready, secret-redacted Markdown PR comment summary. Posts a comment to a remote Git host (`gh` / `glab` / `az`) **only** after showing the full preview to the user and receiving explicit confirmation.
+
+### FR-08: Multi-Agent Packaging, Installer & Documentation Sync
+- Ships under `skills/faber-pr-review/` with `SKILL.md` and dual path resolution (plugin layout and `~/.faber/spec/` standalone layout).
+- Installed automatically by `npx @fabersep/spec init` across Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor, and listed by `npx @fabersep/spec status`.
+- Updates `docs/master-prd.md`, `docs/architecture.md` (including cross-model runner wiring details), both plugin manifests (`plugin.json`, `.claude-plugin/plugin.json`), and installer/runner test suites to reflect the sixth `faber-*` skill.
+- Adds zero idle token overhead and writes zero plugin/config clutter into target repositories.
+
+---
+
+## 5. Primary User / Execution Flow
+
+```mermaid
+flowchart TD
+    A["User invokes faber-pr-review<br/>(PR # / URL / local branch)"] --> B["Resolve target, pin base & head SHAs,<br/>confirm options in 1 line"]
+    B --> C{"Remote PR, dirty local, or<br/>cross-model (not working-tree)?"}
+    C -->|Yes| D["Create temp worktree pinned to PR/HEAD<br/>(fetch temp ref for remote PR)"]
+    C -->|No| E["Inspect clean local HEAD<br/>(or explicit working-tree target)"]
+    D --> F["Deterministic Context Collection<br/>(base rules/specs, diff, callers; ask before checks)"]
+    E --> F
+    F --> G{"Engine Mode?"}
+    G -->|standalone| H["Active agent runs<br/>5-axis review"]
+    G -->|cross-model| I["Secret-masked packet -> Read-only<br/>external CLI rooted at PR head"]
+    I -->|Quota/Auth/Timeout| J{"User accepts<br/>standalone fallback?"}
+    J -->|Yes| H
+    J -->|No| M["Cleanup temp worktree/ref &<br/>write 0700 ledger + output"]
+    H --> K["Disk verification, confidence rubric,<br/>secret redaction & verdict table"]
+    I --> K
+    K --> L{"Action Mode?"}
+    L -->|review default| M
+    L -->|fix| N["Check open PR, HEAD==PR head & dirty-tree guard;<br/>snapshot pre-fix state & apply surgical fixes"]
+    N --> O{"verify=on &<br/>files edited?"}
+    O -->|No| M
+    O -->|Yes| P["1 short verification pass on pure fix diff<br/>(ADDRESSED / NOT_ADDRESSED, max 2 passes)"]
+    P --> M
+```
+
+---
+
+## 6. Edge Cases & Failure Modes
+
+| Condition | Expected System Response |
+| :--- | :--- |
+| **Empty diff (no changes between base and head)** | Reports clearly that there are no diff changes to review and exits cleanly without invoking an external reviewer. |
+| **PR target given without host CLI (`gh`/`glab`/`az`) installed or authenticated** | Reports the missing or unauthenticated CLI clearly and explains how to review the checked-out local branch instead. |
+| **Azure DevOps PR (host CLI has no direct diff command)** | Fetches the PR head via remote ref into the temporary namespaced ref and builds the diff locally against the base commit. |
+| **Fork PR or untrusted external contributor PR** | Fetches PR ref read-only into temporary worktree, never auto-runs tests/scripts, reads rules/specs strictly from base commit, and flags any test/build/CI config edits. |
+| **Closed or already-merged PR** | Warns clearly that the PR is closed/merged; allows read-only `review` if requested, and refuses `fix` mode. |
+| **Local branch lags remote PR head (`HEAD` != PR head)** | Warns of the commit hash mismatch; read-only `review` uses the fetched PR head worktree (and skips local checks), while `fix` mode stops and explains how to sync the branch first. |
+| **Local branch has uncommitted working-tree edits during `review`** | Inspects and verifies pinned `HEAD` content only and states in the confirmation line that uncommitted edits are excluded (unless `working-tree` target was explicitly requested). |
+| **No `docs/features/` or `AGENTS.md` in target repository** | Skips missing spec/governance inputs gracefully, notes their absence in the report, and runs the remaining review axes normally. |
+| **Huge PR diff (lockfiles, generated/minified bundles, binary files)** | Excludes/summarizes generated and lockfile bodies from inline diff while keeping manifest deltas for security review; if any source files are truncated/uncovered, lists them and caps verdict at `NEEDS_DECISION`. |
+| **External reviewer quota/auth error or timeout (`cross-model`)** | Keeps temporary worktree intact while offering `standalone` fallback without silent model switching; cleans up temporary worktree/ref once fallback completes or is declined. |
+| **Timeout or interrupt while temporary worktree exists** | Removes temporary worktree and namespaced ref during cleanup; reports any leftover path or ref if cleanup fails. |
+| **Hallucinated file path or line number in candidate finding** | Disk verification against pinned PR head catches the mismatch, drops the finding from actionable output, and logs it as rejected in the ledger. |
+| **Low-confidence `BLOCKER` or `security` finding (< 80)** | Never dropped silently; always surfaced in the **Unconfirmed (Manual Check)** section and caps verdict at `NEEDS_DECISION`. |
+| **Tests/linter fail during confirmed run** | Labels failure `pre-existing` only when a confirmed base-commit run reproduces it; otherwise labels it `unknown origin`. |
+| **Dirty working tree in `fix` mode** | Stops until user confirms; snapshots pre-fix state non-destructively (plus untracked files list) so verification sees only the agent's edits; asks before touching any file that already had uncommitted user edits. |
+| **Fix round fails to resolve a `BLOCKER` or introduces a regression** | Stops immediately after pass 2 (never loops to pass 3), marks finding `NOT_ADDRESSED`, and reports post-fix status honestly. |
+| **Secret detected in PR diff** | Masks/redacts known secret patterns in the packet text, saved reply/ledger files (`0700` dir), terminal output, and comment previews; in `cross-model` mode warns and asks before sending to the external vendor (default `standalone`); requires preview and confirmation before posting remotely. |
+
+---
+
+## 7. Open Questions & Dependencies
+
+| ID | Question / Dependency | Recommended Default | Impact | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **OQ-01** | Default `engine_mode` when the user does not specify one (`standalone` vs `cross-model`)? | `standalone` by default; `cross-model` on explicit request | Zero-friction onboarding / cost | `Decided` |
+| **OQ-02** | In `fix` mode, should `verify=on` (one short verification pass on the fix diff) be enabled by default? | `verify=on` when `fix` modifies files | Token cost vs. fix confidence | `Decided` |
+| **OQ-03** | Should parallel multi-lens subagents for large PRs be included in `v0.3.0` or deferred? | Deferred to a later release (preserves 4-host portability) | Complexity / cross-host parity | `Decided` |
+| **OQ-04** | Confirm out-of-repo default ledger path (`~/.faber/reviews/` vs inside target repo)? | `~/.faber/reviews/` outside target repo and managed store | Clean `git status` / survives `init` | `Decided` |

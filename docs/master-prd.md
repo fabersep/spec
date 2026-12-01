@@ -2,7 +2,7 @@
 id: project.master_prd
 type: master_prd
 status: draft
-last_updated: 2026-11-27
+last_updated: 2026-12-01
 ---
 
 # FaberSEP Spec — Master Product Requirements Document (PRD)
@@ -14,11 +14,11 @@ last_updated: 2026-11-27
 ## 1. Executive Summary & Vision
 
 ### 1.1 What is FaberSEP Spec?
-FaberSEP Spec (`@fabersep/spec`) is a standalone, open-source (Apache-2.0) spec-driven documentation kit for any software project. It packages project-agnostic documentation templates, governance rules, and five `faber-*` AI coding agent skills into a single zero-dependency npm package with a one-command interactive installer (`npx @fabersep/spec init`).
+FaberSEP Spec (`@fabersep/spec`) is a standalone, open-source (Apache-2.0) spec-driven documentation kit for any software project. It packages project-agnostic documentation templates, governance rules, and six `faber-*` AI coding agent skills into a single zero-dependency npm package with a one-command interactive installer (`npx @fabersep/spec init`).
 
 ### 1.2 Core Value Proposition
 - **For Developers Using AI Coding Agents:** Install once with `npx @fabersep/spec init` across Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor, then turn any undocumented repo or raw feature idea into structured, verifiable specs in minutes.
-- **For Engineering Teams & Open-Source Maintainers:** Keep product intent (PRD), codebase reality (Architecture), behavioral verification (BDD), and cross-model design review (`faber-discuss`) cleanly separated and free from AI hallucinations.
+- **For Engineering Teams & Open-Source Maintainers:** Keep product intent (PRD), codebase reality (Architecture), behavioral verification (BDD), cross-model design review (`faber-discuss`), and spec-aware pull request review (`faber-pr-review`) cleanly separated and free from AI hallucinations.
 - **Key Differentiator:** One-command interactive setup (auto-detects installed AI tools with toggleable checkboxes), zero target-repo boilerplate, zero idle token overhead, and zero runtime npm dependencies.
 
 ---
@@ -40,7 +40,7 @@ AI coding agents move fast, but without clear architecture docs, Master PRDs, an
 ```mermaid
 flowchart LR
     Dev["Developer / Maintainer"] <--> Agent["AI Coding Agent<br/>(Antigravity, Claude, Codex, Cursor)"]
-    Agent <--> Spec["@fabersep/spec<br/>(5 faber-* skills)"]
+    Agent <--> Spec["@fabersep/spec<br/>(6 faber-* skills)"]
     Agent <-.->|Layer 0| Mem["@fabersep/memory"]
     Agent <-.->|Layer 2| Atlas["@fabersep/atlas"]
     Agent --> Repo["User Project (docs/)"]
@@ -50,7 +50,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Individual Developer** | Building or maintaining a repo with Antigravity, Claude Code, Codex, or Cursor | Install in seconds and bootstrap clean specs without manual copy-paste | `npx @fabersep/spec init`, `faber-init-arch`, `faber-init-prd`, `faber-new-feature` |
 | **Brownfield Maintainer** | Bringing an existing undocumented repo up to spec-driven standards | Reverse-engineer accurate architecture, Master PRD, and feature BDDs from code | `faber-init-arch`, `faber-extract-features` |
-| **Tech Lead / Reviewer** | Stress-testing a complex feature design before coding | Run a structured, read-only second-opinion review with a different model | `faber-discuss` |
+| **Tech Lead / Reviewer** | Stress-testing a complex feature design or reviewing a pull request against specs | Run structured, read-only design discussions and evidence-verified PR reviews | `faber-discuss`, `faber-pr-review` |
 | **Ecosystem Contributor** | Extending FaberSEP templates, rules, or agent adapters | Add clean, reusable templates or support new agent hosts | `templates/`, `rules/`, `skills/`, `src/` |
 
 ---
@@ -72,6 +72,11 @@ flowchart LR
 2. **Loop:** Active agent (`author`) briefs an external read-only reviewer CLI (`agy` or `claude`), rules on numbered findings (`F-n`), tracks token budgets and warm cache windows, and verifies the resulting PRD/BDD.
 3. **Outcome:** Developer receives a concise key-point summary, numbered owner questions (`OQ-n`) with recommended defaults, and full stats in the run ledger.
 
+### Journey 4: Spec-Aware Deep Pull Request Review (`faber-pr-review`)
+1. **Trigger:** Developer invokes `faber-pr-review` on an open PR number/URL, local branch, or explicit working tree.
+2. **Review & Verification:** Active agent collects base-commit governance rules and linked feature specs, isolates remote PRs in a temporary worktree, evaluates five review axes (`standalone` by default or read-only `cross-model`), verifies every finding on disk with a confidence rubric, and redacts any secrets.
+3. **Outcome:** Developer receives a strict verdict (`REQUEST_CHANGES` / `NEEDS_DECISION` / `APPROVE`), verified actionable findings, numbered `OQ-n` owner questions, an out-of-repo ledger under `~/.faber/reviews/`, and optional surgical fixes (`action=fix`) with at most one short verification pass.
+
 ---
 
 ## 5. Capability Overview
@@ -80,13 +85,14 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Core Spec Plugin (`v0.1`)** | `Implemented` | [01-antigravity-spec-plugin](features/01-antigravity-spec-plugin/prd.md) | Antigravity plugin manifest, 4 project-agnostic templates, documentation rules, and 4 `faber-*` workflow skills |
 | **Multi-Agent CLI Installer & `faber-discuss` (`v0.2`)** | `Implemented` | [02-cli-installer-and-cross-model-discuss](features/02-cli-installer-and-cross-model-discuss/prd.md) | Interactive `npx @fabersep/spec init` for Antigravity, Claude Code/Desktop, Codex, and Cursor; Claude plugin manifest; model-agnostic `faber-discuss` review loop |
-| **Thin Spec MCP Server (`@fabersep/spec mcp`)** | `Planned` | — | Optional MCP server and deterministic spec linter (`v0.3`) |
+| **Spec-Aware Deep PR Review (`faber-pr-review`, `v0.3`)** | `Implemented` | [03-pr-review](features/03-pr-review/prd.md) | Five-axis spec-aware PR/branch review with temp worktree isolation, base-commit spec trust, `standalone` and read-only `cross-model` modes, out-of-repo `~/.faber/reviews/` ledger, and bounded `1+1` fix verification |
+| **Thin Spec MCP Server (`@fabersep/spec mcp`)** | `Planned` | — | Optional MCP server and deterministic spec linter (`v0.3+`) |
 
 ---
 
 ## 6. Constraints & Operating Boundaries
 
-- **Runtime / Platform Constraints:** Node.js >=20 for the CLI installer (zero runtime dependencies); Python 3 stdlib + `agy`/`claude` CLI only when running `faber-discuss`.
+- **Runtime / Platform Constraints:** Node.js >=20 for the CLI installer (zero runtime dependencies); Python 3 stdlib + `agy`/`claude` CLI only when running `faber-discuss` or `faber-pr-review` in `cross-model` mode.
 - **Privacy & Security Guarantees:** 100% local execution, zero telemetry, zero external network calls by the installer.
 - **Packaging / Distribution:** Open-source npm package (`@fabersep/spec`, Apache-2.0) and GitHub repository (`github.com/fabersep/spec`).
 

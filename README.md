@@ -83,6 +83,7 @@ It asks its questions, then writes `docs/features/01-data-export/prd.md` (what a
 - **Before building something:** *"Run faber-new-feature for …"*. Answer the questions, approve the summary.
 - **While building:** your assistant works against the checklist in the spec, and you can ask it *"Which checks pass?"*.
 - **For a big or risky change:** *"Run faber-discuss on this design."* A second AI model (for example Gemini reviewing Claude's plan) looks for holes. You get a short summary and a few numbered questions to answer.
+- **Before merging a PR or branch:** *"Run faber-pr-review on PR #42."* Checks the diff against your base-commit specs and rules across five axes, verifies every finding on disk, and optionally applies surgical fixes (`action=fix`).
 - **When the project changes shape:** run `faber-init-arch` again; it updates only what changed.
 
 A check in a spec looks like this:

@@ -98,6 +98,100 @@ class TestDiscussRound(unittest.TestCase):
             self.assertEqual(usage["p1-r2"]["cache_read_tokens"], 150)
             self.assertEqual(usage["p2-r1"]["total_tokens"], 95)
 
+    def test_parse_and_extract_custom_verdicts(self) -> None:
+        self.assertEqual(discuss_round.parse_verdicts(None), ("CONTINUE", "DONE"))
+        self.assertEqual(
+            discuss_round.parse_verdicts("APPROVE, REQUEST_CHANGES, NEEDS_DECISION"),
+            ("APPROVE", "REQUEST_CHANGES", "NEEDS_DECISION"),
+        )
+        with self.assertRaises(ValueError):
+            discuss_round.parse_verdicts(" , ")
+
+        text = "No defects found.\nVERDICT: APPROVE\n"
+        self.assertEqual(discuss_round.extract_verdicts(text), [])
+        self.assertEqual(
+            discuss_round.extract_verdicts(text, ("APPROVE", "REQUEST_CHANGES", "NEEDS_DECISION")),
+            ["APPROVE"],
+        )
+
+    def test_main_cwd_and_clean_approve_with_zero_findings(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = root / "ledger"
+            worktree = root / "worktree"
+            ledger.mkdir()
+            worktree.mkdir()
+            (ledger / "p1-r1-prompt.md").write_text("Review PR diff.")
+
+            fake_stdout = json.dumps(
+                {
+                    "session_id": "sess-pr-1",
+                    "result": "Checked all five axes. Everything matches the spec.\nVERDICT: APPROVE",
+                    "num_turns": 2,
+                    "usage": {"input_tokens": 120, "output_tokens": 30},
+                    "is_error": False,
+                }
+            )
+            fake_done = mock.Mock(stdout=fake_stdout, stderr="", returncode=0)
+
+            with mock.patch("discuss_round.subprocess.run", return_value=fake_done) as run_mock:
+                code = discuss_round.main(
+                    [
+                        str(ledger),
+                        "p1-r1",
+                        "--cli",
+                        "claude",
+                        "--test",
+                        "--cwd",
+                        str(worktree),
+                        "--add-dir",
+                        str(ledger),
+                        "--verdicts",
+                        "APPROVE,REQUEST_CHANGES,NEEDS_DECISION",
+                    ]
+                )
+
+            self.assertEqual(code, 0)
+            run_mock.assert_called_once()
+            self.assertEqual(run_mock.call_args.kwargs["cwd"], str(worktree.resolve()))
+            row = json.loads((ledger / "rounds.jsonl").read_text().strip())
+            self.assertEqual(row["verdict"], "APPROVE")
+            self.assertEqual(row["findings"], [])
+            self.assertEqual(row["cwd"], str(worktree.resolve()))
+            self.assertEqual(row["model"], "haiku")
+
+    def test_main_rejects_missing_cwd_without_running_cli(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "ledger"
+            ledger.mkdir()
+            (ledger / "p1-r1-prompt.md").write_text("Prompt")
+            missing = Path(tmp) / "does-not-exist"
+
+            with mock.patch("discuss_round.subprocess.run") as run_mock:
+                code = discuss_round.main([str(ledger), "p1-r1", "--cli", "claude", "--test", "--cwd", str(missing)])
+
+            self.assertEqual(code, 2)
+            run_mock.assert_not_called()
+
+    def test_main_missing_cli_returns_exit_code_2(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "ledger"
+            ledger.mkdir()
+            (ledger / "p1-r1-prompt.md").write_text("Prompt")
+
+            with mock.patch("discuss_round.subprocess.run", side_effect=FileNotFoundError("not found")):
+                code = discuss_round.main([str(ledger), "p1-r1", "--cli", "claude", "--test"])
+
+            self.assertEqual(code, 2)
+            row = json.loads((ledger / "rounds.jsonl").read_text().strip())
+            self.assertEqual(row["exit_code"], 2)
+
 
 class TestDiscussLog(unittest.TestCase):
     def test_parse_findings_and_stats(self) -> None:
