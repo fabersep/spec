@@ -8,7 +8,7 @@ last_updated: 2026-12-01
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-06`), boundaries, and edge cases for adding a compact output mode and machine-readable handoff file to `faber-pr-review`, plus a dedicated orchestration skill (`faber-pr-review-and-fix`) that chains review, optional cross-model finding alignment, and bounded iterative fixing (**WHAT** and **WHY**). Verification scenarios live in `acceptance_criteria.md`.
+> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-08`), boundaries, and edge cases for adding a compact output mode and machine-readable handoff file to `faber-pr-review`, plus a dedicated orchestration skill (`faber-pr-review-and-fix`) that chains review, optional cross-model finding alignment, and bounded iterative fixing (**WHAT** and **WHY**). Verification scenarios live in `acceptance_criteria.md`.
 
 ---
 
@@ -21,6 +21,7 @@ last_updated: 2026-12-01
 | **Orchestration Skill (`faber-pr-review-and-fix`) with Fast-Path Exit** | `v0.4.0` | `P0 (Must Have)` | Developer wanting end-to-end review + fix only when issues exist | `Planned` |
 | **Bounded Cross-Model Alignment Before Fixing (`debate_rounds`)** | `v0.4.0` | `P1 (Should Have)` | Developer using two models to settle disputed PR findings before editing | `Planned` |
 | **Bounded Iterative Surgical Fix & Verify Cycles (`max_fix_cycles`)** | `v0.4.0` | `P0 (Must Have)` | Developer resolving multiple `BLOCKER`/`MAJOR` defects cleanly | `Planned` |
+| **Shared Worktree, Ledger & Runner Extensions** | `v0.4.0` | `P0 (Must Have)` | The orchestration skill and the shared `faber-discuss` runner/logger | `Planned` |
 | **Multi-Agent Packaging & Per-Skill Reference Docs** | `v0.4.0` | `P0 (Must Have)` | Developer running `faber-spec init` across supported AI tools | `Planned` |
 
 ---
@@ -28,22 +29,23 @@ last_updated: 2026-12-01
 ## 2. Problem Statement & Value
 
 ### 2.1 Problem
-`faber-pr-review` is intentionally bounded to a single review pass (plus at most one short verification pass in `fix` mode) and always prints a full eight-section Markdown report including non-blocking `Existing Debt` and verbose prose. When a developer wants a two-model workflow where a reviewer inspects a PR, both models briefly align on disputed findings (as in `faber-discuss`), and the primary coding agent iterates until verified `BLOCKER`/`MAJOR` issues are resolved — or wants a downstream skill to consume only the actionable defects without noise — two gaps exist:
-1. `faber-pr-review` has no compact/actionable-only output setting and no structured handoff file for another skill to consume cleanly.
-2. There is no separate orchestration skill that chains `faber-pr-review` into a bounded align-and-fix loop while exiting immediately with zero extra cost when the PR is already clean.
+`faber-pr-review` is intentionally bounded to a single review pass (plus at most one short verification pass in `fix` mode) and always prints a full eight-section Markdown report including non-blocking `Existing Debt` and verbose prose. When a developer wants a two-model workflow where a reviewer inspects a PR, both models briefly align on disputed findings (as in `faber-discuss`), and the primary coding agent iterates until verified `BLOCKER`/`MAJOR` issues are resolved — or wants a downstream tool to consume only the actionable defects without noise — two gaps exist:
+1. `faber-pr-review` has no compact/actionable-only output setting and no structured handoff file for another tool to consume cleanly.
+2. There is no separate orchestration skill that chains a review into a bounded align-and-fix loop while exiting immediately with zero extra cost when the PR is already clean.
 
 ### 2.2 Expected Outcome
-`faber-pr-review` remains fast, deterministic, and unchanged in its core `1+1` guarantee, while gaining an optional `output=compact` mode and a secret-redacted `result.json` handoff file in its ledger directory. A new sibling skill, `faber-pr-review-and-fix`, invokes `faber-pr-review`, stops immediately when `verdict` is `APPROVE`, escalates owner questions when `verdict` is `NEEDS_DECISION`, and runs a strictly bounded alignment + surgical fix + verification loop only when verified `BLOCKER` or `MAJOR` issues require code changes.
+`faber-pr-review` remains fast, deterministic, and unchanged in its core `1+1` guarantee, while gaining an optional `output=compact` mode and a secret-redacted `result.json` handoff file in its ledger directory. A new sibling skill, `faber-pr-review-and-fix`, performs the same review steps, stops immediately when the verdict is `APPROVE`, escalates owner questions when the verdict is `NEEDS_DECISION`, and runs a strictly bounded alignment + surgical fix + verification loop only when verified `BLOCKER` or `MAJOR` issues require code changes.
 
 ---
 
 ## 3. Explicit Non-Goals
 
-- **NG-01 (No Change to `faber-pr-review` Core `1+1` Cap):** `faber-pr-review` itself never runs multi-round debate loops or more than 2 passes; multi-round alignment and iterative fix cycles live exclusively in `faber-pr-review-and-fix`.
+- **NG-01 (No Change to `faber-pr-review` Core `1+1` Cap):** `faber-pr-review` itself never runs multi-round debate loops or more than 2 passes; its existing `action=fix` mode stays backwards-compatible. Multi-round alignment and iterative fix cycles live exclusively in `faber-pr-review-and-fix`.
 - **NG-02 (No Automatic Commit, Push, Merge, or Release):** Neither skill ever commits, pushes, merges pull requests, or triggers deployments automatically.
 - **NG-03 (No Auto-Fixing `MINOR`, `Existing Debt`, or `OQ-n`):** Only settled, disk-verified technical `BLOCKER` and `MAJOR` findings trigger code edits.
-- **NG-04 (No Unbounded Token Burn or Infinite Loops):** Although round defaults are generous (`5` for debate and `5` for fix cycles, user-configurable) because warm prompt caches make follow-up rounds cheap, every run enforces a strict shared uncached token `budget` (default `500000`), automatic `STALEMATE` escalation after a second `REJECT` on the same finding, and an automatic zero-progress stop if a fix cycle addresses no new findings.
+- **NG-04 (No Unbounded Token Burn or Infinite Loops):** Although round defaults are generous (`5` for debate and `5` for fix cycles, user-configurable) because warm prompt caches make follow-up rounds cheap, every run enforces one shared uncached token `budget` (default `500000`) covering the review pass, debate, and verification, automatic `STALEMATE` escalation after a second `REJECT` on the same finding, and an automatic zero-progress stop.
 - **NG-05 (No Unconfirmed Execution of Untrusted Tests or Scripts):** Local test/lint/build commands always require explicit user confirmation before running.
+- **NG-06 (No Skill-Calls-Skill Dependency):** The orchestration skill does not rely on a host feature for one skill to invoke another; it performs the review steps itself so it behaves the same in every supported AI tool.
 
 ---
 
@@ -57,54 +59,93 @@ last_updated: 2026-12-01
   3. Unconfirmed `BLOCKER`/`security` items (if any),
   4. Numbered owner questions (`OQ-n`, if any),
   5. Uncovered/truncated source files warning (if any),
-  6. Ledger path (and token/model summary in `cross-model` mode).
+  6. Ledger path (and token/model summary in `cross-model` mode),
+  7. Post-fix working-tree status, reported separately from the PR verdict (when `action=fix`).
 - `output=compact` omits `Existing Debt`, `MINOR` findings, and verbose narrative prose from the terminal report while still recording the full details in the ledger directory.
 
 ### FR-02: Secret-Redacted Machine-Readable Handoff File (`result.json`)
-- Every `faber-pr-review` run (in both `standalone` and `cross-model` modes, and in both `output=full` and `output=compact`) writes a secret-redacted `result.json` file inside its `0700`-permission ledger directory alongside `summary.md`.
-- `result.json` uses a fixed, versioned JSON contract containing:
-  - Schema version, target identifier, resolved `base` and `head` commit hashes (or `working-tree`), `engine_mode`, and `verdict`,
-  - `reviewer_conversation_id` and `last_round_timestamp` (when `engine_mode=cross-model`) so downstream orchestration can resume the same warm-cache reviewer session directly,
-  - `actionable_findings`: array of verified findings above the confidence threshold (each with `id`, `severity`, `axis`, `confidence`, `anchor`, `evidence`, `proposed_fix`),
-  - `unconfirmed_critical`: array of low-confidence `BLOCKER` or `security` items,
-  - `owner_questions`: array of numbered `OQ-n` items with plain-language description and recommended default,
-  - `uncovered_files`: array of truncated or uncovered source file paths,
-  - `checks_status` and `ledger_path`.
-- All known secret patterns are masked in `result.json` before the run finishes, matching the same redaction guarantee as `summary.md`.
+- Every `faber-pr-review` run (both engine modes, both output modes, both `review` and `fix` actions) writes a secret-redacted `result.json` inside its `0700`-permission ledger directory alongside `summary.md`.
+- **Versioning:** `schema_version` is an integer starting at `1`. Adding optional fields keeps the version; removing, renaming, or changing the meaning of a field increments it. Consumers reject a higher version than they understand.
+- **Fields** (all present; `null` when not applicable):
 
-### FR-03: Orchestration Skill (`faber-pr-review-and-fix`) — Invocation & Fast-Path Exit
+| Field | Type | Meaning |
+| :--- | :--- | :--- |
+| `schema_version` | integer | Contract version (`1`). |
+| `target` | string | PR identifier, branch, or `working-tree`. |
+| `base_sha` / `head_sha` | string \| null | Pinned commits (`null` for `working-tree` head). |
+| `pr_state` | `open` \| `closed` \| `merged` \| `local` | State of the reviewed target. |
+| `head_matches_local` | boolean | Whether local `HEAD` equals the reviewed head. |
+| `action` | `review` \| `fix` | Action of the run that wrote the file. |
+| `engine_mode` | `standalone` \| `cross-model` | Review engine. |
+| `reviewer_cli` / `reviewer_model` | string \| null | External reviewer (`cross-model` only). |
+| `reviewer_conversation_id` | string \| null | Reviewer session to resume (`cross-model` only). |
+| `last_round_timestamp` | ISO-8601 string \| null | End time of the last reviewer round, for warm-cache decisions. |
+| `uncached_tokens` | integer | Uncached tokens spent by this run. |
+| `verdict` | `APPROVE` \| `REQUEST_CHANGES` \| `NEEDS_DECISION` | PR verdict per the `faber-pr-review` verdict table. |
+| `actionable_findings` | array | Verified `BLOCKER` and `MAJOR` findings only, each with `id`, `severity`, `axis`, `confidence`, `anchor` (repository-relative `path:line`, never a temporary worktree path), `evidence`, `proposed_fix`. |
+| `minor_count` / `existing_debt_count` | integer | Counts of findings recorded only in the ledger. |
+| `unconfirmed_critical` | array | Low-confidence `BLOCKER` or `security` items. |
+| `owner_questions` | array | `OQ-n` items with plain-language text and recommended default. |
+| `uncovered_files` | array | Truncated or uncovered repository-relative source paths. |
+| `checks_status` | string | `not-run`, `passed`, `failed`, or `declined`. |
+| `post_fix` | object \| null | For `action=fix`: per-finding `ADDRESSED`/`NOT_ADDRESSED`, checks before/after. |
+| `ledger_path` | string | Ledger directory. |
+
+- All known secret patterns are masked in `result.json` before the run finishes, matching the redaction guarantee of `summary.md`.
+
+### FR-03: Orchestration Skill (`faber-pr-review-and-fix`) — Invocation, Review Pass & Fast-Path Exit
 - Starts only when the user explicitly asks for `faber-pr-review-and-fix` or `/faber-pr-review-and-fix` (never unprompted).
-- Prints a one-line confirmation of resolved target and options (`engine_mode`, `debate_rounds`, `max_fix_cycles`, `confidence`, `cli`/`model`/`budget`) before starting.
-- Invokes `faber-pr-review` in read-only review mode with `output=compact` and reads the resulting `result.json` handoff file.
+- Prints a one-line confirmation of resolved target, pinned commits, and options (`engine_mode`, `debate_rounds`, `max_fix_cycles`, `confidence`, `cli`/`model`/`budget`) before starting.
+- Performs the `faber-pr-review` review steps itself (same agent, read-only, `output=compact`) by following that skill's procedure, writing into the orchestrator's single ledger directory and producing `result.json` there (`NG-06`); the review pass counts against the orchestrator's `budget`.
 - Branches deterministically on `verdict`:
   - **`APPROVE`:** Exits immediately with a concise confirmation that no actionable issues were found, making zero edits and zero additional model calls.
-  - **`NEEDS_DECISION`:** Exits without editing code and presents only the numbered `OQ-n` owner questions, unconfirmed `BLOCKER`/`security` items, or uncovered files for human decision.
-  - **`REQUEST_CHANGES`:** Proceeds to `FR-04` and `FR-05` using only the verified `BLOCKER` and `MAJOR` findings from `result.json`.
+  - **`NEEDS_DECISION`:** Exits without editing code and presents only the numbered `OQ-n` owner questions, unconfirmed `BLOCKER`/`security` items, and uncovered files.
+  - **`REQUEST_CHANGES`:** Proceeds to `FR-04` and `FR-05` using only the verified `BLOCKER` and `MAJOR` findings. Any `OQ-n`, unconfirmed critical items, and uncovered files in the same result are never edited and are always carried into the final report.
 
 ### FR-04: Warm-Cache Cross-Model Alignment Before Fixing (`debate_rounds`)
-- Applies only when `engine_mode=cross-model`, `verdict` is `REQUEST_CHANGES`, and `debate_rounds > 0` (default `5` in `cross-model` mode, `0` in `standalone` mode; user-configurable, governed by the shared uncached token `budget`, default `500000`).
-- Reuses the shared `faber-discuss` runner (`discuss_round.py`), ruling logger (`discuss_log.py`), and ruling/stalemate protocol directly — **resuming the exact `reviewer_conversation_id` from `result.json`** while within the 7-minute warm prompt-cache window (switching to a compact cold packet only if the cache has expired and prior input exceeded 30K tokens).
-- If the active agent agrees with every verified `BLOCKER`/`MAJOR` finding from `result.json`, it skips debate immediately (`0` rounds) and proceeds directly to fixing (`FR-05`).
-- If the active agent disputes any finding after checking files on disk, it sends only the disputed finding IDs, rulings, and disk evidence for up to `debate_rounds` rounds within the remaining `budget`.
-- Each disputed finding is settled as `ACCEPT` (will be fixed), `REJECT` (agreed false positive, dropped and logged), `PARTIAL` (adjusted minimal fix), or `OWNER` / `STALEMATE` (any finding still open after the author's second `REJECT` automatically becomes `STALEMATE`, moves to `OQ-n`, and is never auto-fixed).
+- Applies only when `engine_mode=cross-model`, `verdict` is `REQUEST_CHANGES`, and `debate_rounds > 0` (default `5` in `cross-model`, `0` in `standalone`; user-configurable; bounded by the remaining shared `budget`).
+- Reuses the shared `faber-discuss` runner, ruling logger, and ruling/stalemate protocol, resuming the reviewer conversation from `result.json` in the same orchestrator-owned review worktree (`FR-07`) while within the 7-minute warm prompt-cache window; it switches to a compact cold packet (settled and open finding IDs plus needed excerpts) only when the cache has expired and prior input exceeded 30K tokens.
+- If the active agent agrees with every verified `BLOCKER`/`MAJOR` finding after checking files on disk, debate is skipped (`0` rounds).
+- If the active agent disputes any finding, it sends only the disputed finding IDs, rulings, and disk evidence for up to `debate_rounds` rounds. Debate replies end with `CONTINUE` or `DONE`.
+- Each disputed finding is settled as `ACCEPT` (will be fixed), `REJECT` (agreed false positive, dropped and logged), `PARTIAL` (adjusted minimal fix), or `OWNER` / `STALEMATE` (any finding still open after the author's second `REJECT` becomes `STALEMATE`, moves to `OQ-n`, and is never auto-fixed).
+- Any disputed finding still unresolved when `debate_rounds` is reached, when `debate_rounds=0`, or when the `budget` runs out becomes `OQ-n` and is never auto-fixed. If the `budget` runs out during debate, the skill stops before the fix loop.
+- In `standalone` mode there is no second model: the active agent's disk verification (as in `faber-pr-review`) drops false positives, and every remaining verified `BLOCKER`/`MAJOR` finding goes to the fix loop without debate.
+- If no settled `BLOCKER`/`MAJOR` finding remains after debate, the skill exits without taking a snapshot or editing files and reports the outcome plus any `OQ-n`.
 
 ### FR-05: Budget- & Progress-Bounded Iterative Surgical Fix Loop (`max_fix_cycles`)
-- Enforces the same pre-fix safety gates as `faber-pr-review`: refuses closed/merged PRs, requires local `HEAD` to match the reviewed PR head, stops for explicit confirmation on a dirty working tree (and before touching any file with pre-existing uncommitted edits), and takes a non-destructive pre-fix snapshot.
-- In each fix cycle (default `max_fix_cycles=5`, user-configurable, sharing the run's uncached token `budget`):
-  1. Applies minimal surgical edits in the working tree strictly for remaining settled technical `BLOCKER`/`MAJOR` findings.
-  2. Re-runs user-confirmed local checks/tests and records before/after counts.
-  3. Verifies only the pure fix diff against the remaining finding IDs (resuming the same warm-cache `reviewer_conversation_id` in `cross-model` mode, or running a same-model re-read in `standalone` mode).
-  4. Marks each finding `ADDRESSED` or `NOT_ADDRESSED` and checks for new `BLOCKER`/`MAJOR` regressions.
+- Enforces the same pre-fix safety gates as `faber-pr-review`: refuses closed/merged PRs, requires local `HEAD` to match the reviewed PR head, stops for explicit confirmation on a dirty working tree (and before touching any file with pre-existing uncommitted edits), and takes a non-destructive pre-fix snapshot that never alters the user's git stash.
+- Local checks are confirmed once per run with the exact command shown; confirmation is asked again only if a fix edits test, build, or CI configuration. If the user declines, `checks_status` is `declined` and fixing continues without checks.
+- Check results are part of each verification: a check that passes before the fix and fails after it counts as an open regression.
+- In each fix cycle `k` (default `max_fix_cycles=5`, user-configurable, sharing the run's `budget`):
+  1. Applies minimal surgical edits in the user's working tree strictly for the open settled technical `BLOCKER`/`MAJOR` findings (original findings plus regressions found in earlier cycles).
+  2. Re-runs the confirmed local checks and records before/after results.
+  3. Verifies the fix: in `cross-model` mode the orchestrator syncs its review worktree (`FR-07`), resumes the same reviewer conversation, and sends only cycle `k`'s incremental fix diff with the open finding IDs (the cumulative fix diff after a cold restart); verify replies end with `APPROVE`, `REQUEST_CHANGES`, or `NEEDS_DECISION`. In `standalone` mode the active agent re-reads the fix diff itself.
+  4. Marks each open finding `ADDRESSED` or `NOT_ADDRESSED` and records any new `BLOCKER`/`MAJOR` regression as a new open finding.
+- **Progress** in a cycle means the number of open settled `BLOCKER`/`MAJOR` findings (original plus regressions) is strictly lower than before the cycle.
 - Stops immediately when **any** stop condition is met:
-  1. All settled `BLOCKER`/`MAJOR` findings are `ADDRESSED` with zero new regressions, OR
-  2. **Zero-progress guard:** a fix cycle addresses zero new findings (prevents spinning on an intractable defect), OR
-  3. `max_fix_cycles` or the shared uncached token `budget` is reached.
-- Reports any remaining `NOT_ADDRESSED` items honestly without looping further, leaves all edits uncommitted in the working tree, and outputs a compact final summary (initial verdict, per-cycle progress, checks before/after, remaining open/owner items, token stats, and ledger path).
+  1. **Clean:** zero open `BLOCKER`/`MAJOR` findings remain and no newly failing check exists, OR
+  2. **Zero progress:** a cycle makes no progress (including a cycle that fixes one finding and introduces one regression), OR
+  3. **Cap:** `max_fix_cycles` is reached, OR
+  4. **Budget:** the pre-round budget check (`FR-07`) fails.
+- A verification that raises a new `OQ-n` or unconfirmed critical item adds it to the final report; the summary then never reports the pull request as clean, whatever the stop reason.
+- Reports remaining `NOT_ADDRESSED` items and regressions honestly, leaves all edits uncommitted in the working tree, and outputs a compact final summary (initial verdict, stop reason, per-cycle progress, checks before/after, remaining open items, `OQ-n`, unconfirmed items, uncovered files, token totals, and ledger path).
 
-### FR-06: Multi-Agent Packaging, Installer & Documentation Sync
+### FR-06: Reviewer Failure & Secret Handling
+- Before the first external reviewer call in `cross-model` mode, the skill scans the outgoing packet for secrets; if any is found it masks it and waits for explicit user confirmation before sending.
+- When the external reviewer fails on quota or authentication, the skill stops the cross-model part immediately, reports the exact failure, keeps any uncommitted edits, and offers a `standalone` continuation or a clean exit; it never switches model silently.
+- When a reviewer round times out or returns no findings and no verdict, the skill retries once with an explicit format reminder; a second failure is handled as above.
+- When the reviewer opens a new conversation instead of resuming the requested one, the skill tells the user (old and new ID, history lost), discards that reply, re-sends the same round as a compact cold packet in the new conversation, and records the new conversation ID in the ledger.
+
+### FR-07: Shared Worktree, Ledger & Runner Extensions
+- **Worktree ownership:** for PR and branch targets, `faber-pr-review-and-fix` creates and owns one temporary review worktree at the pinned PR head for the whole run. `faber-pr-review` accepts an optional caller-owned worktree and, when given one, skips its own worktree cleanup. Before each verification, the orchestrator resets its worktree to the pinned head and applies the cumulative fix diff (files created by the fix included, pre-existing untracked files excluded). The orchestrator removes the worktree and any temporary ref on every exit path (finish, refusal, error, interrupt) and reports leftovers if cleanup fails. For a `working-tree` target there is no review worktree and verification reads the working tree in place.
+- **One ledger:** review, debate, and verification rounds share one `0700` ledger directory (default under `${FABER_USER_HOME:-~}/.faber/reviews/`), so token accounting and cache-gap detection see every round. Round tags are `p1-r1` (review), `p2-r<n>` (debate), `p3-r<n>` (fix verification).
+- **Budget accounting:** before every reviewer round, the skill adds the uncached tokens spent so far across all phases to the uncached tokens of the most recent reviewer round (for the first debate or verification round, the review round); if the sum exceeds `budget`, the round is not sent and the run stops with reason `budget`.
+- **Runner/logger extensions:** the shared logger accepts a run phase for this skill and a `zero-progress` end reason; every saved prompt, reply, ruling log, and generated transcript is secret-redacted before the run ends.
+
+### FR-08: Multi-Agent Packaging, Installer & Documentation Sync
 - Ships under `skills/faber-pr-review-and-fix/` with `SKILL.md` and dual path resolution (`../..` and `~/.faber/spec/` fallback).
 - Installs automatically via `faber-spec init` across Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor, and is listed by `faber-spec status`.
-- Updates both plugin manifests (`plugin.json`, `.claude-plugin/plugin.json`), `docs/skills/faber-pr-review.md`, a new `docs/skills/faber-pr-review-and-fix.md`, `README.md`, and automated test suites.
+- Updates both plugin manifests (`plugin.json`, `.claude-plugin/plugin.json`), `docs/skills/faber-pr-review.md`, a new `docs/skills/faber-pr-review-and-fix.md`, `README.md`, `docs/guide.md`, `docs/master-prd.md`, `docs/architecture.md`, `docs/features/README.md`, and automated test suites (`npm test`, Node and Python).
 - Adds zero idle token overhead when not invoked.
 
 ---
@@ -113,21 +154,24 @@ last_updated: 2026-12-01
 
 ```mermaid
 flowchart TD
-    A["User invokes faber-pr-review-and-fix<br/>(target, engine_mode, debate_rounds, max_fix_cycles)"] --> B["Run faber-pr-review (action=review, output=compact)<br/>-> writes ledger/result.json"]
-    B --> C{"Read result.json verdict"}
-    C -->|APPROVE| Z1["Stop cleanly: zero issues,<br/>zero edits, zero extra calls"]
-    C -->|NEEDS_DECISION| Z2["Stop without editing:<br/>present OQ-n / unconfirmed items"]
+    A["User invokes faber-pr-review-and-fix<br/>(target, engine_mode, debate_rounds, max_fix_cycles)"] --> W["Pin commits, open one shared ledger,<br/>create owned review worktree (PR/branch targets)"]
+    W --> B["Review pass p1-r1 (faber-pr-review steps, output=compact)<br/>-> ledger/result.json"]
+    B --> C{"verdict"}
+    C -->|APPROVE| Z1["Stop: zero edits, zero extra calls"]
+    C -->|NEEDS_DECISION| Z2["Stop without editing:<br/>OQ-n / unconfirmed / uncovered"]
     C -->|REQUEST_CHANGES| D{"cross-model & debate_rounds > 0<br/>& any disputed BLOCKER/MAJOR?"}
-    D -->|No| E["Proceed with settled BLOCKER/MAJOR list"]
-    D -->|Yes| F["Run 1..debate_rounds read-only alignment<br/>(ACCEPT / REJECT / PARTIAL / STALEMATE->OQ-n)"]
+    D -->|No| E{"Settled BLOCKER/MAJOR left?"}
+    D -->|Yes| F["Debate p2-r1..n on the same conversation<br/>(ACCEPT / REJECT / PARTIAL / STALEMATE->OQ-n)"]
     F --> E
-    E --> G["Pre-fix safety guards &<br/>non-destructive snapshot"]
-    G --> H["Fix Cycle k (1..max_fix_cycles):<br/>Surgical patch + confirmed checks + pure fix diff verify"]
-    H --> I{"All BLOCKER/MAJOR ADDRESSED<br/>& 0 new regressions?"}
-    I -->|Yes| Z3["Stop cleanly: report compact post-fix status<br/>(uncommitted edits in working tree)"]
-    I -->|No| J{"k < max_fix_cycles &<br/>budget remaining?"}
+    E -->|No| Z4["Stop without editing: report rulings and OQ-n"]
+    E -->|Yes| G["Pre-fix safety gates, confirm checks once,<br/>non-destructive snapshot"]
+    G --> H["Fix cycle k: surgical patch + checks,<br/>sync worktree, verify p3-r k"]
+    H --> I{"Open BLOCKER/MAJOR = 0?"}
+    I -->|Yes| Z3["Stop: compact summary,<br/>edits uncommitted"]
+    I -->|No| J{"Progress made &<br/>k < max_fix_cycles &<br/>budget left?"}
     J -->|Yes| H
     J -->|No| Z3
+    Z1 & Z2 & Z3 & Z4 --> X["Remove owned worktree and temp ref (PR/branch targets)"]
 ```
 
 ---
@@ -136,14 +180,25 @@ flowchart TD
 
 | Condition | Expected System Response |
 | :--- | :--- |
-| **`faber-pr-review` returns `APPROVE` with zero findings** | `faber-pr-review-and-fix` stops immediately with a short confirmation; no working-tree edits, no debate, and no extra model calls occur. |
-| **`faber-pr-review` returns `REQUEST_CHANGES` with only `MINOR` or `Existing Debt`? (impossible by verdict table) / `NEEDS_DECISION` with only `OQ-n`** | Never edits code; presents only the numbered `OQ-n` owner questions and exits cleanly. |
-| **All `BLOCKER`/`MAJOR` findings are accepted without disagreement** | Skips cross-model alignment rounds completely (`0` debate calls) and proceeds straight to fixing. |
-| **Disputed finding remains unresolved after `debate_rounds`** | Marks the finding `STALEMATE`, moves it to `OQ-n` for the human owner, and excludes it from automatic patching. |
-| **External reviewer CLI fails (quota/auth/timeout) during debate or verification** | Reports the exact failure without silent model switching, preserves any uncommitted edits safely, and offers `standalone` fallback or clean exit. |
-| **Local `HEAD` lags the remote PR head or PR is closed/merged** | Review pass still completes read-only, then `faber-pr-review-and-fix` refuses the fix phase with a clear explanation of how to check out/sync the branch. |
-| **Secret detected in PR diff** | Secret values are redacted in both `summary.md` and `result.json`; in `cross-model` mode, the pre-send secret warning pauses for user confirmation before any external call. |
-| **Fix cycle introduces a new `BLOCKER`/`MAJOR` regression** | Flagged in the verification step; if another cycle remains within `max_fix_cycles` and budget, it is targeted next; otherwise the loop stops and reports the regression honestly. |
+| **Review returns `APPROVE`** | Stops immediately with a short confirmation; no edits, no debate, no extra model calls. |
+| **Review returns `NEEDS_DECISION`** | Never edits code; presents only `OQ-n`, unconfirmed critical items, and uncovered files. |
+| **`REQUEST_CHANGES` with open `OQ-n` too** | Fixes only settled technical `BLOCKER`/`MAJOR` findings; lists every `OQ-n` in the final report and never claims a clean result while they remain. |
+| **All findings agreed without dispute** | Zero debate rounds; proceeds straight to fixing. |
+| **Debate leaves no settled `BLOCKER`/`MAJOR`** | Exits without snapshot or edits and reports the rulings. |
+| **Disputed finding still open after the second `REJECT`** | Marked `STALEMATE`, moved to `OQ-n`, never patched. |
+| **Reviewer quota/auth failure** | Reports the exact failure, keeps uncommitted edits, offers `standalone` continuation or clean exit; no silent model switch. |
+| **Reviewer opens a new conversation instead of resuming** | Tells the user (old/new ID), discards the reply, re-sends the round as a compact cold packet, records the new ID. |
+| **Reviewer round times out or replies without findings or verdict** | Retries once with a format reminder; a second failure is handled like a quota failure. |
+| **Debate cap or budget reached with a finding still disputed** | The finding becomes `OQ-n` and is not fixed; budget exhaustion stops the run before the fix loop. |
+| **User declines local checks** | Records `declined` and continues fixing without checks. |
+| **A check that passed before the fix fails after it** | Counted as an open regression; the run cannot stop as clean. |
+| **Prompt cache expired between rounds** | Sends a compact cold packet when prior input exceeded 30K tokens; otherwise resumes the conversation. |
+| **Local `HEAD` lags the PR head, or PR is closed/merged** | Review still completes read-only and writes `result.json`; the fix phase is refused with an explanation of how to sync. |
+| **Secret detected in the PR diff** | Masked in every ledger file and `result.json`; in `cross-model` mode the pre-send secret warning pauses for confirmation before any external call. |
+| **A cycle fixes one finding and introduces one regression** | No net progress: the loop stops and reports the regression. |
+| **A cycle fixes two findings and introduces one regression** | Progress made: the regression is targeted in the next cycle if cap and budget allow. |
+| **A fix edits test, build, or CI configuration** | Asks for check confirmation again before re-running checks. |
+| **Worktree cleanup fails** | Reports the exact leftover path or ref in the final output. |
 
 ---
 
@@ -151,6 +206,8 @@ flowchart TD
 
 | ID | Question / Dependency | Recommended Default | Impact | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **OQ-01** | Default `debate_rounds` and `budget` in `faber-pr-review-and-fix`? | `debate_rounds=5` (user-configurable), shared `budget=500000` uncached tokens, reusing the warm `reviewer_conversation_id` via `discuss_round.py`/`discuss_log.py` (2nd `REJECT` -> `STALEMATE`) | Warm-cache efficiency & thorough alignment | `Decided` |
-| **OQ-02** | Default `max_fix_cycles` and loop-safety guard in `faber-pr-review-and-fix`? | `max_fix_cycles=5` (user-configurable) plus zero-progress guard (stops immediately if a cycle addresses 0 new findings) and shared `budget` cap | Convergence without spinning | `Decided` |
-| **OQ-03** | Should `faber-pr-review` keep its existing `action=fix` (quick `1+1`) alongside the new `faber-pr-review-and-fix` skill? | Yes — keep `faber-pr-review` backwards-compatible for quick `1+1` runs, while `faber-pr-review-and-fix` owns compact handoff + warm-cache debate + iterative fix cycles | Backwards compatibility / UX clarity | `Decided` |
+| **OQ-01** | Default `debate_rounds` and `budget`? | `debate_rounds=5`, shared `budget=500000` uncached tokens covering review, debate, and verification | Warm-cache efficiency & thorough alignment | `Decided` |
+| **OQ-02** | Default `max_fix_cycles` and loop-safety guard? | `max_fix_cycles=5` plus the strict-decrease zero-progress guard and shared `budget` | Convergence without spinning | `Decided` |
+| **OQ-03** | Keep `faber-pr-review`'s existing `action=fix` (`1+1`)? | Yes, backwards-compatible; the new skill owns iterative cycles | Backwards compatibility | `Decided` |
+| **OQ-04** | Confirm local checks once per run or every cycle? | Once per run; again only if a fix edits test, build, or CI configuration | UX vs. safety of running untrusted code | `Default applied — owner to confirm` |
+| **OQ-05** | On `REQUEST_CHANGES` with open `OQ-n`, fix first or pause? | Fix settled technical findings, never touch `OQ-n`, list them at the end | Speed vs. owner control | `Default applied — owner to confirm` |
