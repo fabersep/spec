@@ -2,7 +2,7 @@
 id: feature.pr-review-handoff-and-fix-loop.prd
 type: prd
 feature: pr-review-handoff-and-fix-loop
-status: draft
+status: verified
 last_updated: 2026-12-01
 ---
 

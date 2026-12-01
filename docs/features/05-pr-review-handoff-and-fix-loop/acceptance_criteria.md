@@ -2,7 +2,7 @@
 id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
-status: draft
+status: verified
 last_updated: 2026-12-01
 ---
 
