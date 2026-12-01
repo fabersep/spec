@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="FaberSEP Spec logo">
+  <rect width="64" height="64" rx="16" fill="#0969da"/>
+  <rect x="16" y="12" width="30" height="38" rx="5" fill="none" stroke="#ffffff" stroke-width="3.5"/>
+  <line x1="23" y1="23" x2="39" y2="23" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="23" y1="31" x2="35" y2="31" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="23" y1="39" x2="31" y2="39" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="44" cy="44" r="10.5" fill="#1a7f37" stroke="#0969da" stroke-width="2.5"/>
+  <polyline points="39.5,44.2 42.6,47.3 48.8,40.8" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

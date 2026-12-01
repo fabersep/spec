@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 264" width="920" height="264" role="img" aria-label="FaberSEP Spec workflow: 1. Start from an idea or task, 2. Run faber-discuss for a cross-model design and spec review, 3. Approve the short summary and build against the checklist, 4. Run faber-pr-review for a 5-axis spec-aware PR review before merging.">
+<style>
+:root {
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --card: #ffffff;
+  --line: #d0d7de;
+  --line-soft: #e6ebf1;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --accent: #0969da;
+  --accent-bg: #ddf4ff;
+  --accent-line: #54aeff;
+  --amber: #9a6700;
+  --amber-bg: #fff8c5;
+  --amber-line: #d4a72c;
+  --good: #1a7f37;
+  --good-bg: #dafbe1;
+  --good-line: #4ac26b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --card: #1c2128;
+    --line: #30363d;
+    --line-soft: #262c36;
+    --fg: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --accent-bg: #13233a;
+    --accent-line: #388bfd;
+    --amber: #e3b341;
+    --amber-bg: #2b2109;
+    --amber-line: #9e6a03;
+    --good: #3fb950;
+    --good-bg: #12261e;
+    --good-line: #2ea043;
+  }
+}
+text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: var(--fg); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.bg { fill: var(--bg); stroke: var(--line-soft); stroke-width: 1; }
+.card { fill: var(--card); stroke: var(--line); stroke-width: 1.3; }
+.card-accent { fill: var(--card); stroke: var(--accent-line); stroke-width: 1.8; }
+.card-good { fill: var(--card); stroke: var(--good-line); stroke-width: 1.8; }
+.panel { fill: var(--panel); stroke: var(--line-soft); stroke-width: 1; }
+.muted { fill: var(--muted); }
+.accent { fill: var(--accent); font-weight: 700; }
+.amber { fill: var(--amber); font-weight: 700; }
+.good { fill: var(--good); font-weight: 700; }
+.title { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.h2 { font-size: 14px; font-weight: 700; }
+.sm { font-size: 12px; }
+.xs { font-size: 10.5px; }
+.arrow { fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--muted)"/>
+  </marker>
+</defs>
+
+<rect class="bg" x="1" y="1" width="918" height="262" rx="14"/>
+
+<!-- Header -->
+<text class="title" x="28" y="34">From idea to reviewed PR — one disciplined workflow</text>
+<text class="sm muted" x="892" y="34" text-anchor="end">Specs stay in docs/ · Zero vendor lock-in</text>
+
+<!-- Step 1 -->
+<rect class="card" x="28" y="54" width="196" height="150" rx="11"/>
+<rect x="42" y="68" width="54" height="20" rx="10" fill="var(--panel)" stroke="var(--line)"/>
+<text class="xs muted" x="69" y="81.5" text-anchor="middle" font-weight="700">1. IDEA</text>
+<text class="h2" x="42" y="112">Describe what</text>
+<text class="h2" x="42" y="130">you want</text>
+<text class="sm muted" x="42" y="155">"Users can export</text>
+<text class="sm muted" x="42" y="172">their own data."</text>
+<text class="xs mono muted" x="42" y="193">faber-new-feature</text>
+
+<!-- Arrow 1->2 -->
+<line class="arrow" x1="224" y1="129" x2="246" y2="129" marker-end="url(#ah)"/>
+
+<!-- Step 2: faber-discuss -->
+<rect class="card-accent" x="250" y="54" width="196" height="150" rx="11"/>
+<rect x="264" y="68" width="104" height="20" rx="10" fill="var(--accent-bg)"/>
+<text class="xs accent" x="316" y="81.5" text-anchor="middle">2. CROSS-MODEL</text>
+<text class="h2 mono accent" x="264" y="112">faber-discuss</text>
+<text class="sm muted" x="264" y="136">Second AI reviews the</text>
+<text class="sm muted" x="264" y="153">design before coding.</text>
+<text class="sm muted" x="264" y="173">Drafts PRD + BDD</text>
+<text class="xs mono muted" x="264" y="193">prd.md · AC-XX</text>
+
+<!-- Arrow 2->3 -->
+<line class="arrow" x1="446" y1="129" x2="468" y2="129" marker-end="url(#ah)"/>
+
+<!-- Step 3: Approve & Build -->
+<rect class="card" x="472" y="54" width="196" height="150" rx="11"/>
+<rect x="486" y="68" width="96" height="20" rx="10" fill="var(--amber-bg)"/>
+<text class="xs amber" x="534" y="81.5" text-anchor="middle">3. YOU DECIDE</text>
+<text class="h2" x="486" y="112">Approve &amp; build</text>
+<text class="sm muted" x="486" y="136">Answer numbered</text>
+<text class="sm muted" x="486" y="153">questions, say yes.</text>
+<text class="sm muted" x="486" y="173">AI codes against the</text>
+<text class="xs mono muted" x="486" y="193">GIVEN / WHEN / THEN</text>
+
+<!-- Arrow 3->4 -->
+<line class="arrow" x1="668" y1="129" x2="690" y2="129" marker-end="url(#ah)"/>
+
+<!-- Step 4: faber-pr-review -->
+<rect class="card-good" x="694" y="54" width="196" height="150" rx="11"/>
+<rect x="708" y="68" width="106" height="20" rx="10" fill="var(--good-bg)"/>
+<text class="xs good" x="761" y="81.5" text-anchor="middle">4. 5-AXIS REVIEW</text>
+<text class="h2 mono good" x="708" y="112">faber-pr-review</text>
+<text class="sm muted" x="708" y="136">Checks diff against</text>
+<text class="sm muted" x="708" y="153">base specs &amp; rules.</text>
+<text class="sm muted" x="708" y="173">Optional surgical fix</text>
+<text class="xs mono muted" x="708" y="193">review · action=fix</text>
+
+<!-- Footer strip -->
+<rect class="panel" x="28" y="218" width="862" height="30" rx="8"/>
+<text class="sm muted" x="459" y="237" text-anchor="middle">Works with <tspan font-weight="600" fill="var(--fg)">Claude Code</tspan> · <tspan font-weight="600" fill="var(--fg)">Antigravity</tspan> · <tspan font-weight="600" fill="var(--fg)">OpenAI Codex</tspan> · <tspan font-weight="600" fill="var(--fg)">Cursor</tspan>  —  one global CLI: <tspan class="mono" fill="var(--accent)">faber-spec</tspan></text>
+</svg>

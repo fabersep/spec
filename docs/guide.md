@@ -18,7 +18,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start. Thi
 
 ## What gets installed
 
-`npx @fabersep/spec init` does two things:
+After `npm install -g @fabersep/spec`, running `faber-spec init` does two things:
 
 1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the four templates (`templates/`), the six `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
 2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code, one link per skill for Codex and Cursor. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`.
@@ -45,18 +45,20 @@ claude plugin validate ~/.faber/spec  # Claude Code: lists the 6 faber-spec:* sk
 
 ## Commands and flags
 
+Install once globally with `npm install -g @fabersep/spec` (or prefix any command below with `npx @fabersep/spec` for one-off runs):
+
 | Command | What it does |
 | :--- | :--- |
-| `npx @fabersep/spec init` | Finds your AI tools, shows a checklist (found tools pre-ticked) and installs. Unticking an installed tool removes it. |
-| `npx @fabersep/spec init --yes` | Installs into every found tool without asking. |
-| `npx @fabersep/spec init --engine <list>` | Installs into the tools you name: `antigravity`, `claude-code`, `codex`, `cursor` (comma-separated). |
-| `npx @fabersep/spec init --preview` | Shows what would change and writes nothing. `--dry-run` is the same. |
-| `npx @fabersep/spec init --apply` | Same as plain `init` (kept for scripts written for other FaberSEP tools). |
-| `npx @fabersep/spec init --link` | Links your tools to the current checkout instead of `~/.faber/spec/` (for contributors). |
-| `npx @fabersep/spec init --undo` | Same as `uninstall`. |
-| `npx @fabersep/spec status` | Shows the installed version, the skills and each tool's state: `installed`, `detected (not linked)`, `not detected`, or `not managed` when a folder FaberSEP Spec did not create sits at its path. |
-| `npx @fabersep/spec uninstall [--engine <list>]` | Removes FaberSEP Spec from all tools (or the ones named); removes `~/.faber/spec/` once no tool uses it. |
-| `npx @fabersep/spec --version` | Prints the version. |
+| `faber-spec init` | Finds your AI tools, shows a checklist (found tools pre-ticked) and installs. Unticking an installed tool removes it. |
+| `faber-spec init --yes` | Installs into every found tool without asking. |
+| `faber-spec init --engine <list>` | Installs into the tools you name: `antigravity`, `claude-code`, `codex`, `cursor` (comma-separated). |
+| `faber-spec init --preview` | Shows what would change and writes nothing. `--dry-run` is the same. |
+| `faber-spec init --apply` | Same as plain `init` (kept for scripts written for other FaberSEP tools). |
+| `faber-spec init --link` | Links your tools to the current checkout instead of `~/.faber/spec/` (for contributors). |
+| `faber-spec init --undo` | Same as `uninstall`. |
+| `faber-spec status` | Shows the installed version, the skills and each tool's state: `installed`, `detected (not linked)`, `not detected`, or `not managed` when a folder FaberSEP Spec did not create sits at its path. |
+| `faber-spec uninstall [--engine <list>]` | Removes FaberSEP Spec from all tools (or the ones named); removes `~/.faber/spec/` once no tool uses it. |
+| `faber-spec --version` | Prints the version. |
 
 Keys in the checklist: `↑`/`↓` move, `Space` toggles, `a` toggles all, `Enter` installs, `q`/`Esc`/`Ctrl+C` cancels without changes.
 
@@ -113,9 +115,10 @@ Needs Python 3 and the reviewer's CLI (`agy` or `claude`) signed in.
 ## Updating and removing
 
 ```bash
-npx @fabersep/spec@latest init --yes   # update: refreshes ~/.faber/spec/, keeps the links
-npx @fabersep/spec uninstall           # remove from every tool and delete ~/.faber/spec/
-npx @fabersep/spec uninstall --engine cursor   # remove from one tool only
+npm install -g @fabersep/spec@latest && faber-spec init --yes  # update: refreshes ~/.faber/spec/, keeps the links
+faber-spec uninstall                                           # remove from every tool and delete ~/.faber/spec/
+faber-spec uninstall --engine cursor                           # remove from one tool only
+npm uninstall -g @fabersep/spec                                # remove the global command
 ```
 
 When a newer version drops a skill, `init` removes its old link from Codex and Cursor. Start a new chat in your AI tool after updating so it loads the new skills.
@@ -142,8 +145,8 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rules (specs first, zero depen
 
 | What you see | What to do |
 | :--- | :--- |
-| `No supported AI coding tools were auto-detected` | Name the tool: `npx @fabersep/spec init --engine claude-code`. |
-| The skills don't show up in your AI tool | Start a new chat (or restart the tool). Then run `npx @fabersep/spec status`. |
+| `No supported AI coding tools were auto-detected` | Name the tool: `faber-spec init --engine claude-code`. |
+| The skills don't show up in your AI tool | Start a new chat (or restart the tool). Then run `faber-spec status`. |
 | `status` says `not managed` | Something else is at that path. Run `init` for that tool: it moves the folder to a `.bak` backup and links FaberSEP Spec. |
 | `backed up previous directory to: …` | `init` found a folder it did not create and kept it there. Look inside; delete it when you no longer need it. |
 | `faber-discuss` stops with a quota or sign-in error | Sign in to the reviewer's CLI (`agy` or `claude`) and run it again. |
