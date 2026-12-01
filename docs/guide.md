@@ -8,6 +8,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start. Thi
 - [The documents it writes](#the-documents-it-writes)
 - [The skills](#the-skills)
 - [faber-discuss in detail](#faber-discuss-in-detail)
+- [faber-pr-review in detail](#faber-pr-review-in-detail)
 - [Updating and removing](#updating-and-removing)
 - [Safety: what it never touches](#safety-what-it-never-touches)
 - [Working from source](#working-from-source)
@@ -19,7 +20,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start. Thi
 
 `npx @fabersep/spec init` does two things:
 
-1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the four templates (`templates/`), the five `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
+1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the four templates (`templates/`), the six `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
 2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code, one link per skill for Codex and Cursor. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`.
 
 Nothing is written into your project repositories. Skills write only the `docs/` files you ask them for.
@@ -38,8 +39,8 @@ Each skill finds the rules and templates next to itself (`../../rules/`, `../../
 To check that a tool really loads the plugin:
 
 ```bash
-agy plugin list                     # Antigravity: faber-spec (enabled), 5 skills, 1 rule
-claude plugin validate ~/.faber/spec  # Claude Code: lists the 5 faber-spec:* skills
+agy plugin list                     # Antigravity: faber-spec (enabled), 6 skills, 1 rule
+claude plugin validate ~/.faber/spec  # Claude Code: lists the 6 faber-spec:* skills
 ```
 
 ## Commands and flags
@@ -82,6 +83,7 @@ The full rule set is in [`rules/documentation-rules.md`](../rules/documentation-
 | `faber-extract-features` | Bringing an existing repository up to the standard, feature by feature | `docs/features/README.md` + one `prd.md` and `acceptance_criteria.md` per feature |
 | `faber-new-feature` | Before building something new: it asks 3–5 questions, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
 | `faber-discuss` | A second opinion from another AI model on a design and its spec | Review ledger + reviewed PRD and BDD |
+| `faber-pr-review` | Deep spec-aware review of a pull request or local branch (`standalone` or `cross-model`, read-only `review` or `fix`) | Verdict report + out-of-repo ledger under `~/.faber/reviews/` |
 
 Skills load only when you call them, so they cost no tokens in a chat that does not use them. If [FaberSEP Atlas](https://github.com/fabersep/atlas) is connected as an MCP server, `faber-init-arch`, `faber-init-prd` and `faber-extract-features` use its code map and read far fewer files.
 
@@ -97,6 +99,16 @@ Skills load only when you call them, so they cost no tokens in a chat that does 
 - **Testing the skill** passes `--test`, which allows only the cheapest models (`gemini-3.8-flash-low` / `haiku`).
 
 Needs Python 3 and the reviewer's CLI (`agy` or `claude`) signed in.
+
+## faber-pr-review in detail
+
+`faber-pr-review` runs only when you ask for it on a PR number/URL, a local branch, or an explicit `working-tree` target.
+
+- **Two engine modes.** `standalone` (default) runs entirely inside your active agent with zero external CLI dependencies. `cross-model` sends a secret-masked review packet to a read-only external reviewer CLI (`agy` or `claude`) via the shared `discuss_round.py` runner rooted at a temporary PR-head worktree (`--cwd`).
+- **Base-commit trust & five axes.** Governance files (`AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`) and linked feature specs are read from the base commit so a PR cannot relax its own rules. Findings are verified on disk with a `0–100` confidence rubric (`>= 80` by default; low-confidence `BLOCKER` and `security` items are never dropped).
+- **Safe defaults.** Default `action=review` is strictly read-only. Local checks never run automatically without showing the exact command and asking. Remote PR comments are never posted without showing a full secret-redacted preview and getting confirmation.
+- **Surgical `fix` mode (`1+1` cap).** `action=fix` patches only verified technical `BLOCKER`/`MAJOR` findings in your working tree (leaving `MINOR`, `Existing Debt`, and `OQ-n` untouched) and runs at most one short verification pass (`verify=on` default, hard cap 2 passes total).
+- **Out-of-repo ledger.** Written by default under `~/.faber/reviews/` (`0700` permissions), outside both your repository and `~/.faber/spec/`, so your repo stays clean and review ledgers survive `init` updates and `uninstall`.
 
 ## Updating and removing
 

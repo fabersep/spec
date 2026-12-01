@@ -37,11 +37,28 @@ CHEAPEST_TEST_MODELS = {
     "claude": ("haiku",),
 }
 WARM_MINUTES = 7
+DEFAULT_VERDICTS = ("CONTINUE", "DONE")
 USAGE_KEYS = ("input_tokens", "output_tokens", "thinking_tokens", "cache_read_tokens", "total_tokens")
 STOP_WORDS = re.compile(
     r"quota|resource.?exhausted|rate.?limit|not logged in|login|unauthenticated|oauth|credit balance",
     re.I,
 )
+
+
+def parse_verdicts(raw: str | None) -> tuple[str, ...]:
+    """Parse comma-separated allowed VERDICT tokens."""
+    if raw is None:
+        return DEFAULT_VERDICTS
+    tokens = tuple(part.strip() for part in raw.split(",") if part.strip())
+    if not tokens:
+        raise ValueError("--verdicts must contain at least one verdict token")
+    return tokens
+
+
+def extract_verdicts(text: str, allowed: tuple[str, ...] = DEFAULT_VERDICTS) -> list[str]:
+    """Return all matching VERDICT tokens from reviewer text."""
+    pattern = r"VERDICT:\s*(" + "|".join(re.escape(v) for v in allowed) + r")\b"
+    return re.findall(pattern, text)
 
 
 def infer_cli(model: str | None) -> str | None:
@@ -250,10 +267,12 @@ def _log_round(
     reply: dict,
     code: int,
     prompt_chars: int,
+    verdicts: tuple[str, ...] = DEFAULT_VERDICTS,
+    cwd: str = "",
 ) -> None:
     text = reply.get("response", "")
     usage = dict(round_usage(ledger)).get(tag, {}) if reply else {}
-    verdict = re.findall(r"VERDICT:\s*(CONTINUE|DONE)", text)
+    verdict = extract_verdicts(text, verdicts)
     row = {
         "tag": tag,
         "cli": cli,
@@ -277,11 +296,19 @@ def _log_round(
         "add_dir": add_dir,
         "timeout": timeout,
     }
+    if cwd:
+        row["cwd"] = cwd
     with (ledger / "rounds.jsonl").open("a") as handle:
         handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def _report(ledger: Path, reply: dict, text: str, stderr: str) -> int:
+def _report(
+    ledger: Path,
+    reply: dict,
+    text: str,
+    stderr: str,
+    verdicts: tuple[str, ...] = DEFAULT_VERDICTS,
+) -> int:
     rounds = round_usage(ledger)
     usage = rounds[-1][1] if rounds else {}
     print(f"cli: {reply.get('cli', 'agy')}  status: {reply.get('status')}  conversation_id: {reply.get('conversation_id', '')}")
@@ -301,13 +328,13 @@ def _report(ledger: Path, reply: dict, text: str, stderr: str) -> int:
         if "DEADLINE_EXCEEDED" in found or "print timeout" in found:
             return 3
         return 2 if STOP_WORDS.search(found) else 4
-    verdict = re.findall(r"VERDICT:\s*(CONTINUE|DONE)", text)
+    verdict = extract_verdicts(text, verdicts)
     findings = re.findall(r"\bF-\d+\b", text)
     print(f"verdict: {verdict[-1] if verdict else 'none'}  finding ids: {len(set(findings))}")
     return 0 if verdict or findings else 4
 
 
-def _parse() -> argparse.Namespace:
+def _parse(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("ledger")
     parser.add_argument("tag", help="p1-r1, p2-r3, ...")
@@ -316,18 +343,35 @@ def _parse() -> argparse.Namespace:
     parser.add_argument("--effort", default="", help="reasoning effort for claude CLI (low, medium, high)")
     parser.add_argument("--conversation", default="")
     parser.add_argument("--add-dir", action="append", default=[])
+    parser.add_argument("--cwd", default="", help="working directory for the external reviewer CLI")
+    parser.add_argument(
+        "--verdicts",
+        default=None,
+        help="comma-separated accepted VERDICT tokens (default: CONTINUE,DONE)",
+    )
     parser.add_argument("--timeout", type=int, default=540)
     parser.add_argument("--test", action="store_true", help="enforce cheapest model for testing the skill itself")
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-def main() -> int:
-    args = _parse()
+def main(argv: list[str] | None = None) -> int:
+    args = _parse(argv)
     try:
         cli, model = resolve_cli_and_model(args.cli, args.model, args.effort, args.test)
+        verdicts = parse_verdicts(args.verdicts)
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
+
+    run_cwd: str | None = None
+    if args.cwd:
+        cwd_path = Path(args.cwd)
+        if not cwd_path.is_dir():
+            print(f"ERROR: --cwd directory does not exist: {args.cwd}", file=sys.stderr)
+            return 2
+        run_cwd = str(cwd_path.resolve())
+
+    resolved_add_dirs = [str(Path(d).resolve()) for d in args.add_dir] if run_cwd else list(args.add_dir)
 
     ledger = Path(args.ledger)
     prompt = (ledger / f"{args.tag}-prompt.md").read_text()
@@ -336,7 +380,7 @@ def main() -> int:
         model=model,
         prompt=prompt,
         timeout=args.timeout,
-        add_dirs=args.add_dir,
+        add_dirs=resolved_add_dirs,
         conversation=args.conversation,
         effort=args.effort,
     )
@@ -345,14 +389,26 @@ def main() -> int:
         done = subprocess.run(
             command,
             input=stdin_text,
+            cwd=run_cwd,
             capture_output=True,
             text=True,
             timeout=args.timeout + 30,
             check=False,
         )
+    except FileNotFoundError:
+        print(f"ERROR: reviewer CLI '{cli}' not found on PATH", file=sys.stderr)
+        _log_round(
+            ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
+            args.timeout, started, {"status": "ERROR", "error": f"{cli} not found"}, 2,
+            len(prompt), verdicts=verdicts, cwd=run_cwd or "",
+        )
+        return 2
     except subprocess.TimeoutExpired:
         print("TIMEOUT: no answer within the limit")
-        _log_round(ledger, args.tag, cli, model, args.test, args.conversation, args.add_dir, args.timeout, started, {}, 3, len(prompt))
+        _log_round(
+            ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
+            args.timeout, started, {}, 3, len(prompt), verdicts=verdicts, cwd=run_cwd or "",
+        )
         return 3
 
     raw = _parse_stdout(done.stdout, done.stderr)
@@ -367,11 +423,14 @@ def main() -> int:
     text = reply.get("response", "")
     (ledger / f"{args.tag}-reply.md").write_text(text)
 
-    code = _report(ledger, reply, text, done.stderr)
+    code = _report(ledger, reply, text, done.stderr, verdicts=verdicts)
     if code == 0 and args.conversation and reply.get("conversation_id") != args.conversation:
         print(f"NEW CONVERSATION: asked to resume {args.conversation}, reviewer answered in {reply.get('conversation_id')}")
         code = 5
-    _log_round(ledger, args.tag, cli, model, args.test, args.conversation, args.add_dir, args.timeout, started, reply, code, len(prompt))
+    _log_round(
+        ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
+        args.timeout, started, reply, code, len(prompt), verdicts=verdicts, cwd=run_cwd or "",
+    )
     return code
 
 
