@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { removeGlobalBlock } from './pins.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -428,6 +429,16 @@ export function uninstallEngines({
 
   const removed = [];
 
+  // Global pins blocks go first (feature 06 FR-10): if one cannot be removed, the staged
+  // store stays so the rules the block points at are still on disk.
+  const blocks = [];
+  for (const def of allDefs) {
+    if (!targetIds.has(def.id)) continue;
+    const res = removeGlobalBlock(def.id, userHome, { dryRun });
+    if (res.action !== 'unchanged' && res.action !== 'unsupported') blocks.push({ ...res, label: def.label });
+  }
+  const blockErrors = blocks.filter((b) => b.error);
+
   for (const def of allDefs) {
     if (!targetIds.has(def.id)) continue;
     if (def.mode === 'plugin') {
@@ -461,12 +472,12 @@ export function uninstallEngines({
         })
       : false;
 
-  if (removeCanonical && !remainingInstalled && fs.existsSync(canonicalRoot)) {
+  if (removeCanonical && !remainingInstalled && blockErrors.length === 0 && fs.existsSync(canonicalRoot)) {
     if (!dryRun) {
       fs.rmSync(canonicalRoot, { recursive: true, force: true });
     }
     removedCanonical = true;
   }
 
-  return { removed, removedCanonical, canonicalRoot, dryRun };
+  return { removed, removedCanonical, canonicalRoot, dryRun, blocks, blockErrors };
 }

@@ -6,14 +6,17 @@ import {
   uninstallEngines,
 } from './installer.mjs';
 import { promptMultiSelect } from './prompt.mjs';
-
-const ESC = '\x1b';
-const useColor = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
-const bold = (s) => (useColor ? `${ESC}[1m${s}${ESC}[0m` : s);
-const green = (s) => (useColor ? `${ESC}[32m${s}${ESC}[0m` : s);
-const yellow = (s) => (useColor ? `${ESC}[33m${s}${ESC}[0m` : s);
-const dim = (s) => (useColor ? `${ESC}[2m${s}${ESC}[0m` : s);
-const red = (s) => (useColor ? `${ESC}[31m${s}${ESC}[0m` : s);
+import {
+  PINS_HINT,
+  REPO_RESET_HINT,
+  applyInitPins,
+  parseInitPins,
+  promptPins,
+  runPins,
+  staleWarnings,
+  statusPinsLine,
+} from './pins-cli.mjs';
+import { bold, dim, green, red, yellow } from './term.mjs';
 
 function printHelp() {
   const version = getPackageVersion();
@@ -23,6 +26,11 @@ ${bold('Usage:')}
   faber-spec init [options]       Detect installed AI tools and install faber-* skills
   faber-spec status               Show installed version, skills, and connected tools
   faber-spec uninstall [options]  Remove FaberSEP Spec links/files from AI tools
+  faber-spec pins [options]       List skills and their pins (short always-on rules)
+  faber-spec pins on|off <id…|all> [--repo <path>]
+                                  Turn pins on or off globally, or for one repository
+  faber-spec pins reset <id…|all> --repo <path>
+                                  Remove a repository's own pin entries
 
 ${bold('Init options:')}
   -y, --yes                  Skip interactive prompt and install into all detected tools
@@ -30,7 +38,14 @@ ${bold('Init options:')}
   --preview, --dry-run       Show what would change without modifying disk
   --apply                    Accepted for compatibility; init applies by default
   --link                     Link directly to this local checkout (for contributors)
+  --pins <ids|all|none>      Global pins to turn on (default: keep current; none on first install)
   --undo                     Alias for uninstall
+
+${bold('Pins options:')}
+  --engine <list>            Only these tools' global instruction files
+  --repo <path>              The repository's AGENTS.md instead of the global files
+  --json                     Print the list as JSON
+  --preview, --dry-run       Show the block lines that would change without writing
 
 ${bold('Examples:')}
   faber-spec init
@@ -38,6 +53,9 @@ ${bold('Examples:')}
   faber-spec init --engine antigravity,claude-code
   faber-spec init --preview
   faber-spec status
+  faber-spec pins
+  faber-spec pins on docs release
+  faber-spec pins off standards --repo .
   faber-spec uninstall
 `);
 }
@@ -45,7 +63,11 @@ ${bold('Examples:')}
 function parseArgs(argv) {
   const args = argv.slice(2);
   let command = null;
+  const positionals = [];
   const flags = {
+    json: false,
+    repo: null,
+    pins: null,
     yes: false,
     dryRun: false,
     link: false,
@@ -84,8 +106,24 @@ function parseArgs(argv) {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
+    } else if (arg === '--json') {
+      flags.json = true;
+    } else if (arg === '--repo') {
+      const val = args[++i];
+      if (!val) throw new Error('--repo requires a path');
+      flags.repo = val;
+    } else if (arg.startsWith('--repo=')) {
+      flags.repo = arg.slice('--repo='.length);
+    } else if (arg === '--pins') {
+      const val = args[++i];
+      if (val === undefined) throw new Error('--pins requires pin IDs, all or none');
+      flags.pins = val;
+    } else if (arg.startsWith('--pins=')) {
+      flags.pins = arg.slice('--pins='.length);
     } else if (!arg.startsWith('-') && !command) {
       command = arg;
+    } else if (!arg.startsWith('-') && command === 'pins') {
+      positionals.push(arg);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
@@ -97,7 +135,7 @@ function parseArgs(argv) {
     );
   }
 
-  return { command, flags };
+  return { command, flags, positionals };
 }
 
 async function runInit(flags) {
@@ -106,7 +144,9 @@ async function runInit(flags) {
   }
 
   const version = getPackageVersion();
+  const pinSelection = parseInitPins(flags.pins);
   const statusBefore = getStatus();
+  const installedBefore = statusBefore.engines.filter((e) => e.installed).map((e) => e.id);
   const detectedList = statusBefore.engines;
   const availableList = detectedList.filter((e) => e.detected || e.installed);
   let selectedIds = flags.engines;
@@ -198,7 +238,8 @@ async function runInit(flags) {
         console.log(`    would remove skill no longer shipped: ${stale}`);
       }
     }
-    return 0;
+    const pinsPreview = applyInitPins({ selectedIds, installedBefore, selection: pinSelection, dryRun: true });
+    return pinsPreview.failed ? 1 : 0;
   }
 
   console.log(green(`✓ Installed FaberSEP Spec v${summary.version}`));
@@ -217,12 +258,22 @@ async function runInit(flags) {
       console.log(dim(`    removed skill no longer shipped: ${stale}`));
     }
   }
+  let selection = pinSelection;
+  if (selection === null && !flags.yes && process.stdin.isTTY) {
+    selection = await promptPins(selectedIds);
+  }
+  const pinsResult = applyInitPins({ selectedIds, installedBefore, selection, dryRun: false });
+  if (installedBefore.length === 0 && !pinsResult.anyOn) {
+    console.log('');
+    console.log(PINS_HINT);
+  }
+  for (const w of staleWarnings()) console.log(yellow(`  ! ${w}`));
   console.log('');
   console.log(bold('Next step:'));
   console.log('  Open any project in your AI coding tool and ask:');
   console.log(dim('  "Run faber-init-arch to document this repository\'s architecture."'));
   console.log('');
-  return 0;
+  return pinsResult.failed ? 1 : 0;
 }
 
 function runStatus() {
@@ -256,7 +307,11 @@ function runStatus() {
         ? `${e.targetHint} holds files FaberSEP Spec did not create; init backs them up`
         : e.detectHint;
     console.log(`  ${e.label.padEnd(23)} ${state.padEnd(28)} ${dim(detail)}`);
+    if (e.installed) console.log(`  ${''.padEnd(23)} ${dim(statusPinsLine(e.id))}`);
   }
+  const warnings = staleWarnings(st);
+  if (warnings.length > 0) console.log('');
+  for (const w of warnings) console.log(yellow(`  ! ${w}`));
   return 0;
 }
 
@@ -266,12 +321,18 @@ function runUninstall(flags) {
     dryRun: flags.dryRun,
   });
 
-  if (res.removed.length === 0 && !res.removedCanonical) {
+  if (res.removed.length === 0 && !res.removedCanonical && res.blocks.length === 0) {
     console.log(dim('Nothing to uninstall — FaberSEP Spec was not installed.'));
     return 0;
   }
 
   const prefix = flags.dryRun ? '[dry-run] Would remove' : 'Removed';
+  for (const b of res.blocks.filter((x) => !x.error)) {
+    console.log(`  ${green('✓')} ${prefix} pins block (${b.label}): ${b.file}`);
+  }
+  for (const b of res.blockErrors) {
+    console.error(red(`  ✗ Could not remove the pins block in ${b.file} (malformed markers); kept ${res.canonicalRoot}. Fix the file and run uninstall again.`));
+  }
   for (const item of res.removed) {
     console.log(`  ${green('✓')} ${prefix} (${item.label}): ${item.path}`);
   }
@@ -279,12 +340,13 @@ function runUninstall(flags) {
     console.log(`  ${green('✓')} ${prefix} canonical store: ${res.canonicalRoot}`);
   }
   console.log(dim('\nProject docs/ folders in your repositories were not touched.'));
-  return 0;
+  console.log(dim(REPO_RESET_HINT));
+  return res.blockErrors.length > 0 ? 1 : 0;
 }
 
 async function main() {
   try {
-    const { command, flags } = parseArgs(process.argv);
+    const { command, flags, positionals } = parseArgs(process.argv);
     if (flags.version) {
       console.log(getPackageVersion());
       return 0;
@@ -295,6 +357,9 @@ async function main() {
     }
     if (command === 'init') {
       return await runInit(flags);
+    }
+    if (command === 'pins') {
+      return await runPins(flags, positionals);
     }
     if (command === 'status') {
       return runStatus();

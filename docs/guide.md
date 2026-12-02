@@ -57,8 +57,12 @@ Install once globally with `npm install -g @fabersep/spec` (or prefix any comman
 | `faber-spec init --preview` | Shows what would change and writes nothing. `--dry-run` is the same. |
 | `faber-spec init --apply` | Same as plain `init` (kept for scripts written for other FaberSEP tools). |
 | `faber-spec init --link` | Links your tools to the current checkout instead of `~/.faber/spec/` (for contributors). |
+| `faber-spec init --pins <ids\|all\|none>` | Sets the global pins without asking (see [Pins](#pins-always-on-rules)). Without it, `init` keeps each tool's pins. |
 | `faber-spec init --undo` | Same as `uninstall`. |
 | `faber-spec status` | Shows the installed version, the skills and each tool's state: `installed`, `detected (not linked)`, `not detected`, or `not managed` when a folder FaberSEP Spec did not create sits at its path. |
+| `faber-spec pins` | Lists every skill and rule file with its pin and whether it is on; `--json` for scripts. |
+| `faber-spec pins on\|off <id…\|all>` | Turns pins on or off in every installed tool's global instruction file (`--engine` narrows, `--preview` shows the change). |
+| `faber-spec pins on\|off\|reset <id…\|all> --repo <path>` | The same for one repository's `AGENTS.md`; `off` there overrides a global pin, `reset` removes the repository's entry. |
 | `faber-spec uninstall [--engine <list>]` | Removes FaberSEP Spec from all tools (or the ones named); removes `~/.faber/spec/` once no tool uses it. |
 | `faber-spec --version` | Prints the version. |
 
@@ -152,6 +156,29 @@ Needs Python 3 and the reviewer's CLI (`agy` or `claude`) signed in.
 - **Fixes in bounded cycles.** Each cycle patches only settled `BLOCKER`/`MAJOR` findings, re-runs the checks you confirmed (asked once per run, again only after a test/build/CI edit), and verifies the fix in the same review worktree. It stops when nothing is open (`clean`), when a cycle does not lower the open count (`zero progress`), at `max_fix_cycles` (default `5`), or before a reviewer round that would exceed the shared `budget` (default `500000` uncached tokens for review, debate, and verification together).
 - **Leaves you in charge.** Edits stay uncommitted; nothing is committed, pushed, or merged; owner questions are always listed and the PR is never called clean while any remain. The helper commands live in `faber-discuss/discuss_log.py` (`budget`, `cycle`, `redact`).
 
+## Pins (always-on rules)
+
+Skills load only when the agent calls them, so a rule inside a skill is skipped whenever the agent does not think of it. A **pin** is the short part of a skill's rules that should hold in every session. Pins are **off by default**; you choose which to turn on.
+
+| Pin | From | Applies when |
+| :--- | :--- | :--- |
+| `new-feature` | `faber-new-feature` | the repository has `docs/features/`: build a new capability only from an approved spec |
+| `standards` | `faber-standards` | the repository has no coding standards of its own: load them before non-trivial code |
+| `docs` | `rules/documentation-rules.md` | editing FaberSEP documents: keep IDs stable, never mark a spec `verified` without the owner |
+| `release` | `rules/release-rules.md` | the repository has `release-please-config.json`: Conventional Commit titles, no hand edits to the version or `CHANGELOG.md` |
+
+```bash
+faber-spec pins                              # every skill, its pin text, on/off, and the block size
+faber-spec pins on docs release              # on in every tool's global instruction file
+faber-spec pins off standards --repo ~/work/shop   # off in that repository only
+faber-spec pins --repo ~/work/shop           # global state, repository entry and result per pin
+```
+
+- **Global pins** go into a managed block in `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md`. Cursor keeps global rules in its app settings, so it gets repository pins only.
+- **Repository pins** go into the repository's `AGENTS.md`. Claude Code reads it only when `CLAUDE.md` has the line `@AGENTS.md`; the command prints that line when it is missing.
+- The block sits between `<!-- faber-spec:pins:start -->` and `<!-- faber-spec:pins:end -->`; everything outside it is left byte for byte. Its heading names the version that wrote it; `init` refreshes global blocks after an upgrade, `faber-spec pins --repo` reports repository blocks with old text.
+- `uninstall` removes the global blocks but never repository blocks: `npx @fabersep/spec pins reset all --repo <path>` removes one.
+
 ## Updating and removing
 
 ```bash
@@ -165,7 +192,7 @@ When a newer version drops a skill, `init` removes its old link from Codex and C
 
 ## Safety: what it never touches
 
-- **Your repositories.** `init` and `uninstall` never write to or delete anything in a project; `docs/` folders stay as they are.
+- **Your repositories.** `init` and `uninstall` never write to or delete anything in a project; `docs/` folders stay as they are. Only an explicit `faber-spec pins … --repo <path>` writes a repository's `AGENTS.md`.
 - **Folders and links that are not its own.** A path counts as FaberSEP Spec's only when it (or the folder a link points to) has the `.faber-spec-meta.json` marker, the `faber-spec` plugin manifest, or a `faber-*` skill. Anything else at a target path is moved to `<path>.bak.<timestamp>` before `init` links, and `uninstall` leaves it alone.
 - **Other packages' `faber-*` skills.** The update cleanup removes only links into FaberSEP Spec's own store.
 

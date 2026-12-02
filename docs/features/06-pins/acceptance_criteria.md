@@ -16,58 +16,58 @@ last_updated: 2026-12-02
 
 | Scenario ID | Requirement | Group | Summary | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `PIN-01` | `FR-01` | Packaging | Every shipped pin is within the length limit | `Pending` |
-| `PIN-02` | `FR-01` | Packaging | All shipped pins together stay within the total limit | `Pending` |
-| `PIN-03` | `FR-01` | Packaging | Every shipped pin declares a condition | `Pending` |
-| `PIN-04` | `FR-01` | Packaging | Shipped pins contain no home-folder paths, e-mail addresses or secrets | `Pending` |
-| `PIN-05` | `FR-02` | Packaging | The four first pins ship with their IDs and sources | `Pending` |
-| `PIN-06` | `FR-02` | Packaging | Skills that only matter while they run ship without a pin | `Pending` |
-| `PIN-07` | `FR-03` | Error Handling | Pins before any install is refused | `Pending` |
-| `PIN-08` | `FR-03` | Boundary | Repository reset works without an install | `Pending` |
-| `PIN-09` | `FR-03` | Happy Path | The engine option narrows the target tools | `Pending` |
-| `PIN-10` | `FR-03` | Boundary | Cursor alone gets a notice for a global pin | `Pending` |
-| `PIN-11` | `FR-04` | Happy Path | The list shows name, description, condition, rule and state | `Pending` |
-| `PIN-12` | `FR-04` | Happy Path | The list ends with the block size | `Pending` |
-| `PIN-13` | `FR-04` | Happy Path | The list is available as JSON | `Pending` |
-| `PIN-14` | `FR-04` | Boundary | Disagreeing tools show state per tool | `Pending` |
-| `PIN-15` | `FR-05` | Happy Path | A first install turns no pin on | `Pending` |
-| `PIN-16` | `FR-05` | Happy Path | A first install prints the pins hint | `Pending` |
-| `PIN-17` | `FR-05` | Happy Path | Turning one pin on writes only that pin | `Pending` |
-| `PIN-18` | `FR-05` | Happy Path | Turning all pins on writes every pin | `Pending` |
-| `PIN-19` | `FR-05` | Happy Path | Turning one pin off removes only that pin | `Pending` |
-| `PIN-20` | `FR-05` | Happy Path | Init sets the pin selection non-interactively | `Pending` |
-| `PIN-21` | `FR-05` | Boundary | Re-running init without a pin selection keeps the pins | `Pending` |
-| `PIN-22` | `FR-05` | Boundary | A newly added tool gets the pins already on | `Pending` |
-| `PIN-23` | `FR-05` | Error Handling | An unknown pin ID is rejected | `Pending` |
-| `PIN-24` | `FR-05` | Error Handling | A skill without a pin is rejected | `Pending` |
-| `PIN-25` | `FR-05` | Boundary | Preview shows the block change without writing | `Pending` |
-| `PIN-26` | `FR-06` | Happy Path | The block heading names the writing version | `Pending` |
-| `PIN-27` | `FR-06` | Happy Path | The global block tells agents that repositories override it | `Pending` |
-| `PIN-28` | `FR-06` | Boundary | Content outside the block is preserved byte for byte | `Pending` |
-| `PIN-29` | `FR-06` | Boundary | Turning every global pin off removes the block | `Pending` |
-| `PIN-30` | `FR-06` | Boundary | A file that only held the block is deleted | `Pending` |
-| `PIN-31` | `FR-06` | Error Handling | A malformed block is reported and left untouched | `Pending` |
-| `PIN-32` | `FR-07` | Happy Path | A repository pin is written into the repository's AGENTS.md | `Pending` |
-| `PIN-33` | `FR-07` | Happy Path | A repository override turns a global pin off | `Pending` |
-| `PIN-34` | `FR-07` | Happy Path | A repository can turn a pin on that is off globally | `Pending` |
-| `PIN-35` | `FR-07` | Happy Path | Reset removes a repository entry | `Pending` |
-| `PIN-36` | `FR-07` | Boundary | Resetting the last entry removes the repository block | `Pending` |
-| `PIN-37` | `FR-07` | Happy Path | The repository list shows global state, entry and result | `Pending` |
-| `PIN-38` | `FR-07` | Error Handling | A folder outside a Git repository is rejected | `Pending` |
-| `PIN-39` | `FR-07` | Boundary | A repository without the CLAUDE.md import gets the import line | `Pending` |
-| `PIN-40` | `FR-07` | Boundary | A repository without CLAUDE.md gets the import line | `Pending` |
-| `PIN-41` | `FR-08` | Happy Path | Changed pin text is refreshed on the next init | `Pending` |
-| `PIN-42` | `FR-08` | Boundary | Init refreshes an older heading when no pin text changed | `Pending` |
-| `PIN-43` | `FR-08` | Boundary | A pin removed by an upgrade is removed from global blocks | `Pending` |
-| `PIN-44` | `FR-08` | Boundary | An outdated repository block is reported, not rewritten | `Pending` |
-| `PIN-45` | `FR-09` | Happy Path | Status warns when staged skills are older than the package | `Pending` |
-| `PIN-46` | `FR-09` | Happy Path | Status warns when a global block is older than the package | `Pending` |
-| `PIN-47` | `FR-09` | Boundary | A linked install compares the linked checkout | `Pending` |
-| `PIN-48` | `FR-10` | Happy Path | Status shows each tool's block state and version | `Pending` |
-| `PIN-49` | `FR-10` | Happy Path | Uninstall removes global blocks before the staged store | `Pending` |
-| `PIN-50` | `FR-10` | Error Handling | Uninstall keeps the staged store when a block cannot be removed | `Pending` |
-| `PIN-51` | `FR-10` | Happy Path | Partial uninstall removes only that tool's block | `Pending` |
-| `PIN-52` | `FR-10` | Boundary | Uninstall leaves repository blocks and says how to remove them | `Pending` |
+| `PIN-01` | `FR-01` | Packaging | Every shipped pin is within the length limit | `Implemented` |
+| `PIN-02` | `FR-01` | Packaging | All shipped pins together stay within the total limit | `Implemented` |
+| `PIN-03` | `FR-01` | Packaging | Every shipped pin declares a condition | `Implemented` |
+| `PIN-04` | `FR-01` | Packaging | Shipped pins contain no home-folder paths, e-mail addresses or secrets | `Implemented` |
+| `PIN-05` | `FR-02` | Packaging | The four first pins ship with their IDs and sources | `Implemented` |
+| `PIN-06` | `FR-02` | Packaging | Skills that only matter while they run ship without a pin | `Implemented` |
+| `PIN-07` | `FR-03` | Error Handling | Pins before any install is refused | `Implemented` |
+| `PIN-08` | `FR-03` | Boundary | Repository reset works without an install | `Implemented` |
+| `PIN-09` | `FR-03` | Happy Path | The engine option narrows the target tools | `Implemented` |
+| `PIN-10` | `FR-03` | Boundary | Cursor alone gets a notice for a global pin | `Implemented` |
+| `PIN-11` | `FR-04` | Happy Path | The list shows name, description, condition, rule and state | `Implemented` |
+| `PIN-12` | `FR-04` | Happy Path | The list ends with the block size | `Implemented` |
+| `PIN-13` | `FR-04` | Happy Path | The list is available as JSON | `Implemented` |
+| `PIN-14` | `FR-04` | Boundary | Disagreeing tools show state per tool | `Implemented` |
+| `PIN-15` | `FR-05` | Happy Path | A first install turns no pin on | `Implemented` |
+| `PIN-16` | `FR-05` | Happy Path | A first install prints the pins hint | `Implemented` |
+| `PIN-17` | `FR-05` | Happy Path | Turning one pin on writes only that pin | `Implemented` |
+| `PIN-18` | `FR-05` | Happy Path | Turning all pins on writes every pin | `Implemented` |
+| `PIN-19` | `FR-05` | Happy Path | Turning one pin off removes only that pin | `Implemented` |
+| `PIN-20` | `FR-05` | Happy Path | Init sets the pin selection non-interactively | `Implemented` |
+| `PIN-21` | `FR-05` | Boundary | Re-running init without a pin selection keeps the pins | `Implemented` |
+| `PIN-22` | `FR-05` | Boundary | A newly added tool gets the pins already on | `Implemented` |
+| `PIN-23` | `FR-05` | Error Handling | An unknown pin ID is rejected | `Implemented` |
+| `PIN-24` | `FR-05` | Error Handling | A skill without a pin is rejected | `Implemented` |
+| `PIN-25` | `FR-05` | Boundary | Preview shows the block change without writing | `Implemented` |
+| `PIN-26` | `FR-06` | Happy Path | The block heading names the writing version | `Implemented` |
+| `PIN-27` | `FR-06` | Happy Path | The global block tells agents that repositories override it | `Implemented` |
+| `PIN-28` | `FR-06` | Boundary | Content outside the block is preserved byte for byte | `Implemented` |
+| `PIN-29` | `FR-06` | Boundary | Turning every global pin off removes the block | `Implemented` |
+| `PIN-30` | `FR-06` | Boundary | A file that only held the block is deleted | `Implemented` |
+| `PIN-31` | `FR-06` | Error Handling | A malformed block is reported and left untouched | `Implemented` |
+| `PIN-32` | `FR-07` | Happy Path | A repository pin is written into the repository's AGENTS.md | `Implemented` |
+| `PIN-33` | `FR-07` | Happy Path | A repository override turns a global pin off | `Implemented` |
+| `PIN-34` | `FR-07` | Happy Path | A repository can turn a pin on that is off globally | `Implemented` |
+| `PIN-35` | `FR-07` | Happy Path | Reset removes a repository entry | `Implemented` |
+| `PIN-36` | `FR-07` | Boundary | Resetting the last entry removes the repository block | `Implemented` |
+| `PIN-37` | `FR-07` | Happy Path | The repository list shows global state, entry and result | `Implemented` |
+| `PIN-38` | `FR-07` | Error Handling | A folder outside a Git repository is rejected | `Implemented` |
+| `PIN-39` | `FR-07` | Boundary | A repository without the CLAUDE.md import gets the import line | `Implemented` |
+| `PIN-40` | `FR-07` | Boundary | A repository without CLAUDE.md gets the import line | `Implemented` |
+| `PIN-41` | `FR-08` | Happy Path | Changed pin text is refreshed on the next init | `Implemented` |
+| `PIN-42` | `FR-08` | Boundary | Init refreshes an older heading when no pin text changed | `Implemented` |
+| `PIN-43` | `FR-08` | Boundary | A pin removed by an upgrade is removed from global blocks | `Implemented` |
+| `PIN-44` | `FR-08` | Boundary | An outdated repository block is reported, not rewritten | `Implemented` |
+| `PIN-45` | `FR-09` | Happy Path | Status warns when staged skills are older than the package | `Implemented` |
+| `PIN-46` | `FR-09` | Happy Path | Status warns when a global block is older than the package | `Implemented` |
+| `PIN-47` | `FR-09` | Boundary | A linked install compares the linked checkout | `Implemented` |
+| `PIN-48` | `FR-10` | Happy Path | Status shows each tool's block state and version | `Implemented` |
+| `PIN-49` | `FR-10` | Happy Path | Uninstall removes global blocks before the staged store | `Implemented` |
+| `PIN-50` | `FR-10` | Error Handling | Uninstall keeps the staged store when a block cannot be removed | `Implemented` |
+| `PIN-51` | `FR-10` | Happy Path | Partial uninstall removes only that tool's block | `Implemented` |
+| `PIN-52` | `FR-10` | Boundary | Uninstall leaves repository blocks and says how to remove them | `Implemented` |
 
 ---
 

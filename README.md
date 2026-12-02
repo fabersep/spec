@@ -139,6 +139,19 @@ Working in a monorepo or want an optional topic pack? Pass paths or a topic in p
 
 ---
 
+## Pins: rules that hold in every session (optional)
+
+Some rules matter even when no skill is running: "build from an approved spec", "load the coding standards first", "write release-friendly commit titles". Turn on just those, and your AI tool sees them in every chat; each one says where it applies, so it stays quiet in other repositories. All pins start **off**.
+
+```bash
+faber-spec pins            # see each skill, its pin text and the size it adds
+faber-spec pins on all     # or pick: faber-spec pins on docs release
+```
+
+Details: [Pins in the user guide](docs/guide.md#pins-always-on-rules).
+
+---
+
 ## Going further
 
 - **[Per-skill reference docs](docs/skills/README.md):** full invocation examples (simple to advanced), parameters, defaults, and workflow diagrams for all 7 skills.

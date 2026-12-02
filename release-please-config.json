@@ -7,7 +7,35 @@
       "package-name": "@fabersep/spec",
       "include-component-in-tag": false,
       "bump-minor-pre-major": true,
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "plugin.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": ".claude-plugin/plugin.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "generic",
+          "path": "rules/documentation-rules.md"
+        },
+        {
+          "type": "generic",
+          "path": "rules/release-rules.md"
+        },
+        {
+          "type": "generic",
+          "path": "standards/universal.md"
+        },
+        {
+          "type": "generic",
+          "path": "standards/stacks/node-typescript.md"
+        }
+      ]
     }
   }
 }
