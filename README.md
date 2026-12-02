@@ -111,6 +111,18 @@ Click any skill for its full reference (examples from simple to advanced, parame
 
 ---
 
+## Updating
+
+```bash
+npm install -g @fabersep/spec@latest
+faber-spec init --yes
+faber-spec status
+```
+
+Re-running `faber-spec init --yes` refreshes the installed skills, rules, and pins in your connected AI tools while leaving your project `docs/` folders untouched. Start a new chat for the updated skills to take effect.
+
+---
+
 ## Common questions
 
 **Do I need to know how to write specs?**
