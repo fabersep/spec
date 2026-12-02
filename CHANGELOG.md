@@ -2,7 +2,17 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.3.0 (unreleased)
+## 0.4.0 (unreleased)
+
+### Added
+- `faber-pr-review-and-fix`: reviews a PR, branch, or working tree with the `faber-pr-review` steps (`output=compact`), exits at once on `APPROVE` or `NEEDS_DECISION`, settles disputed findings with the cross-model reviewer on the same warm conversation (`debate_rounds`, default `5`; second rejection becomes `STALEMATE` and an owner question), then fixes and verifies in bounded cycles (`max_fix_cycles`, default `5`) with a strict-progress guard and one shared `budget` (default `500000` uncached tokens). Edits stay uncommitted.
+- `faber-pr-review`: `output=compact` (verdict, verified `BLOCKER`/`MAJOR`, unconfirmed items, owner questions, uncovered files, ledger path) and a secret-masked, schema-versioned `result.json` handoff in every ledger, written and checked by `skills/faber-pr-review/review_result.py`; an optional caller-owned `worktree`.
+- `discuss_log.py`: `budget` (shared-budget check before a reviewer round), `cycle` (fix-loop decision: `continue`, `clean`, `zero-progress`, `cap`), and `redact` (mask secrets in every ledger file); `review-fix` run phase, `zero-progress` end reason, and `STALEMATE` ruling.
+
+### Changed
+- `discuss_round.py` masks known secret patterns in reviewer replies before saving them; `discuss_log.py stats` masks `stats.md` and `transcript.md`.
+
+## 0.3.0
 
 ### Added
 - Tiered coding standards catalog under `standards/` (`universal.md` with 40 stack-agnostic rules <= 8 KB across `DATA`, `ERR`, `SEC`, `ARCH`, `CODE`, `API`, `TEST`, plus pilot `stacks/node-typescript.md` pack), packaged in npm and staged to `~/.faber/spec/standards/`.

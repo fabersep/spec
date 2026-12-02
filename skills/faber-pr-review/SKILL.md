@@ -1,6 +1,6 @@
 ---
 name: faber-pr-review
-description: Spec-aware deep pull request and local branch review skill, started only when the user explicitly requests it ("faber-pr-review", /faber-pr-review). Runs a deterministic five-axis review (spec & BDD alignment, correctness & callers, security & dependencies, architecture & repo rules, test quality) in standalone (default) or read-only cross-model mode, verifies every finding on disk with a confidence rubric, redacts secrets, writes an out-of-repo ledger under ~/.faber/reviews/, and optionally applies surgical fixes with bounded 1+1 verification.
+description: Spec-aware deep pull request and local branch review skill, started only when the user explicitly requests it ("faber-pr-review", /faber-pr-review). Runs a deterministic five-axis review (spec & BDD alignment, correctness & callers, security & dependencies, architecture & repo rules, test quality) in standalone (default) or read-only cross-model mode, verifies every finding on disk with a confidence rubric, redacts secrets, writes an out-of-repo ledger under ~/.faber/reviews/ with a machine-readable result.json handoff file, prints a full or compact (output=compact, actionable-only) report, and optionally applies surgical fixes with bounded 1+1 verification.
 ---
 
 # faber-pr-review — Spec-Aware Deep Pull Request Review
@@ -23,6 +23,8 @@ Run an evidence-verified, spec-aware deep review of a pull request, local branch
 Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/spec/` for standalone per-skill installs (Codex, Cursor):
 1. Cross-model runner: `../faber-discuss/discuss_round.py` (fallback: `~/.faber/spec/skills/faber-discuss/discuss_round.py`)
 2. Documentation rules (when checking FaberSEP specs): `../../rules/documentation-rules.md` (fallback: `~/.faber/spec/rules/documentation-rules.md`)
+3. Handoff writer: `review_result.py` next to this `SKILL.md` (fallback: `~/.faber/spec/skills/faber-pr-review/review_result.py`)
+4. Ledger logger and secret masking: `../faber-discuss/discuss_log.py` (fallback: `~/.faber/spec/skills/faber-discuss/discuss_log.py`)
 
 ---
 
@@ -36,9 +38,11 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 | `engine_mode` | `standalone` | `standalone` (active agent, zero external CLI) or `cross-model` (read-only external CLI) |
 | `action` | `review` | `review` (strictly read-only) or `fix` (surgical patches for verified technical `BLOCKER`/`MAJOR`) |
 | `verify` | `on` (when `action=fix` edits files) | `on` (1 short verification pass on pure fix diff, hard cap 2 passes total) or `off` |
+| `output` | `full` | `full` (the eight-section report of Step 7) or `compact` (actionable-only report of Step 7); both write the same ledger and `result.json` |
 | `confidence` | `80` | Minimum final confidence score (`0–100`) for primary actionable findings |
 | `cli` / `model` / `budget` | Opposite vendor CLI (`claude` or `agy`), default model (`opus` / `gemini-4-neon-medium`), `300000` uncached tokens | Used only when `engine_mode=cross-model`; `--test` restricts to cheapest test models |
-| `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Out-of-repo (`0700` permissions), outside `~/.faber/spec/` so it survives `init`/`uninstall`; in-repo path only on explicit user request |
+| `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Out-of-repo (`0700` permissions), outside `~/.faber/spec/` so it survives `init`/`uninstall`; in-repo path only on explicit user request. A caller (such as `faber-pr-review-and-fix`) may pass its own ledger. |
+| `worktree` | none | Caller-owned review worktree already at the pinned head. When given, use it as the review root and **do not** create or remove a worktree or temporary ref; the caller cleans up. |
 
 ### Target Resolution
 
@@ -58,10 +62,11 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 - Before starting, print a **one-line confirmation** naming:
   - Resolved `base` and `head` commit SHAs (or `working-tree (no head commit hash)`),
   - Whether uncommitted working-tree edits are excluded (whenever a local branch has a dirty tree),
-  - Resolved options (`engine_mode`, `action`, `verify`, `confidence`, plus `cli`/`model`/`budget` if `cross-model`).
+  - Resolved options (`engine_mode`, `action`, `verify`, `output`, `confidence`, plus `cli`/`model`/`budget` if `cross-model`).
 
 ### Temporary Worktree Isolation & Cleanup
 
+- If the caller passed a `worktree`, use it for every read and reviewer call, skip the rest of this section, and leave its cleanup to the caller.
 - Create a unique temporary `git worktree` outside the repository (`git worktree add --detach <tmp-dir> <pinned-ref-or-HEAD>`) whenever:
   - Reviewing a remote PR, OR
   - Reviewing a local branch (not `working-tree`) when the working tree is dirty or `engine_mode=cross-model`.
@@ -184,11 +189,39 @@ Evaluate the change across all five axes:
 
 ---
 
-## Step 7: Cleanup, Ledger & Explicit PR Comment Export
+## Step 7: Cleanup, Ledger, Handoff File & Explicit PR Comment Export
 
-1. Clean up any temporary worktree and namespaced temporary ref (reporting any leftover path or ref if cleanup fails).
-2. Write the secret-redacted `<ledger>/summary.md` inside the `0700` ledger directory (default `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/`).
-3. Present the structured report to the user:
+1. Clean up any temporary worktree and namespaced temporary ref this run created (never a caller-owned `worktree`), reporting any leftover path or ref if cleanup fails.
+2. Write the secret-redacted `<ledger>/summary.md` inside the `0700` ledger directory (default `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/`). It always holds the full detail (every finding, `MINOR`, `Existing Debt`, rule conflicts), whatever `output` is.
+3. **Handoff file `result.json` (every run, both engines, both outputs, both actions):** write a draft to `<ledger>/result.draft.json`, then run
+   ```bash
+   python3 <review_result_path> write <ledger> <ledger>/result.draft.json \
+     --root <worktree_path> --root <repo_root>
+   ```
+   The writer checks every field of schema version `1`, rewrites anchors under each `--root` as repository-relative `path:line`, masks secrets, writes `result.json` (`0600`), and deletes the draft. Exit `1` names what is wrong; fix the draft and run it again. Fields (all present, `null` when not applicable):
+
+   | Field | Value |
+   | :--- | :--- |
+   | `schema_version` | `1` |
+   | `target` | PR number/URL, branch, or `working-tree` |
+   | `base_sha` / `head_sha` | Pinned commits (`head_sha` `null` for `working-tree`) |
+   | `pr_state` | `open`, `closed`, `merged`, or `local` |
+   | `head_matches_local` | Whether local `HEAD` equals the reviewed head |
+   | `action` / `engine_mode` | This run's `review`\|`fix` and `standalone`\|`cross-model` |
+   | `reviewer_cli` / `reviewer_model` / `reviewer_conversation_id` | From the last reviewer round (`null` in `standalone`) |
+   | `last_round_timestamp` | ISO-8601 end time of the last reviewer round, or `null` |
+   | `uncached_tokens` | Uncached tokens this run spent (`0` in `standalone`) |
+   | `verdict` | The Step 5 verdict |
+   | `actionable_findings` | Verified `BLOCKER`/`MAJOR` >= threshold only: `id`, `severity`, `axis`, `confidence`, `anchor`, `evidence`, `proposed_fix` |
+   | `minor_count` / `existing_debt_count` | Counts of findings kept only in the ledger |
+   | `unconfirmed_critical` | Low-confidence `BLOCKER`/`security` items |
+   | `owner_questions` | `{id, text, recommended_default}` per `OQ-n` |
+   | `uncovered_files` | Repository-relative truncated or uncovered source paths |
+   | `checks_status` | `not-run`, `passed`, `failed`, or `declined` |
+   | `post_fix` | `action=fix` only: per-finding `ADDRESSED`/`NOT_ADDRESSED` and checks before/after; else `null` |
+   | `ledger_path` | The ledger directory |
+4. Mask every remaining ledger file before the run ends: `python3 <discuss_log_path> redact <ledger>`.
+5. Present the report to the user. With `output=compact`, show **only**, in this order: the verdict; the verified `BLOCKER`/`MAJOR` findings (ID, severity, axis, confidence, anchor, evidence, minimal fix); unconfirmed `BLOCKER`/`security` items; numbered `OQ-n`; uncovered or truncated files; the ledger path (plus token and model totals in `cross-model`); and, for `action=fix`, the post-fix working-tree status on its own line. Omit `MINOR`, `Existing Debt`, and narrative prose (they stay in `summary.md`). With `output=full` (default), present the structured report:
    - **Initial PR Verdict** (and **Post-Fix Working-Tree Status** when `action=fix`)
    - **Actionable Findings** (`BLOCKER`, `MAJOR`, `MINOR` >= threshold)
    - **Unconfirmed (Manual Check)** (low-confidence `BLOCKER`/`security`, if any)
@@ -197,4 +230,4 @@ Evaluate the change across all five axes:
    - **Uncovered / Truncated Files** & **Rule Conflicts** (if any)
    - **Checks Status** (ran with counts, or `checks skipped` with exact reason)
    - **Ledger Path** (and token/model stats if `cross-model`)
-4. **Remote PR Comment Export:** Never post a comment unless the user explicitly asks. When asked, display the full secret-redacted Markdown comment preview first and post (`gh` / `glab` / `az`) **only** after explicit user confirmation.
+6. **Remote PR Comment Export:** Never post a comment unless the user explicitly asks. When asked, display the full secret-redacted Markdown comment preview first and post (`gh` / `glab` / `az`) **only** after explicit user confirmation.

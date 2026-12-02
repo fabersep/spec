@@ -3,16 +3,23 @@
 
   discuss_log.py init <ledger> --topic T --scenario S --author-model M --author-effort E
                        --reviewer-cli CLI --reviewer-model R [--budget N] [--rounds N]
-                       [--phase both|discuss|spec] [--repo PATH ...]
-  discuss_log.py rule <ledger> <round-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|SETTLED
+                       [--phase both|discuss|spec|review-fix] [--repo PATH ...]
+  discuss_log.py rule <ledger> <round-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|SETTLED|STALEMATE
                        [--reason wrong-claim|out-of-scope|already-covered|owner-decides|valid] [--note TEXT]
-  discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate [--author-tokens N]
+  discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate|zero-progress [--author-tokens N]
                        [--author-context N] [--plan-5h PCT]
   discuss_log.py outcome <ledger> F-n --was right|wrong [--note TEXT]
+  discuss_log.py budget <ledger> --budget N
+                       exit 0 when the next reviewer round fits, 1 when it would exceed the budget
+  discuss_log.py cycle <ledger> <k> --open-before N --open-after N [--new-failing-checks N]
+                       [--open-owner N] --max-cycles N
+                       record one fix cycle and print the loop decision (continue|clean|zero-progress|cap)
+  discuss_log.py redact <ledger>
+                       mask known secret patterns in every text file of the ledger
   discuss_log.py stats <ledger>
 
-Files in the ledger: run.json, rounds.jsonl, rulings.jsonl, outcomes.jsonl, stats.md, transcript.md,
-and per-round p<phase>-r<n>-prompt.md / -reply.json / -reply.md."""
+Files in the ledger: run.json, rounds.jsonl, rulings.jsonl, outcomes.jsonl, cycles.jsonl, stats.md,
+transcript.md, and per-round p<phase>-r<n>-prompt.md / -reply.json / -reply.md."""
 
 from __future__ import annotations
 
@@ -25,8 +32,61 @@ import time
 from collections import Counter
 from pathlib import Path
 
-RULINGS = ("ACCEPT", "REJECT", "PARTIAL", "OWNER", "SETTLED")
+RULINGS = ("ACCEPT", "REJECT", "PARTIAL", "OWNER", "SETTLED", "STALEMATE")
 REASONS = ("valid", "wrong-claim", "out-of-scope", "already-covered", "owner-decides")
+PHASES = ("both", "discuss", "spec", "review-fix")
+END_REASONS = ("done", "cap", "budget", "error", "stalemate", "zero-progress")
+TEXT_SUFFIXES = (".md", ".json", ".jsonl", ".txt", ".diff", ".patch", ".log")
+
+# Known secret shapes, most specific first. Each match is replaced by [REDACTED:<kind>]; for
+# assignments and bearer headers the key name stays readable and only the value is masked.
+SECRET_PATTERNS: tuple[tuple[str, re.Pattern, int], ...] = (
+    ("private-key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"), 0),
+    ("aws-key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), 0),
+    ("github-token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,})\b"), 0),
+    ("slack-token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}"), 0),
+    ("stripe-key", re.compile(r"\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}"), 0),
+    ("api-key", re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"), 0),
+    ("google-key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}"), 0),
+    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"), 0),
+    ("bearer", re.compile(r"(?i)(\bbearer\s+)(?!\[REDACTED)[A-Za-z0-9._~+/=-]{16,}"), 1),
+    (
+        "secret",
+        re.compile(
+            r"(?i)(\b[\w-]*(?:api[_-]?key|secret|token|passw(?:or)?d|pwd|access[_-]?key|private[_-]?key)"
+            r"[\"']?\s*[:=]\s*[\"']?)(?!\[REDACTED)([^\s\"',;)]{8,})"
+        ),
+        1,
+    ),
+)
+
+
+def redact_text(text: str) -> tuple[str, int]:
+    """Mask every known secret shape; return the masked text and how many values were masked."""
+    count = 0
+    for kind, pattern, keep_group in SECRET_PATTERNS:
+        def mask(match: re.Match, kind: str = kind, keep: int = keep_group) -> str:
+            nonlocal count
+            count += 1
+            prefix = match.group(keep) if keep else ""
+            return f"{prefix}[REDACTED:{kind}]"
+
+        text = pattern.sub(mask, text)
+    return text, count
+
+
+def redact_ledger(ledger: Path) -> dict[str, int]:
+    """Mask secrets in place in every text file under the ledger; return {relative path: masked values}."""
+    changed: dict[str, int] = {}
+    for path in sorted(ledger.rglob("*")):
+        if not path.is_file() or path.suffix not in TEXT_SUFFIXES:
+            continue
+        original = path.read_text(errors="replace")
+        masked, count = redact_text(original)
+        if count and masked != original:
+            path.write_text(masked)
+            changed[str(path.relative_to(ledger))] = count
+    return changed
 FINDING = re.compile(r"\b(F-\d+)\b\W{0,6}\[?(BLOCKER|MAJOR|MINOR)\]?\W{0,6}\[?(OPEN|CLOSED)?\]?")
 OWNER_Q = re.compile(r"\bOQ-\d+\b")
 
@@ -119,6 +179,69 @@ def cmd_end(args: argparse.Namespace) -> int:
     return 0
 
 
+def budget_check(ledger: Path, budget: int) -> tuple[bool, int, int]:
+    """Shared-budget rule: tokens spent so far across every phase plus the uncached tokens of the most
+    recent reviewer round must stay within the budget. Returns (fits, spent, next_round_estimate).
+    Every logged attempt counts, retries included."""
+    rows = _jsonl(ledger / "rounds.jsonl")
+    spent = sum(int((row.get("usage") or {}).get("total_tokens", 0) or 0) for row in rows)
+    estimate = int((rows[-1].get("usage") or {}).get("total_tokens", 0) or 0) if rows else 0
+    return spent + estimate <= budget, spent, estimate
+
+
+def cmd_budget(args: argparse.Namespace) -> int:
+    fits, spent, estimate = budget_check(Path(args.ledger), args.budget)
+    state = "ok" if fits else "over: do not send the round, stop with reason budget"
+    print(f"spent {spent} of {args.budget} uncached tokens; next round estimate {estimate}; {state}")
+    return 0 if fits else 1
+
+
+def cycle_decision(open_before: int, open_after: int, new_failing: int, cycle: int, max_cycles: int) -> str:
+    """Fix-loop stop rule. Open counts are settled technical BLOCKER/MAJOR findings, regressions included;
+    a check that passed before the cycle and fails after it is one more open regression.
+    Progress means the open count strictly decreased."""
+    total_after = open_after + new_failing
+    if total_after == 0:
+        return "clean"
+    if total_after >= open_before:
+        return "zero-progress"
+    if cycle >= max_cycles:
+        return "cap"
+    return "continue"
+
+
+def cmd_cycle(args: argparse.Namespace) -> int:
+    decision = cycle_decision(args.open_before, args.open_after, args.new_failing_checks, args.k, args.max_cycles)
+    pr_clean = decision == "clean" and args.open_owner == 0
+    _append(
+        Path(args.ledger) / "cycles.jsonl",
+        {
+            "at": time.time(),
+            "cycle": args.k,
+            "open_before": args.open_before,
+            "open_after": args.open_after,
+            "new_failing_checks": args.new_failing_checks,
+            "open_owner": args.open_owner,
+            "max_cycles": args.max_cycles,
+            "decision": decision,
+            "pr_clean": pr_clean,
+        },
+    )
+    print(f"cycle {args.k}: open {args.open_before} -> {args.open_after + args.new_failing_checks}; decision: {decision}")
+    if decision == "clean" and not pr_clean:
+        print(f"pr clean: no ({args.open_owner} owner question(s) or unconfirmed item(s) still open)")
+    return 0
+
+
+def cmd_redact(args: argparse.Namespace) -> int:
+    changed = redact_ledger(Path(args.ledger))
+    if not changed:
+        print("no secrets found in the ledger")
+    for name, count in changed.items():
+        print(f"masked {count} value(s) in {name}")
+    return 0
+
+
 def cmd_outcome(args: argparse.Namespace) -> int:
     _append(
         Path(args.ledger) / "outcomes.jsonl",
@@ -196,6 +319,17 @@ def stats(ledger: Path) -> str:
     owner_qs: set[str] = set()
     for path in ledger.glob("p*-r*-reply.md"):
         owner_qs |= set(OWNER_Q.findall(path.read_text()))
+    cycles = _jsonl(ledger / "cycles.jsonl")
+    if cycles:
+        lines += [
+            "",
+            "| Fix cycle | Open before | Open after | New failing checks | Decision |",
+            "| ---: | ---: | ---: | ---: | :--- |",
+        ]
+        lines += [
+            f"| {c['cycle']} | {c['open_before']} | {c['open_after']} | {c['new_failing_checks']} | {c['decision']} |"
+            for c in cycles
+        ]
     lines += [
         "",
         f"- Findings: {len(raised)} ({', '.join(f'{k} {v}' for k, v in sorted(severity.items())) or 'none'})",
@@ -223,9 +357,9 @@ def transcript(ledger: Path) -> str:
 
 def cmd_stats(args: argparse.Namespace) -> int:
     ledger = Path(args.ledger)
-    text = stats(ledger)
+    text = redact_text(stats(ledger))[0]
     (ledger / "stats.md").write_text(text)
-    (ledger / "transcript.md").write_text(transcript(ledger))
+    (ledger / "transcript.md").write_text(redact_text(transcript(ledger))[0])
     print(text)
     return 0
 
@@ -243,7 +377,7 @@ def main() -> int:
     init.add_argument("--reviewer-model", required=True)
     init.add_argument("--budget", type=int, default=500_000)
     init.add_argument("--rounds", type=int, default=5)
-    init.add_argument("--phase", default="both", choices=("both", "discuss", "spec"))
+    init.add_argument("--phase", default="both", choices=PHASES)
     init.add_argument("--repo", action="append", default=[])
     init.add_argument("--author-context", type=int, help="the author session's context tokens at the start")
     init.add_argument("--plan-5h", type=int, help="the plan's 5-hour use in percent at the start")
@@ -261,7 +395,7 @@ def main() -> int:
 
     end = sub.add_parser("end")
     end.add_argument("ledger")
-    end.add_argument("--reason", required=True, choices=("done", "cap", "budget", "error", "stalemate"))
+    end.add_argument("--reason", required=True, choices=END_REASONS)
     end.add_argument("--author-tokens", type=int, help="the author's tokens when known (a subagent's total)")
     end.add_argument("--author-context", type=int, help="the author session's context tokens at the end")
     end.add_argument("--plan-5h", type=int)
@@ -273,6 +407,25 @@ def main() -> int:
     out.add_argument("--was", required=True, choices=("right", "wrong"))
     out.add_argument("--note", default="")
     out.set_defaults(func=cmd_outcome)
+
+    bud = sub.add_parser("budget")
+    bud.add_argument("ledger")
+    bud.add_argument("--budget", type=int, required=True)
+    bud.set_defaults(func=cmd_budget)
+
+    cyc = sub.add_parser("cycle")
+    cyc.add_argument("ledger")
+    cyc.add_argument("k", type=int)
+    cyc.add_argument("--open-before", type=int, required=True)
+    cyc.add_argument("--open-after", type=int, required=True)
+    cyc.add_argument("--new-failing-checks", type=int, default=0)
+    cyc.add_argument("--open-owner", type=int, default=0, help="open OQ-n plus unconfirmed critical items")
+    cyc.add_argument("--max-cycles", type=int, required=True)
+    cyc.set_defaults(func=cmd_cycle)
+
+    red = sub.add_parser("redact")
+    red.add_argument("ledger")
+    red.set_defaults(func=cmd_redact)
 
     stat = sub.add_parser("stats")
     stat.add_argument("ledger")

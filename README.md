@@ -44,7 +44,13 @@ Want a second model or surgical patches for verified `BLOCKER`/`MAJOR` findings?
 
 > *"Run `faber-pr-review` on this branch, `cross-model`, `action=fix`."* *(patches in your working tree + 1 verification pass; never auto-commits or merges)*
 
-See the full [faber-pr-review reference](docs/skills/faber-pr-review.md) for every parameter, default value, prompt example, and the `1 + 1` review loop.
+Only want what needs action? Add `output=compact`. Every review also leaves a machine-readable `result.json` in its ledger for other tools.
+
+Want it to keep going until the problems are fixed? `faber-pr-review-and-fix` reviews first, stops right away when the PR is clean, and otherwise fixes and re-checks in a few bounded rounds (with the second model agreeing on what is really wrong first):
+
+> *"Run `faber-pr-review-and-fix` on this branch, `cross-model`."* *(edits stay uncommitted in your working tree; never commits, pushes, or merges)*
+
+See the full [faber-pr-review reference](docs/skills/faber-pr-review.md) and [faber-pr-review-and-fix reference](docs/skills/faber-pr-review-and-fix.md) for every parameter, default value, and prompt example.
 
 ---
 
@@ -78,7 +84,7 @@ Your tools should say `installed`. Start a **new chat** in your AI tool and try 
 
 ---
 
-## All 7 skills at a glance
+## All 8 skills at a glance
 
 Click any skill for its full reference (examples from simple to advanced, parameters, defaults, and workflow):
 
@@ -86,6 +92,7 @@ Click any skill for its full reference (examples from simple to advanced, parame
 | :--- | :--- | :--- |
 | **[`faber-discuss`](docs/skills/faber-discuss.md)** | Second-opinion design & spec review with another AI model | *"Run `faber-discuss` on this design."* |
 | **[`faber-pr-review`](docs/skills/faber-pr-review.md)** | Deep 5-axis PR or branch review (`standalone` or `cross-model`) | *"Run `faber-pr-review` on PR #42."* |
+| **[`faber-pr-review-and-fix`](docs/skills/faber-pr-review-and-fix.md)** | Review a PR or branch and fix verified defects in bounded rounds | *"Run `faber-pr-review-and-fix` on this branch."* |
 | **[`faber-standards`](docs/skills/faber-standards.md)** | Load universal + matching stack coding standards before coding | *"Run `faber-standards` before implementing this feature."* |
 | **[`faber-new-feature`](docs/skills/faber-new-feature.md)** | Quick 1-page PRD + BDD checklist before building a feature | *"Run `faber-new-feature` for: users can export their data."* |
 | **[`faber-init-arch`](docs/skills/faber-init-arch.md)** | Document (or refresh) how an existing codebase is built | *"Run `faber-init-arch`."* → `docs/architecture.md` |

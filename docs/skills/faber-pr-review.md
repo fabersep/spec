@@ -89,6 +89,15 @@ Full combination (cross-model + surgical fix + verify + strict confidence):
 - Parameter style:
   > *"/faber-pr-review target=feat/auth-refactor engine_mode=cross-model cli=agy model=gemini-4-neon-medium budget=300000 action=fix verify=on confidence=85"*
 
+Print only what needs action (verdict, verified `BLOCKER`/`MAJOR`, unconfirmed items, owner questions, uncovered files, ledger path):
+
+- Natural language:
+  > *"Run `faber-pr-review` on PR #42, compact output."*
+- Parameter style:
+  > *"/faber-pr-review target=#42 output=compact"*
+
+Want the review to keep fixing until the verified defects are gone? Use [`faber-pr-review-and-fix`](faber-pr-review-and-fix.md); `faber-pr-review` itself always stops after `1 + 1` passes.
+
 Export a secret-redacted PR comment after a review finishes (never posted without your preview + confirmation):
 
 - Natural language:
@@ -109,11 +118,13 @@ Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 | `engine_mode` | `standalone` | `standalone`, `cross-model` | `standalone`: active agent only, zero external CLI calls. `cross-model`: invokes read-only external CLI via `discuss_round.py`. |
 | `action` | `review` | `review`, `fix` | `review`: strictly read-only. `fix`: patches only disk-verified technical `BLOCKER`/`MAJOR` findings in the working tree (refuses closed/merged PRs or lagging `HEAD`). |
 | `verify` | `on` (when `action=fix` edits files) | `on`, `off` | `on`: runs 1 short verification pass on the pure fix diff (hard cap: 2 passes total). `off`: stops after applying fixes and running confirmed checks. |
+| `output` | `full` | `full`, `compact` | `full`: the eight-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode. `MINOR`, `Existing Debt`, and prose stay in `summary.md`. |
 | `confidence` | `80` | Integer `0–100` | Minimum post-verification confidence score for the primary actionable list. Low-confidence `BLOCKER` or `security` findings are **never** dropped — they move to **Unconfirmed (Manual Check)**. |
 | `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy` | Used only when `engine_mode=cross-model`. |
 | `model` | `opus` (`claude`) or `gemini-4-neon-medium` (`agy`) | Any model accepted by the chosen CLI | Used only when `engine_mode=cross-model`. With `--test`, only `haiku` / `gemini-3.8-flash-low` are allowed. |
 | `budget` | `300000` | Positive integer (uncached tokens) | Used only when `engine_mode=cross-model`. Tracks uncached token usage against the cap. |
 | `ledger` | `~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Any filesystem path | Out-of-repo (`0700` permissions) by default, respecting `FABER_USER_HOME`. In-repo path is used only when explicitly requested. |
+| `worktree` | none | Path of an existing worktree at the pinned head | For callers such as `faber-pr-review-and-fix`: review there and leave its cleanup to the caller. |
 
 ---
 
@@ -189,7 +200,8 @@ By default, every run (both `standalone` and `cross-model`) writes a `0700`-perm
 
 ```text
 ~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/
-├── summary.md          # Secret-redacted final report
+├── summary.md          # Secret-redacted final report (always full detail)
+├── result.json         # Secret-redacted machine-readable handoff (schema version 1, 0600)
 ├── rejected.md         # Candidate findings dropped during disk verification
 ├── p1-r1-prompt.md     # (cross-model) Secret-masked pass 1 review packet
 ├── p1-r1-reply.md      # (cross-model) Secret-redacted reviewer reply
@@ -197,7 +209,31 @@ By default, every run (both `standalone` and `cross-model`) writes a `0700`-perm
 └── p2-r1-reply.md      # (cross-model + fix + verify) Pass 2 verification reply
 ```
 
-The final terminal report includes: **Initial PR Verdict** (plus **Post-Fix Working-Tree Status** in `fix` mode), **Actionable Findings**, **Unconfirmed (Manual Check)**, **Owner Questions (`OQ-n`)**, **Existing Debt**, **Uncovered/Truncated Files & Rule Conflicts**, **Checks Status**, and **Ledger Path** (plus model/token stats in `cross-model` mode).
+### `result.json` handoff
+
+Every run writes `result.json` next to `summary.md`, through `skills/faber-pr-review/review_result.py`, which checks the fields, rewrites temporary worktree paths as repository-relative `path:line` anchors, and masks secrets. `schema_version` is `1`; adding an optional field keeps the version, and removing, renaming, or changing the meaning of one raises it. Readers reject a newer version (`review_result.py check` exits `3`).
+
+| Field | Meaning |
+| :--- | :--- |
+| `schema_version` | `1` |
+| `target`, `base_sha`, `head_sha` | What was reviewed (`head_sha` is `null` for `working-tree`) |
+| `pr_state`, `head_matches_local` | `open`/`closed`/`merged`/`local`, and whether your local `HEAD` is the reviewed head |
+| `action`, `engine_mode` | `review`/`fix`, `standalone`/`cross-model` |
+| `reviewer_cli`, `reviewer_model`, `reviewer_conversation_id`, `last_round_timestamp` | The external reviewer and its conversation, so a later tool can resume it while the prompt cache is warm (`null` in `standalone`) |
+| `uncached_tokens` | Tokens this run spent |
+| `verdict` | `APPROVE`, `REQUEST_CHANGES`, or `NEEDS_DECISION` |
+| `actionable_findings` | Verified `BLOCKER`/`MAJOR` only: `id`, `severity`, `axis`, `confidence`, `anchor`, `evidence`, `proposed_fix` |
+| `minor_count`, `existing_debt_count` | Counts of what stays only in the ledger |
+| `unconfirmed_critical`, `owner_questions`, `uncovered_files` | Items that need a person |
+| `checks_status` | `not-run`, `passed`, `failed`, or `declined` |
+| `post_fix` | `fix` runs: per-finding `ADDRESSED`/`NOT_ADDRESSED` and checks before/after |
+| `ledger_path` | The ledger directory |
+
+```bash
+python3 ~/.faber/spec/skills/faber-pr-review/review_result.py check ~/.faber/reviews/<repo>/<run>/result.json
+```
+
+The final terminal report (`output=full`) includes: **Initial PR Verdict** (plus **Post-Fix Working-Tree Status** in `fix` mode), **Actionable Findings**, **Unconfirmed (Manual Check)**, **Owner Questions (`OQ-n`)**, **Existing Debt**, **Uncovered/Truncated Files & Rule Conflicts**, **Checks Status**, and **Ledger Path** (plus model/token stats in `cross-model` mode).
 
 ---
 

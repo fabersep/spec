@@ -10,6 +10,7 @@ Each skill in `@fabersep/spec` loads on demand (zero idle tokens in chats that d
 | **`faber-new-feature`** | Clarify a feature idea and write its 1-page PRD + BDD checklist | Before coding | [faber-new-feature.md](faber-new-feature.md) |
 | **`faber-discuss`** | Cross-model second-opinion design & spec review loop with a read-only external reviewer | Before coding (high-risk / complex) | [faber-discuss.md](faber-discuss.md) |
 | **`faber-standards`** | Load universal + matching stack coding standards and repo exceptions | Start of implementation | [faber-standards.md](faber-standards.md) |
-| **`faber-pr-review`** | Five-axis spec-aware PR / branch review (`standalone` or `cross-model`, `review` or `fix`) | Before merging | [faber-pr-review.md](faber-pr-review.md) |
+| **`faber-pr-review`** | Five-axis spec-aware PR / branch review (`standalone` or `cross-model`, `review` or `fix`, `full` or `compact` output, `result.json` handoff) | Before merging | [faber-pr-review.md](faber-pr-review.md) |
+| **`faber-pr-review-and-fix`** | Review, settle disputed findings with the second model, then fix and verify in bounded cycles until verified defects are gone | Before merging (fix it for me) | [faber-pr-review-and-fix.md](faber-pr-review-and-fix.md) |
 
 See also: [Main README](../../README.md) · [User Guide & CLI Reference](../guide.md)

@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from discuss_log import parse_findings  # noqa: E402
+from discuss_log import parse_findings, redact_text  # noqa: E402
 
 AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
 CLAUDE_READONLY_TOOLS = "Read,Glob,Grep"
@@ -419,8 +419,10 @@ def main(argv: list[str] | None = None) -> int:
         if gap is not None:
             reply["gap_minutes"] = round(gap, 1)
 
-    (ledger / f"{args.tag}-reply.json").write_text(json.dumps(reply, indent=2, ensure_ascii=False))
-    text = reply.get("response", "")
+    # Secrets the reviewer quotes are masked before anything is saved.
+    reply["response"] = redact_text(reply.get("response", "") or "")[0]
+    (ledger / f"{args.tag}-reply.json").write_text(redact_text(json.dumps(reply, indent=2, ensure_ascii=False))[0])
+    text = reply["response"]
     (ledger / f"{args.tag}-reply.md").write_text(text)
 
     code = _report(ledger, reply, text, done.stderr, verdicts=verdicts)
