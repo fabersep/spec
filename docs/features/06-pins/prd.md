@@ -117,7 +117,7 @@ last_updated: 2026-12-02
 - `faber-spec pins reset <id|all> --repo <path>` removes that pin's entry (or every entry) from the repository block; an empty repository block is removed.
 - `faber-spec pins --repo <path>` lists, per pin: its global state, the repository entry (`on`, `off`, or none), and the effective result.
 - `--repo` must point inside a Git repository; the block goes into `AGENTS.md` at the repository root. Otherwise the command prints a clear error, writes nothing, and exits non-zero.
-- When Claude Code is installed and the repository has no `CLAUDE.md`, or a `CLAUDE.md` that does not import `AGENTS.md`, the command prints the one line to add (`@AGENTS.md`) so Claude Code sees the block. The block itself is written only to `AGENTS.md` (owner's rule: shared rules live in one place).
+- When Claude Code is installed and the repository has no `CLAUDE.md`, or a `CLAUDE.md` that does not import `AGENTS.md`, the command prints the one line to add (`@AGENTS.md`) so Claude Code sees the block. The block itself is written only to `AGENTS.md` (shared rules live in one place; `CLAUDE.md` imports `AGENTS.md`).
 
 ### FR-08: Pin Text Upgrades
 - When a newer package changes the condition or rule of a turned-on pin, the next `init` (interactive or `--yes`) rewrites each global block with the new text and the new version heading, and lists the changed pins.
@@ -187,7 +187,7 @@ flowchart TD
 
 | ID | Question / Dependency | Resolution | Status |
 | :--- | :--- | :--- | :--- |
-| **OQ-01** | Should a repository pins command also write the block into `CLAUDE.md`? | No. The owner's convention is that `CLAUDE.md` imports `AGENTS.md`, so shared rules live in one place. Write only to `AGENTS.md`; print the import line when it is missing (`FR-07`). | `Resolved` |
+| **OQ-01** | Should a repository pins command also write the block into `CLAUDE.md`? | No. The intended convention is that `CLAUDE.md` imports `AGENTS.md`, so shared rules live in one place. Write only to `AGENTS.md`; print the import line when it is missing (`FR-07`). | `Resolved` |
 | **OQ-02** | Name of the feature and commands. | "Pins" / `faber-spec pins`, pin IDs `new-feature`, `standards`, `docs`, `release`. | `Resolved` |
 | **OQ-03** | Repository pins in `v0.5`, or only global pins with overrides? | Both, using the same block contract. | `Resolved` |
 | **OQ-04** | Mark `04-coding-standards` `FR-02` superseded? | Yes (done with this spec). | `Resolved` |
