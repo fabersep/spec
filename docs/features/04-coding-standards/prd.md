@@ -20,7 +20,7 @@ last_updated: 2026-12-01
 | **Universal Core Standard (`standards/universal.md`)** | `v0.3.0` | `P0 (Must Have)` | Developer & AI coding agent | `Implemented` |
 | **On-Demand Standards Skill (`faber-standards`)** | `v0.3.0` | `P0 (Must Have)` | Developer / AI coding agent before or during implementation | `Implemented` |
 | **Deterministic Standards Resolver & Pack/Exception Contract** | `v0.3.0` | `P0 (Must Have)` | Developer, AI coding agent, automated tests, and future PR review / MCP consumers | `Implemented` |
-| **Optional Per-Engine Always-On Opt-In (`init`)** | `v0.3.x` | `P2 (Deferred from v0.3.0)` | Developer who explicitly wants a coding-time trigger active every session | `Planned` |
+| **Optional Per-Engine Always-On Opt-In (`init`)** | `v0.3.x` | `P2 (Deferred from v0.3.0)` | Developer who explicitly wants a coding-time trigger active every session | `Superseded by 06-pins` |
 
 ---
 
@@ -69,6 +69,8 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 - `standards/universal.md` must contain zero framework-, ORM-, language-, or vendor-specific rules (verified by an automated denylist test plus human review).
 
 ### FR-02: Zero Auto-Loading by Default & Optional Per-Engine Always-On Opt-In
+> **Superseded by [`06-pins`](../06-pins/prd.md) (2026-12-02):** the always-on opt-in below was never built. Feature 06 generalizes it to pins (the `standards` pin) with the same file-handling guarantees; the `--standards-always-on` / `--no-standards-always-on` flags and the `faber-spec:standards` markers will not be built. The zero-idle default (first bullet) still holds.
+
 - By default, `npx @fabersep/spec init` must keep coding standards strictly on-demand (zero always-on global prompt injection, zero idle token cost). Plugin `rules/` continues to have zero `always_on` rule files.
 - During `npx @fabersep/spec init`, the installer must offer an explicit opt-in (interactive toggle and non-interactive CLI flags `--standards-always-on` / `--no-standards-always-on`) for users who want a concise coding-time trigger active in every session.
 - **Per-Engine Global Target Table:**
