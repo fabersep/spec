@@ -15,7 +15,7 @@ last_updated: 2026-12-01
 
 FaberSEP Spec (`v0.4.0`) combines:
 1. **A pure-Markdown spec & standards kit** (`rules/`, `standards/`, `templates/`, `skills/faber-*/`) plus native plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code / Desktop).
-2. **A zero-dependency Node.js (>=20) CLI installer & standards resolver** (`src/cli.mjs`, `src/installer.mjs`, `src/prompt.mjs`, `skills/faber-standards/resolve.mjs`) distributed as `@fabersep/spec` on npm. It stages a single canonical copy under `~/.faber/spec/` and links it into whichever AI coding tools the user selects (Antigravity, Claude Code / Desktop, OpenAI Codex, Cursor).
+2. **A zero-dependency Node.js (>=20) CLI installer & standards resolver** (`src/cli.mjs`, `src/installer.mjs`, `src/pins.mjs`, `src/pins-cli.mjs`, `src/prompt.mjs`, `skills/faber-standards/resolve.mjs`) distributed as `@fabersep/spec` on npm. It stages a single canonical copy under `~/.faber/spec/` and links it into whichever AI coding tools the user selects (Antigravity, Claude Code / Desktop, OpenAI Codex, Cursor).
 3. **A Python 3 read-only reviewer runner** (`skills/faber-discuss/discuss_round.py`, `discuss_log.py`) used when the user explicitly invokes `faber-discuss` or `faber-pr-review` in `cross-model` mode. `faber-pr-review` reuses the sibling runner at `../faber-discuss/discuss_round.py` (with `--cwd` for temporary PR-head worktrees and `--verdicts` for PR review verdicts) so no non-`faber-*` shared skill directory is introduced, and writes its default out-of-repo run ledgers under `~/.faber/reviews/` (`0700`) so they survive `init` updates and `uninstall`.
 
 No background daemon, database, build step, or runtime npm dependencies are required.
@@ -36,7 +36,7 @@ flowchart TD
 
 | Module / Directory | Responsibility | Allowed Dependencies | Notes |
 | :--- | :--- | :--- | :--- |
-| `src/` | Interactive CLI installer, engine detection, staging, status, uninstall | Node.js built-ins only (`fs`, `os`, `path`, `readline`, `url`) | Zero runtime dependencies, zero build step |
+| `src/` | Interactive CLI installer, engine detection, staging, status, uninstall, pins (managed always-on blocks, feature 06) | Node.js built-ins only (`fs`, `os`, `path`, `readline`, `url`) | Zero runtime dependencies, zero build step |
 | `plugin.json`, `.claude-plugin/plugin.json` | Native plugin manifests for Antigravity and Claude Code/Desktop | None | Versions stay synchronized with `package.json` |
 | `rules/` | Universal documentation invariants loaded on demand | None | Never injected globally on idle turns |
 | `standards/` | Tiered coding standards (`universal.md`, `stacks/*.md`, `topics/*.md`) with stable Rule IDs | None | Loaded on demand by `faber-standards`; version synced with `package.json` |
@@ -93,9 +93,10 @@ sequenceDiagram
 ## 4. Public Interfaces & Contracts
 
 - **CLI (`faber-spec` / `npx @fabersep/spec`):**
-  - `init [--yes|-y] [--engine <list>] [--dry-run] [--link] [--undo]` — Interactive or non-interactive multi-agent setup
-  - `status` — Prints `~/.faber/spec/` version, skills, and per-engine link status
-  - `uninstall [--engine <list>] [--dry-run]` — Cleanly removes managed links and `~/.faber/spec/`
+  - `init [--yes|-y] [--engine <list>] [--pins <ids|all|none>] [--dry-run] [--link] [--undo]` — Interactive or non-interactive multi-agent setup; keeps each tool's pins block unless `--pins` is given, refreshes its text and heading
+  - `status` — Prints `~/.faber/spec/` version, skills, per-engine link status, each tool's pins block state, and stale-install warnings
+  - `pins [on|off <id…|all>] [--engine <list>] [--repo <path>] [--json] [--preview]` and `pins reset <id…|all> --repo <path>` — Lists skills with their pins; turns pins on or off in the global instruction files (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`) or in a repository's `AGENTS.md`
+  - `uninstall [--engine <list>] [--dry-run]` — Removes the global pins blocks first, then managed links and `~/.faber/spec/` (kept if a block cannot be removed)
   - `--help`, `--version`
 - **Plugin Manifests:**
   - `plugin.json` (Antigravity) and `.claude-plugin/plugin.json` (Claude Code / Desktop), synchronized with `package.json` (`0.4.0`)
@@ -122,7 +123,7 @@ sequenceDiagram
 | :--- | :--- | :--- | :--- |
 | **Error Handling** | `Implemented` | Explicit CLI exit codes, unknown-engine validation, Windows symlink-to-copy fallback, non-destructive `.bak` backup for unmanaged directories, ownership check so `uninstall` and update cleanup touch only FaberSEP Spec's own links; structured exit codes (`0,2,3,4,5`) in `discuss_round.py` | `src/cli.mjs`, `src/installer.mjs`, `skills/faber-discuss/discuss_round.py` |
 | **Configuration & Defaults** | `Implemented` | Zero-config engine auto-detection (`~/.gemini`, `~/.claude`, `~/.codex`, `~/.cursor`) + `FABER_USER_HOME` override for isolated tests and `~/.faber/reviews/` ledger location | `src/installer.mjs`, `skills/faber-pr-review/SKILL.md` |
-| **Caching & Incrementality** | `Implemented` | On-demand skill loading (zero always-on rule injection); 7-minute warm prompt-cache tracking in `discuss_round.py` | `skills/`, `skills/faber-discuss/discuss_round.py` |
+| **Caching & Incrementality** | `Implemented` | On-demand skill loading (no always-on rule unless the user turns pins on); 7-minute warm prompt-cache tracking in `discuss_round.py` | `skills/`, `skills/faber-discuss/discuss_round.py` |
 | **Security & Privacy** | `Implemented` | 100% local execution, zero telemetry, zero external npm dependencies; strict read-only tool allow/deny lists for external reviewers; base-commit rule/spec trust, temp worktree isolation, untrusted-check gate, and secret redaction in `faber-pr-review` | Entire repo, `skills/faber-discuss/discuss_round.py`, `skills/faber-pr-review/SKILL.md` |
 | **Logging & Diagnostics** | `Implemented` | Structured per-run JSONL ledger (`run.json`, `rounds.jsonl`, `rulings.jsonl`, `cycles.jsonl`, `stats.md`) for `faber-discuss` and `faber-pr-review-and-fix`; out-of-repo `0700` review ledgers under `~/.faber/reviews/` with `result.json` for `faber-pr-review`; `faber-spec status` for install diagnostics | `skills/faber-discuss/discuss_log.py`, `skills/faber-pr-review/SKILL.md`, `src/cli.mjs` |
 | **Testing & Quality Gates** | `Implemented` | Built-in Node.js test suite (`tests/test_installer.test.mjs`) + Python unittest suite (`tests/test_faber_discuss.py`) run via `npm test` | `tests/` |
@@ -133,7 +134,7 @@ sequenceDiagram
 
 ### Invariants (Must Hold)
 - **Zero target-repo pollution:** Skills write only generated project docs under `docs/`; they never copy templates, rules, or plugin manifests into the user's repository.
-- **Zero idle token tax:** Zero idle tokens by default; rules and coding standards load only when a `faber-*` skill runs (optional per-engine always-on opt-in is specified for `v0.3.x` as a single managed trigger line).
+- **Zero idle token tax:** Zero idle tokens by default; rules and coding standards load only when a `faber-*` skill runs. The only always-on opt-in is pins (feature 06): off by default, a small managed block between `<!-- faber-spec:pins:start -->` and `<!-- faber-spec:pins:end -->` whose lines each state the condition under which they apply; the blocks are the only record of what is pinned.
 - **Zero runtime npm dependencies:** `src/` uses only Node.js >=20 standard library modules so `npx @fabersep/spec init` stays fast and auditable.
 - **Collision-safe naming:** Every skill name must start with `faber-`.
 - **Single source of truth:** All four supported agent environments point to the same canonical `~/.faber/spec/` (or local checkout with `--link`) without duplicating content across `rules/` and `templates/`.

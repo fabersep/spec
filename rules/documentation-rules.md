@@ -3,7 +3,14 @@ trigger: manual
 id: faber.documentation-rules
 type: documentation_rules
 status: verified
+# x-release-please-start-version
 version: 0.4.0
+# x-release-please-end
+description: Core invariants for FaberSEP documents (architecture, master PRD, feature PRDs and acceptance criteria) and how they stay in sync with code.
+metadata:
+  pin-id: docs
+  pin-condition: "When editing FaberSEP documents (docs/architecture.md, docs/master-prd.md, docs/features/):"
+  pin-rule: "keep frontmatter and IDs stable, update last_updated, and never set status to verified without the owner's approval."
 ---
 
 # FaberSEP Documentation Standards & Governance Rules

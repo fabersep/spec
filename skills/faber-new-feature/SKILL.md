@@ -1,6 +1,10 @@
 ---
 name: faber-new-feature
 description: Specify a new feature from an idea by clarifying missing product dimensions first, then generating docs/features/<NN>-<slug>/prd.md and acceptance_criteria.md (BDD) aligned with the project's Master PRD and architecture. Use before building any new capability, or when the user runs faber-new-feature.
+metadata:
+  pin-id: new-feature
+  pin-condition: "If the faber-new-feature skill is available and the repository has docs/features/:"
+  pin-rule: "before building a new capability, make sure an approved spec exists there, or run faber-new-feature first; when behavior changes, update that feature's PRD and acceptance criteria in the same change."
 ---
 
 # faber-new-feature — Greenfield Feature Specification

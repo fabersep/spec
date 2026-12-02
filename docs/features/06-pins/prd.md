@@ -16,13 +16,13 @@ last_updated: 2026-12-02
 
 | Capability | Target Release | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Pin declaration in skills and rule files** | `v0.5` | `P0 (Must Have)` | FaberSEP Spec maintainer, skill author | `Planned` |
-| **Pin listing with exact text (`init`, `pins`)** | `v0.5` | `P0 (Must Have)` | Developer using AI coding agents | `Planned` |
-| **Turn pins on and off, all off by default** | `v0.5` | `P0 (Must Have)` | Developer using AI coding agents | `Planned` |
-| **Global pins (managed block in each tool's global instruction file)** | `v0.5` | `P0 (Must Have)` | Developer who works on many repositories from one place | `Planned` |
-| **Repository pins and per-repository overrides** | `v0.5` | `P0 (Must Have)` | Developer who wants pins only in chosen repositories, or not in one | `Planned` |
-| **First pins: spec-first, coding standards, documentation rules, release rules** | `v0.5` | `P0 (Must Have)` | Developer using AI coding agents | `Planned` |
-| **Stale install warning (staged skills or pin text older than the package)** | `v0.5` | `P1 (Should Have)` | Developer who upgrades the package | `Planned` |
+| **Pin declaration in skills and rule files** | `v0.5` | `P0 (Must Have)` | FaberSEP Spec maintainer, skill author | `Implemented` |
+| **Pin listing with exact text (`init`, `pins`)** | `v0.5` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
+| **Turn pins on and off, all off by default** | `v0.5` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
+| **Global pins (managed block in each tool's global instruction file)** | `v0.5` | `P0 (Must Have)` | Developer who works on many repositories from one place | `Implemented` |
+| **Repository pins and per-repository overrides** | `v0.5` | `P0 (Must Have)` | Developer who wants pins only in chosen repositories, or not in one | `Implemented` |
+| **First pins: spec-first, coding standards, documentation rules, release rules** | `v0.5` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
+| **Stale install warning (staged skills or pin text older than the package)** | `v0.5` | `P1 (Should Have)` | Developer who upgrades the package | `Implemented` |
 | **Local web page to browse skills and toggle pins** | `v0.6` | `P2 (Later)` | Developer who prefers a visual list | `Planned` |
 
 ---
