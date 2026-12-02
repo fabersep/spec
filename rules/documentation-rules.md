@@ -4,7 +4,7 @@ id: faber.documentation-rules
 type: documentation_rules
 status: verified
 # x-release-please-start-version
-version: 0.4.0
+version: 0.5.0
 # x-release-please-end
 description: Core invariants for FaberSEP documents (architecture, master PRD, feature PRDs and acceptance criteria) and how they stay in sync with code.
 metadata:

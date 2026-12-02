@@ -2,6 +2,13 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.5.0](https://github.com/fabersep/spec/compare/v0.4.0...v0.5.0) (2026-12-02)
+
+
+### Features
+
+* pins, opt-in always-on rules from skills (feature 06) ([#12](https://github.com/fabersep/spec/issues/12)) ([ecfd5c8](https://github.com/fabersep/spec/commit/ecfd5c81632ef6226e11c938dffb0acd19738d8d))
+
 ## 0.4.0 (2026-12-02)
 
 ### Added
