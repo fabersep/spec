@@ -85,15 +85,15 @@ last_updated: 2026-12-02
 - Global instruction files per tool, as in `04-coding-standards` `FR-02`: Claude Code `~/.claude/CLAUDE.md`, Codex `~/.codex/AGENTS.md`, Antigravity `~/.gemini/GEMINI.md`. Cursor has no global file: a global pin command for Cursor alone prints that Cursor global rules live in its app settings, writes nothing, and exits `0`; repository pins work for Cursor through `AGENTS.md`.
 
 ### FR-04: Listing Skills and Pins
-- `faber-spec pins` (and the pins step of interactive `init`) lists every staged skill and rule file with: its name, its one-line description, its pin ID, condition and rule (or `—` when it has none), and its global state (`on` or `off`).
+- `faber-spec pins` lists every staged skill and rule file with: its name, its one-line description, its pin ID, condition and rule (or `—` when it has none), and its global state (`on` or `off`).
 - When the installed tools' global blocks disagree about a pin, its state shows per tool (for example `on: claude-code; off: antigravity`).
 - The list ends with the size of the block that the currently turned-on pins produce (characters and an approximate token count).
 - `faber-spec pins --json` prints the same data as JSON for scripts and for the later web page.
 
 ### FR-05: Turning Global Pins On and Off
 - All pins are **off** after a first install. Skills stay installed regardless of pin state.
-- After a first install that leaves every pin off, `init` prints one line saying that pins are available and off, naming `faber-spec pins`.
-- Interactive `init` shows the pin list (`FR-04`) as a checklist: every pin unchecked on a first install, current global state on later runs.
+- After a first install that leaves every pin off, `init` prints one line saying that pins are available and off, naming `faber-spec pins`, followed by the link to the user guide's pins section.
+- Interactive `init` keeps the pins step short: a checklist with one line per pin (its ID and the skill or rule file it comes from), every pin unchecked on a first install and in its current global state on later runs, and one line pointing to the user guide's pins section on GitHub and to `faber-spec pins` for the full text. It prints no skill descriptions and no pin text (owner feedback after `v0.5.0`, 2026-12-02).
 - Commands (global, on every target tool):
   - `faber-spec pins on <id> [<id> …]` and `faber-spec pins off <id> [<id> …]`
   - `faber-spec pins on all` and `faber-spec pins off all`

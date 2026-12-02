@@ -41,6 +41,7 @@ last_updated: 2026-12-02
 | `PIN-23` | `FR-05` | Error Handling | An unknown pin ID is rejected | `Implemented` |
 | `PIN-24` | `FR-05` | Error Handling | A skill without a pin is rejected | `Implemented` |
 | `PIN-25` | `FR-05` | Boundary | Preview shows the block change without writing | `Implemented` |
+| `PIN-53` | `FR-05` | Happy Path | The init pins step is a short checklist with a link to the guide | `Implemented` |
 | `PIN-26` | `FR-06` | Happy Path | The block heading names the writing version | `Implemented` |
 | `PIN-27` | `FR-06` | Happy Path | The global block tells agents that repositories override it | `Implemented` |
 | `PIN-28` | `FR-06` | Boundary | Content outside the block is preserved byte for byte | `Implemented` |
@@ -211,6 +212,11 @@ last_updated: 2026-12-02
 - **GIVEN:** FaberSEP Spec installed for Claude Code with no pins on
 - **WHEN:** The developer runs `faber-spec pins on docs --preview`
 - **THEN:** The command prints the exact block lines it would add to `~/.claude/CLAUDE.md`, and the file is unchanged
+
+#### Scenario PIN-53: The init pins step is a short checklist with a link to the guide
+- **GIVEN:** A machine with Claude Code and no FaberSEP Spec
+- **WHEN:** The developer runs `faber-spec init` interactively and reaches the pins step
+- **THEN:** The step shows one line per pin with its ID and source, a link to the user guide's pins section, and no skill description or pin text
 
 ### Group D: Managed Block (`FR-06`)
 
