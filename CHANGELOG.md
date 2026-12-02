@@ -2,6 +2,13 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.5.1](https://github.com/fabersep/spec/compare/v0.5.0...v0.5.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* keep the init pins step short and link to the guide ([#14](https://github.com/fabersep/spec/issues/14)) ([6857eb8](https://github.com/fabersep/spec/commit/6857eb8ca1a995b230c5474e3cb57a93c79e20f0))
+
 ## [0.5.0](https://github.com/fabersep/spec/compare/v0.4.0...v0.5.0) (2026-12-02)
 
 
