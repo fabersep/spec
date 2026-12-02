@@ -17,6 +17,7 @@ import {
   pinText,
   shippedPins,
 } from '../src/pins.mjs';
+import { PINS_DOCS_URL, initPinsPrompt } from '../src/pins-cli.mjs';
 
 const CLI = path.join(PACKAGE_ROOT, 'src', 'cli.mjs');
 const VERSION = getPackageVersion();
@@ -324,6 +325,19 @@ test('PIN-25: preview shows the block change without writing', () =>
     assert.ok(res.out.includes(`+ ${pinLine(pinById('docs'))}`));
     assert.equal(fs.existsSync(claudeMd(home)), false);
   }));
+
+test('PIN-53: the init pins step is a short checklist with a link to the guide', () => {
+  const prompt = initPinsPrompt(PINS);
+  const shown = [prompt.title, prompt.subtitle, ...prompt.items.map((i) => `${i.label} ${i.hint}`)].join('\n');
+  assert.ok(shown.includes(PINS_DOCS_URL));
+  assert.match(PINS_DOCS_URL, /^https:\/\/github\.com\/fabersep\/spec\/blob\/main\/docs\/guide\.md#pins-always-on-rules$/);
+  assert.ok(fs.readFileSync(path.join(PACKAGE_ROOT, 'docs', 'guide.md'), 'utf8').includes('\n## Pins (always-on rules)\n'));
+  assert.deepEqual(prompt.items.map((i) => i.label), ['new-feature', 'standards', 'docs', 'release']);
+  assert.deepEqual(prompt.items.map((i) => i.hint), ['(faber-new-feature)', '(faber-standards)', '(documentation-rules)', '(release-rules)']);
+  for (const p of PINS) assert.ok(!shown.includes(p.rule) && !shown.includes(p.condition), p.id);
+  for (const e of CATALOG) assert.ok(!shown.includes(e.description), e.name);
+  assert.ok(prompt.items.every((i) => !i.checked));
+});
 
 // ---------------------------------------------------------------- Group D
 

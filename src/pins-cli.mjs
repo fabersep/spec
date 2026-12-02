@@ -10,7 +10,6 @@ import {
   globalBlockState,
   globalFileFor,
   loadCatalog,
-  pinText,
   repoState,
   shippedPins,
   syncGlobalBlock,
@@ -22,7 +21,7 @@ import { bold, dim, green, red, yellow } from './term.mjs';
 export const REPO_RESET_HINT =
   'Repository pins blocks stay in their AGENTS.md files; `npx @fabersep/spec pins reset all --repo <path>` removes one.';
 export const PINS_HINT =
-  'Pins (short always-on rules from the skills) are available and all off: run `faber-spec pins` to see them and turn them on.';
+  'Pins (short always-on rules from the skills) are available and all off: run `faber-spec pins` to see them and turn them on.\n  What each pin says: https://github.com/fabersep/spec/blob/main/docs/guide.md#pins-always-on-rules';
 const CURSOR_NOTICE =
   'Cursor keeps its global rules in its app settings, so FaberSEP Spec writes no global pins for it; repository pins (--repo) work for Cursor through AGENTS.md.';
 
@@ -312,30 +311,31 @@ export function parseInitPins(value) {
   }
 }
 
-// Interactive pins checklist for init. Returns the selected IDs, or null to keep each tool's block.
-export async function promptPins(selectedIds) {
-  const { catalog, pins } = catalogAndPins();
-  const version = getPackageVersion();
-  const targets = getStatus().engines.filter((e) => selectedIds.includes(e.id));
-  const data = buildListing({ catalog, pins, targets, version });
-  console.log('');
-  for (const e of data.entries) {
-    console.log(`${bold(e.name)}  ${dim(e.description)}`);
-    console.log(e.pin ? `  pin ${bold(e.pin.id)}: ${e.pin.condition} ${e.pin.rule}` : '  pin: —');
-  }
-  console.log('');
-  const onIds = new Set(data.tools.flatMap((t) => t.pins));
-  const picked = await promptMultiSelect({
-    title: 'Pins: short rules that load in every session. Check the ones to turn on globally:',
-    subtitle: 'All off by default. Skills stay installed either way. Press Enter to confirm.',
+// Where users read what each skill and pin does; init links here instead of printing it.
+export const PINS_DOCS_URL = 'https://github.com/fabersep/spec/blob/main/docs/guide.md#pins-always-on-rules';
+
+// The short checklist init shows: one line per pin (ID and the skill or rule it comes from),
+// with a link to the guide for the full text.
+export function initPinsPrompt(pins, onIds = new Set()) {
+  return {
+    title: 'Pins: short rules that load in every session (all off by default). Check the ones to turn on:',
+    subtitle: `What each pin says: ${PINS_DOCS_URL}  (or run: faber-spec pins)`,
     items: pins.map((p) => ({
       id: p.id,
       label: p.id,
-      hint: `(${p.source}, ${pinText(p).length} chars)`,
+      hint: `(${p.source.replace(/^rules\//, '').replace(/\.md$/, '')})`,
       checked: onIds.has(p.id),
     })),
-  });
-  return picked;
+  };
+}
+
+// Interactive pins checklist for init. Returns the selected IDs, or null to keep each tool's block.
+export async function promptPins(selectedIds) {
+  const { pins } = catalogAndPins();
+  const home = getUserHome();
+  const onIds = new Set(selectedIds.flatMap((id) => globalBlockState(id, home).ids));
+  console.log('');
+  return promptMultiSelect(initPinsPrompt(pins, onIds));
 }
 
 // Applies the pins step of init to every selected tool. `selection` is null to keep each
