@@ -10,6 +10,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start. Thi
 - [Coding standards (`faber-standards`)](#coding-standards-faber-standards)
 - [faber-discuss in detail](#faber-discuss-in-detail)
 - [faber-pr-review in detail](#faber-pr-review-in-detail)
+- [faber-pr-review-and-fix in detail](#faber-pr-review-and-fix-in-detail)
 - [Updating and removing](#updating-and-removing)
 - [Safety: what it never touches](#safety-what-it-never-touches)
 - [Working from source](#working-from-source)
@@ -88,7 +89,8 @@ Each skill has its own full reference page under [`docs/skills/`](skills/README.
 | [`faber-extract-features`](skills/faber-extract-features.md) | Bringing an existing repository up to the standard, feature by feature | `docs/features/README.md` + one `prd.md` and `acceptance_criteria.md` per feature |
 | [`faber-new-feature`](skills/faber-new-feature.md) | Before building something new: it asks 3–5 questions, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
 | [`faber-discuss`](skills/faber-discuss.md) | A second opinion from another AI model on a design and its spec | Review ledger + reviewed PRD and BDD |
-| [`faber-pr-review`](skills/faber-pr-review.md) | Deep spec-aware review of a pull request or local branch (`standalone` or `cross-model`, read-only `review` or `fix`) | Verdict report + out-of-repo ledger under `~/.faber/reviews/` |
+| [`faber-pr-review`](skills/faber-pr-review.md) | Deep spec-aware review of a pull request or local branch (`standalone` or `cross-model`, read-only `review` or `fix`, `full` or `compact` output) | Verdict report + out-of-repo ledger with `result.json` under `~/.faber/reviews/` |
+| [`faber-pr-review-and-fix`](skills/faber-pr-review-and-fix.md) | Review, settle disputed findings with a second model, then fix and verify in bounded cycles | Uncommitted fixes + compact summary + ledger under `~/.faber/reviews/` |
 | [`faber-standards`](skills/faber-standards.md) | Before writing or changing code: loads universal + matching stack coding standards and repo exceptions | Active Rule ID checklist (zero idle tokens) |
 
 Skills load only when you call them, so they cost no tokens in a chat that does not use them. If [FaberSEP Atlas](https://github.com/fabersep/atlas) is connected as an MCP server, `faber-init-arch`, `faber-init-prd` and `faber-extract-features` use its code map and read far fewer files.
@@ -139,6 +141,16 @@ Needs Python 3 and the reviewer's CLI (`agy` or `claude`) signed in.
 - **Safe defaults.** Default `action=review` is strictly read-only. Local checks never run automatically without showing the exact command and asking. Remote PR comments are never posted without showing a full secret-redacted preview and getting confirmation.
 - **Surgical `fix` mode (`1+1` cap).** `action=fix` patches only verified technical `BLOCKER`/`MAJOR` findings in your working tree (leaving `MINOR`, `Existing Debt`, and `OQ-n` untouched) and runs at most one short verification pass (`verify=on` default, hard cap 2 passes total).
 - **Out-of-repo ledger.** Written by default under `~/.faber/reviews/` (`0700` permissions), outside both your repository and `~/.faber/spec/`, so your repo stays clean and review ledgers survive `init` updates and `uninstall`.
+- **Compact output and handoff file.** `output=compact` prints only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed items, owner questions, uncovered files, and the ledger path. Every run writes a secret-masked `result.json` (schema version `1`) that other tools can read; `review_result.py check <file>` validates one.
+
+## faber-pr-review-and-fix in detail
+
+`faber-pr-review-and-fix` runs only when you ask for it. It performs the `faber-pr-review` steps itself (`output=compact`), so it works the same in every AI tool, and then:
+
+- **Stops early.** `APPROVE`: done, no edits, no extra model calls. `NEEDS_DECISION`: no edits, only the owner questions, unconfirmed items, and uncovered files. A closed or merged PR, or a local checkout that is not at the PR head, also stops before any edit.
+- **Agrees first (`cross-model`).** Findings the active agent disputes on disk are debated on the same reviewer conversation while the prompt cache is warm (`debate_rounds`, default `5`). A finding still held after the second rejection becomes `STALEMATE` and an owner question; it is never fixed. `standalone` has no debate.
+- **Fixes in bounded cycles.** Each cycle patches only settled `BLOCKER`/`MAJOR` findings, re-runs the checks you confirmed (asked once per run, again only after a test/build/CI edit), and verifies the fix in the same review worktree. It stops when nothing is open (`clean`), when a cycle does not lower the open count (`zero progress`), at `max_fix_cycles` (default `5`), or before a reviewer round that would exceed the shared `budget` (default `500000` uncached tokens for review, debate, and verification together).
+- **Leaves you in charge.** Edits stay uncommitted; nothing is committed, pushed, or merged; owner questions are always listed and the PR is never called clean while any remain. The helper commands live in `faber-discuss/discuss_log.py` (`budget`, `cycle`, `redact`).
 
 ## Updating and removing
 
@@ -162,7 +174,7 @@ When a newer version drops a skill, `init` removes its old link from Codex and C
 ```bash
 git clone https://github.com/fabersep/spec.git
 cd spec
-npm test                      # Node installer tests + Python faber-discuss tests
+npm test                      # Node installer tests + Python faber-discuss and PR review tests
 node src/cli.mjs init --link  # your tools now read this checkout directly
 node src/cli.mjs status       # shows "Linked checkout: <path>"
 ```

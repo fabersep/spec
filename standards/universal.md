@@ -3,7 +3,7 @@ id: standard.universal
 type: standard
 tier: universal
 applies_to: ["*"]
-version: 0.3.0
+version: 0.4.0
 summary: Compact, technology-agnostic engineering invariants covering data, errors, security, architecture, code hygiene, APIs, and tests.
 ---
 

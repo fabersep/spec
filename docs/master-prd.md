@@ -50,7 +50,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Individual Developer** | Building or maintaining a repo with Antigravity, Claude Code, Codex, or Cursor | Install in seconds and bootstrap clean specs without manual copy-paste | `npx @fabersep/spec init`, `faber-init-arch`, `faber-init-prd`, `faber-new-feature` |
 | **Brownfield Maintainer** | Bringing an existing undocumented repo up to spec-driven standards | Reverse-engineer accurate architecture, Master PRD, and feature BDDs from code | `faber-init-arch`, `faber-extract-features` |
-| **Tech Lead / Reviewer** | Stress-testing a complex feature design or reviewing a pull request against specs | Run structured, read-only design discussions and evidence-verified PR reviews | `faber-discuss`, `faber-pr-review` |
+| **Tech Lead / Reviewer** | Stress-testing a complex feature design or reviewing a pull request against specs | Run structured, read-only design discussions and evidence-verified PR reviews, and fix verified defects in bounded rounds | `faber-discuss`, `faber-pr-review`, `faber-pr-review-and-fix` |
 | **Ecosystem Contributor** | Extending FaberSEP templates, rules, or agent adapters | Add clean, reusable templates or support new agent hosts | `templates/`, `rules/`, `skills/`, `src/` |
 
 ---
@@ -87,6 +87,7 @@ flowchart LR
 | **Multi-Agent CLI Installer & `faber-discuss` (`v0.2`)** | `Implemented` | [02-cli-installer-and-cross-model-discuss](features/02-cli-installer-and-cross-model-discuss/prd.md) | Interactive `npx @fabersep/spec init` for Antigravity, Claude Code/Desktop, Codex, and Cursor; Claude plugin manifest; model-agnostic `faber-discuss` review loop |
 | **Spec-Aware Deep PR Review (`faber-pr-review`, `v0.3`)** | `Implemented` | [03-pr-review](features/03-pr-review/prd.md) | Five-axis spec-aware PR/branch review with temp worktree isolation, base-commit spec trust, `standalone` and read-only `cross-model` modes, out-of-repo `~/.faber/reviews/` ledger, and bounded `1+1` fix verification |
 | **Coding Standards (`faber-standards`, `v0.3`)** | `Implemented` | [04-coding-standards](features/04-coding-standards/prd.md) | Tiered `standards/` catalog (`universal.md` + stack/topic packs), stable Rule IDs, deterministic `resolve.mjs`, and on-demand `faber-standards` skill |
+| **PR Review Handoff & Fix Loop (`faber-pr-review-and-fix`, `v0.4`)** | `Implemented` | [05-pr-review-handoff-and-fix-loop](features/05-pr-review-handoff-and-fix-loop/prd.md) | `output=compact` and a secret-masked `result.json` handoff for `faber-pr-review`; a review-then-fix skill with fast-path exit, cross-model alignment on disputed findings, and bounded fix/verify cycles under one shared budget |
 | **Thin Spec MCP Server (`@fabersep/spec mcp`)** | `Planned` | — | Optional MCP server and deterministic spec linter (`v0.3+`) |
 
 ---

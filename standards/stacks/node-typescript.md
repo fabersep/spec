@@ -4,7 +4,7 @@ type: standard
 tier: stack
 applies_to: ["node", "typescript"]
 detect: [["package.json", "tsconfig.json"]]
-version: 0.3.0
+version: 0.4.0
 summary: Quality invariants for Node.js and TypeScript codebases covering type safety, async discipline, resource cleanup, and runtime boundaries.
 ---
 

@@ -3,7 +3,7 @@ trigger: manual
 id: faber.documentation-rules
 type: documentation_rules
 status: verified
-version: 0.3.0
+version: 0.4.0
 ---
 
 # FaberSEP Documentation Standards & Governance Rules
