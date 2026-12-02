@@ -2,7 +2,7 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-02)
 
 ### Added
 - `faber-pr-review-and-fix`: reviews a PR, branch, or working tree with the `faber-pr-review` steps (`output=compact`), exits at once on `APPROVE` or `NEEDS_DECISION`, settles disputed findings with the cross-model reviewer on the same warm conversation (`debate_rounds`, default `5`; second rejection becomes `STALEMATE` and an owner question), then fixes and verifies in bounded cycles (`max_fix_cycles`, default `5`) with a strict-progress guard and one shared `budget` (default `500000` uncached tokens). Edits stay uncommitted.
