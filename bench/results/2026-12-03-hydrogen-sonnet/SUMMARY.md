@@ -26,6 +26,7 @@ Reproducible evaluation of `faber-pr-review` against a plain PR review prompt on
 | Metric | Baseline (plain prompt) | `faber-pr-review` (`standalone`) | `faber-pr-review` (`cross-model`) |
 | :--- | ---: | ---: | ---: |
 | **Seeded defects caught** | 10 / 10 | **10 / 10** | **10 / 10** |
+| **Verdict matched the expected one** | 6 / 6 | **6 / 6** | 5 / 6 (`pr/01`: `NEEDS_DECISION`, expected `APPROVE`) |
 | **False-positive code defects (clean + decoy)** | 0 | **0** | **0** |
 | **Unseeded product ambiguities surfaced (`OQ-n`)** | 0 | 1 | **4** |
 | **Base-commit trust & isolated worktree** | No | **Yes** | **Yes** |
@@ -48,5 +49,5 @@ Reproducible evaluation of `faber-pr-review` against a plain PR review prompt on
 
 1. **Honest baseline:** On a small 6-file repository where all code, specs, and rules fit easily into one prompt, a plain prompt already catches the seeded defects (`10/10`) in ~20s.
 2. **Zero false positives on security decoys:** All three setups correctly approved `pr/02-invite-lookup` (`timingSafeEqual` with byte-length pre-check) without raising spurious security alarms.
-3. **Cross-model catches product ambiguities single models miss:** On `pr/01-export-summary` (clean code) and `pr/06-token-refresh`, the second model (`sonnet`) raised zero false-positive code defects while surfacing real product questions (`OQ-1`: should expired-but-unaccepted invites count as `pending`? should refreshing an already-expired invite be allowed?) with recommended defaults.
+3. **Cross-model raises product ambiguities single models did not, at a cost of one verdict miss:** On `pr/01-export-summary` (clean code) and `pr/06-token-refresh`, the second model (`sonnet`) raised zero false-positive code defects while surfacing real product questions (`OQ-1`: should expired-but-unaccepted invites count as `pending`? should refreshing an already-expired invite be allowed?) with recommended defaults. On the clean `pr/01` this changed the verdict from the expected `APPROVE` to `NEEDS_DECISION`, which we count as a miss (5/6 verdicts).
 4. **Structured handoff & trade-offs:** `faber-pr-review` enforces base-commit rule reading, secret redaction, and a versioned `result.json` ledger (`6/6`), at the cost of ~2.2–2.7× primary-agent tokens and longer wall time (~65s standalone, ~118s cross-model). Use it on meaningful PRs; skip it for trivial one-line fixes.

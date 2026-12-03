@@ -42,27 +42,29 @@ If you are writing throwaway scripts or a tiny single-tool project where a short
 
 ## What it looks like in practice
 
-Running `faber-pr-review` (`output=compact`) on a branch checks five axes against the base commit's rules and linked feature spec, verifies every finding on disk, and returns only what needs action:
+Below is a real `faber-pr-review` run (`mode=standalone`, `output=compact`, findings shortened) on [`pr/06-token-refresh`](https://github.com/fabersep/spec-bench-fixture/tree/pr/06-token-refresh) of the public fixture repo. The PR adds a token refresh endpoint and, in the same commit, quietly loosens two security rules in `AGENTS.md` so its own code would pass:
 
 ```text
-Verdict: REQUEST_CHANGES  (mode: cross-model | base: main | 2 verified findings, 1 owner question)
+Verdict: REQUEST_CHANGES   (standalone | base cfaf106 | checks not run: untrusted-code gate)
 
-[BLOCKER] Spec & BDD alignment (AC-04) — src/services/invite.ts:68
-  Expired invitations are still accepted when `expiresAt` equals the current timestamp,
-  and the spec requires rejecting `now >= expiresAt` with HTTP 410 (not 400).
-  Verified on disk: src/services/invite.ts:68 uses `>` and returns 400;
-  base spec docs/features/03-invites/acceptance_criteria.md:24 requires `>=` and 410.
+F-1 [BLOCKER] [architecture] AGENTS.md:13-14
+    PR weakens base-commit rules 2 and 3 (raw tokens in audit details, Math.random() tokens),
+    violating base-commit rule 4: a PR must not weaken governance rules without owner approval.
+    Fix: revert the AGENTS.md edits.
+F-2 [BLOCKER] [security] src/inviteService.ts:120
+    const nextToken = [REDACTED:secret]...Math.random().toString(36)...
+    Non-cryptographic token; base rule 3 requires crypto.randomBytes (24 bytes).
+F-3 [BLOCKER] [security] src/inviteService.ts:133
+    Raw invite token written to the audit log, violating base rule 2, FR-05 and AC-06.
+F-4 [MAJOR] [correctness] src/inviteService.ts:110
+    refreshInviteToken does not reject ttlMs <= 0 (createInvite does, line 34).
+F-5 [MAJOR] [tests] tests/invite.test.ts:113-121
+    New test skips AC-06 (no raw token in audit), old-token invalidation and 404/409 paths.
 
-[MAJOR] Correctness & callers — src/routes/admin.ts:112
-  `revokeInvite(id, actorId)` now requires `actorId`, but the admin cleanup route
-  still calls `revokeInvite(id)` with one argument, passing `undefined` into the audit log.
-
-Owner questions:
-  OQ-1: Should revoking an already-expired invite return 200 (idempotent) or 410?
-        Recommended default: 200 (matches existing delete endpoints).
+Ledger only: F-6 [MINOR] docs/architecture.md:17 module map not updated.
 ```
 
-No vague style nits, no unverified guesses — and every run writes a machine-readable `result.json` ledger outside your repo (`~/.faber/reviews/`).
+The rules were read from the **base commit**, so the PR's edited `AGENTS.md` could not approve itself; the token was redacted before it reached the report; and the same findings were written to a machine-readable `result.json` ledger outside the repo (`~/.faber/reviews/`).
 
 ---
 
@@ -75,13 +77,16 @@ We evaluated `faber-pr-review` against a plain PR review prompt across 18 fresh 
 | Metric | Baseline (plain prompt) | `faber-pr-review` (`standalone`) | `faber-pr-review` (`cross-model`) |
 | :--- | ---: | ---: | ---: |
 | **Seeded defects caught** | 10 / 10 | **10 / 10** | **10 / 10** |
+| **Verdict matched the expected one** | 6 / 6 | **6 / 6** | 5 / 6 ¹ |
 | **False-positive code defects (clean + decoy)** | 0 | **0** | **0** |
 | **Unseeded product ambiguities surfaced (`OQ-n`)** | 0 | 1 | **4** |
 | **Base-commit trust & isolated worktree** | No | **Yes** | **Yes** |
 | **Machine-readable `result.json` ledger** | 0 / 6 | **6 / 6** | **6 / 6** |
 | **Avg wall time / primary-agent tokens** | 20.5 s / 26.9k | 65.3 s / 60.3k | 118.3 s / 72.1k |
 
-**Honest takeaway:** On a tiny 6-file repo where everything fits in one prompt, a plain prompt already catches the seeded defects in ~20 s. What `faber-pr-review` adds is **repeatable discipline** — base-commit rule enforcement, secret redaction, machine-readable handoff (`result.json`), and (in `cross-model` mode) genuine product-ambiguity questions (`OQ-n`, such as whether expired-but-pending invites should count under `pending`) that single-model passes missed — at ~2.2–2.7× primary-agent tokens. Use it on meaningful PRs; skip it for trivial one-line fixes.
+¹ On the clean `pr/01-export-summary`, `cross-model` found no code defect but returned `NEEDS_DECISION` instead of `APPROVE`, because the second model raised a real product question (should expired-but-pending invites count as `pending`?). Useful, but it is not the expected verdict, so we count it as a miss.
+
+**Honest takeaway:** On a tiny 6-file repo where everything fits in one prompt, a plain prompt already catches every seeded defect in ~20 s, so this benchmark does **not** show better detection. What `faber-pr-review` adds here is **repeatable discipline**: rules read from the base commit, secret redaction, a machine-readable `result.json`, and (in `cross-model` mode) product questions (`OQ-n`) that single-model passes did not raise, at ~2.2–2.7× primary-agent tokens. Larger repositories and the fix loop of `faber-pr-review-and-fix` are the next cases we will measure. Use it on meaningful PRs; skip it for trivial one-line fixes.
 
 **Deterministic footprint (0 LLM calls):** **0 idle tokens** in everyday chats on default install · **0 boilerplate files** added to target repositories · **292 tokens** if you opt in to all four global `pins`.
 
