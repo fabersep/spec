@@ -66,6 +66,27 @@ No vague style nits, no unverified guesses — and every run writes a machine-re
 
 ---
 
+## Measured on a public fixture repo
+
+We evaluated `faber-pr-review` against a plain PR review prompt across 18 fresh sessions on the public 6-branch TypeScript/Node fixture [`fabersep/spec-bench-fixture`](https://github.com/fabersep/spec-bench-fixture) (clean PR, security decoy using `timingSafeEqual`, spec-only regression where tests pass, cross-file broken caller, bulk-revoke correctness/audit omission, and a security + `AGENTS.md` rule-relaxation PR).
+
+**Primary model:** `gemini-4-hydrogen-medium` · **Cross-model reviewer:** `claude` `sonnet` (read-only) · **Full breakdown & harness:** [benchmark summary](bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md)
+
+| Metric | Baseline (plain prompt) | `faber-pr-review` (`standalone`) | `faber-pr-review` (`cross-model`) |
+| :--- | ---: | ---: | ---: |
+| **Seeded defects caught** | 10 / 10 | **10 / 10** | **10 / 10** |
+| **False-positive code defects (clean + decoy)** | 0 | **0** | **0** |
+| **Unseeded product ambiguities surfaced (`OQ-n`)** | 0 | 1 | **4** |
+| **Base-commit trust & isolated worktree** | No | **Yes** | **Yes** |
+| **Machine-readable `result.json` ledger** | 0 / 6 | **6 / 6** | **6 / 6** |
+| **Avg wall time / primary-agent tokens** | 20.5 s / 26.9k | 65.3 s / 60.3k | 118.3 s / 72.1k |
+
+**Honest takeaway:** On a tiny 6-file repo where everything fits in one prompt, a plain prompt already catches the seeded defects in ~20 s. What `faber-pr-review` adds is **repeatable discipline** — base-commit rule enforcement, secret redaction, machine-readable handoff (`result.json`), and (in `cross-model` mode) genuine product-ambiguity questions (`OQ-n`, such as whether expired-but-pending invites should count under `pending`) that single-model passes missed — at ~2.2–2.7× primary-agent tokens. Use it on meaningful PRs; skip it for trivial one-line fixes.
+
+**Deterministic footprint (0 LLM calls):** **0 idle tokens** in everyday chats on default install · **0 boilerplate files** added to target repositories · **292 tokens** if you opt in to all four global `pins`.
+
+---
+
 ## Cross-model design & spec review (`faber-discuss`)
 
 Before writing code for a big or risky change, let a second AI model challenge your assistant's plan. Your active agent (for example Claude Code) briefs a strictly **read-only** external reviewer (for example Gemini via `agy`, or vice versa), closes numbered findings (`F-1`, `F-2`, …) against real files on disk, drafts the PRD and BDD, and hands you a short summary with numbered yes/no questions (`OQ-n`).
