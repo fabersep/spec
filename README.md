@@ -4,11 +4,86 @@
 [![npm](https://img.shields.io/npm/v/@fabersep/spec.svg)](https://www.npmjs.com/package/@fabersep/spec)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-**Stop letting AI assistants guess what you meant. FaberSEP Spec brings cross-model design review, clear one-page specs, and spec-aware deep PR reviews to the AI coding tools you already use.**
+**Stop letting AI assistants guess what you meant. FaberSEP Spec brings one-page specs, cross-model design review, on-demand coding standards, and spec-aware deep PR reviews to the AI coding tools you already use.**
 
 <p align="center">
   <img src="docs/assets/spec-workflow.svg" alt="FaberSEP Spec workflow: 1. Start from an idea or task, 2. Run faber-discuss for a cross-model design and spec review, 3. Approve the short summary and build against the checklist, 4. Run faber-pr-review for a 5-axis spec-aware PR review before merging." width="920">
 </p>
+
+---
+
+## The problem you already know
+
+AI coding assistants write code fast, but the same four failures keep showing up on real projects:
+
+1. **Guess-driven coding.** You give a two-sentence request; the assistant silently invents edge cases, error handling, and data shapes. You only discover the mismatch during PR review — or in production.
+2. **Echo-chamber self-review.** Asking the same model to review a design or PR it just wrote rarely catches its own blind spots.
+3. **Diff-only PR reviews.** Generic AI reviewers look at the patch in isolation. They don't check whether the PR satisfies the feature's acceptance criteria, breaks callers in other files, or quietly relaxes rules in `AGENTS.md` to pass.
+4. **Tool lock-in and repo clutter.** Prompt tricks in one tool don't carry over when you switch between Claude Code, Antigravity, Codex, and Cursor — and heavy spec frameworks dump dozens of template files into every repository.
+
+FaberSEP Spec solves this without a server, an account, or repo boilerplate: **clear one-page specs (`FR`/`AC`), a read-only second model to challenge designs and PRs, and evidence-verified reviews that read rules from the base commit.**
+
+---
+
+## How it differs from plain rules and other spec / skill packs
+
+| | Plain `AGENTS.md` / generic skill packs | Heavy spec frameworks | **FaberSEP Spec** |
+| :--- | :--- | :--- | :--- |
+| **Repo footprint** | Copy-pasted files that drift per repo | Dozens of template/config files in your repo | **Zero boilerplate** — installed once in `~/.faber/spec/`; only the `docs/` you ask for |
+| **Idle token cost** | Paid on every chat | Often heavy always-on prompts | **0 idle tokens** by default (optional `pins`: 292 tokens for all 4) |
+| **AI tools** | Usually one tool | Often single-tool or custom wrapper | **Claude Code, Antigravity, Codex, Cursor** — same `docs/` & skills |
+| **Second-model review** | None | Rarely built in | **Read-only cross-model loops** (`faber-discuss`, `faber-pr-review`, `faber-pr-review-and-fix`) |
+| **PR review trust boundary** | Diff-only; prone to false positives | Usually no PR review | **Reads rules & specs from base commit**, verifies every finding on disk, redacts secrets |
+| **Loop & cost discipline** | Unbounded back-and-forth | Varies | **Bounded rounds/cycles, shared token budget, strict-progress guard** |
+
+If you are writing throwaway scripts or a tiny single-tool project where a short `CLAUDE.md` is enough, you don't need this. See **[Why FaberSEP Spec?](docs/why-faber-spec.md)** for deeper comparisons and trade-offs.
+
+---
+
+## What it looks like in practice
+
+Running `faber-pr-review` (`output=compact`) on a branch checks five axes against the base commit's rules and linked feature spec, verifies every finding on disk, and returns only what needs action:
+
+```text
+Verdict: REQUEST_CHANGES  (mode: cross-model | base: main | 2 verified findings, 1 owner question)
+
+[BLOCKER] Spec & BDD alignment (AC-04) — src/services/invite.ts:68
+  Expired invitations are still accepted when `expiresAt` equals the current timestamp,
+  and the spec requires rejecting `now >= expiresAt` with HTTP 410 (not 400).
+  Verified on disk: src/services/invite.ts:68 uses `>` and returns 400;
+  base spec docs/features/03-invites/acceptance_criteria.md:24 requires `>=` and 410.
+
+[MAJOR] Correctness & callers — src/routes/admin.ts:112
+  `revokeInvite(id, actorId)` now requires `actorId`, but the admin cleanup route
+  still calls `revokeInvite(id)` with one argument, passing `undefined` into the audit log.
+
+Owner questions:
+  OQ-1: Should revoking an already-expired invite return 200 (idempotent) or 410?
+        Recommended default: 200 (matches existing delete endpoints).
+```
+
+No vague style nits, no unverified guesses — and every run writes a machine-readable `result.json` ledger outside your repo (`~/.faber/reviews/`).
+
+---
+
+## Measured on a public fixture repo
+
+We evaluated `faber-pr-review` against a plain PR review prompt across 18 fresh sessions on the public 6-branch TypeScript/Node fixture [`fabersep/spec-bench-fixture`](https://github.com/fabersep/spec-bench-fixture) (clean PR, security decoy using `timingSafeEqual`, spec-only regression where tests pass, cross-file broken caller, bulk-revoke correctness/audit omission, and a security + `AGENTS.md` rule-relaxation PR).
+
+**Primary model:** `gemini-4-hydrogen-medium` · **Cross-model reviewer:** `claude` `sonnet` (read-only) · **Full breakdown & harness:** [benchmark summary](bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md)
+
+| Metric | Baseline (plain prompt) | `faber-pr-review` (`standalone`) | `faber-pr-review` (`cross-model`) |
+| :--- | ---: | ---: | ---: |
+| **Seeded defects caught** | 10 / 10 | **10 / 10** | **10 / 10** |
+| **False-positive code defects (clean + decoy)** | 0 | **0** | **0** |
+| **Unseeded product ambiguities surfaced (`OQ-n`)** | 0 | 1 | **4** |
+| **Base-commit trust & isolated worktree** | No | **Yes** | **Yes** |
+| **Machine-readable `result.json` ledger** | 0 / 6 | **6 / 6** | **6 / 6** |
+| **Avg wall time / primary-agent tokens** | 20.5 s / 26.9k | 65.3 s / 60.3k | 118.3 s / 72.1k |
+
+**Honest takeaway:** On a tiny 6-file repo where everything fits in one prompt, a plain prompt already catches the seeded defects in ~20 s. What `faber-pr-review` adds is **repeatable discipline** — base-commit rule enforcement, secret redaction, machine-readable handoff (`result.json`), and (in `cross-model` mode) genuine product-ambiguity questions (`OQ-n`, such as whether expired-but-pending invites should count under `pending`) that single-model passes missed — at ~2.2–2.7× primary-agent tokens. Use it on meaningful PRs; skip it for trivial one-line fixes.
+
+**Deterministic footprint (0 LLM calls):** **0 idle tokens** in everyday chats on default install · **0 boilerplate files** added to target repositories · **292 tokens** if you opt in to all four global `pins`.
 
 ---
 
@@ -28,7 +103,7 @@ Customize rounds, model, or budget in plain language: *"Run `faber-discuss` with
 
 ---
 
-## Spec-aware deep PR review (`faber-pr-review`)
+## Spec-aware deep PR review (`faber-pr-review` & `faber-pr-review-and-fix`)
 
 Review any pull request, local branch, or working tree across five axes — **Spec & BDD alignment, Correctness & callers, Security & dependencies, Architecture & repo rules, and Test quality**. Governance files and specs are always read from the **base commit** so a PR cannot relax its own rules, and every finding is verified on disk before it is reported.
 
@@ -51,6 +126,31 @@ Want it to keep going until the problems are fixed? `faber-pr-review-and-fix` re
 > *"Run `faber-pr-review-and-fix` on this branch, `cross-model`."* *(edits stay uncommitted in your working tree; never commits, pushes, or merges)*
 
 See the full [faber-pr-review reference](docs/skills/faber-pr-review.md) and [faber-pr-review-and-fix reference](docs/skills/faber-pr-review-and-fix.md) for every parameter, default value, and prompt example.
+
+---
+
+## On-demand coding standards (`faber-standards`)
+
+Load a compact, stack-aware engineering checklist right before you start coding — **zero idle tokens** in everyday chats. `faber-standards` loads 40 universal invariants (`DATA-*`, `ERR-*`, `SEC-*`, `ARCH-*`, `CODE-*`, `API-*`, `TEST-*`), automatically detects matching stack pack(s) from your repo manifests (including per-directory resolution in monorepos), and honors any scoped exceptions recorded under `## Coding Standard Exceptions` in your repo's `docs/architecture.md`.
+
+**Try it in your AI tool:**
+
+> *"Run `faber-standards` before implementing this feature."*
+
+Working in a monorepo or want an optional topic pack? Pass paths or a topic in plain language: *"Run `faber-standards` for `api/src/`."* See the full [faber-standards reference](docs/skills/faber-standards.md) for all examples, packs, and the exception table format.
+
+---
+
+## Pins: rules that hold in every session (optional)
+
+Some rules matter even when no skill is running: *"build from an approved spec"*, *"load the coding standards first"*, *"write release-friendly commit titles"*. Turn on just those, and your AI tool sees them in every chat; each one says where it applies, so it stays quiet in other repositories. All pins start **off** (**0 idle tokens**; turning all 4 on adds **292 tokens**).
+
+```bash
+faber-spec pins            # see each skill, its pin text and the size it adds
+faber-spec pins on all     # or pick: faber-spec pins on docs release
+```
+
+Details: [Pins in the user guide](docs/guide.md#pins-always-on-rules).
 
 ---
 
@@ -139,41 +239,21 @@ Run `faber-spec status` first. Then check [Troubleshooting](docs/guide.md#troubl
 
 ---
 
-## On-demand coding standards (`faber-standards`)
-
-Load a compact, stack-aware engineering checklist right before you start coding — **zero idle tokens** in everyday chats. `faber-standards` loads 40 universal invariants (`DATA-*`, `ERR-*`, `SEC-*`, `ARCH-*`, `CODE-*`, `API-*`, `TEST-*`), automatically detects matching stack pack(s) from your repo manifests (including per-directory resolution in monorepos), and honors any scoped exceptions recorded under `## Coding Standard Exceptions` in your repo's `docs/architecture.md`.
-
-**Try it in your AI tool:**
-
-> *"Run `faber-standards` before implementing this feature."*
-
-Working in a monorepo or want an optional topic pack? Pass paths or a topic in plain language: *"Run `faber-standards` for `api/src/`."* See the full [faber-standards reference](docs/skills/faber-standards.md) for all examples, packs, and the exception table format.
-
----
-
-## Pins: rules that hold in every session (optional)
-
-Some rules matter even when no skill is running: "build from an approved spec", "load the coding standards first", "write release-friendly commit titles". Turn on just those, and your AI tool sees them in every chat; each one says where it applies, so it stays quiet in other repositories. All pins start **off**.
-
-```bash
-faber-spec pins            # see each skill, its pin text and the size it adds
-faber-spec pins on all     # or pick: faber-spec pins on docs release
-```
-
-Details: [Pins in the user guide](docs/guide.md#pins-always-on-rules).
-
----
-
 ## Going further
 
-- **[Per-skill reference docs](docs/skills/README.md):** full invocation examples (simple to advanced), parameters, defaults, and workflow diagrams for all 7 skills.
+- **[Why FaberSEP Spec?](docs/why-faber-spec.md):** detailed comparisons with plain `AGENTS.md`, heavy spec frameworks, and generic skill packs.
+- **[Per-skill reference docs](docs/skills/README.md):** full invocation examples (simple to advanced), parameters, defaults, and workflow diagrams for all 8 skills.
 - **[User guide and reference](docs/guide.md):** what gets installed where, every command and flag, and deep dives into `faber-discuss`, `faber-pr-review`, and `faber-standards`.
 - **[How this project is specified](docs/features/README.md):** FaberSEP Spec is documented with its own standard ([Master PRD](docs/master-prd.md), [architecture](docs/architecture.md)).
 - **[Contributing](CONTRIBUTING.md)** and **[Changelog](CHANGELOG.md)**.
 
-Works well with **[FaberSEP Memory](https://github.com/fabersep/memory)** (shared approved rules across AI tools) and **[FaberSEP Atlas](https://github.com/fabersep/atlas)** (a code map that lets skills read far fewer files). Each works on its own.
+### Part of FaberSEP
 
-FaberSEP Spec is part of [FaberSEP](https://github.com/fabersep), open-source tools that help AI coding assistants work with more discipline.
+Each tool works on its own and composes cleanly with the others:
+
+- **FaberSEP Spec** *(this repo)* — **Define & verify:** one-page specs, cross-model design review, coding standards, and spec-aware PR review.
+- **[FaberSEP Atlas](https://github.com/fabersep/atlas)** — **See the code:** a local structural code map so your assistant reads far fewer files.
+- **[FaberSEP Memory](https://github.com/fabersep/memory)** — **Remember rules:** one human-approved, Git-backed memory shared across all your AI tools and machines.
 
 ## License
 

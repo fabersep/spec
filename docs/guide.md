@@ -22,7 +22,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start. Thi
 
 After `npm install -g @fabersep/spec`, running `faber-spec init` does two things:
 
-1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the four templates (`templates/`), the seven `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
+1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the four templates (`templates/`), the eight `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
 2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code, one link per skill for Codex and Cursor. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`.
 
 Nothing is written into your project repositories. Skills write only the `docs/` files you ask them for.
@@ -41,8 +41,8 @@ Each skill finds the rules and templates next to itself (`../../rules/`, `../../
 To check that a tool really loads the plugin:
 
 ```bash
-agy plugin list                     # Antigravity: faber-spec (enabled), 7 skills, 1 rule
-claude plugin validate ~/.faber/spec  # Claude Code: lists the 7 faber-spec:* skills
+agy plugin list                     # Antigravity: faber-spec (enabled), 8 skills, 1 rule
+claude plugin validate ~/.faber/spec  # Claude Code: lists the 8 faber-spec:* skills
 ```
 
 ## Commands and flags
