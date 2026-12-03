@@ -2,7 +2,7 @@
 id: project.master_prd
 type: master_prd
 status: draft
-last_updated: 2026-12-01
+last_updated: 2026-12-03
 ---
 
 # FaberSEP Spec — Master Product Requirements Document (PRD)
@@ -14,7 +14,7 @@ last_updated: 2026-12-01
 ## 1. Executive Summary & Vision
 
 ### 1.1 What is FaberSEP Spec?
-FaberSEP Spec (`@fabersep/spec`) is a standalone, open-source (Apache-2.0) spec-driven documentation and coding-standards kit for any software project. It packages project-agnostic documentation templates, governance rules, tiered coding standards, and seven `faber-*` AI coding agent skills into a single zero-dependency npm package with a one-command interactive installer (`npx @fabersep/spec init`).
+FaberSEP Spec (`@fabersep/spec`) is a standalone, open-source (Apache-2.0) spec-driven documentation and coding-standards kit for any software project. It packages project-agnostic documentation templates, governance rules, tiered coding standards, and eight `faber-*` AI coding agent skills into a single zero-dependency npm package with a one-command interactive installer (`npx @fabersep/spec init`).
 
 ### 1.2 Core Value Proposition
 - **For Developers Using AI Coding Agents:** Install once with `npx @fabersep/spec init` across Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor, then turn any undocumented repo or raw feature idea into structured, verifiable specs in minutes.
@@ -40,7 +40,7 @@ AI coding agents move fast, but without clear architecture docs, Master PRDs, an
 ```mermaid
 flowchart LR
     Dev["Developer / Maintainer"] <--> Agent["AI Coding Agent<br/>(Antigravity, Claude, Codex, Cursor)"]
-    Agent <--> Spec["@fabersep/spec<br/>(7 faber-* skills)"]
+    Agent <--> Spec["@fabersep/spec<br/>(8 faber-* skills)"]
     Agent <-.->|Layer 0| Mem["@fabersep/memory"]
     Agent <-.->|Layer 2| Atlas["@fabersep/atlas"]
     Agent --> Repo["User Project (docs/)"]
