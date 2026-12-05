@@ -79,12 +79,12 @@ Every feature PRD carries a short, uniform record of its discussions and its app
 ### FR-07: `faber-new-feature` Hands Off to Discussion
 - After writing a new spec, `faber-new-feature` tells the owner that the next step is a discussion with a second model, and that approval and code come after it.
 
+### FR-08: Docs Pin Names the Gate
+- The `docs` pin text says that a behavior change needs a recorded discussion (or the owner's waiver) and the owner's approval before code. The pin stays within the pin length limit (`06-pins` `FR-01`) and reaches installed users through pin text upgrades (`06-pins` `FR-08`).
+
 ### FR-09: `faber-pr-review` Notes a Missing Discussion (Advisory)
 - When a reviewed change implements a behavior change of a feature spec whose record has no qualifying discussion or waiver row for it, `faber-pr-review` reports one advisory note on the spec-alignment axis.
 - The note never blocks: it does not count as a blocker or major finding and does not change the verdict.
-
-### FR-08: Docs Pin Names the Gate
-- The `docs` pin text says that a behavior change needs a recorded discussion (or the owner's waiver) and the owner's approval before code. The pin stays within the pin length limit (`06-pins` `FR-01`) and reaches installed users through pin text upgrades (`06-pins` `FR-08`).
 
 ---
 
