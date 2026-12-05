@@ -25,7 +25,7 @@ last_updated: 2026-12-05
 | `REV-07` | `FR-03` | Error Handling | An undiscussed behavior change is not approved | `Pending` |
 | `REV-08` | `FR-03` | Error Handling | Implementation does not start on an undiscussed behavior change | `Pending` |
 | `REV-09` | `FR-03` | Happy Path | A `done` discussion by another model opens the gate | `Pending` |
-| `REV-10` | `FR-03` | Boundary | A discussion by the same model does not open the gate | `Pending` |
+| `REV-10` | `FR-03` | Boundary | A same-model discussion the user chose opens the gate and stays visible | `Pending` |
 | `REV-11` | `FR-03` | Boundary | A stalemate keeps the gate closed until the owner rules | `Pending` |
 | `REV-12` | `FR-03` | Boundary | A behavior edit after the last discussion needs a new discussion | `Pending` |
 | `REV-13` | `FR-04` | Happy Path | A change to an existing spec is discussed on its changed scope only | `Pending` |
@@ -37,6 +37,9 @@ last_updated: 2026-12-05
 | `REV-19` | `FR-07` | Happy Path | `faber-new-feature` names discussion as the next step | `Pending` |
 | `REV-20` | `FR-08` | Happy Path | The docs pin names the gate within the length limit | `Pending` |
 | `REV-21` | `FR-03` | Boundary | A spec approved before this feature keeps its status | `Pending` |
+| `REV-22` | `FR-01` | Happy Path | Master PRD and architecture templates offer the record as optional | `Pending` |
+| `REV-23` | `FR-09` | Happy Path | `faber-pr-review` notes a missing discussion | `Pending` |
+| `REV-24` | `FR-09` | Boundary | The missing-discussion note does not change the verdict | `Pending` |
 
 ---
 
@@ -99,10 +102,10 @@ last_updated: 2026-12-05
 - **WHEN:** the owner approves the spec
 - **THEN:** the agent appends an approval row and sets the status to `verified`
 
-#### Scenario REV-10: A discussion by the same model does not open the gate
-- **GIVEN:** a behavior change whose only discussion row has the same author and reviewer model
-- **WHEN:** an agent checks the gate
-- **THEN:** the gate stays closed and the agent asks for a discussion with a different model
+#### Scenario REV-10: A same-model discussion the user chose opens the gate and stays visible
+- **GIVEN:** a user with only one tool installed who chose the author's own model as reviewer after the agent recommended a different one
+- **WHEN:** the discussion ends `done`
+- **THEN:** the gate is open and the row shows the same model in the author and reviewer columns
 
 #### Scenario REV-11: A stalemate keeps the gate closed until the owner rules
 - **GIVEN:** a behavior change whose latest discussion row has outcome `stalemate`
@@ -162,3 +165,18 @@ last_updated: 2026-12-05
 - **GIVEN:** the shipped `docs` pin
 - **WHEN:** a user lists the pins
 - **THEN:** its rule says a behavior change needs a recorded discussion or the owner's waiver and the owner's approval before code, and it passes the pin length check
+
+#### Scenario REV-22: Master PRD and architecture templates offer the record as optional
+- **GIVEN:** the shipped master PRD and architecture templates
+- **WHEN:** a user reads their last section
+- **THEN:** each holds the review & approval record marked optional
+
+#### Scenario REV-23: `faber-pr-review` notes a missing discussion
+- **GIVEN:** a pull request that adds a new acceptance scenario's behavior while the feature record has no discussion or waiver row for it
+- **WHEN:** `faber-pr-review` reviews it
+- **THEN:** the report holds one advisory note on the spec-alignment axis naming the missing discussion
+
+#### Scenario REV-24: The missing-discussion note does not change the verdict
+- **GIVEN:** a pull request whose only issue is a missing discussion row
+- **WHEN:** `faber-pr-review` reviews it
+- **THEN:** the verdict is the same as without the note and the note is not counted as a blocker or major finding
