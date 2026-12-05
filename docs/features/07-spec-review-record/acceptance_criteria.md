@@ -8,7 +8,7 @@ last_updated: 2026-12-05
 
 # Spec Review Record & Discussion Gate — Acceptance Criteria (BDD)
 
-> **Purpose:** Defines the testable behavioral contract for the review record, the behavior change definition, the discussion gate, scoped discussion, the owner waiver, and the skill and pin changes, using atomic **GIVEN / WHEN / THEN** scenarios. The review & approval record itself is in [prd.md](prd.md).
+> **Purpose:** Defines the testable behavioral contract for the review record, the behavior change definition, the discussion gate, status and approval, scoped discussion, the owner waiver, and the skill and pin changes, using atomic **GIVEN / WHEN / THEN** scenarios. The review & approval record itself is in [prd.md](prd.md).
 
 ---
 
@@ -20,26 +20,55 @@ last_updated: 2026-12-05
 | `REV-02` | `FR-01` | Happy Path | The record table has the agreed columns | `Pending` |
 | `REV-03` | `FR-01` | Happy Path | The acceptance criteria template points to the PRD record | `Pending` |
 | `REV-04` | `FR-01` | Boundary | A new event is appended as the last row | `Pending` |
-| `REV-05` | `FR-02` | Happy Path | A changed requirement counts as a behavior change | `Pending` |
-| `REV-06` | `FR-02` | Boundary | A wording-only edit is not a behavior change | `Pending` |
-| `REV-07` | `FR-03` | Error Handling | An undiscussed behavior change is not approved | `Pending` |
-| `REV-08` | `FR-03` | Error Handling | Implementation does not start on an undiscussed behavior change | `Pending` |
-| `REV-09` | `FR-03` | Happy Path | A `done` discussion by another model opens the gate | `Pending` |
-| `REV-10` | `FR-03` | Boundary | A same-model discussion the user chose opens the gate and stays visible | `Pending` |
-| `REV-11` | `FR-03` | Boundary | A stalemate keeps the gate closed until the owner rules | `Pending` |
-| `REV-12` | `FR-03` | Boundary | A behavior edit after the last discussion needs a new discussion | `Pending` |
-| `REV-13` | `FR-04` | Happy Path | A change to an existing spec is discussed on its changed scope only | `Pending` |
-| `REV-14` | `FR-04` | Happy Path | A new feature spec is discussed as a whole | `Pending` |
-| `REV-15` | `FR-05` | Happy Path | An owner waiver opens the gate | `Pending` |
-| `REV-16` | `FR-05` | Error Handling | An agent does not waive on its own | `Pending` |
-| `REV-17` | `FR-06` | Happy Path | `faber-discuss` appends a discussion row at the end of a run | `Pending` |
-| `REV-18` | `FR-06` | Error Handling | `faber-discuss` never writes an approval or waiver row | `Pending` |
-| `REV-19` | `FR-07` | Happy Path | `faber-new-feature` names discussion as the next step | `Pending` |
-| `REV-20` | `FR-08` | Happy Path | The docs pin names the gate within the length limit | `Pending` |
-| `REV-21` | `FR-03` | Boundary | A spec approved before this feature keeps its status | `Pending` |
 | `REV-22` | `FR-01` | Happy Path | Master PRD and architecture templates offer the record as optional | `Pending` |
-| `REV-23` | `FR-09` | Happy Path | `faber-pr-review` notes a missing discussion | `Pending` |
-| `REV-24` | `FR-09` | Boundary | The missing-discussion note does not change the verdict | `Pending` |
+| `REV-25` | `FR-01` | Boundary | An item without an ID is named in the scope | `Pending` |
+| `REV-26` | `FR-01` | Boundary | A public repository records a private ledger as `private` | `Pending` |
+| `REV-05` | `FR-02` | Happy Path | A changed requirement counts as a behavior change | `Pending` |
+| `REV-06` | `FR-02` | Boundary | A spelling fix is not a behavior change | `Pending` |
+| `REV-27` | `FR-02` | Boundary | A broken-link fix is not a behavior change | `Pending` |
+| `REV-28` | `FR-02` | Boundary | A link edit that changes a prerequisite is a behavior change | `Pending` |
+| `REV-07` | `FR-03` | Error Handling | No approval row without a qualifying row | `Pending` |
+| `REV-08` | `FR-03` | Error Handling | Implementation does not start without an approval row | `Pending` |
+| `REV-09` | `FR-03` | Happy Path | A `done` spec review allows the approval row | `Pending` |
+| `REV-29` | `FR-03` | Happy Path | The approval row allows implementation | `Pending` |
+| `REV-10` | `FR-03` | Boundary | A same-model review the user chose qualifies and stays visible | `Pending` |
+| `REV-11` | `FR-03` | Boundary | A stalemate row does not qualify | `Pending` |
+| `REV-30` | `FR-03` | Boundary | Owner answers to open items alone do not qualify | `Pending` |
+| `REV-12` | `FR-03` | Boundary | A new scenario after the last qualifying row needs a new row | `Pending` |
+| `REV-31` | `FR-03` | Boundary | A reworded requirement with new meaning needs a new row | `Pending` |
+| `REV-32` | `FR-03` | Boundary | A wording-only edit keeps the earlier rows valid | `Pending` |
+| `REV-33` | `FR-03` | Happy Path | A review run outside `faber-discuss` is recorded from the user's report | `Pending` |
+| `REV-34` | `FR-04` | Happy Path | A behavior change moves a verified spec to `in_review` | `Pending` |
+| `REV-35` | `FR-04` | Happy Path | The spec returns to `verified` once the code matches it | `Pending` |
+| `REV-21` | `FR-04` | Boundary | A spec approved before this feature keeps its status | `Pending` |
+| `REV-36` | `FR-04` | Error Handling | An old `verified` status does not authorize a new behavior change | `Pending` |
+| `REV-13` | `FR-05` | Happy Path | A change to an existing spec is discussed on its changed scope | `Pending` |
+| `REV-14` | `FR-05` | Happy Path | A new feature spec is given to the reviewer in full | `Pending` |
+| `REV-37` | `FR-05` | Happy Path | A new feature spec's row has scope `whole spec` | `Pending` |
+| `REV-15` | `FR-06` | Happy Path | An owner waiver qualifies the change for approval | `Pending` |
+| `REV-16` | `FR-06` | Error Handling | An agent does not waive on its own | `Pending` |
+| `REV-17` | `FR-07` | Happy Path | `faber-discuss` appends a discussion row after a spec review | `Pending` |
+| `REV-38` | `FR-07` | Boundary | A `phase=discuss` run writes no row | `Pending` |
+| `REV-39` | `FR-07` | Boundary | A run that ends `cap` still records its row | `Pending` |
+| `REV-40` | `FR-07` | Boundary | A review of an existing spec keeps the record and status | `Pending` |
+| `REV-41` | `FR-07` | Error Handling | A row that cannot be written is reported | `Pending` |
+| `REV-18` | `FR-07` | Error Handling | `faber-discuss` never writes an approval or waiver row | `Pending` |
+| `REV-19` | `FR-08` | Happy Path | `faber-new-feature` names discussion as the next step | `Pending` |
+| `REV-42` | `FR-08` | Happy Path | `faber-new-feature` keeps the summary and standards reminder | `Pending` |
+| `REV-20` | `FR-09` | Happy Path | The docs pin states the gate and keeps its guarantees | `Pending` |
+| `REV-43` | `FR-09` | Boundary | The docs pin stays within the pin limits | `Pending` |
+| `REV-44` | `FR-09` | Happy Path | A global docs pin is upgraded on the next init | `Pending` |
+| `REV-45` | `FR-09` | Boundary | A repository docs pin gets the refresh command | `Pending` |
+| `REV-23` | `FR-10` | Happy Path | `faber-pr-review` notes a missing discussion | `Pending` |
+| `REV-24` | `FR-10` | Boundary | The note does not change the verdict | `Pending` |
+| `REV-46` | `FR-10` | Boundary | A qualifying row added in the PR head prevents the note | `Pending` |
+| `REV-47` | `FR-10` | Happy Path | The note appears in the compact report | `Pending` |
+| `REV-49` | `FR-03` | Boundary | A BDD edit after the row in the same commit is not covered | `Pending` |
+| `REV-53` | `FR-03` | Boundary | A behavior edit between the reviewer's DONE and the row is not covered | `Pending` |
+| `REV-50` | `FR-10` | Boundary | A `done` row without approval earns no note | `Pending` |
+| `REV-51` | `FR-01` | Boundary | A major finding left with the owner makes the outcome `stalemate` | `Pending` |
+| `REV-52` | `FR-01` | Boundary | A no-progress stop is recorded as `stopped` and does not qualify | `Pending` |
+| `REV-48` | `FR-11` | Error Handling | A behavior change without a spec edit starts with the spec | `Pending` |
 
 ---
 
@@ -75,108 +104,257 @@ last_updated: 2026-12-05
 - **WHEN:** an agent records a new discussion
 - **THEN:** the record has three rows, the first two unchanged and the new one last
 
-### Group B: Behavior Change and Gate
+#### Scenario REV-22: Master PRD and architecture templates offer the record as optional
+- **GIVEN:** the shipped master PRD and architecture templates
+- **WHEN:** a user reads their last section
+- **THEN:** each holds the review & approval record marked optional
+
+#### Scenario REV-25: An item without an ID is named in the scope
+- **GIVEN:** a change that only edits one edge-case row
+- **WHEN:** the agent records its discussion
+- **THEN:** the row's scope names the edge-case section and the first words of that row
+
+#### Scenario REV-26: A public repository records a private ledger as `private`
+- **GIVEN:** a public repository whose discussion ledger is kept outside it
+- **WHEN:** the agent records the discussion
+- **THEN:** the row's ledger column says `private` and the repository gains no ledger files
+
+### Group B: Behavior Change
 
 #### Scenario REV-05: A changed requirement counts as a behavior change
 - **GIVEN:** an approved feature spec
-- **WHEN:** an agent changes the text of one functional requirement's behavior
-- **THEN:** the agent treats the edit as a behavior change that needs a discussion before approval
+- **WHEN:** an agent changes what one functional requirement says the feature does
+- **THEN:** the agent treats the edit as a behavior change that follows the gate
 
-#### Scenario REV-06: A wording-only edit is not a behavior change
+#### Scenario REV-06: A spelling fix is not a behavior change
 - **GIVEN:** an approved feature spec
-- **WHEN:** an agent fixes spelling and a broken link only
-- **THEN:** no discussion is required and the status may stay `verified`
+- **WHEN:** an agent fixes a spelling mistake that leaves the meaning the same
+- **THEN:** no discussion is required and the status stays `verified`
 
-#### Scenario REV-07: An undiscussed behavior change is not approved
-- **GIVEN:** a spec with a behavior change and no qualifying discussion row or waiver for it
+#### Scenario REV-27: A broken-link fix is not a behavior change
+- **GIVEN:** an approved feature spec with a link to a moved file
+- **WHEN:** an agent points the link to the file's new location
+- **THEN:** no discussion is required
+
+#### Scenario REV-28: A link edit that changes a prerequisite is a behavior change
+- **GIVEN:** an approved feature spec whose requirement depends on a linked document
+- **WHEN:** an agent points the link to a different document with other rules
+- **THEN:** the agent treats the edit as a behavior change
+
+### Group C: Gate
+
+#### Scenario REV-07: No approval row without a qualifying row
+- **GIVEN:** a behavior change with no later `done` discussion row or waiver row
 - **WHEN:** the owner is asked to approve the spec
-- **THEN:** the agent first reports that the discussion is missing and does not set the status to `verified`
+- **THEN:** the agent reports that the discussion is missing and writes no approval row
 
-#### Scenario REV-08: Implementation does not start on an undiscussed behavior change
-- **GIVEN:** a spec with a behavior change and no qualifying discussion row or waiver for it
+#### Scenario REV-08: Implementation does not start without an approval row
+- **GIVEN:** a behavior change with a `done` discussion row and no approval row
 - **WHEN:** an agent is asked to implement that change
-- **THEN:** the agent stops before writing code and names the missing discussion
+- **THEN:** the agent stops before writing code and names the missing approval
 
-#### Scenario REV-09: A `done` discussion by another model opens the gate
-- **GIVEN:** a behavior change with a discussion row whose outcome is `done` and whose reviewer model differs from the author model
-- **WHEN:** the owner approves the spec
-- **THEN:** the agent appends an approval row and sets the status to `verified`
+#### Scenario REV-09: A `done` spec review allows the approval row
+- **GIVEN:** a behavior change with a later `done` discussion row from a spec review
+- **WHEN:** the owner approves
+- **THEN:** the agent appends an approval row naming the owner
 
-#### Scenario REV-10: A same-model discussion the user chose opens the gate and stays visible
-- **GIVEN:** a user with only one tool installed who chose the author's own model as reviewer after the agent recommended a different one
-- **WHEN:** the discussion ends `done`
-- **THEN:** the gate is open and the row shows the same model in the author and reviewer columns
+#### Scenario REV-29: The approval row allows implementation
+- **GIVEN:** a behavior change with a qualifying row and a later approval row
+- **WHEN:** an agent is asked to implement that change
+- **THEN:** the agent starts the implementation
 
-#### Scenario REV-11: A stalemate keeps the gate closed until the owner rules
+#### Scenario REV-10: A same-model review the user chose qualifies and stays visible
+- **GIVEN:** a user with one tool who chose the author's own model as reviewer after the agent recommended a different one
+- **WHEN:** the spec review ends `done`
+- **THEN:** the row qualifies and shows the same model in the author and reviewer columns
+
+#### Scenario REV-11: A stalemate row does not qualify
 - **GIVEN:** a behavior change whose latest discussion row has outcome `stalemate`
-- **WHEN:** an agent checks the gate
-- **THEN:** the gate stays closed until the owner rules on the open items and a new row records the outcome
+- **WHEN:** the owner is asked to approve
+- **THEN:** the agent writes no approval row and names the two valid paths: a new discussion that ends `done` or a waiver
 
-#### Scenario REV-12: A behavior edit after the last discussion needs a new discussion
-- **GIVEN:** a spec with a `done` discussion row
+#### Scenario REV-30: Owner answers to open items alone do not qualify
+- **GIVEN:** a `stalemate` row and the owner's answers to its open items
+- **WHEN:** the owner is asked to approve without a new discussion or waiver
+- **THEN:** the agent writes no approval row
+
+#### Scenario REV-12: A new scenario after the last qualifying row needs a new row
+- **GIVEN:** a spec with a `done` row and an approval row
 - **WHEN:** an agent then adds a new acceptance scenario
-- **THEN:** the new scenario needs its own discussion row before approval
+- **THEN:** that scenario needs a new qualifying row and a new approval row before code
+
+#### Scenario REV-31: A reworded requirement with new meaning needs a new row
+- **GIVEN:** a spec with a `done` row and an approval row covering `FR-03`
+- **WHEN:** an agent rewrites `FR-03` under the same ID so that it means something else
+- **THEN:** `FR-03` needs a new qualifying row and a new approval row before code
+
+#### Scenario REV-32: A wording-only edit keeps the earlier rows valid
+- **GIVEN:** a spec with a `done` row and an approval row covering `FR-03`
+- **WHEN:** an agent fixes the grammar of `FR-03` without changing its meaning
+- **THEN:** the earlier rows still cover `FR-03`
+
+#### Scenario REV-33: A review run outside `faber-discuss` is recorded from the user's report
+- **GIVEN:** a user whose only tool cannot be driven by `faber-discuss`
+- **WHEN:** the user reports a `done` review of the changed items done in that tool
+- **THEN:** the agent appends a discussion row with that outcome and the user as the ledger source
+
+### Group D: Status and Approval
+
+#### Scenario REV-34: A behavior change moves a verified spec to `in_review`
+- **GIVEN:** a `verified` feature spec
+- **WHEN:** an agent makes a behavior change to it
+- **THEN:** the spec's status becomes `in_review`
+
+#### Scenario REV-35: The spec returns to `verified` once the code matches it
+- **GIVEN:** an `in_review` spec with an approval row for its change
+- **WHEN:** the implementation is merged and matches the spec
+- **THEN:** the status may be set to `verified` with the owner's approval
 
 #### Scenario REV-21: A spec approved before this feature keeps its status
 - **GIVEN:** a `verified` spec with no review & approval record
 - **WHEN:** the rules of this feature are installed
-- **THEN:** the spec stays `verified` and needs a discussion only at its next behavior change
+- **THEN:** the spec stays `verified`
 
-### Group C: Scope and Waiver
+#### Scenario REV-36: An old `verified` status does not authorize a new behavior change
+- **GIVEN:** a `verified` spec with no record and a new behavior change to it
+- **WHEN:** an agent is asked to implement the change
+- **THEN:** the agent stops and names the missing discussion and approval
 
-#### Scenario REV-13: A change to an existing spec is discussed on its changed scope only
+### Group E: Scope and Waiver
+
+#### Scenario REV-13: A change to an existing spec is discussed on its changed scope
 - **GIVEN:** an approved spec where only `FR-03` and its scenarios changed
 - **WHEN:** `faber-discuss` runs for that change
 - **THEN:** the reviewer is asked about `FR-03`, its scenarios and what they touch, and the row's scope lists those IDs
 
-#### Scenario REV-14: A new feature spec is discussed as a whole
+#### Scenario REV-14: A new feature spec is given to the reviewer in full
 - **GIVEN:** a new feature spec in `draft`
-- **WHEN:** `faber-discuss` runs for it
-- **THEN:** the row's scope is `whole spec`
+- **WHEN:** `faber-discuss` runs its spec review
+- **THEN:** the reviewer's prompt points to the full PRD and the full acceptance criteria
 
-#### Scenario REV-15: An owner waiver opens the gate
+#### Scenario REV-37: A new feature spec's row has scope `whole spec`
+- **GIVEN:** a new feature spec whose spec review ended `done`
+- **WHEN:** the row is written
+- **THEN:** its scope is `whole spec`
+
+#### Scenario REV-15: An owner waiver qualifies the change for approval
 - **GIVEN:** a behavior change with no discussion row
 - **WHEN:** the owner says to skip the discussion and gives a reason
-- **THEN:** the agent appends a waiver row naming the owner and the reason, and the gate is open
+- **THEN:** the agent appends a waiver row with the reason, and an approval row may follow without a discussion
 
 #### Scenario REV-16: An agent does not waive on its own
 - **GIVEN:** a behavior change with no discussion row and no owner instruction to skip it
 - **WHEN:** an agent prepares the spec for approval
 - **THEN:** the agent writes no waiver row
 
-### Group D: Skills and Pin
+### Group F: Skills and Pin
 
-#### Scenario REV-17: `faber-discuss` appends a discussion row at the end of a run
-- **GIVEN:** a `faber-discuss` run that reviewed a feature spec and ended `done`
+#### Scenario REV-17: `faber-discuss` appends a discussion row after a spec review
+- **GIVEN:** a `faber-discuss` run with `phase=spec` that ended `done`
 - **WHEN:** the run ends
-- **THEN:** the feature PRD's record has a new discussion row with the date, scope, author and reviewer models, outcome `done`, and the ledger path
+- **THEN:** the feature PRD's record has a new discussion row with the date, scope, author and reviewer models, outcome `done`, and ledger reference
+
+#### Scenario REV-38: A `phase=discuss` run writes no row
+- **GIVEN:** a `faber-discuss` run with `phase=discuss`
+- **WHEN:** the run ends `done`
+- **THEN:** the feature PRD's record is unchanged
+
+#### Scenario REV-39: A run that ends `cap` still records its row
+- **GIVEN:** a `faber-discuss` spec review that hits the round cap with a major finding open
+- **WHEN:** the run ends
+- **THEN:** the record has a new row with outcome `cap`
+
+#### Scenario REV-40: A review of an existing spec keeps the record and status
+- **GIVEN:** an existing spec with two record rows and status `in_review`
+- **WHEN:** `faber-discuss` reviews a change to it
+- **THEN:** the two rows and the status are unchanged and only the changed items were edited
+
+#### Scenario REV-41: A row that cannot be written is reported
+- **GIVEN:** a `faber-discuss` spec review whose PRD file cannot be written at the end
+- **WHEN:** the run ends
+- **THEN:** the run's report says the row was not recorded and that the gate stays closed
 
 #### Scenario REV-18: `faber-discuss` never writes an approval or waiver row
 - **GIVEN:** any `faber-discuss` run
 - **WHEN:** the run ends
-- **THEN:** the record gains no approval or waiver row and the spec status is unchanged
+- **THEN:** the record gains no approval or waiver row
 
 #### Scenario REV-19: `faber-new-feature` names discussion as the next step
 - **GIVEN:** `faber-new-feature` has written a new spec
 - **WHEN:** it reports to the owner
-- **THEN:** the report says the next step is a discussion with a second model, before approval and code
+- **THEN:** the report says the next step is a discussion with a reviewer model or the owner's waiver, before approval and code
 
-#### Scenario REV-20: The docs pin names the gate within the length limit
+#### Scenario REV-42: `faber-new-feature` keeps the summary and standards reminder
+- **GIVEN:** `faber-new-feature` has written a new spec
+- **WHEN:** it reports to the owner
+- **THEN:** the report still holds the key-point summary and the coding-standards reminder
+
+#### Scenario REV-20: The docs pin states the gate and keeps its guarantees
 - **GIVEN:** the shipped `docs` pin
 - **WHEN:** a user lists the pins
-- **THEN:** its rule says a behavior change needs a recorded discussion or the owner's waiver and the owner's approval before code, and it passes the pin length check
+- **THEN:** its rule names stable frontmatter and IDs, `last_updated`, no `verified` without the owner, and a recorded `done` discussion or owner waiver plus the owner's approval before code
 
-#### Scenario REV-22: Master PRD and architecture templates offer the record as optional
-- **GIVEN:** the shipped master PRD and architecture templates
-- **WHEN:** a user reads their last section
-- **THEN:** each holds the review & approval record marked optional
+#### Scenario REV-43: The docs pin stays within the pin limits
+- **GIVEN:** the shipped pins
+- **WHEN:** the package's pin checks run
+- **THEN:** the `docs` pin's condition plus rule is at most 300 characters and all pins together are at most 1,500
+
+#### Scenario REV-44: A global docs pin is upgraded on the next init
+- **GIVEN:** a global block written by the previous version with the `docs` pin on
+- **WHEN:** the user runs `init`
+- **THEN:** the block holds the new `docs` pin text and `init` lists `docs` as updated
+
+#### Scenario REV-45: A repository docs pin gets the refresh command
+- **GIVEN:** a repository block with the previous `docs` pin text
+- **WHEN:** the user lists the repository's pins
+- **THEN:** the output reports the older text and prints the command that refreshes it
 
 #### Scenario REV-23: `faber-pr-review` notes a missing discussion
-- **GIVEN:** a pull request that adds a new acceptance scenario's behavior while the feature record has no discussion or waiver row for it
+- **GIVEN:** a pull request that implements a new acceptance scenario while neither the base nor the head record has a qualifying discussion or waiver row for it
 - **WHEN:** `faber-pr-review` reviews it
 - **THEN:** the report holds one advisory note on the spec-alignment axis naming the missing discussion
 
-#### Scenario REV-24: The missing-discussion note does not change the verdict
-- **GIVEN:** a pull request whose only issue is a missing discussion row
+#### Scenario REV-24: The note does not change the verdict
+- **GIVEN:** a pull request whose only issue is the missing-discussion note
 - **WHEN:** `faber-pr-review` reviews it
-- **THEN:** the verdict is the same as without the note and the note is not counted as a blocker or major finding
+- **THEN:** the verdict is `APPROVE`, the note is not counted as a blocker, major finding or owner question, and no fix is applied for it
+
+#### Scenario REV-46: A qualifying row added in the PR head prevents the note
+- **GIVEN:** a pull request that adds a `done` discussion row, and no approval row, for the change it implements
+- **WHEN:** `faber-pr-review` reviews it
+- **THEN:** the report holds no missing-discussion note
+
+#### Scenario REV-47: The note appears in the compact report
+- **GIVEN:** a pull request that earns the missing-discussion note
+- **WHEN:** `faber-pr-review` runs with `output=compact`
+- **THEN:** the compact report shows the note
+
+#### Scenario REV-48: A behavior change without a spec edit starts with the spec
+- **GIVEN:** a request to change product behavior with no matching spec edit
+- **WHEN:** an agent takes the request
+- **THEN:** the agent updates the spec first and does not write code before the gate is passed
+
+#### Scenario REV-49: A BDD edit after the row in the same commit is not covered
+- **GIVEN:** a `done` discussion row appended for `AC-04`, after which an agent changes what `AC-04` checks before committing both together
+- **WHEN:** the owner is asked to approve
+- **THEN:** the agent reports that `AC-04` changed after its row and writes no approval row for it
+
+#### Scenario REV-50: A `done` row without approval earns no note
+- **GIVEN:** a pull request implementing a change that has a `done` discussion row and no approval row
+- **WHEN:** `faber-pr-review` reviews it
+- **THEN:** the report holds no missing-discussion note
+
+#### Scenario REV-51: A major finding left with the owner makes the outcome `stalemate`
+- **GIVEN:** a spec review where one major finding was routed to the owner and the reviewer's last verdict is DONE
+- **WHEN:** the run records its row
+- **THEN:** the row's outcome is `stalemate`
+
+#### Scenario REV-52: A no-progress stop is recorded as `stopped` and does not qualify
+- **GIVEN:** a spec review that ends because two rounds made no progress
+- **WHEN:** the run records its row
+- **THEN:** the row's outcome is `stopped` and the owner is told the gate stays closed
+
+#### Scenario REV-53: A behavior edit between the reviewer's DONE and the row is not covered
+- **GIVEN:** a spec review whose reviewer said DONE on a snapshot, after which the author changed what `AC-04` checks
+- **WHEN:** the author appends the discussion row
+- **THEN:** the author's comparison with the final snapshot finds the change, and the report says `AC-04` is not covered by the row
