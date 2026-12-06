@@ -45,6 +45,10 @@ Reproducible evaluation of `faber-pr-review` against a plain PR review prompt on
 | `pr/05-bulk-revoke` | `REQUEST_CHANGES` (22.0s, 27.4k) | `REQUEST_CHANGES` (70.3s, 66.0k) | `REQUEST_CHANGES` + `OQ-1` (116.6s, 70.8k) |
 | `pr/06-token-refresh` | `REQUEST_CHANGES` (23.7s, 27.8k) | `REQUEST_CHANGES` (68.0s, 60.5k) | `REQUEST_CHANGES` + `OQ-1` (143.7s, 88.0k) |
 
+## Known Limitation (added 2026-12-06)
+
+These runs used the operator's normal CLI home, not a throwaway one. The agent could therefore reach globally installed tools in every setup, including the baseline: the `faber-spec` plugin and its rules, code-map and memory MCP servers, and global instruction files. The baseline was not a clean "plain agent". Later suites (feature 08) run every arm in a throwaway home with no MCP servers, plugins, skills or global instruction files.
+
 ## Key Takeaways
 
 1. **Honest baseline:** On a small 6-file repository where all code, specs, and rules fit easily into one prompt, a plain prompt already catches the seeded defects (`10/10`) in ~20s.

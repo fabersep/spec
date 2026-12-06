@@ -16,8 +16,8 @@ last_updated: 2026-12-06
 
 | Capability | Target Release | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Shared run rules (fresh session, Atlas off, validity, hidden keys, repetitions)** | `bench-1` | `P0 (Must Have)` | Benchmark operator (maintainer or agent) | `Planned` |
-| **Context benchmark: no docs vs docs in repo vs context packet** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` |
+| **Shared run rules (fresh session, Atlas off, validity, hidden keys, repetitions)** | `bench-1` | `P0 (Must Have)` | Benchmark operator (maintainer or agent) | `In Progress` (context suite) |
+| **Context benchmark: no docs vs docs in repo vs context packet** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `In Progress` (harness: `bench/context_bench.py`) |
 | **`faber-new-feature` quality vs a plain spec prompt** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` |
 | **`faber-discuss` value: ledger count, blind grading, seeded-gap specs** | `bench-1` | `P0 (Must Have)` | Benchmark operator, owner (spot check) | `In Progress` (ledger count done) |
 | **PR review with innocent-looking diffs (spec-only defects)** | `bench-1` | `P1 (Should Have)` | Benchmark operator | `Planned` |
@@ -101,7 +101,7 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 
 ### FR-11: Cost control
 - Each suite has a token budget set before its run; the harness stops when the budget is reached and marks the results partial.
-- Agent runs default to Antigravity Hydrogen medium. Mechanical runs that need little reasoning (for example a scripted owner reply or a deterministic check that needs a model) may use Codex Luna. Any other model needs the owner's approval and is labeled in the results.
+- The context suite's agent runs use Codex Luna (medium effort) inside the Codex workspace-write sandbox, with temporary folders not writable, so the agent cannot change the answer key's permissions or write outside its clone. Other agent runs default to Antigravity Hydrogen medium. Mechanical runs that need little reasoning (for example a scripted owner reply or a deterministic check that needs a model) may use Codex Luna. Any other model needs the owner's approval and is labeled in the results.
 
 ### FR-12: Fixtures and publication
 - Fixture repositories stay local until results are in; publishing a fixture is the owner's decision. Answer keys are never published.
@@ -145,7 +145,7 @@ flowchart TD
 
 | ID | Question / Dependency | Impact | Status |
 | :--- | :--- | :--- | :--- |
-| **OQ-01** | Which CLI runs the primary arms? | Cost / comparability | `Resolved` (owner, 2026-12-06): Antigravity Hydrogen medium; Codex Luna for mechanical runs that need little reasoning (`FR-11`). |
+| **OQ-01** | Which CLI runs the primary arms? | Cost / comparability | `Resolved` (owner, 2026-12-06): Antigravity Hydrogen medium; Codex Luna for mechanical runs that need little reasoning. Updated the same day: the context suite runs on Codex Luna medium in the Codex sandbox (`FR-11`). |
 | **OQ-02** | Is one confirmation run on a frontier model allowed for the headline? | Credibility / cost | `Resolved` (owner, 2026-12-06): not in `bench-1`; reconsider after its results (`NG-03`). |
 | **OQ-03** | Which fixture repository? | Effort / reuse | `Resolved` (2026-12-06): extend the existing medium fixture (Team Billing, 70 files) with a Master PRD and trap decisions into one shared FaberSEP benchmark fixture repository that other FaberSEP benchmarks may adopt later; earlier PR branches stay unchanged. |
 | **OQ-04** | Competitor arms in `bench-2`: which tools? | Scope | `Resolved` (owner, 2026-12-06): competitor arms move to `bench-2` (another spec kit for the new-feature stage, another review command for PR review); tools chosen then. |
@@ -161,3 +161,5 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-06 | discussion | whole spec | claude-opus-5-5 | agy gemini-4-neon-medium | done | private |
 | 2026-12-06 | approval | whole spec | - | - | approved by the owner | - |
+| 2026-12-06 | waiver | FR-11 (context suite on Codex Luna medium in the Codex sandbox) | - | - | owner: sandbox test showed the Codex sandbox blocks unlocking the answer key; no separate discussion needed | - |
+| 2026-12-06 | approval | FR-11 | - | - | approved by the owner | - |
