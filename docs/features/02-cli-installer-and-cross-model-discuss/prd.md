@@ -2,7 +2,7 @@
 id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
-status: draft
+status: verified
 last_updated: 2026-12-06
 ---
 
@@ -20,7 +20,7 @@ last_updated: 2026-12-06
 | **Status & Clean Uninstall (`status`, `uninstall`)** | `v0.2.0` | `P0 (Must Have)` | Developer inspecting or removing setup | `Implemented` |
 | **Claude Code / Desktop Plugin Support** | `v0.2.0` | `P0 (Must Have)` | Developer using Claude Code or Desktop | `Implemented` |
 | **Cross-Model Design & Spec Review (`faber-discuss`)** | `v0.2.0` | `P0 (Must Have)` | Developer wanting a second-model review | `Implemented` |
-| **Codex as a reviewer CLI (`faber-discuss`, `faber-pr-review` cross-model)** | `v0.7.0` | `P1 (Should Have)` | Developer whose second model is OpenAI Codex | `Planned` |
+| **Codex as a reviewer CLI (`faber-discuss`, `faber-pr-review` cross-model)** | `v0.7.0` | `P1 (Should Have)` | Developer whose second model is OpenAI Codex | `Implemented` |
 
 ---
 
@@ -113,3 +113,12 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **OQ-01** | Whether to add Windsurf or Gemini CLI standalone skill targets in `v0.3` | Additional engines | `Open` |
 | **OQ-02** | Codex's `read-only` sandbox still lets the reviewer run read-only shell commands (for example `rg`, `git log`), which `NG-03` forbids for `agy` and `claude`. Owner's answer 2026-12-06: same rules as `agy`, no risk seen. Codex has no separate file-reading tool; with its shell tool turned off it cannot read the repository at all (checked), so the read-only sandbox is the boundary and read-only shell commands are allowed. | Reviewer safety boundary | `Answered` |
+
+---
+
+## 8. Review & Approval Record
+
+| Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-06 | waiver | `FR-04` (Codex reviewer, Hydrogen test models), `NG-03`, §6 Codex rows, `OQ-02`, `AC-07`, `AC-16`..`AC-20` | Claude Opus 5.5 | none | Owner waived the cross-model discussion: a small extension of the reviewer list, wanted quickly, no risk seen in a read-only sandbox | private |
+| 2026-12-06 | approval | `FR-04`, `NG-03`, §6 Codex rows, `OQ-02`, `AC-07`, `AC-16`..`AC-20` | Claude Opus 5.5 | none | Approved by the owner | private |
