@@ -2,8 +2,8 @@
 id: feature.spec-review-record.acceptance_criteria
 type: acceptance_criteria
 feature: spec-review-record
-status: draft
-last_updated: 2026-12-05
+status: in_review
+last_updated: 2026-12-06
 ---
 
 # Spec Review Record & Discussion Gate — Acceptance Criteria (BDD)
@@ -16,11 +16,11 @@ last_updated: 2026-12-05
 
 | Scenario ID | Requirement | Group | Summary | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `REV-01` | `FR-01` | Happy Path | The feature PRD template ends with the review & approval record | `Pending` |
-| `REV-02` | `FR-01` | Happy Path | The record table has the agreed columns | `Pending` |
-| `REV-03` | `FR-01` | Happy Path | The acceptance criteria template points to the PRD record | `Pending` |
+| `REV-01` | `FR-01` | Happy Path | The feature PRD template ends with the review & approval record | `Implemented` |
+| `REV-02` | `FR-01` | Happy Path | The record table has the agreed columns | `Implemented` |
+| `REV-03` | `FR-01` | Happy Path | The acceptance criteria template points to the PRD record | `Implemented` |
 | `REV-04` | `FR-01` | Boundary | A new event is appended as the last row | `Pending` |
-| `REV-22` | `FR-01` | Happy Path | Master PRD and architecture templates offer the record as optional | `Pending` |
+| `REV-22` | `FR-01` | Happy Path | Master PRD and architecture templates offer the record as optional | `Implemented` |
 | `REV-25` | `FR-01` | Boundary | An item without an ID is named in the scope | `Pending` |
 | `REV-26` | `FR-01` | Boundary | A public repository records a private ledger as `private` | `Pending` |
 | `REV-05` | `FR-02` | Happy Path | A changed requirement counts as a behavior change | `Pending` |
@@ -47,27 +47,27 @@ last_updated: 2026-12-05
 | `REV-37` | `FR-05` | Happy Path | A new feature spec's row has scope `whole spec` | `Pending` |
 | `REV-15` | `FR-06` | Happy Path | An owner waiver qualifies the change for approval | `Pending` |
 | `REV-16` | `FR-06` | Error Handling | An agent does not waive on its own | `Pending` |
-| `REV-17` | `FR-07` | Happy Path | `faber-discuss` appends a discussion row after a spec review | `Pending` |
-| `REV-38` | `FR-07` | Boundary | A `phase=discuss` run writes no row | `Pending` |
+| `REV-17` | `FR-07` | Happy Path | `faber-discuss` appends a discussion row after a spec review | `Implemented` |
+| `REV-38` | `FR-07` | Boundary | A `phase=discuss` run writes no row | `Implemented` |
 | `REV-39` | `FR-07` | Boundary | A run that ends `cap` still records its row | `Pending` |
 | `REV-40` | `FR-07` | Boundary | A review of an existing spec keeps the record and status | `Pending` |
 | `REV-41` | `FR-07` | Error Handling | A row that cannot be written is reported | `Pending` |
 | `REV-18` | `FR-07` | Error Handling | `faber-discuss` never writes an approval or waiver row | `Pending` |
-| `REV-19` | `FR-08` | Happy Path | `faber-new-feature` names discussion as the next step | `Pending` |
-| `REV-42` | `FR-08` | Happy Path | `faber-new-feature` keeps the summary and standards reminder | `Pending` |
-| `REV-20` | `FR-09` | Happy Path | The docs pin states the gate and keeps its guarantees | `Pending` |
-| `REV-43` | `FR-09` | Boundary | The docs pin stays within the pin limits | `Pending` |
+| `REV-19` | `FR-08` | Happy Path | `faber-new-feature` names discussion as the next step | `Implemented` |
+| `REV-42` | `FR-08` | Happy Path | `faber-new-feature` keeps the summary and standards reminder | `Implemented` |
+| `REV-20` | `FR-09` | Happy Path | The docs pin states the gate and keeps its guarantees | `Implemented` |
+| `REV-43` | `FR-09` | Boundary | The docs pin stays within the pin limits | `Implemented` |
 | `REV-44` | `FR-09` | Happy Path | A global docs pin is upgraded on the next init | `Pending` |
 | `REV-45` | `FR-09` | Boundary | A repository docs pin gets the refresh command | `Pending` |
-| `REV-23` | `FR-10` | Happy Path | `faber-pr-review` notes a missing discussion | `Pending` |
-| `REV-24` | `FR-10` | Boundary | The note does not change the verdict | `Pending` |
+| `REV-23` | `FR-10` | Happy Path | `faber-pr-review` notes a missing discussion | `Implemented` |
+| `REV-24` | `FR-10` | Boundary | The note does not change the verdict | `Implemented` |
 | `REV-46` | `FR-10` | Boundary | A qualifying row added in the PR head prevents the note | `Pending` |
-| `REV-47` | `FR-10` | Happy Path | The note appears in the compact report | `Pending` |
+| `REV-47` | `FR-10` | Happy Path | The note appears in the compact report | `Implemented` |
 | `REV-49` | `FR-03` | Boundary | A BDD edit after the row in the same commit is not covered | `Pending` |
 | `REV-53` | `FR-03` | Boundary | A behavior edit between the reviewer's DONE and the row is not covered | `Pending` |
 | `REV-50` | `FR-10` | Boundary | A `done` row without approval earns no note | `Pending` |
-| `REV-51` | `FR-01` | Boundary | A major finding left with the owner makes the outcome `stalemate` | `Pending` |
-| `REV-52` | `FR-01` | Boundary | A no-progress stop is recorded as `stopped` and does not qualify | `Pending` |
+| `REV-51` | `FR-01` | Boundary | A major finding left with the owner makes the outcome `stalemate` | `Implemented` |
+| `REV-52` | `FR-01` | Boundary | A no-progress stop is recorded as `stopped` and does not qualify | `Implemented` |
 | `REV-48` | `FR-11` | Error Handling | A behavior change without a spec edit starts with the spec | `Pending` |
 
 ---

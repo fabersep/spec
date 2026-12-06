@@ -105,7 +105,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 ## Step 4: Five-Axis Deep Review (`standalone` or `cross-model`)
 
 Evaluate the change across all five axes:
-1. **Spec & BDD Alignment (`spec`):** Verify referenced `FR-XX` requirements and `AC-XX` acceptance criteria are implemented and tested; flag missing coverage, PR edits to governance/specs, and unrequested scope creep.
+1. **Spec & BDD Alignment (`spec`):** Verify referenced `FR-XX` requirements and `AC-XX` acceptance criteria are implemented and tested; flag missing coverage, PR edits to governance/specs, and unrequested scope creep. **Missing-discussion note (advisory):** when the PR implements a behavior change of a feature spec and neither the base nor the head Review & Approval Record has a qualifying row for it (a `done` discussion or an owner waiver), add one advisory note naming the change. A missing approval row alone earns no note. The note is never a `BLOCKER`/`MAJOR` finding or an `OQ-n`, never changes the verdict, and is never auto-fixed; it appears in both the full and the compact report and in `summary.md`.
 2. **Correctness, Edge Cases & Caller Impact (`correctness`):** Check logic bugs, null/empty/boundary states, error handling, state/concurrency hazards, and broken callers outside the diff.
 3. **Security & Dependency Safety (`security`):** Check hardcoded secrets/credentials, PII in logs/telemetry, injection vectors (SQL, shell, path traversal, prompt injection), missing auth/authz checks, and newly introduced or upgraded dependencies.
 4. **Architecture & Repository Rules (`architecture`):** Check adherence to base-commit `AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`, and module boundary invariants.
@@ -221,11 +221,12 @@ Evaluate the change across all five axes:
    | `post_fix` | `action=fix` only: per-finding `ADDRESSED`/`NOT_ADDRESSED` and checks before/after; else `null` |
    | `ledger_path` | The ledger directory |
 4. Mask every remaining ledger file before the run ends: `python3 <discuss_log_path> redact <ledger>`.
-5. Present the report to the user. With `output=compact`, show **only**, in this order: the verdict; the verified `BLOCKER`/`MAJOR` findings (ID, severity, axis, confidence, anchor, evidence, minimal fix); unconfirmed `BLOCKER`/`security` items; numbered `OQ-n`; uncovered or truncated files; the ledger path (plus token and model totals in `cross-model`); and, for `action=fix`, the post-fix working-tree status on its own line. Omit `MINOR`, `Existing Debt`, and narrative prose (they stay in `summary.md`). With `output=full` (default), present the structured report:
+5. Present the report to the user. With `output=compact`, show **only**, in this order: the verdict; the verified `BLOCKER`/`MAJOR` findings (ID, severity, axis, confidence, anchor, evidence, minimal fix); unconfirmed `BLOCKER`/`security` items; numbered `OQ-n`; the missing-discussion note, if any; uncovered or truncated files; the ledger path (plus token and model totals in `cross-model`); and, for `action=fix`, the post-fix working-tree status on its own line. Omit `MINOR`, `Existing Debt`, and narrative prose (they stay in `summary.md`). With `output=full` (default), present the structured report:
    - **Initial PR Verdict** (and **Post-Fix Working-Tree Status** when `action=fix`)
    - **Actionable Findings** (`BLOCKER`, `MAJOR`, `MINOR` >= threshold)
    - **Unconfirmed (Manual Check)** (low-confidence `BLOCKER`/`security`, if any)
    - **Owner Questions (`OQ-n`)** (numbered, plain language, recommended default)
+   - **Missing-Discussion Note** (advisory, if any)
    - **Existing Debt** (untouched lines, non-blocking)
    - **Uncovered / Truncated Files** & **Rule Conflicts** (if any)
    - **Checks Status** (ran with counts, or `checks skipped` with exact reason)

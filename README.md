@@ -30,7 +30,7 @@ FaberSEP Spec solves this without a server, an account, or repo boilerplate: **c
 | | Plain `AGENTS.md` / generic skill packs | Heavy spec frameworks | **FaberSEP Spec** |
 | :--- | :--- | :--- | :--- |
 | **Repo footprint** | Copy-pasted files that drift per repo | Dozens of template/config files in your repo | **Zero boilerplate** — installed once in `~/.faber/spec/`; only the `docs/` you ask for |
-| **Idle token cost** | Paid on every chat | Often heavy always-on prompts | **0 idle tokens** by default (optional `pins`: 292 tokens for all 4) |
+| **Idle token cost** | Paid on every chat | Often heavy always-on prompts | **0 idle tokens** by default (optional `pins`: 315 tokens for all 4) |
 | **AI tools** | Usually one tool | Often single-tool or custom wrapper | **Claude Code, Antigravity, Codex, Cursor** — same `docs/` & skills |
 | **Second-model review** | None | Rarely built in | **Read-only cross-model loops** (`faber-discuss`, `faber-pr-review`, `faber-pr-review-and-fix`) |
 | **PR review trust boundary** | Diff-only; prone to false positives | Usually no PR review | **Reads rules & specs from base commit**, verifies every finding on disk, redacts secrets |
@@ -88,7 +88,7 @@ We evaluated `faber-pr-review` against a plain PR review prompt across 18 fresh 
 
 **Honest takeaway:** On a tiny 6-file repo where everything fits in one prompt, a plain prompt already catches every seeded defect in ~20 s, so this benchmark does **not** show better detection. What `faber-pr-review` adds here is **repeatable discipline**: rules read from the base commit, secret redaction, a machine-readable `result.json`, and (in `cross-model` mode) product questions (`OQ-n`) that single-model passes did not raise, at ~2.2–2.7× primary-agent tokens. Larger repositories and the fix loop of `faber-pr-review-and-fix` are the next cases we will measure. Use it on meaningful PRs; skip it for trivial one-line fixes.
 
-**Deterministic footprint (0 LLM calls):** **0 idle tokens** in everyday chats on default install · **0 boilerplate files** added to target repositories · **292 tokens** if you opt in to all four global `pins`.
+**Deterministic footprint (0 LLM calls):** **0 idle tokens** in everyday chats on default install · **0 boilerplate files** added to target repositories · **315 tokens** if you opt in to all four global `pins`.
 
 ---
 
@@ -148,7 +148,7 @@ Working in a monorepo or want an optional topic pack? Pass paths or a topic in p
 
 ## Pins: rules that hold in every session (optional)
 
-Some rules matter even when no skill is running: *"build from an approved spec"*, *"load the coding standards first"*, *"write release-friendly commit titles"*. Turn on just those, and your AI tool sees them in every chat; each one says where it applies, so it stays quiet in other repositories. All pins start **off** (**0 idle tokens**; turning all 4 on adds **292 tokens**).
+Some rules matter even when no skill is running: *"build from an approved spec"*, *"load the coding standards first"*, *"write release-friendly commit titles"*. Turn on just those, and your AI tool sees them in every chat; each one says where it applies, so it stays quiet in other repositories. All pins start **off** (**0 idle tokens**; turning all 4 on adds **315 tokens**).
 
 ```bash
 faber-spec pins            # see each skill, its pin text and the size it adds

@@ -2,8 +2,8 @@
 id: feature.spec-review-record.prd
 type: prd
 feature: spec-review-record
-status: draft
-last_updated: 2026-12-05
+status: in_review
+last_updated: 2026-12-06
 ---
 
 # Spec Review Record & Discussion Gate — Product Requirements Document (PRD)
@@ -16,13 +16,13 @@ last_updated: 2026-12-05
 
 | Capability | Target Release | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Review record section in the feature PRD template** | `v0.6.0` | `P0 (Must Have)` | Spec author, owner | `Planned` |
-| **Discussion gate in the documentation rules** | `v0.6.0` | `P0 (Must Have)` | Any agent changing a spec or starting code | `Planned` |
-| **`faber-discuss` writes the record row** | `v0.6.0` | `P0 (Must Have)` | `faber-discuss` author agent | `Planned` |
-| **`faber-new-feature` hands off to discussion** | `v0.6.0` | `P1 (Should Have)` | `faber-new-feature` | `Planned` |
-| **Docs pin text names the gate** | `v0.6.0` | `P1 (Should Have)` | Users with the `docs` pin on | `Planned` |
-| **Optional record in master PRD and architecture templates** | `v0.6.0` | `P2 (Nice to Have)` | Spec author | `Planned` |
-| **`faber-pr-review` notes a missing discussion (advisory)** | `v0.6.0` | `P2 (Nice to Have)` | `faber-pr-review` | `Planned` |
+| **Review record section in the feature PRD template** | `v0.6.0` | `P0 (Must Have)` | Spec author, owner | `Implemented` |
+| **Discussion gate in the documentation rules** | `v0.6.0` | `P0 (Must Have)` | Any agent changing a spec or starting code | `Implemented` |
+| **`faber-discuss` writes the record row** | `v0.6.0` | `P0 (Must Have)` | `faber-discuss` author agent | `Implemented` |
+| **`faber-new-feature` hands off to discussion** | `v0.6.0` | `P1 (Should Have)` | `faber-new-feature` | `Implemented` |
+| **Docs pin text names the gate** | `v0.6.0` | `P1 (Should Have)` | Users with the `docs` pin on | `Implemented` |
+| **Optional record in master PRD and architecture templates** | `v0.6.0` | `P2 (Nice to Have)` | Spec author | `Implemented` |
+| **`faber-pr-review` notes a missing discussion (advisory)** | `v0.6.0` | `P2 (Nice to Have)` | `faber-pr-review` | `Implemented` |
 
 ---
 
@@ -174,3 +174,4 @@ flowchart TD
 | Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-05 | discussion | whole spec | claude-opus-5-5 | codex gpt-6.2-sol (medium) | done | private |
+| 2026-12-05 | approval | whole spec | - | - | approved by the owner | - |

@@ -10,7 +10,7 @@ description: Core invariants for FaberSEP documents (architecture, master PRD, f
 metadata:
   pin-id: docs
   pin-condition: "When editing FaberSEP documents (docs/architecture.md, docs/master-prd.md, docs/features/):"
-  pin-rule: "keep frontmatter and IDs stable, update last_updated, and never set status to verified without the owner's approval."
+  pin-rule: "keep frontmatter and IDs stable, update last_updated, set verified only with the owner's approval; before code, behavior changes need a done discussion or owner waiver, then owner approval, in the PRD record."
 ---
 
 # FaberSEP Documentation Standards & Governance Rules
@@ -73,8 +73,25 @@ docs/
 - `draft` — Initial synthesis awaiting human review.
 - `in_review` — Under review before implementation or release.
 - `verified` — Approved by the project owner and aligned with codebase reality.
+- A `verified` feature spec that receives a behavior change (§6) moves to `in_review`; it returns to `verified` only after the owner's approval row and once the code matches it.
 - `stale` — Code has diverged; refresh required.
 - `deprecated` — Replaced or retired (link to replacement).
+
+---
+
+## 6. Review & Approval Record and Discussion Gate
+
+Every feature PRD ends with a **Review & Approval Record** (see `templates/feature-prd.md`). The master PRD and architecture templates carry it as an optional section; the gate below applies only to feature specs.
+
+- **Rows:** one per event (`discussion`, `waiver`, `approval`), appended at the end, never rewritten. A discussion row covers its scope as the text the reviewer last read. The ledger column holds a publishable reference, or `private` when the ledger stays outside the repository; an unreachable ledger does not by itself invalidate a row.
+- **Outcomes:** `done` (no blocker or major finding open, routed to the owner, or in stalemate), `cap`, `budget`, `stalemate` (a blocker or major left with the owner or in stalemate), `stopped` (no progress), `error`. Only `done` qualifies.
+- **Behavior change:** any edit that changes what the feature does or how it is verified — a new feature spec, or an added, removed or reworded requirement, scenario, non-goal or edge-case response whose meaning changes. Wording, spelling, formatting, ordering, a broken-link fix, and status or date updates are not, as long as the meaning stays the same. When unsure, treat the edit as a behavior change.
+- **Gate:** before implementation of a behavior change starts, the record needs an owner **approval** row. An approval row may be written only when every changed item has a later qualifying event: a `done` discussion row from a spec review (the reviewer read the changed PRD and acceptance criteria text), or an owner **waiver** row. The owner's answers to open items alone do not qualify. An item whose meaning changes after its qualifying row needs a new qualifying row and a new approval row, even within the same commit; when an agent cannot establish that an item's text is the text the reviewer read, it treats the item as changed.
+- **Reviewer:** the model the user picks. Recommend a different model once (ideally another vendor), then follow the user's choice; with a single tool, a stronger model of that tool or the same model in a fresh conversation is accepted. A review run in a tool `faber-discuss` cannot drive is recorded from the user's report.
+- **Scope:** a change to an existing spec is discussed on the changed items and what they touch; a new feature spec is discussed as a whole (`whole spec`).
+- **Waiver:** only the owner waives, with a reason; an agent never writes a waiver on its own. A waiver qualifies the change for approval directly.
+- **Spec first:** a request to change product behavior without a spec edit starts with the spec edit, then the gate, then code.
+- **Legacy:** a spec `verified` before its record existed keeps its status, but does not authorize a new behavior change.
 
 ---
 

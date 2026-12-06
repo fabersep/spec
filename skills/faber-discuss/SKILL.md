@@ -11,7 +11,7 @@ Run a structured, read-only second-opinion loop with an external reviewer CLI (`
 - Start **only** when the user explicitly asks to run `faber-discuss` / `discuss` (never on your own initiative).
 - Respond to the user in the user's language; write every ledger file, brief, prompt, and spec in English (quoting the user's own constraints verbatim with an English gloss).
 - Never let the reviewer edit files, run shell commands, or launch subagents/workflows.
-- Never approve a spec, commit, push, or move task-tracker items inside this skill.
+- Never approve a spec, commit, push, or move task-tracker items inside this skill. The only record edit is the one discussion row of Step 6; never write an approval or waiver row.
 - **Testing the skill itself:** always pass `--test` to `discuss_round.py` so only the cheapest test model is used (`gemini-3.8-flash-low` for `agy`, `haiku` for `claude`).
 
 ---
@@ -31,7 +31,7 @@ Check the active repository's entry file (`AGENTS.md` or `CLAUDE.md`) and `docs/
 
 ## Step 2: Parse Arguments and Defaults
 
-The user may give arguments in any order or as natural language (for example: `"claude opus, 3 rounds, 300K, phase=discuss"` or `"neon medium, 4 tur"`). Before Round 1, confirm in one short line what you understood (`reviewer cli/model, rounds, budget, phase1 cap, phase, topic`); ask only if a value is unclear.
+The user may give arguments in any order or as natural language (for example: `"claude opus, 3 rounds, 300K, phase=discuss"` or `"neon medium, 4 tur"`). If the chosen reviewer is the author's own model, recommend a different model once (ideally another vendor), then follow the user's choice; with a single tool installed, a stronger model of that tool or the same model in a fresh conversation is accepted (`rules/documentation-rules.md` §6). Before Round 1, confirm in one short line what you understood (`reviewer cli/model, rounds, budget, phase1 cap, phase, topic`); ask only if a value is unclear.
 
 | Argument | Default | Rule |
 | :--- | :--- | :--- |
@@ -109,7 +109,7 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
 
 ## Step 5: Phase 2 — Spec Review (`spec`)
 
-1. Write `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) following `../../rules/documentation-rules.md`, `../../templates/feature-prd.md`, `../../templates/feature-bdd.md`, and any target-repo spec rules. Update `docs/features/README.md`.
+1. For a **new** feature, write `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) and give the reviewer both files in full (scope `whole spec`). For a change to an **existing** spec, edit only the changed items, keep the Review & Approval Record and the status lifecycle (a `verified` spec with a behavior change moves to `in_review`), and scope the review to the changed items and what they touch. Follow `../../rules/documentation-rules.md`, `../../templates/feature-prd.md`, `../../templates/feature-bdd.md`, and any target-repo spec rules. Update `docs/features/README.md`.
 2. Before each Phase 2 round, snapshot both files to `<ledger>/snapshots/p2-r<n>-prd.md` and `<ledger>/snapshots/p2-r<n>-acceptance_criteria.md`.
 3. **Round 1 prompt** (continuing the same `--conversation` when warm): give exact paths to PRD, BDD, governance rules, and `<ledger>/decisions.md`; instruct `"Read the files from disk, not from your memory of the discussion"`; check:
    - (a) **Traceability:** every Phase 1 decision is in the PRD, every `FR-XX` maps to `AC-XX` scenarios.
@@ -126,15 +126,20 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
 
 1. Close the log and generate stats/transcript:
    ```bash
-   python3 <plugin_dir>/skills/faber-discuss/discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate
+   python3 <plugin_dir>/skills/faber-discuss/discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate|zero-progress
    python3 <plugin_dir>/skills/faber-discuss/discuss_log.py stats <ledger>
    ```
-2. Write `<ledger>/summary.md` (English).
-3. Present to the user (in the user's language):
+2. **Record the discussion row** (only when the run reviewed spec text, `phase=spec` or `both`; a `phase=discuss` run writes no row). Append one row to the feature PRD's **Review & Approval Record** (add the section from the template if it is missing): date, `discussion`, scope (IDs, an ID-less item by section and first words, or `whole spec`), author model, reviewer model, outcome, ledger reference (a publishable path, or `private` when the ledger is outside the repository or the repository is public).
+   - Outcome: `done` only when the run ended `done` with no `BLOCKER`/`MAJOR` left `OPEN`, `OWNER` or `STALEMATE`; a `BLOCKER`/`MAJOR` left with the owner or in stalemate gives `stalemate`; `cap`, `budget` and `error` map to themselves; `zero-progress` gives `stopped`.
+   - Before appending a `done` row, compare the current scoped PRD and acceptance criteria text with the last reviewed snapshot; name every item that changed in between as not covered by the row.
+   - If the row cannot be written, say so in the report: the gate stays closed for the change.
+3. Write `<ledger>/summary.md` (English).
+4. Present to the user (in the user's language):
    - A short key-point summary of the design and spec for a simple `yes` / `no` approval.
    - Numbered owner questions (`OQ-n`) with recommended defaults.
    - Open `MINOR` items.
    - The stats table from `discuss_log.py stats`, the latest `conversation_id`, and how the run ended.
+   - The recorded row and the next step: the owner's approval row (after `done`), or a new discussion or the owner's waiver (after any other outcome).
 
 ---
 
