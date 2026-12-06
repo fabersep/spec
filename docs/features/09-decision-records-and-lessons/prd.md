@@ -17,11 +17,11 @@ last_updated: 2026-12-06
 | Capability | Target Release | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Decisions section in the feature PRD template** | `v0.8` | `P0 (Must Have)` | Developer and agent writing a feature spec | `Implemented` |
-| **`faber-new-feature` and `faber-discuss` fill the decisions section** | `v0.8` | `P0 (Must Have)` | Developer using the spec skills | `Implemented` |
-| **ADR template and `adr` pin (propose, write only on approval)** | `v0.8` | `P0 (Must Have)` | Developer and agent making an architectural choice | `Implemented` |
-| **Lesson template and `lesson` pin (propose, write only on approval)** | `v0.8` | `P0 (Must Have)` | Developer and agent fixing or building something | `Implemented` |
+| **`faber-new-feature` and `faber-discuss` fill the decisions section** | `v0.8` | `P0 (Must Have)` | Developer using the spec skills | `In Progress` (built; agent checks pending) |
+| **ADR template and `adr` pin (propose, write only on approval)** | `v0.8` | `P0 (Must Have)` | Developer and agent making an architectural choice | `In Progress` (built; agent checks pending) |
+| **Lesson template and `lesson` pin (propose, write only on approval)** | `v0.8` | `P0 (Must Have)` | Developer and agent fixing or building something | `In Progress` (built; agent checks pending) |
 | **Documentation layout and architecture index for records** | `v0.8` | `P0 (Must Have)` | Anyone reading the project's docs | `Implemented` |
-| **`faber-pr-review` checks a change against accepted ADRs** | `v0.8` | `P1 (Should Have)` | Reviewer of a pull request | `Implemented` |
+| **`faber-pr-review` checks a change against accepted ADRs** | `v0.8` | `P1 (Should Have)` | Reviewer of a pull request | `In Progress` (built; agent checks pending) |
 
 ---
 

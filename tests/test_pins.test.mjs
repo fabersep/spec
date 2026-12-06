@@ -15,7 +15,9 @@ import {
   blockSize,
   defaultOnIds,
   loadCatalog,
+  newDefaultOnIds,
   pinLine,
+  pinsVersion,
   pinText,
   shippedPins,
 } from '../src/pins.mjs';
@@ -27,6 +29,8 @@ const OLD = '0.0.1';
 const CATALOG = loadCatalog(PACKAGE_ROOT);
 const PINS = shippedPins(CATALOG);
 const pinById = (id) => PINS.find((p) => p.id === id);
+// Blocks name the package version, or the newest pin-since on an unreleased build (FR-11).
+const BLOCK_VERSION = pinsVersion(PINS, VERSION);
 
 function makeHome() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'faber-pins-test-'));
@@ -70,7 +74,7 @@ const ALL_IDS = PINS.map((p) => p.id);
 function setStagedVersion(home, version) {
   const meta = path.join(getCanonicalRoot(home), '.faber-spec-meta.json');
   const data = JSON.parse(read(meta));
-  fs.writeFileSync(meta, JSON.stringify({ ...data, version }), 'utf8');
+  fs.writeFileSync(meta, JSON.stringify({ ...data, version, pinsVersion: version }), 'utf8');
 }
 function setBlockVersion(file, version) {
   fs.writeFileSync(file, read(file).replace(/\(@fabersep\/spec [^)]+\)/, `(@fabersep/spec ${version})`), 'utf8');
@@ -446,7 +450,7 @@ test('PIN-26: the block heading names the writing version', () =>
   withHome((home) => {
     install(home, ['claude-code']);
     cli(home, ['pins', 'on', 'docs']);
-    assert.equal(blockOf(claudeMd(home))[1], `FaberSEP pinned rules (@fabersep/spec ${VERSION})`);
+    assert.equal(blockOf(claudeMd(home))[1], `FaberSEP pinned rules (@fabersep/spec ${BLOCK_VERSION})`);
   }));
 
 test('PIN-27: the global block tells agents that repositories override it', () =>
@@ -606,7 +610,7 @@ test('PIN-41: changed pin text is refreshed on the next init', () =>
     const res = cli(home, ['init', '--yes']);
     assert.equal(res.code, 0, res.out);
     const b = blockOf(claudeMd(home));
-    assert.equal(b[1], `FaberSEP pinned rules (@fabersep/spec ${VERSION})`);
+    assert.equal(b[1], `FaberSEP pinned rules (@fabersep/spec ${BLOCK_VERSION})`);
     assert.ok(b.includes(pinLine(pinById('docs'))));
     assert.match(res.out, /update pin text in .*: docs/);
   }));
@@ -617,7 +621,7 @@ test('PIN-42: init refreshes an older heading when no pin text changed', () =>
     fs.writeFileSync(claudeMd(home), block({ version: OLD, lines: [pinLine(pinById('docs'))] }) + '\n');
     const res = cli(home, ['init', '--yes']);
     const b = blockOf(claudeMd(home));
-    assert.equal(b[1], `FaberSEP pinned rules (@fabersep/spec ${VERSION})`);
+    assert.equal(b[1], `FaberSEP pinned rules (@fabersep/spec ${BLOCK_VERSION})`);
     // A block from an older version also gains the default-on pins shipped since (FR-11).
     assert.deepEqual(pinIdsIn(claudeMd(home)), [...DEFAULTS, 'docs'].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
     assert.doesNotMatch(res.out, /update pin text/);
@@ -683,7 +687,7 @@ test('PIN-48: status shows each tool block state and version', () =>
     install(home, ['claude-code', 'cursor']);
     cli(home, ['pins', 'on', 'docs', 'release']);
     const out = cli(home, ['status']).out;
-    assert.ok(out.includes(`pins: on (docs, release) v${VERSION}`), out);
+    assert.ok(out.includes(`pins: on (docs, release) v${BLOCK_VERSION}`), out);
     assert.match(out, /pins: unsupported/);
   }));
 
@@ -820,3 +824,18 @@ test('PIN-71: a package test measures the default-on block size', () => {
   for (const n of stated('docs/guide.md', /cost \*\*(\d+) tokens\*\* per session together/g)) assert.equal(n, size.tokens, 'guide');
   for (const n of stated('docs/master-prd.md', /\*\*KPI-03\*\*.*?(\d+) tokens per session for the default-on pins/g)) assert.equal(n, size.tokens, 'KPI-03');
 });
+
+test('PIN-60 (unreleased build): a block written by this build has offered every shipped default-on pin', () => {
+  // A pin turned off under an unreleased build must stay off after the release that ships it.
+  assert.deepEqual(newDefaultOnIds(PINS, BLOCK_VERSION), []);
+});
+
+test('PIN-70 (linked install): an older staged store left behind does not bring default-on pins back', () =>
+  withHome((home) => {
+    install(home, ['claude-code']);
+    setStagedVersion(home, OLD);
+    assert.equal(cli(home, ['init', '--link', '--yes', '--engine', 'claude-code', '--pins', 'none']).code, 0);
+    const res = cli(home, ['init', '--link', '--yes', '--engine', 'claude-code']);
+    assert.equal(res.code, 0, res.out);
+    assert.equal(blockOf(claudeMd(home)), null);
+  }));

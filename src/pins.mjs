@@ -125,13 +125,18 @@ export function defaultOnIds(pins) {
 
 // Default-on pins first shipped after `previousVersion`: the ones an upgrade adds once (FR-11).
 // An unknown previous version adds nothing, so a pin the user turned off is never re-added.
-// A `since` newer than the running package (a pre-release build) counts as the running version.
-export function newDefaultOnIds(pins, previousVersion, currentVersion) {
+export function newDefaultOnIds(pins, previousVersion) {
   if (!previousVersion) return [];
-  const shippedIn = (p) => (currentVersion && compareVersions(p.since, currentVersion) > 0 ? currentVersion : p.since);
   return pins
-    .filter((p) => p.defaultOn && p.since && compareVersions(shippedIn(p), previousVersion) > 0)
+    .filter((p) => p.defaultOn && p.since && compareVersions(p.since, previousVersion) > 0)
     .map((p) => p.id);
+}
+
+// The version a pins block and the staged store record: the package version, or the newest
+// pin-since when an unreleased build already ships pins of the next release. A block written
+// by such a build then counts as having offered those pins, so turning one off sticks (FR-11).
+export function pinsVersion(pins, packageVersion) {
+  return pins.reduce((v, p) => (p.since && compareVersions(p.since, v) > 0 ? p.since : v), packageVersion);
 }
 
 export function pinText(pin) {

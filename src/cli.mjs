@@ -147,8 +147,11 @@ async function runInit(flags) {
   const pinSelection = parseInitPins(flags.pins);
   const statusBefore = getStatus();
   const installedBefore = statusBefore.engines.filter((e) => e.installed).map((e) => e.id);
-  // Read before init restages: the upgrade adds default-on pins shipped after it (FR-11).
-  const previousVersion = statusBefore.installedVersion || statusBefore.linkedVersion || null;
+  // Read before init restages: the upgrade adds default-on pins shipped after it (FR-11). A
+  // linked install's pins come from the checkout, not from an older staged store left behind.
+  const previousVersion = statusBefore.linkedRoot
+    ? statusBefore.linkedPinsVersion
+    : statusBefore.installedPinsVersion;
   const detectedList = statusBefore.engines;
   const availableList = detectedList.filter((e) => e.detected || e.installed);
   let selectedIds = flags.engines;

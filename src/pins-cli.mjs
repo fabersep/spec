@@ -12,6 +12,7 @@ import {
   globalFileFor,
   loadCatalog,
   newDefaultOnIds,
+  pinsVersion,
   repoState,
   shippedPins,
   syncGlobalBlock,
@@ -95,7 +96,7 @@ async function runPinsInner(flags, positionals) {
     throw new UsageError('faber-spec pins reset works on a repository: add --repo <path>. Global pins are turned off with faber-spec pins off <id>.');
   }
   const { catalog, pins } = catalogAndPins();
-  const version = getPackageVersion();
+  const version = pinsVersion(pins, getPackageVersion());
 
   // Repository reset works without an install (FR-03), so it is handled before the check.
   if (action === 'reset') {
@@ -346,7 +347,7 @@ export function proposedPins({ engineId, pins, installedBefore, previousVersion,
   }
   const current = st.ids.filter((x) => known.has(x));
   const since = st.info && st.info.state === 'ok' ? st.version : previousVersion;
-  const newDefaults = newDefaultOnIds(pins, since, getPackageVersion()).filter((x) => !current.includes(x));
+  const newDefaults = newDefaultOnIds(pins, since).filter((x) => !current.includes(x));
   return { desired: [...current, ...newDefaults], fromOthers: [], newDefaults };
 }
 
@@ -375,10 +376,11 @@ export async function promptPins(selectedIds, { installedBefore = [], previousVe
 // Returns { failed, anyOn }.
 export function applyInitPins({ selectedIds, installedBefore, selection, dryRun, previousVersion = null }) {
   const { pins } = catalogAndPins();
-  const version = getPackageVersion();
+  const version = pinsVersion(pins, getPackageVersion());
   const home = getUserHome();
   const known = new Set(pins.map((p) => p.id));
   const defaults = new Set(defaultOnIds(pins));
+  const written = new Set();
   const unionOn = unionOfOn(pins, home);
   const defaultsTurnedOn = new Set();
   let failed = false;
@@ -402,6 +404,7 @@ export function applyInitPins({ selectedIds, installedBefore, selection, dryRun,
     const res = syncGlobalBlock(id, home, proposal.desired, { pins, version, dryRun });
     if (res.after.length > 0) anyOn = true;
     for (const x of res.after) if (defaults.has(x) && !res.before.includes(x)) defaultsTurnedOn.add(x);
+    for (const x of res.after) written.add(x);
     const where = tilde(file);
     if (proposal.fromOthers.length > 0) console.log(`  ${green('✓')} ${prefix}add pins for ${id} (already on in your other tools): ${proposal.fromOthers.join(', ')} → ${where}`);
     for (const x of proposal.newDefaults) {
@@ -419,9 +422,10 @@ export function applyInitPins({ selectedIds, installedBefore, selection, dryRun,
   }
   if (defaultsTurnedOn.size > 0) {
     const ids = [...defaultsTurnedOn];
-    const size = blockSize(pins, ids, version);
+    // The size of the block written (every pin on, not only the default-on ones).
+    const size = blockSize(pins, [...written], version);
     console.log(
-      `  ${prefix}Default-on pins on: ${ids.join(', ')} (${size.chars} characters, about ${size.tokens} tokens per session). See their text or turn them off: faber-spec pins`,
+      `  ${prefix}Default-on pins on: ${ids.join(', ')} (pins block: ${size.chars} characters, about ${size.tokens} tokens per session). See their text or turn them off: faber-spec pins`,
     );
   }
   return { failed, anyOn };
