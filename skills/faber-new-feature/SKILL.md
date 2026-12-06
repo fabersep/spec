@@ -53,5 +53,5 @@ Evaluate the user's request across 5 dimensions:
 - [ ] Every `FR-XX` maps to at least one atomic `AC-XX` scenario.
 - [ ] Zero code identifiers in BDD scenarios and zero unresolved placeholders.
 - [ ] Present a short key-point summary of the spec so the owner can approve it before implementation starts.
-- [ ] **Discussion next:** tell the owner that the next step is a discussion of the whole spec with a reviewer model (`faber-discuss`), or the owner's waiver, and that approval and code come after it (`rules/documentation-rules.md` §6).
+- [ ] **Discussion next:** tell the owner that the next step is a discussion of the whole spec with a reviewer model (`faber-discuss`), or the owner's waiver, and that approval and code come after it; the pull request that completes the implementation sets the spec to `verified`, so the owner's merge approves it (`rules/documentation-rules.md` §4, §6).
 - [ ] **Next step handoff:** Remind the developer/agent to invoke `faber-standards` before starting implementation so the universal and matching stack coding standards load on demand.
