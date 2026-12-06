@@ -85,3 +85,10 @@ test('REV-23/24/47: faber-pr-review notes a missing discussion without changing 
   assert.match(skill, /never changes the verdict/);
   assert.match(skill, /the missing-discussion note, if any/);
 });
+
+test('REV-53: faber-discuss reviews snapshots and leaves later edits out of the row scope', () => {
+  const skill = read('skills/faber-discuss/SKILL.md');
+  assert.match(skill, /this round's PRD and BDD snapshots/);
+  assert.match(skill, /snapshot pair of the final round the reviewer answered/);
+  assert.match(skill, /whole spec except AC-04/);
+});

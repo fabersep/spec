@@ -64,7 +64,7 @@ last_updated: 2026-12-06
 | `REV-46` | `FR-10` | Boundary | A qualifying row added in the PR head prevents the note | `Pending` |
 | `REV-47` | `FR-10` | Happy Path | The note appears in the compact report | `Implemented` |
 | `REV-49` | `FR-03` | Boundary | A BDD edit after the row in the same commit is not covered | `Pending` |
-| `REV-53` | `FR-03` | Boundary | A behavior edit between the reviewer's DONE and the row is not covered | `Pending` |
+| `REV-53` | `FR-03` | Boundary | A behavior edit between the reviewer's DONE and the row is not covered | `Implemented` |
 | `REV-50` | `FR-10` | Boundary | A `done` row without approval earns no note | `Pending` |
 | `REV-51` | `FR-01` | Boundary | A major finding left with the owner makes the outcome `stalemate` | `Implemented` |
 | `REV-52` | `FR-01` | Boundary | A no-progress stop is recorded as `stopped` and does not qualify | `Implemented` |

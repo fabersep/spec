@@ -110,14 +110,14 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
 ## Step 5: Phase 2 — Spec Review (`spec`)
 
 1. For a **new** feature, write `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) and give the reviewer both files in full (scope `whole spec`). For a change to an **existing** spec, edit only the changed items, keep the Review & Approval Record and the status lifecycle (a `verified` spec with a behavior change moves to `in_review`), and scope the review to the changed items and what they touch. Follow `../../rules/documentation-rules.md`, `../../templates/feature-prd.md`, `../../templates/feature-bdd.md`, and any target-repo spec rules. Update `docs/features/README.md`.
-2. Before each Phase 2 round, snapshot both files to `<ledger>/snapshots/p2-r<n>-prd.md` and `<ledger>/snapshots/p2-r<n>-acceptance_criteria.md`.
-3. **Round 1 prompt** (continuing the same `--conversation` when warm): give exact paths to PRD, BDD, governance rules, and `<ledger>/decisions.md`; instruct `"Read the files from disk, not from your memory of the discussion"`; check:
+2. Before each Phase 2 round, snapshot both files to `<ledger>/snapshots/p2-r<n>-prd.md` and `<ledger>/snapshots/p2-r<n>-acceptance_criteria.md`. The snapshots are what the reviewer reads in that round; never edit them afterwards.
+3. **Round 1 prompt** (continuing the same `--conversation` when warm): give exact paths to this round's PRD and BDD snapshots, the governance rules, and `<ledger>/decisions.md`; instruct `"Read the files from disk, not from your memory of the discussion"`; check:
    - (a) **Traceability:** every Phase 1 decision is in the PRD, every `FR-XX` maps to `AC-XX` scenarios.
    - (b) **Testability:** atomic, observable `GIVEN / WHEN / THEN` with zero code identifiers or placeholders.
    - (c) **Consistency:** PRD, BDD, and project rules agree.
    - (d) **Boundaries:** non-goals and failure modes are explicit.
    Continue finding numbering (`F-n`).
-4. **Rounds 2+:** send the ruling table plus `diff -u` against the previous snapshot (`snapshots/p2-r<n-1>-*`).
+4. **Rounds 2+:** send the ruling table, the paths of this round's snapshots, and `diff -u` between this round's and the previous round's snapshots (`snapshots/p2-r<n-1>-*`).
 5. Apply the same stop rules against remaining budget.
 
 ---
@@ -131,7 +131,7 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
    ```
 2. **Record the discussion row** (only when the run reviewed spec text, `phase=spec` or `both`; a `phase=discuss` run writes no row). Append one row to the feature PRD's **Review & Approval Record** (add the section from the template if it is missing): date, `discussion`, scope (IDs, an ID-less item by section and first words, or `whole spec`), author model, reviewer model, outcome, ledger reference (a publishable path, or `private` when the ledger is outside the repository or the repository is public).
    - Outcome: `done` only when the run ended `done` with no `BLOCKER`/`MAJOR` left `OPEN`, `OWNER` or `STALEMATE`; a `BLOCKER`/`MAJOR` left with the owner or in stalemate gives `stalemate`; `cap`, `budget` and `error` map to themselves; `zero-progress` gives `stopped`.
-   - Before appending a `done` row, compare the current scoped PRD and acceptance criteria text with the last reviewed snapshot; name every item that changed in between as not covered by the row.
+   - Before appending a `done` row, compare the current scoped PRD and acceptance criteria text with the snapshot pair of the final round the reviewer answered. Every item that differs is not covered: leave it out of the row's scope (for example `whole spec except AC-04`), name it in the report, and say that it needs a new review or the owner's waiver before approval.
    - If the row cannot be written, say so in the report: the gate stays closed for the change.
 3. Write `<ledger>/summary.md` (English).
 4. Present to the user (in the user's language):
