@@ -2,6 +2,20 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.0](https://github.com/fabersep/spec/compare/v0.6.0...v0.7.0) (2026-12-06)
+
+
+### Features
+
+* **discuss:** Codex as a read-only reviewer CLI ([fd19859](https://github.com/fabersep/spec/commit/fd19859f330aa35b4449d9ff0538da981a4b1f99))
+* **discuss:** Codex as a read-only reviewer CLI ([6aa0233](https://github.com/fabersep/spec/commit/6aa02338e88ac34df124eaf5b832756218da34c3))
+
+
+### Bug Fixes
+
+* **discuss:** use Gemini 4 Hydrogen as the agy test models ([aeeb5ed](https://github.com/fabersep/spec/commit/aeeb5ed7231d0b1b3d96699289cdcf10b128916e))
+* **discuss:** use Gemini 4 Hydrogen as the agy test models ([4654c0c](https://github.com/fabersep/spec/commit/4654c0c94f182ce33cf2b3978d279c0c3c61789d))
+
 ## [0.6.0](https://github.com/fabersep/spec/compare/v0.5.2...v0.6.0) (2026-12-06)
 
 
