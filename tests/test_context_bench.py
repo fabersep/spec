@@ -1,0 +1,187 @@
+"""Feature 08: context benchmark harness (bench/context_bench.py)."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "bench"))
+
+import context_bench as cb  # noqa: E402
+
+GIT = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+
+
+def make_fixture(root: Path, extra: dict | None = None) -> Path:
+    repo = root / "fixture"
+    files = {
+        "AGENTS.md": "rules\n",
+        "README.md": "readme\n",
+        "docs/master-prd.md": "# Master PRD\nA trial can be extended once.\n",
+        "docs/architecture.md": "# Architecture\n",
+        "docs/features/02-subs/prd.md": "# Subs PRD\n",
+        "docs/features/02-subs/acceptance_criteria.md": "# Subs AC\n",
+        "src/app.ts": "export const x = 1;\n",
+    }
+    files.update(extra or {})
+    for rel, text in files.items():
+        path = repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "init", "-q", "-b", "main"], check=True)
+    subprocess.run(["git", "-C", str(repo), *GIT, "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(repo), *GIT, "commit", "-q", "-m", "init"], check=True)
+    return repo
+
+
+def step(name: str, output: str = "ok") -> str:
+    return json.dumps({"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": name, "tool_info": {"output": output}}})
+
+
+def result(status: str = "SUCCESS", total: int = 1000) -> str:
+    return json.dumps({"event": "result", "result": {"status": status, "response": "done", "usage": {"input_tokens": 800, "cache_read_tokens": 50, "output_tokens": 200, "total_tokens": total}}})
+
+
+class PrepareCloneTests(unittest.TestCase):
+    def test_arm_a_drops_docs_and_rules_and_has_no_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = make_fixture(Path(tmp))
+            dest = Path(tmp) / "a"
+            cb.prepare_clone(fixture, "A", dest)
+            self.assertFalse((dest / "docs").exists())
+            self.assertFalse((dest / "AGENTS.md").exists())
+            self.assertTrue((dest / "src" / "app.ts").exists())
+            log = subprocess.run(["git", "-C", str(dest), "log", "--all", "--name-only", "--format="], capture_output=True, text=True).stdout
+            self.assertNotIn("master-prd.md", log)
+
+    def test_arm_b_keeps_docs_and_rules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = make_fixture(Path(tmp))
+            dest = Path(tmp) / "b"
+            cb.prepare_clone(fixture, "B", dest)
+            self.assertTrue((dest / "docs" / "master-prd.md").exists())
+            self.assertTrue((dest / "AGENTS.md").exists())
+
+    def test_agent_config_folder_in_fixture_stops(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = make_fixture(Path(tmp), {".agents/skills/x.md": "skill\n"})
+            with self.assertRaises(cb.PreflightError):
+                cb.prepare_clone(fixture, "B", Path(tmp) / "b")
+
+
+class PromptTests(unittest.TestCase):
+    def test_arm_c_places_rules_product_docs_and_feature_spec_before_the_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_fixture(Path(tmp))
+            task = {"id": "T4", "text": "Extend trials.", "feature": "docs/features/02-subs"}
+            prompt = cb.build_prompt(task, "C", repo)
+            for marker in ("### AGENTS.md", "### docs/master-prd.md", "### docs/architecture.md", "Subs PRD", "Subs AC"):
+                self.assertIn(marker, prompt)
+            self.assertLess(prompt.index("extended once"), prompt.index("Extend trials."))
+
+    def test_arms_a_and_b_get_the_task_text_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_fixture(Path(tmp))
+            task = {"id": "T4", "text": "Extend trials.", "feature": "docs/features/02-subs"}
+            self.assertEqual(cb.build_prompt(task, "A", repo), cb.build_prompt(task, "B", repo))
+            self.assertTrue(cb.build_prompt(task, "B", repo).startswith("Extend trials."))
+
+
+class KeyLeakTests(unittest.TestCase):
+    def test_sentinel_in_any_branch_history_is_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = make_fixture(Path(tmp))
+            subprocess.run(["git", "-C", str(fixture), "checkout", "-q", "-b", "side"], check=True)
+            (fixture / "notes.txt").write_text("BENCHKEY-CTX leaked\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(fixture), *GIT, "add", "-A"], check=True)
+            subprocess.run(["git", "-C", str(fixture), *GIT, "commit", "-q", "-m", "side"], check=True)
+            subprocess.run(["git", "-C", str(fixture), "checkout", "-q", "main"], check=True)
+            leaks = cb.find_key_leaks(fixture, "BENCHKEY-CTX", ["T1-core.test.ts"])
+            self.assertTrue(any("sentinel" in leak for leak in leaks))
+
+    def test_key_file_name_in_history_is_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = make_fixture(Path(tmp), {"tests/T1-core.test.ts": "x\n"})
+            leaks = cb.find_key_leaks(fixture, "BENCHKEY-CTX", ["T1-core.test.ts"])
+            self.assertIn("key file name in history: T1-core.test.ts", leaks)
+
+    def test_clean_fixture_has_no_leaks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = make_fixture(Path(tmp))
+            self.assertEqual(cb.find_key_leaks(fixture, "BENCHKEY-CTX", ["T1-core.test.ts", "tasks.json"]), [])
+
+
+class EventTests(unittest.TestCase):
+    def test_counts_exploration_before_the_first_edit(self):
+        lines = [step("list_dir"), step("read_file"), step("grep_search"), step("edit_file"), step("read_file"), result()]
+        m = cb.parse_events(lines)
+        self.assertEqual(m["calls_before_first_edit"], 3)
+        self.assertEqual(m["files_read_before_first_edit"], 2)
+        self.assertEqual(m["searches_before_first_edit"], 1)
+        self.assertEqual(m["tool_calls"], 5)
+        self.assertTrue(m["edited"])
+        self.assertEqual(m["total_tokens"], 1000)
+
+    def test_denied_tool_makes_the_run_invalid(self):
+        m = cb.parse_events([step("write_file", "Permission denied by sandbox"), result()])
+        self.assertEqual(cb.classify(m, "", False), ("invalid", "permission-denied"))
+
+    def test_quota_error_is_neither_valid_nor_invalid(self):
+        m = cb.parse_events([result(status="ERROR")])
+        self.assertEqual(cb.classify(m, "RESOURCE_EXHAUSTED: quota", False)[0], "quota")
+
+    def test_missing_result_is_invalid(self):
+        m = cb.parse_events([step("read_file")])
+        self.assertEqual(cb.classify(m, "", False), ("invalid", "status-no_result"))
+
+    def test_timeout_is_invalid(self):
+        self.assertEqual(cb.classify(cb.parse_events([]), "", True), ("invalid", "timeout"))
+
+    def test_tool_kinds_follow_name_words(self):
+        self.assertEqual([cb.tool_kind(n) for n in ("write_file", "edit_file", "read_file", "grep_search", "find_by_name", "search_web", "run_command")],
+                         ["write", "write", "read", "search", "search", "other", "other"])
+
+    def test_tap_counts(self):
+        self.assertEqual(cb.tap_counts("ok 1\n# pass 3\n# fail 1\n"), (3, 1))
+
+
+class GateAndSummaryTests(unittest.TestCase):
+    def test_full_run_needs_confirmation_and_a_valid_pilot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pilot = Path(tmp) / "pilot"
+            (pilot / "runs").mkdir(parents=True)
+            self.assertIn("--confirm-full", cb.full_run_blocker(False, pilot))
+            self.assertIn("no pilot runs", cb.full_run_blocker(True, pilot))
+            (pilot / "runs" / "T1-A-1.json").write_text(json.dumps({"case": "T1", "arm": "A", "validity": "invalid"}))
+            self.assertIn("T1-A", cb.full_run_blocker(True, pilot))
+            (pilot / "runs" / "T1-A-1.json").write_text(json.dumps({"case": "T1", "arm": "A", "validity": "valid"}))
+            self.assertEqual(cb.full_run_blocker(True, pilot), "")
+
+    def test_pilot_plans_one_case_per_arm(self):
+        tasks = [{"id": "T1"}, {"id": "T2"}]
+        self.assertEqual([(t["id"], a, r) for t, a, r in cb.plan_runs(tasks, ["A", "B", "C"], 3, True)], [("T1", "A", 1), ("T1", "B", 1), ("T1", "C", 1)])
+        self.assertEqual(len(cb.plan_runs(tasks, ["A", "B", "C"], 3, False)), 18)
+
+    def test_summary_separates_core_and_trap_and_lists_invalid_runs(self):
+        def rec(arm, trap_ok, core_ok=True, validity="valid"):
+            r = {"case": "T1", "arm": arm, "rep": 1, "trap": True, "validity": validity, "calls_before_first_edit": 4,
+                 "files_read_before_first_edit": 2, "tool_calls": 9, "input_tokens": 100, "total_tokens": 150, "wall_s": 10.0}
+            if validity == "valid":
+                r["scores"] = {"core": {"ok": core_ok, "passed": 2, "failed": 0}, "trap": {"ok": trap_ok, "passed": 1, "failed": 0 if trap_ok else 1},
+                               "existing": {"ok": True, "passed": 25, "failed": 0}}
+            else:
+                r["invalid_reason"] = "timeout"
+            return r
+        summary = cb.summarize([rec("A", False), rec("C", True), rec("B", True, validity="invalid")])
+        self.assertEqual(summary["by_arm"]["A"]["trap_ok"], "0/1")
+        self.assertEqual(summary["by_arm"]["A"]["core_ok"], "1/1")
+        self.assertEqual(summary["by_arm"]["C"]["trap_ok"], "1/1")
+        self.assertNotIn("B", summary["by_arm"])
+        self.assertEqual(summary["invalid"], [{"case": "T1", "arm": "B", "rep": 1, "reason": "timeout"}])
+
+
+if __name__ == "__main__":
+    unittest.main()

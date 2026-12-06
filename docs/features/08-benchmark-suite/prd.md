@@ -16,8 +16,8 @@ last_updated: 2026-12-06
 
 | Capability | Target Release | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Shared run rules (fresh session, Atlas off, validity, hidden keys, repetitions)** | `bench-1` | `P0 (Must Have)` | Benchmark operator (maintainer or agent) | `Planned` |
-| **Context benchmark: no docs vs docs in repo vs context packet** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` |
+| **Shared run rules (fresh session, Atlas off, validity, hidden keys, repetitions)** | `bench-1` | `P0 (Must Have)` | Benchmark operator (maintainer or agent) | `In Progress` (context suite) |
+| **Context benchmark: no docs vs docs in repo vs context packet** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `In Progress` (harness: `bench/context_bench.py`) |
 | **`faber-new-feature` quality vs a plain spec prompt** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` |
 | **`faber-discuss` value: ledger count, blind grading, seeded-gap specs** | `bench-1` | `P0 (Must Have)` | Benchmark operator, owner (spot check) | `In Progress` (ledger count done) |
 | **PR review with innocent-looking diffs (spec-only defects)** | `bench-1` | `P1 (Should Have)` | Benchmark operator | `Planned` |
