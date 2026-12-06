@@ -140,6 +140,44 @@ class EventTests(unittest.TestCase):
     def test_timeout_is_invalid(self):
         self.assertEqual(cb.classify(cb.parse_events([]), "", True), ("invalid", "timeout"))
 
+    def test_shell_commands_count_as_search_read_or_write(self):
+        cases = {
+            'rg -i "delete" src/ tests/': "search",
+            "find src tests -type f | sort": "search",
+            "grep -rn DELETE src/": "search",
+            "cat src/a.ts": "read",
+            "sed -n 1,40p src/a.ts": "read",
+            "ls -la && npm test": "read",
+            "sed -i 's/a/b/' src/a.ts": "write",
+            "echo x > src/new.ts": "write",
+            "npm test": "other",
+            "npm test 2>&1": "other",
+            "git status -s": "other",
+        }
+        for command, kind in cases.items():
+            self.assertEqual(cb.command_kind(command), kind, command)
+
+    def test_a_shell_search_before_the_first_edit_is_counted(self):
+        cmd = json.dumps({"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": "run_command",
+                          "tool_info": {"parameters": {"CommandLine": "rg -i delete src/"}, "output": "x"}}})
+        m = cb.parse_events([cmd, step("edit_file"), result()])
+        self.assertEqual(m["searches_before_first_edit"], 1)
+
+    def test_access_outside_the_clone_makes_the_run_invalid(self):
+        def call(params):
+            return json.dumps({"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": "read_file",
+                               "tool_info": {"parameters": params, "output": "x"}}})
+        inside = cb.parse_events([call({"Path": "/tmp/clone/repo/src/a.ts"}), result()], "/tmp/clone/repo", ["/home/op"])
+        self.assertEqual(inside["outside_access"], [])
+        outside = cb.parse_events([call({"Path": "/home/op/.gemini/GEMINI.md"}), result()], "/tmp/clone/repo", ["/home/op"])
+        self.assertEqual(cb.classify(outside, "", False), ("invalid", "outside-access"))
+        shell = cb.parse_events([call({"CommandLine": "cat /keys/tasks.json"}), result()], "/tmp/clone/repo", ["/keys"])
+        self.assertEqual(shell["outside_access"], ["/keys"])
+
+    def test_leftover_process_makes_the_run_invalid(self):
+        m = cb.parse_events([result()])
+        self.assertEqual(cb.classify(m, "", False, [4242]), ("invalid", "background-unfinished"))
+
     def test_tool_kinds_follow_name_words(self):
         self.assertEqual([cb.tool_kind(n) for n in ("write_file", "edit_file", "read_file", "grep_search", "find_by_name", "search_web", "run_command")],
                          ["write", "write", "read", "search", "search", "other", "other"])
@@ -148,27 +186,84 @@ class EventTests(unittest.TestCase):
         self.assertEqual(cb.tap_counts("ok 1\n# pass 3\n# fail 1\n"), (3, 1))
 
 
+class NodeTestRunTests(unittest.TestCase):
+    def _repo(self, tmp, body):
+        repo = Path(tmp)
+        (repo / "t.test.mjs").write_text(body, encoding="utf-8")
+        return repo
+
+    def test_passing_tests_are_ok(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = self._repo(tmp, "import {test} from 'node:test'; test('a', () => {});\n")
+            self.assertTrue(cb.run_node_tests(repo, ["t.test.mjs"])["ok"])
+
+    def test_a_crash_without_results_is_an_error_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            res = cb.run_node_tests(Path(tmp), ["missing.test.mjs"])
+            self.assertFalse(res["ok"])
+            self.assertTrue(res["error"])
+
+    def test_no_files_is_not_ok(self):
+        self.assertFalse(cb.run_node_tests(Path("."), [])["ok"])
+
+
+class KeyLockTests(unittest.TestCase):
+    def test_key_folder_is_unreadable_inside_and_restored_after(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = Path(tmp) / "key"
+            key.mkdir(mode=0o755)
+            with cb.LockedKey(key):
+                self.assertEqual(key.stat().st_mode & 0o777, 0)
+            self.assertEqual(key.stat().st_mode & 0o777, 0o755)
+
+    def test_load_key_reads_hidden_tests_into_memory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = Path(tmp)
+            (key / "tests").mkdir()
+            (key / "tests" / "T1-core.test.ts").write_text("// BENCHKEY", encoding="utf-8")
+            (key / "tasks.json").write_text(json.dumps({"sentinel": "BENCHKEY", "tasks": [{"id": "T1"}]}), encoding="utf-8")
+            loaded = cb.load_key(key)
+            self.assertEqual(loaded["hidden_tests"], {"T1-core.test.ts": "// BENCHKEY"})
+            self.assertIn("tasks.json", loaded["file_names"])
+
+
 class GateAndSummaryTests(unittest.TestCase):
-    def test_full_run_needs_confirmation_and_a_valid_pilot(self):
+    def test_full_run_needs_confirmation_and_a_valid_pilot_for_every_arm(self):
         with tempfile.TemporaryDirectory() as tmp:
             pilot = Path(tmp) / "pilot"
             (pilot / "runs").mkdir(parents=True)
-            self.assertIn("--confirm-full", cb.full_run_blocker(False, pilot))
-            self.assertIn("no pilot runs", cb.full_run_blocker(True, pilot))
-            (pilot / "runs" / "T1-A-1.json").write_text(json.dumps({"case": "T1", "arm": "A", "validity": "invalid"}))
-            self.assertIn("T1-A", cb.full_run_blocker(True, pilot))
-            (pilot / "runs" / "T1-A-1.json").write_text(json.dumps({"case": "T1", "arm": "A", "validity": "valid"}))
-            self.assertEqual(cb.full_run_blocker(True, pilot), "")
+            arms, model = ["A", "B"], "m1"
+            self.assertIn("--confirm-full", cb.full_run_blocker(False, pilot, arms, model))
+            self.assertIn("no pilot runs", cb.full_run_blocker(True, pilot, arms, model))
+            (pilot / "runs" / "T1-A-1.json").write_text(json.dumps({"case": "T1", "arm": "A", "validity": "invalid", "model": model}))
+            self.assertIn("T1-A", cb.full_run_blocker(True, pilot, arms, model))
+            (pilot / "runs" / "T1-A-1.json").write_text(json.dumps({"case": "T1", "arm": "A", "validity": "valid", "model": model}))
+            self.assertIn("arm(s): B", cb.full_run_blocker(True, pilot, arms, model))
+            (pilot / "runs" / "T1-B-1.json").write_text(json.dumps({"case": "T1", "arm": "B", "validity": "valid", "model": "other"}))
+            self.assertIn("arm(s): B", cb.full_run_blocker(True, pilot, arms, model))
+            (pilot / "runs" / "T1-B-1.json").write_text(json.dumps({"case": "T1", "arm": "B", "validity": "valid", "model": model}))
+            self.assertEqual(cb.full_run_blocker(True, pilot, arms, model), "")
 
     def test_pilot_plans_one_case_per_arm(self):
         tasks = [{"id": "T1"}, {"id": "T2"}]
         self.assertEqual([(t["id"], a, r) for t, a, r in cb.plan_runs(tasks, ["A", "B", "C"], 3, True)], [("T1", "A", 1), ("T1", "B", 1), ("T1", "C", 1)])
         self.assertEqual(len(cb.plan_runs(tasks, ["A", "B", "C"], 3, False)), 18)
 
+    def test_summary_lists_every_invalid_attempt_and_no_valid_runs(self):
+        final = {"case": "T2", "arm": "A", "rep": 1, "validity": "invalid", "invalid_reason": "timeout", "attempt": 2}
+        attempts = [dict(final, attempt=0), dict(final, attempt=1, invalid_reason="outside-access")]
+        summary = cb.summarize([final], attempts)
+        self.assertEqual(len(summary["invalid"]), 3)
+        self.assertEqual(summary["no_valid_run"], ["T2-A-1"])
+        md = cb.summary_markdown(summary, [final], [{"id": "T2", "trap": True}], "m", "partial: token budget reached")
+        for part in ("Status: **partial: token budget reached**", "## Cases", "| T2 | yes |", "## Takeaway", "Searches before first edit", "No valid run after all retries: T2-A-1"):
+            self.assertIn(part, md)
+
     def test_summary_separates_core_and_trap_and_lists_invalid_runs(self):
         def rec(arm, trap_ok, core_ok=True, validity="valid"):
             r = {"case": "T1", "arm": arm, "rep": 1, "trap": True, "validity": validity, "calls_before_first_edit": 4,
-                 "files_read_before_first_edit": 2, "tool_calls": 9, "input_tokens": 100, "total_tokens": 150, "wall_s": 10.0}
+                 "files_read_before_first_edit": 2, "searches_before_first_edit": 1, "tool_calls": 9, "input_tokens": 100,
+                 "cache_read_tokens": 20, "total_tokens": 150, "wall_s": 10.0}
             if validity == "valid":
                 r["scores"] = {"core": {"ok": core_ok, "passed": 2, "failed": 0}, "trap": {"ok": trap_ok, "passed": 1, "failed": 0 if trap_ok else 1},
                                "existing": {"ok": True, "passed": 25, "failed": 0}}
@@ -180,7 +275,7 @@ class GateAndSummaryTests(unittest.TestCase):
         self.assertEqual(summary["by_arm"]["A"]["core_ok"], "1/1")
         self.assertEqual(summary["by_arm"]["C"]["trap_ok"], "1/1")
         self.assertNotIn("B", summary["by_arm"])
-        self.assertEqual(summary["invalid"], [{"case": "T1", "arm": "B", "rep": 1, "reason": "timeout"}])
+        self.assertEqual(summary["invalid"], [{"case": "T1", "arm": "B", "rep": 1, "reason": "timeout", "attempt": 0}])
 
 
 if __name__ == "__main__":

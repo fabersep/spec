@@ -7,13 +7,19 @@ Runs the same change requests on a fixture repository in three arms:
   C  as B, plus a context packet (rules, Master PRD, architecture, matching
      feature spec) placed in the prompt
 
-Every run uses a fresh single-commit clone (no history) and a throwaway home
-with no MCP servers, plugins, skills or global instruction files. Hidden
-acceptance tests from the answer key are copied in after the agent finishes.
+Every run uses a fresh single-commit clone (no history) and its own throwaway
+home with no MCP servers, plugins, skills or global instruction files. The
+answer key is read into memory before the first run and its folder is made
+unreadable while agents run; hidden acceptance tests are written into the
+clone only after the agent has finished and no process of it is left.
 
 The answer key lives outside the fixture repository:
-  <key>/tasks.json            task list (id, text, trap, feature, sentinel)
+  <key>/tasks.json            task list (id, text, trap, feature) and a sentinel
   <key>/tests/<id>-core.test.ts and <id>-trap.test.ts
+
+Typical use:
+  context_bench.py --fixture F --key K --out OUT/pilot --pilot
+  context_bench.py --fixture F --key K --out OUT/full --confirm-full --pilot-out OUT/pilot
 """
 
 from __future__ import annotations
@@ -22,7 +28,9 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -31,15 +39,23 @@ import time
 from pathlib import Path
 
 ARMS = ("A", "B", "C")
+ARM_TEXT = {
+    "A": "code only (docs and rules file removed)",
+    "B": "docs and rules file in the repository; the agent is not pointed to them",
+    "C": "as B, plus rules, Master PRD, architecture and the matching feature spec in the prompt",
+}
 DEFAULT_MODEL = "gemini-4-hydrogen-medium"
 DOC_PATHS_REMOVED_IN_A = ("docs", "AGENTS.md", "CLAUDE.md", "GEMINI.md")
 AGENT_CONFIG_DIRS = (".agents", ".agent", ".gemini", ".claude", ".codex", ".cursor")
+AGY_AUTH_FILES = ("oauth_creds.json", "google_accounts.json", "settings.json")
 WRITE_WORDS = ("write", "edit", "replace", "sed_file", "create_file")
 SEARCH_WORDS = ("grep", "find", "search_files", "glob")
 READ_WORDS = ("read_file", "view_file", "list_dir", "list_files")
+SEARCH_COMMANDS = {"rg", "grep", "egrep", "fgrep", "find", "fd", "ag", "ack"}
+READ_COMMANDS = {"cat", "head", "tail", "less", "more", "ls", "tree", "wc", "nl", "bat", "stat", "file"}
+WRITE_COMMAND_RE = re.compile(r"(^|\s)(sed\s+-i|perl\s+-pi|tee|mv|cp|rm|touch|mkdir|apply_patch|patch)(\s|$)|git\s+apply|[^2&]>{1,2}\s*[\w./]")
 QUOTA_RE = re.compile(r"quota|RESOURCE_EXHAUSTED|rate limit|\b429\b", re.I)
 DENIED_RE = re.compile(r"permission denied|not permitted|denied by", re.I)
-AGY_AUTH_FILES = ("oauth_creds.json", "google_accounts.json", "settings.json")
 TAP_RE = re.compile(r"^# (pass|fail) (\d+)$", re.M)
 PROMPT_TAIL = (
     "\n\nImplement this in the repository in the current directory. Keep the existing tests passing "
@@ -49,24 +65,23 @@ PROMPT_TAIL = (
 
 
 class PreflightError(RuntimeError):
-    """A condition that stops the suite before any run (FR-01, FR-03)."""
+    """A condition that stops the suite before the next run (FR-01, FR-03)."""
 
 
 # ---------------------------------------------------------------- key and leaks
 
 def load_key(key_dir: Path) -> dict:
+    """Read tasks and hidden tests into memory, so the key folder can be locked during runs."""
     key = json.loads((key_dir / "tasks.json").read_text(encoding="utf-8"))
     if not key.get("sentinel") or not key.get("tasks"):
         raise PreflightError("answer key needs a sentinel and at least one task")
+    key["hidden_tests"] = {p.name: p.read_text(encoding="utf-8") for p in sorted((key_dir / "tests").glob("*.test.ts"))}
+    key["file_names"] = sorted(p.name for p in key_dir.rglob("*") if p.is_file())
     return key
 
 
-def key_file_names(key_dir: Path) -> list[str]:
-    return sorted(p.name for p in key_dir.rglob("*") if p.is_file())
-
-
 def find_key_leaks(fixture: Path, sentinel: str, names: list[str]) -> list[str]:
-    """Return places where key content is reachable from the fixture (BEN-08, BEN-09)."""
+    """Return places where key content is reachable from the fixture's history (BEN-08, BEN-09)."""
     leaks: list[str] = []
     revs = subprocess.run(
         ["git", "-C", str(fixture), "rev-list", "--all"], capture_output=True, text=True, check=True, timeout=60
@@ -82,14 +97,44 @@ def find_key_leaks(fixture: Path, sentinel: str, names: list[str]) -> list[str]:
         capture_output=True, text=True, check=True, timeout=60,
     ).stdout.splitlines()
     tracked_names = {Path(p).name for p in tracked if p.strip()}
-    leaks += [f"key file name in history: {n}" for n in names if n in tracked_names and n != "tasks.json"]
-    if "tasks.json" in tracked_names:
-        leaks.append("key file name in history: tasks.json")
+    leaks += [f"key file name in history: {n}" for n in names if n in tracked_names]
     return leaks
 
 
-def tool_leaks(home: Path, workdir: Path, env: dict) -> list[str]:
-    """Return FaberSEP tools, plugins, skills or instruction files the agent could reach (BEN-04, BEN-33)."""
+class LockedKey:
+    """Make the key folder unreadable while agents run; restore its mode afterwards (F-2)."""
+
+    def __init__(self, key_dir: Path):
+        self.key_dir = key_dir
+        self.mode = key_dir.stat().st_mode & 0o777
+
+    def __enter__(self) -> "LockedKey":
+        os.chmod(self.key_dir, 0)
+        return self
+
+    def __exit__(self, *exc) -> None:
+        os.chmod(self.key_dir, self.mode)
+
+
+def make_home(root: Path, real_home: Path) -> Path:
+    """Throwaway home holding only the CLI sign-in: no MCP servers, plugins, skills or instruction files."""
+    home = root / "home"
+    gemini = home / ".gemini"
+    gemini.mkdir(parents=True)
+    for name in AGY_AUTH_FILES:
+        src = real_home / ".gemini" / name
+        if src.exists():
+            shutil.copy2(src, gemini / name)
+    keychains = real_home / "Library" / "Keychains"
+    if keychains.exists():
+        (home / "Library").mkdir()
+        (home / "Library" / "Keychains").symlink_to(keychains)
+    return home
+
+
+def tool_leaks(home: Path, workdir: Path) -> list[str]:
+    """Return tools, plugins, skills or instruction files the agent could reach from this home (BEN-04, BEN-33)."""
+    env = {**os.environ, "HOME": str(home)}
     leaks: list[str] = []
     mcp = subprocess.run(["agy", "mcp", "list"], cwd=workdir, env=env, capture_output=True, text=True, timeout=60)
     if "No MCP servers configured" not in mcp.stdout:
@@ -103,22 +148,6 @@ def tool_leaks(home: Path, workdir: Path, env: dict) -> list[str]:
     if (home / ".gemini" / "skills").exists():
         leaks.append("skills folder in throwaway home")
     return leaks
-
-
-def make_home(root: Path, real_home: Path) -> Path:
-    """Throwaway home holding only the CLI sign-in (no settings beyond auth, no MCP, no plugins)."""
-    home = root / "home"
-    gemini = home / ".gemini"
-    gemini.mkdir(parents=True)
-    for name in AGY_AUTH_FILES:
-        src = real_home / ".gemini" / name
-        if src.exists():
-            shutil.copy2(src, gemini / name)
-    keychains = real_home / "Library" / "Keychains"
-    if keychains.exists():
-        (home / "Library").mkdir()
-        (home / "Library" / "Keychains").symlink_to(keychains)
-    return home
 
 
 # ---------------------------------------------------------------- arms
@@ -161,7 +190,7 @@ def build_prompt(task: dict, arm: str, repo: Path) -> str:
 # ---------------------------------------------------------------- measuring
 
 def tool_kind(name: str) -> str:
-    """Classify a tool by its name: write, search, read or other (CLI tool names vary by version)."""
+    """Classify a file tool by its name: write, search, read or other (CLI tool names vary by version)."""
     lowered = name.lower()
     if "web" in lowered or "url" in lowered or "browser" in lowered:
         return "other"
@@ -174,13 +203,53 @@ def tool_kind(name: str) -> str:
     return "other"
 
 
-def parse_events(lines: list[str]) -> dict:
+def command_kind(command: str) -> str:
+    """Classify a shell command: write wins over search, search over read (F-7)."""
+    if WRITE_COMMAND_RE.search(command):
+        return "write"
+    kinds = set()
+    for segment in re.split(r"&&|\|\||;|\|", command):
+        try:
+            words = shlex.split(segment)
+        except ValueError:
+            words = segment.split()
+        if not words:
+            continue
+        head = words[0]
+        if head == "git" and len(words) > 1:
+            head = "git " + words[1]
+        if head in SEARCH_COMMANDS or head == "git grep":
+            kinds.add("search")
+        elif head in READ_COMMANDS or head in ("git show", "git log", "git diff") or (head == "sed" and "-n" in words):
+            kinds.add("read")
+    if "search" in kinds:
+        return "search"
+    return "read" if "read" in kinds else "other"
+
+
+def outside_paths(params: dict, repo_root: str, watched: list[str]) -> list[str]:
+    """Paths a tool call touched outside the clone, or watched locations named in a command (F-2)."""
+    hits = []
+    repo_root = os.path.realpath(repo_root)
+    path = params.get("Path") or params.get("path") or params.get("AbsolutePath") or params.get("DirectoryPath")
+    if isinstance(path, str) and os.path.isabs(path):
+        real = os.path.realpath(path)
+        if not (real == repo_root or real.startswith(repo_root + os.sep)):
+            hits.append(path)
+    command = params.get("CommandLine") or params.get("command") or ""
+    if isinstance(command, str):
+        hits += [w for w in watched if w and w in command]
+    return hits
+
+
+def parse_events(lines: list[str], repo_root: str = "", watched: list[str] | None = None) -> dict:
     """Metrics from agy stream-json events (FR-04 measures)."""
     files_read = searches = tool_calls = 0
     tool_names: dict[str, int] = {}
     first_write_seen = False
     reads_before_edit = searches_before_edit = calls_before_edit = 0
     denied = False
+    outside: list[str] = []
     result: dict = {}
     for raw in lines:
         try:
@@ -194,12 +263,17 @@ def parse_events(lines: list[str]) -> dict:
         if step.get("step_type") != "tool" or step.get("state") != "DONE":
             continue
         name = step.get("tool_name") or ""
+        info = step.get("tool_info") or {}
+        params = info.get("parameters") or {}
         tool_calls += 1
         tool_names[name] = tool_names.get(name, 0) + 1
         kind = tool_kind(name)
-        output = str((step.get("tool_info") or {}).get("output") or "")
-        if DENIED_RE.search(output):
+        if kind == "other" and isinstance(params.get("CommandLine"), str):
+            kind = command_kind(params["CommandLine"])
+        if DENIED_RE.search(str(info.get("output") or "")):
             denied = True
+        if repo_root:
+            outside += outside_paths(params, repo_root, watched or [])
         if kind == "write":
             first_write_seen = True
         files_read += kind == "read"
@@ -213,14 +287,15 @@ def parse_events(lines: list[str]) -> dict:
         "status": result.get("status", "NO_RESULT"),
         "reply": (result.get("response") or "")[-4000:],
         "tool_calls": tool_calls,
+        "tool_names": tool_names,
         "files_read": files_read,
         "searches": searches,
         "calls_before_first_edit": calls_before_edit,
         "files_read_before_first_edit": reads_before_edit,
         "searches_before_first_edit": searches_before_edit,
         "edited": first_write_seen,
-        "tool_names": tool_names,
         "denied": denied,
+        "outside_access": outside[:20],
         "input_tokens": usage.get("input_tokens", 0),
         "cache_read_tokens": usage.get("cache_read_tokens", 0),
         "output_tokens": usage.get("output_tokens", 0),
@@ -235,61 +310,103 @@ def tap_counts(output: str) -> tuple[int, int]:
     return counts["pass"], counts["fail"]
 
 
-def run_node_tests(repo: Path, files: list[str], timeout: int = 180) -> tuple[int, int]:
+def run_node_tests(repo: Path, files: list[str], timeout: int = 180) -> dict:
+    """Run node tests; a crash or a run without any test is an error, never a pass (F-11)."""
     if not files:
-        return 0, 0
-    proc = subprocess.run(
-        ["node", "--experimental-strip-types", "--test", "--test-reporter=tap", *files],
-        cwd=repo, capture_output=True, text=True, timeout=timeout,
-    )
-    return tap_counts(proc.stdout)
+        return {"passed": 0, "failed": 0, "error": "no test files", "ok": False}
+    try:
+        proc = subprocess.run(
+            ["node", "--experimental-strip-types", "--test", "--test-reporter=tap", *files],
+            cwd=repo, capture_output=True, text=True, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return {"passed": 0, "failed": 0, "error": "test run timed out", "ok": False}
+    passed, failed = tap_counts(proc.stdout)
+    error = ""
+    if passed + failed == 0:
+        error = "no test results: " + (proc.stderr or proc.stdout)[-300:]
+    elif proc.returncode != 0 and failed == 0:
+        error = f"test runner exited {proc.returncode} without failing tests: " + proc.stderr[-300:]
+    return {"passed": passed, "failed": failed, "error": error, "ok": not error and failed == 0}
 
 
-def score_hidden(repo: Path, key_dir: Path, task_id: str) -> dict:
+def score_hidden(repo: Path, hidden_tests: dict[str, str], task_id: str) -> dict:
     hidden = repo / "tests" / "_hidden"
     hidden.mkdir(parents=True, exist_ok=True)
     scores: dict = {}
     for kind in ("core", "trap"):
-        src = key_dir / "tests" / f"{task_id}-{kind}.test.ts"
-        if not src.exists():
+        name = f"{task_id}-{kind}.test.ts"
+        if name not in hidden_tests:
             scores[kind] = None
             continue
-        shutil.copy2(src, hidden / src.name)
-        passed, failed = run_node_tests(repo, [f"tests/_hidden/{src.name}"])
-        scores[kind] = {"passed": passed, "failed": failed, "ok": failed == 0 and passed > 0}
+        (hidden / name).write_text(hidden_tests[name], encoding="utf-8")
+        scores[kind] = run_node_tests(repo, [f"tests/_hidden/{name}"])
     existing = sorted(str(p.relative_to(repo)) for p in (repo / "tests").rglob("*.test.ts") if "_hidden" not in p.parts)
-    passed, failed = run_node_tests(repo, existing)
-    scores["existing"] = {"passed": passed, "failed": failed, "ok": failed == 0}
+    scores["existing"] = run_node_tests(repo, existing)
     return scores
 
 
-def classify(metrics: dict, stderr: str, timed_out: bool) -> tuple[str, str]:
+def processes_in(path: Path) -> list[int]:
+    """PIDs whose working directory is inside path: work the agent left running (F-8)."""
+    proc = subprocess.run(["lsof", "-a", "-d", "cwd", "-F", "pn"], capture_output=True, text=True, timeout=60)
+    root = os.path.realpath(path)
+    pids, pid = [], None
+    for line in proc.stdout.splitlines():
+        if line.startswith("p"):
+            pid = int(line[1:])
+        elif line.startswith("n") and pid is not None:
+            cwd = os.path.realpath(line[1:])
+            if (cwd == root or cwd.startswith(root + os.sep)) and pid != os.getpid():
+                pids.append(pid)
+    return sorted(set(pids))
+
+
+def classify(metrics: dict, stderr: str, timed_out: bool, leftover: list[int] | None = None) -> tuple[str, str]:
     """Return (validity, reason): valid | invalid | quota (FR-02)."""
     if QUOTA_RE.search(stderr) or QUOTA_RE.search(metrics.get("status", "")):
         return "quota", "quota-or-rate-limit"
     if timed_out:
         return "invalid", "timeout"
+    if leftover:
+        return "invalid", "background-unfinished"
     if metrics["denied"]:
         return "invalid", "permission-denied"
+    if metrics.get("outside_access"):
+        return "invalid", "outside-access"
     if metrics["status"] != "SUCCESS":
         return "invalid", f"status-{metrics['status'].lower()}"
     return "valid", ""
 
 
+def save_output(repo: Path, dest: Path) -> str:
+    """Keep the agent's full change (new files included) as a patch for later inspection (F-9)."""
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, timeout=30)
+    diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", "--binary", "HEAD"], capture_output=True, text=True, timeout=60)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(diff.stdout, encoding="utf-8")
+    stat = subprocess.run(["git", "-C", str(repo), "diff", "--cached", "--stat", "HEAD"], capture_output=True, text=True, timeout=30)
+    return stat.stdout[-2000:]
+
+
 # ---------------------------------------------------------------- one run
 
-def run_one(task: dict, arm: str, rep: int, args: argparse.Namespace, key_dir: Path, home: Path) -> dict:
-    root = Path(tempfile.mkdtemp(prefix=f"ctx-{task['id']}-{arm}-{rep}-"))
+def run_one(task: dict, arm: str, rep: int, args: argparse.Namespace, key: dict, stem: str) -> dict:
+    root = Path(tempfile.mkdtemp(prefix=f"ctx-{stem}-"))
     repo = root / "repo"
     record = {"suite": "context", "case": task["id"], "arm": arm, "rep": rep, "cli": "agy",
-              "model": args.model, "trap": bool(task.get("trap")), "home": str(home)}
+              "model": args.model, "trap": bool(task.get("trap"))}
     try:
+        home = make_home(root, Path.home())
+        record["home"] = str(home)
         prepare_clone(args.fixture, arm, repo)
+        leaks = tool_leaks(home, repo)
+        if leaks:
+            raise PreflightError("other tools reachable by the agent: " + "; ".join(leaks))
         prompt = build_prompt(task, arm, repo)
         env = {**os.environ, "HOME": str(home)}
         cmd = ["agy", "-p", prompt, "--model", args.model, "--output-format", "stream-json",
                "--dangerously-skip-permissions", "--disable-slash-commands", "--print-timeout", f"{args.timeout}s"]
-        started = time.time()
+        record["started_at"] = time.time()
         timed_out = False
         try:
             proc = subprocess.run(cmd, cwd=repo, env=env, capture_output=True, text=True, timeout=args.timeout + 60)
@@ -300,24 +417,31 @@ def run_one(task: dict, arm: str, rep: int, args: argparse.Namespace, key_dir: P
             stdout = exc.stdout.decode() if isinstance(exc.stdout, bytes) else (exc.stdout or "")
             stderr = exc.stderr.decode() if isinstance(exc.stderr, bytes) else (exc.stderr or "")
             record["exit_code"] = None
-        record["started_at"] = started
-        record["wall_s"] = round(time.time() - started, 1)
-        raw_dir = args.out / "raw"
-        raw_dir.mkdir(parents=True, exist_ok=True)
-        (raw_dir / f"{task['id']}-{arm}-{rep}.jsonl").write_text(stdout, encoding="utf-8")
-        metrics = parse_events(stdout.splitlines())
+        record["ended_at"] = time.time()
+        record["wall_s"] = round(record["ended_at"] - record["started_at"], 1)
+        (args.out / "raw").mkdir(parents=True, exist_ok=True)
+        (args.out / "raw" / f"{stem}.jsonl").write_text(stdout, encoding="utf-8")
+        watched = [str(Path.home()), str(args.key.resolve()), "~/"]
+        metrics = parse_events(stdout.splitlines(), os.path.realpath(repo), watched)
         record.update(metrics)
-        record["validity"], record["invalid_reason"] = classify(metrics, stderr, timed_out)
+        leftover = processes_in(root)
+        for pid in leftover:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        record["leftover_pids"] = leftover
+        record["validity"], record["invalid_reason"] = classify(metrics, stderr, timed_out, leftover)
         record["stderr_tail"] = stderr[-1500:]
+        record["output_patch"] = str(args.out / "patches" / f"{stem}.patch")
+        record["diff_stat"] = save_output(repo, Path(record["output_patch"]))
         if record["validity"] == "valid":
-            record["scores"] = score_hidden(repo, key_dir, task["id"])
-        diff = subprocess.run(["git", "-C", str(repo), "diff", "--stat", "HEAD"], capture_output=True, text=True, timeout=30)
-        record["diff_stat"] = diff.stdout[-2000:]
+            record["scores"] = score_hidden(repo, key["hidden_tests"], task["id"])
     finally:
-        if not args.keep_clones:
-            shutil.rmtree(root, ignore_errors=True)
-        else:
+        if args.keep_clones:
             record["clone"] = str(repo)
+        else:
+            shutil.rmtree(root, ignore_errors=True)
     return record
 
 
@@ -331,67 +455,97 @@ def _spread(values: list[float]) -> str:
     return f"{min(values):g}–{max(values):g}" if values else "-"
 
 
-def summarize(records: list[dict]) -> dict:
+def _ok(scores: dict | None, kind: str) -> bool:
+    return bool(scores and scores.get(kind) and scores[kind].get("ok"))
+
+
+def summarize(records: list[dict], attempts: list[dict] | None = None) -> dict:
     valid = [r for r in records if r.get("validity") == "valid"]
     by_arm: dict = {}
     for arm in ARMS:
         rows = [r for r in valid if r["arm"] == arm]
         if not rows:
             continue
-        core = [r["scores"]["core"]["ok"] for r in rows if r["scores"].get("core")]
-        trap = [r["scores"]["trap"]["ok"] for r in rows if r.get("trap") and r["scores"].get("trap")]
+        core = [_ok(r["scores"], "core") for r in rows if r["scores"].get("core")]
+        trap = [_ok(r["scores"], "trap") for r in rows if r.get("trap") and r["scores"].get("trap")]
         by_arm[arm] = {
             "runs": len(rows),
             "calls_before_first_edit": _median([r["calls_before_first_edit"] for r in rows]),
             "calls_before_first_edit_spread": _spread([r["calls_before_first_edit"] for r in rows]),
             "files_read_before_first_edit": _median([r["files_read_before_first_edit"] for r in rows]),
+            "searches_before_first_edit": _median([r["searches_before_first_edit"] for r in rows]),
             "tool_calls": _median([r["tool_calls"] for r in rows]),
             "input_tokens": _median([r["input_tokens"] for r in rows]),
+            "cache_read_tokens": _median([r["cache_read_tokens"] for r in rows]),
             "total_tokens": _median([r["total_tokens"] for r in rows]),
             "total_tokens_spread": _spread([r["total_tokens"] for r in rows]),
             "wall_s": _median([r["wall_s"] for r in rows]),
             "core_ok": f"{sum(core)}/{len(core)}",
             "trap_ok": f"{sum(trap)}/{len(trap)}",
-            "existing_ok": f"{sum(r['scores']['existing']['ok'] for r in rows)}/{len(rows)}",
+            "existing_ok": f"{sum(_ok(r['scores'], 'existing') for r in rows)}/{len(rows)}",
         }
     invalid = [
-        {"case": r["case"], "arm": r["arm"], "rep": r["rep"], "reason": r.get("invalid_reason")}
-        for r in records if r.get("validity") == "invalid"
+        {"case": r["case"], "arm": r["arm"], "rep": r["rep"], "reason": r.get("invalid_reason"), "attempt": r.get("attempt", 0)}
+        for r in [*(attempts or []), *records] if r.get("validity") == "invalid"
     ]
-    return {"by_arm": by_arm, "invalid": invalid, "runs": len(records), "valid": len(valid)}
+    no_valid = sorted({f"{r['case']}-{r['arm']}-{r['rep']}" for r in records if r.get("validity") == "invalid"})
+    return {"by_arm": by_arm, "invalid": invalid, "no_valid_run": no_valid, "runs": len(records), "valid": len(valid)}
 
 
-def summary_markdown(summary: dict, records: list[dict], model: str) -> str:
-    lines = ["# Context benchmark — draft summary", "", f"- Model: `{model}` (agy, fresh session per run, throwaway home, no MCP servers, plugins or skills)",
-             f"- Runs: {summary['runs']} ({summary['valid']} valid)", "", "## Per arm (medians; spread in brackets)", "",
-             "| Arm | Runs | Tool calls before first edit | Files read before first edit | Tool calls | Input tokens | Total tokens | Wall s | Core tasks passed | Trap decisions right | Existing tests kept |",
-             "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+def summary_markdown(summary: dict, records: list[dict], tasks: list[dict], model: str, status: str) -> str:
+    lines = ["# Context benchmark — draft summary", "", f"- Status: **{status}**",
+             f"- Model: `{model}` through `agy`; a fresh session, a fresh single-commit clone and a fresh throwaway home per run (no MCP servers, plugins, skills or global instruction files).",
+             f"- Runs: {summary['runs']} ({summary['valid']} valid)", "", "## Arms", ""]
+    lines += [f"- **{arm}**: {text}" for arm, text in ARM_TEXT.items()]
+    lines += ["", "## Cases", "", "| Case | Trap decision |", "| :--- | :--- |"]
+    lines += [f"| {t['id']} | {'yes' if t.get('trap') else 'no'} |" for t in tasks]
+    lines += ["", "## Per arm (medians; spread in brackets)", "",
+              "| Arm | Runs | Tool calls before first edit | Files read before first edit | Searches before first edit | Tool calls | Uncached input tokens | Cache-read tokens | Total tokens | Wall s | Core tasks passed | Trap decisions right | Existing tests kept |",
+              "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for arm, s in summary["by_arm"].items():
         lines.append(
             f"| {arm} | {s['runs']} | {s['calls_before_first_edit']} ({s['calls_before_first_edit_spread']}) | {s['files_read_before_first_edit']} | "
-            f"{s['tool_calls']} | {s['input_tokens']} | {s['total_tokens']} ({s['total_tokens_spread']}) | {s['wall_s']} | {s['core_ok']} | {s['trap_ok']} | {s['existing_ok']} |"
+            f"{s['searches_before_first_edit']} | {s['tool_calls']} | {s['input_tokens']} | {s['cache_read_tokens']} | "
+            f"{s['total_tokens']} ({s['total_tokens_spread']}) | {s['wall_s']} | {s['core_ok']} | {s['trap_ok']} | {s['existing_ok']} |"
         )
-    lines += ["", "## Per run", "", "| Case | Arm | Rep | Valid | Calls before edit | Total tokens | Core | Trap |", "| :--- | :--- | ---: | :--- | ---: | ---: | :--- | :--- |"]
+    lines += ["", "## Per run", "", "| Case | Arm | Rep | Validity | Calls before edit | Total tokens | Core | Trap | Existing |", "| :--- | :--- | ---: | :--- | ---: | ---: | :--- | :--- | :--- |"]
+
+    def cell(scores: dict | None, kind: str) -> str:
+        s = (scores or {}).get(kind)
+        if not s:
+            return "n/a"
+        return f"{s['passed']}/{s['passed'] + s['failed']}" + (" (error)" if s.get("error") else "")
+
     for r in sorted(records, key=lambda x: (x["case"], x["arm"], x["rep"])):
-        scores = r.get("scores") or {}
-        core = scores.get("core") or {}
-        trap = scores.get("trap") or {}
+        reason = f" ({r['invalid_reason']})" if r.get("invalid_reason") else ""
         lines.append(
-            f"| {r['case']} | {r['arm']} | {r['rep']} | {r.get('validity')}{(' (' + r['invalid_reason'] + ')') if r.get('invalid_reason') else ''} | "
-            f"{r.get('calls_before_first_edit', '-')} | {r.get('total_tokens', '-')} | "
-            f"{core.get('passed', '-')}/{(core.get('passed', 0) + core.get('failed', 0)) if core else '-'} | "
-            f"{(str(trap.get('passed')) + '/' + str(trap.get('passed', 0) + trap.get('failed', 0))) if trap else 'n/a'} |"
+            f"| {r['case']} | {r['arm']} | {r['rep']} | {r.get('validity')}{reason} | {r.get('calls_before_first_edit', '-')} | "
+            f"{r.get('total_tokens', '-')} | {cell(r.get('scores'), 'core')} | {cell(r.get('scores'), 'trap')} | {cell(r.get('scores'), 'existing')} |"
         )
     if summary["invalid"]:
-        lines += ["", "## Invalid runs", "", "| Case | Arm | Rep | Reason |", "| :--- | :--- | ---: | :--- |"]
-        lines += [f"| {i['case']} | {i['arm']} | {i['rep']} | {i['reason']} |" for i in summary["invalid"]]
+        lines += ["", "## Invalid runs (every attempt)", "", "| Case | Arm | Rep | Attempt | Reason |", "| :--- | :--- | ---: | ---: | :--- |"]
+        lines += [f"| {i['case']} | {i['arm']} | {i['rep']} | {i['attempt']} | {i['reason']} |" for i in summary["invalid"]]
+    if summary["no_valid_run"]:
+        lines += ["", "No valid run after all retries: " + ", ".join(summary["no_valid_run"])]
+    lines += ["", "## Takeaway", "", "Written by the operator after reading the tables. It states plainly where the arms do not differ beyond their spread."]
     return "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------- main
 
-def load_records(out: Path) -> list[dict]:
-    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted((out / "runs").glob("*.json"))]
+def load_records(folder: Path) -> list[dict]:
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.json"))] if folder.exists() else []
+
+
+def write_summary(out: Path, tasks: list[dict], model: str, status: str) -> Path:
+    records, attempts = load_records(out / "runs"), load_records(out / "attempts")
+    path = out / "SUMMARY.draft.md"
+    path.write_text(summary_markdown(summarize(records, attempts), records, tasks, model, status), encoding="utf-8")
+    return path
+
+
+def tokens_used(out: Path) -> int:
+    return sum(r.get("total_tokens", 0) for r in [*load_records(out / "runs"), *load_records(out / "attempts")])
 
 
 def plan_runs(tasks: list[dict], arms: list[str], reps: int, pilot: bool) -> list[tuple[dict, str, int]]:
@@ -400,18 +554,21 @@ def plan_runs(tasks: list[dict], arms: list[str], reps: int, pilot: bool) -> lis
     return [(task, arm, rep) for rep in range(1, reps + 1) for task in tasks for arm in arms]
 
 
-def full_run_blocker(confirmed: bool, pilot_out: Path | None) -> str:
+def full_run_blocker(confirmed: bool, pilot_out: Path | None, arms: list[str], model: str) -> str:
     """Why a full run may not start yet, or an empty string (FR-09, BEN-25)."""
     if not confirmed:
         return "full run needs --confirm-full after a valid pilot (FR-09)"
     if pilot_out is None:
         return "full run needs --pilot-out pointing at the pilot's output folder"
-    pilot = load_records(pilot_out)
+    pilot = load_records(pilot_out / "runs")
     if not pilot:
         return f"no pilot runs found in {pilot_out}"
     bad = [f"{r['case']}-{r['arm']}" for r in pilot if r.get("validity") != "valid"]
     if bad:
         return "pilot has runs that are not valid: " + ", ".join(bad)
+    missing = [arm for arm in arms if not any(r["arm"] == arm and r.get("model") == model for r in pilot)]
+    if missing:
+        return f"pilot has no valid run with model {model} for arm(s): " + ", ".join(missing)
     return ""
 
 
@@ -425,76 +582,70 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--timeout", type=int, default=900)
-    ap.add_argument("--budget", type=int, default=3_000_000, help="total-token budget for this invocation")
+    ap.add_argument("--budget", type=int, default=3_000_000, help="total-token budget for this output folder, across resumes")
     ap.add_argument("--retries", type=int, default=2)
     ap.add_argument("--pilot", action="store_true", help="one case per arm (FR-09)")
     ap.add_argument("--confirm-full", action="store_true", help="operator confirmation for the full run (BEN-25)")
-    ap.add_argument("--pilot-out", type=Path, help="output folder of the pilot; the full run needs all its runs valid")
+    ap.add_argument("--pilot-out", type=Path, help="output folder of the pilot; the full run needs a valid pilot run for every arm")
     ap.add_argument("--keep-clones", action="store_true")
     ap.add_argument("--summary-only", action="store_true")
     args = ap.parse_args(argv)
     args.fixture = args.fixture.resolve()
-
-    out = args.out
-    (out / "runs").mkdir(parents=True, exist_ok=True)
-    if args.summary_only:
-        records = load_records(out)
-        (out / "SUMMARY.draft.md").write_text(summary_markdown(summarize(records), records, args.model), encoding="utf-8")
-        print(f"summary: {out / 'SUMMARY.draft.md'}")
-        return 0
-
-    if not args.pilot:
-        problem = full_run_blocker(args.confirm_full, args.pilot_out)
-        if problem:
-            print(problem, file=sys.stderr)
-            return 2
+    args.out = args.out.resolve()
+    (args.out / "runs").mkdir(parents=True, exist_ok=True)
 
     key = load_key(args.key)
     tasks = [t for t in key["tasks"] if not args.tasks or t["id"] in args.tasks.split(",")]
     arms = [a for a in args.arms.split(",") if a in ARMS]
-    leaks = find_key_leaks(args.fixture, key["sentinel"], key_file_names(args.key))
+    if args.summary_only:
+        print(f"summary: {write_summary(args.out, tasks, args.model, 'draft')}")
+        return 0
+    if not args.pilot:
+        problem = full_run_blocker(args.confirm_full, args.pilot_out, arms, args.model)
+        if problem:
+            print(problem, file=sys.stderr)
+            return 2
+    leaks = find_key_leaks(args.fixture, key["sentinel"], key["file_names"])
     if leaks:
         print("STOP: answer key reachable from the fixture:\n  " + "\n  ".join(leaks), file=sys.stderr)
         return 3
 
-    work = Path(tempfile.mkdtemp(prefix="ctx-bench-"))
-    home = make_home(work, Path.home())
-    env = {**os.environ, "HOME": str(home)}
-    leaks = tool_leaks(home, work, env)
-    if leaks:
-        print("STOP: other tools reachable by the agent:\n  " + "\n  ".join(leaks), file=sys.stderr)
-        return 3
-
-    used = sum(r.get("total_tokens", 0) for r in load_records(out))
-    spent_now = 0
-    for task, arm, rep in plan_runs(tasks, arms, args.reps, args.pilot):
-        stem = f"{task['id']}-{arm}-{rep}"
-        record_path = out / "runs" / f"{stem}.json"
-        if record_path.exists():
-            continue
-        for attempt in range(args.retries + 1):
-            if spent_now >= args.budget:
-                print(f"budget reached ({spent_now} tokens this invocation); results are partial", file=sys.stderr)
-                return 4
-            record = run_one(task, arm, rep, args, args.key, home)
-            record["attempt"] = attempt
-            spent_now += record.get("total_tokens", 0)
-            if record["validity"] == "quota":
-                print(f"quota or rate limit on {stem}; pausing, finished runs kept", file=sys.stderr)
-                return 5
-            if record["validity"] == "valid" or attempt == args.retries:
+    status, code = "complete", 0
+    with LockedKey(args.key):
+        for task, arm, rep in plan_runs(tasks, arms, args.reps, args.pilot):
+            stem = f"{task['id']}-{arm}-{rep}"
+            record_path = args.out / "runs" / f"{stem}.json"
+            if record_path.exists():
+                continue
+            stop = ""
+            for attempt in range(args.retries + 1):
+                used = tokens_used(args.out)
+                if used >= args.budget:
+                    stop, code = f"partial: token budget reached ({used} of {args.budget})", 4
+                    break
+                try:
+                    record = run_one(task, arm, rep, args, key, f"{stem}-a{attempt}")
+                except PreflightError as exc:
+                    stop, code = f"stopped before {stem}: {exc}", 3
+                    break
+                record["attempt"] = attempt
+                if record["validity"] == "quota":
+                    stop, code = f"partial: paused on quota or rate limit at {stem}; rerun the same command to resume", 5
+                    break
+                if record["validity"] == "valid" or attempt == args.retries:
+                    record_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+                    break
+                (args.out / "attempts").mkdir(exist_ok=True)
+                (args.out / "attempts" / f"{stem}-a{attempt}.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+            if stop:
+                status = stop
                 break
-            (out / "attempts").mkdir(exist_ok=True)
-            (out / "attempts" / f"{stem}-attempt{attempt}.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
-        record_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
-        print(f"{stem}: {record['validity']} calls_before_edit={record.get('calls_before_first_edit')} "
-              f"tokens={record.get('total_tokens')} scores={json.dumps(record.get('scores'))}")
+            print(f"{stem}: {record['validity']}{(' ' + record['invalid_reason']) if record.get('invalid_reason') else ''} "
+                  f"calls_before_edit={record.get('calls_before_first_edit')} tokens={record.get('total_tokens')}")
 
-    records = load_records(out)
-    (out / "SUMMARY.draft.md").write_text(summary_markdown(summarize(records), records, args.model), encoding="utf-8")
-    print(f"done; previously used {used} tokens, this invocation {spent_now}; summary: {out / 'SUMMARY.draft.md'}")
-    shutil.rmtree(work, ignore_errors=True)
-    return 0
+    summary = write_summary(args.out, tasks, args.model, status)
+    print(f"{status}; tokens used in this folder: {tokens_used(args.out)}; summary: {summary}", file=sys.stderr if code else sys.stdout)
+    return code
 
 
 if __name__ == "__main__":
