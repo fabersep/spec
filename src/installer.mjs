@@ -383,6 +383,7 @@ export function getStatus({ userHome = getUserHome() } = {}) {
       return {
         ...engine,
         installed,
+        linked: Boolean(installed && linkTarget && !isInside(linkTarget, canonicalRoot)),
         unmanaged: !installed && present(engine.targetPath),
         linkTarget,
         installedSkills: installed ? expectedSkills : [],
@@ -390,12 +391,16 @@ export function getStatus({ userHome = getUserHome() } = {}) {
     }
     const installedSkills = [];
     const unmanagedSkills = [];
+    let linked = false;
     for (const skill of expectedSkills) {
       const p = path.join(engine.targetPath, skill);
       if (owned(p)) {
         installedSkills.push(skill);
         const t = linkTargetOf(p);
-        if (t && !isInside(t, canonicalRoot)) linkedRoots.add(path.dirname(path.dirname(t)));
+        if (t && !isInside(t, canonicalRoot)) {
+          linkedRoots.add(path.dirname(path.dirname(t)));
+          linked = true;
+        }
       } else if (present(p)) {
         unmanagedSkills.push(skill);
       }
@@ -403,6 +408,7 @@ export function getStatus({ userHome = getUserHome() } = {}) {
     return {
       ...engine,
       installed: installedSkills.length > 0,
+      linked,
       unmanaged: installedSkills.length === 0 && unmanagedSkills.length > 0,
       unmanagedSkills,
       linkTarget: null,

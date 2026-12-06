@@ -336,7 +336,8 @@ export function initPinsPrompt(pins, onIds = new Set()) {
 // installed for the first time gets the default-on pins plus the pins already on in the
 // user's other tools; an installed tool keeps its block and gains, once, the default-on pins
 // shipped after the version that wrote its block (or, with no block, after the previously
-// staged package). Returns { desired, fromOthers, newDefaults }.
+// staged package). `previousVersion` maps each tool to the pins version it had before this
+// init. Returns { desired, fromOthers, newDefaults }.
 export function proposedPins({ engineId, pins, installedBefore, previousVersion, unionOn, home }) {
   const known = new Set(pins.map((p) => p.id));
   const st = globalBlockState(engineId, home);
@@ -346,7 +347,7 @@ export function proposedPins({ engineId, pins, installedBefore, previousVersion,
     return { desired: [...defaults, ...fromOthers], fromOthers, newDefaults: [] };
   }
   const current = st.ids.filter((x) => known.has(x));
-  const since = st.info && st.info.state === 'ok' ? st.version : previousVersion;
+  const since = st.info && st.info.state === 'ok' ? st.version : (previousVersion || {})[engineId] || null;
   const newDefaults = newDefaultOnIds(pins, since).filter((x) => !current.includes(x));
   return { desired: [...current, ...newDefaults], fromOthers: [], newDefaults };
 }
@@ -358,7 +359,7 @@ function unionOfOn(pins, home) {
 }
 
 // Interactive pins checklist for init. Returns the selected IDs, or null to keep each tool's block.
-export async function promptPins(selectedIds, { installedBefore = [], previousVersion = null } = {}) {
+export async function promptPins(selectedIds, { installedBefore = [], previousVersion = {} } = {}) {
   const { pins } = catalogAndPins();
   const home = getUserHome();
   const unionOn = unionOfOn(pins, home);
@@ -372,9 +373,9 @@ export async function promptPins(selectedIds, { installedBefore = [], previousVe
 }
 
 // Applies the pins step of init to every selected tool. `selection` is null for the default
-// (proposedPins); `previousVersion` is the package version staged before this init.
+// (proposedPins); `previousVersion` maps each tool to the pins version it had before this init.
 // Returns { failed, anyOn }.
-export function applyInitPins({ selectedIds, installedBefore, selection, dryRun, previousVersion = null }) {
+export function applyInitPins({ selectedIds, installedBefore, selection, dryRun, previousVersion = {} }) {
   const { pins } = catalogAndPins();
   const version = pinsVersion(pins, getPackageVersion());
   const home = getUserHome();

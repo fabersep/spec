@@ -746,7 +746,7 @@ test('PIN-55: the list shows the size of the block all turned-on pins produce', 
 
 test('PIN-56: an interactive first install shows the default-on pins checked', () =>
   withHome((home) => {
-    const proposal = proposedPins({ engineId: 'claude-code', pins: PINS, installedBefore: [], previousVersion: null, unionOn: [], home });
+    const proposal = proposedPins({ engineId: 'claude-code', pins: PINS, installedBefore: [], previousVersion: {}, unionOn: [], home });
     const prompt = initPinsPrompt(PINS, new Set(proposal.desired));
     for (const item of prompt.items) assert.equal(item.checked, DEFAULTS.includes(item.id), item.id);
   }));
@@ -838,4 +838,15 @@ test('PIN-70 (linked install): an older staged store left behind does not bring 
     const res = cli(home, ['init', '--link', '--yes', '--engine', 'claude-code']);
     assert.equal(res.code, 0, res.out);
     assert.equal(blockOf(claudeMd(home)), null);
+  }));
+
+test('PIN-69 (mixed tools): a staged tool gains new default-on pins even when another tool is linked', () =>
+  withHome((home) => {
+    install(home, ['codex']);
+    setStagedVersion(home, OLD);
+    fs.mkdirSync(path.join(home, '.claude'));
+    assert.equal(cli(home, ['init', '--link', '--yes', '--engine', 'claude-code', '--pins', 'none']).code, 0);
+    const res = cli(home, ['init', '--yes', '--engine', 'codex']);
+    assert.equal(res.code, 0, res.out);
+    assert.ok(pinIdsIn(codexMd(home)).includes('context'), res.out);
   }));
