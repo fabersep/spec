@@ -161,3 +161,5 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-06 | discussion | whole spec | claude-opus-5-5 | agy gemini-4-neon-medium | done | private |
 | 2026-12-06 | approval | whole spec | - | - | approved by the owner | - |
+| 2026-12-06 | waiver | FR-11 (context suite on Codex Luna medium in the Codex sandbox) | - | - | owner: sandbox test showed the Codex sandbox blocks unlocking the answer key; no separate discussion needed | - |
+| 2026-12-06 | approval | FR-11 | - | - | approved by the owner | - |
