@@ -159,7 +159,7 @@ Needs Python 3 and the reviewer's CLI (`agy`, `claude` or `codex`) signed in.
 
 ## Pins (always-on rules)
 
-Skills load only when the agent calls them, so a rule inside a skill is skipped whenever the agent does not think of it. A **pin** is the short part of a skill's, rule file's or template's rules that should hold in every session. The **default-on** pins (`context`, the `template-*` pins, `adr`, `lesson`) are on after a first install and cost **671 tokens** per session together; `init --pins none` or `faber-spec pins off <id>` turns them off, and an upgrade never turns a pin back on that you turned off. The other pins are off until you turn them on.
+Skills load only when the agent calls them, so a rule inside a skill is skipped whenever the agent does not think of it. A **pin** is the short part of a skill's, rule file's or template's rules that should hold in every session. The **default-on** pins (`context`, the `template-*` pins, `adr`, `lesson`) are on after a first install and cost **685 tokens** per session together; `init --pins none` or `faber-spec pins off <id>` turns them off, and an upgrade never turns a pin back on that you turned off. The other pins are off until you turn them on.
 
 | Pin | From | Applies when |
 | :--- | :--- | :--- |

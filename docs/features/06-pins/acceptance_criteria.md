@@ -2,7 +2,7 @@
 id: feature.pins.acceptance_criteria
 type: acceptance_criteria
 feature: pins
-status: in_review
+status: verified
 last_updated: 2026-12-06
 ---
 
@@ -87,10 +87,10 @@ last_updated: 2026-12-06
 | `PIN-69` | `FR-11` | Boundary | An upgrade from an install without a block adds a newly shipped default-on pin | `Implemented` |
 | `PIN-70` | `FR-11` | Boundary | An install whose pins were all turned off stays without a block after an upgrade | `Implemented` |
 | `PIN-71` | `FR-11` | Packaging | A package test measures the default-on block size | `Implemented` |
-| `PIN-72` | `FR-12` | Happy Path | With the context pin on, the agent opens the Master PRD before its first edit | `Pending agent check` |
+| `PIN-72` | `FR-12` | Happy Path | With the context pin on, the agent opens the Master PRD before its first edit | `Implemented` |
 | `PIN-74` | `FR-11` | Boundary | A tool installed for the first time gets the default-on pins even when another tool has none | `Implemented` |
-| `PIN-75` | `FR-12` | Happy Path | With the context pin on, the agent does not build a recorded rejected alternative | `Pending agent check` |
-| `PIN-73` | `FR-13` | Happy Path | With a template pin on, a document written without a skill follows the template | `Pending agent check` |
+| `PIN-75` | `FR-12` | Happy Path | With the context pin on, the agent does not build a recorded rejected alternative | `Implemented` |
+| `PIN-73` | `FR-13` | Happy Path | With a template pin on, a document written without a skill follows the template | `Implemented` |
 
 ---
 

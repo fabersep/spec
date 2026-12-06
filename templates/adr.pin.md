@@ -6,8 +6,8 @@ metadata:
   pin-id: adr
   pin-default: on
   pin-since: 0.8.0
-  pin-condition: "In a repository with docs/master-prd.md, docs/architecture.md or docs/features/, when the conversation settles an architectural choice that cuts across features, is costly to reverse and had real alternatives:"
-  pin-rule: "propose in one line to record it as an ADR; write it only if the developer agrees, from ~/.faber/spec/templates/adr.md (or docs/templates/adr.md), as docs/decisions/NNNN-slug.md listed in docs/architecture.md. Propose once per choice; a no is final."
+  pin-condition: "In a repository with docs/master-prd.md, docs/architecture.md or docs/features/, when an architectural choice that cuts across features and is costly to reverse is settled:"
+  pin-rule: "ask in one line whether to record it as an ADR, then wait; agreeing to the choice is not a yes to the ADR. Only after an explicit yes, write it from ~/.faber/spec/templates/adr.md (or docs/templates/adr.md) as docs/decisions/NNNN-slug.md and list it in docs/architecture.md. Ask once per choice; a no is final."
 ---
 
 # Template pin: adr
