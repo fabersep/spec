@@ -13,7 +13,7 @@ import discuss_round  # noqa: E402
 
 class TestDiscussRound(unittest.TestCase):
     def test_resolve_cli_and_cheapest_test_models(self) -> None:
-        self.assertEqual(discuss_round.resolve_cli_and_model("agy", None, "", test=True), ("agy", "gemini-3.8-flash-low"))
+        self.assertEqual(discuss_round.resolve_cli_and_model("agy", None, "", test=True), ("agy", "gemini-4-hydrogen-low"))
         self.assertEqual(discuss_round.resolve_cli_and_model("claude", None, "", test=True), ("claude", "haiku"))
         with self.assertRaises(ValueError):
             discuss_round.resolve_cli_and_model("agy", "gemini-4-neon-medium", "", test=True)
@@ -30,7 +30,7 @@ class TestDiscussRound(unittest.TestCase):
     def test_build_command_readonly_flags(self) -> None:
         agy_cmd, agy_stdin = discuss_round.build_command(
             cli="agy",
-            model="gemini-3.8-flash-low",
+            model="gemini-4-hydrogen-low",
             prompt="hello",
             timeout=120,
             add_dirs=["/tmp/other"],

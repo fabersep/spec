@@ -33,7 +33,7 @@ DEFAULT_MODELS = {
 }
 # Cheapest models, strictly for testing the skill itself.
 CHEAPEST_TEST_MODELS = {
-    "agy": ("gemini-3.8-flash-low", "gemini-3.8-flash-medium"),
+    "agy": ("gemini-4-hydrogen-low", "gemini-4-hydrogen-medium"),
     "claude": ("haiku",),
 }
 WARM_MINUTES = 7
