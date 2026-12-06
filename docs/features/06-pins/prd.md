@@ -248,3 +248,4 @@ flowchart TD
 | Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-06 | discussion | FR-01 (limits, template pin declaration), FR-02 (later pins), FR-05 (default-on changes), FR-11, FR-12, FR-13, NG-01, NG-09, NG-10, section 2 additions, edge cases added 2026-12-06, section 7 (FR-11–FR-13 bullet), OQ-08–OQ-10, DEP-01; PIN-01, PIN-02, PIN-15, PIN-16, PIN-18, PIN-53–PIN-75 | Claude Opus 5.5 (high) | Codex gpt-6-sol (medium) | done | private |
+| 2026-12-06 | approval | every item of the 2026-12-06 discussion row | Claude Opus 5.5 | none | Approved by the owner | private |

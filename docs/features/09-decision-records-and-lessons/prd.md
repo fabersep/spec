@@ -152,8 +152,8 @@ flowchart TD
 | **OQ-01** | Where do lessons live when a separate memory tool is also installed? | Project lessons live in the repository (`docs/lessons/`); a memory tool may read them, and keeps only lessons that are not tied to one repository's code (owner, 2026-12-06). Any change to such a memory tool is made in that tool's own project. | `Resolved` |
 | **OQ-02** | Should agents write ADRs and lessons on their own? | No; propose in one line, write only when the developer agrees (owner, 2026-12-06). | `Resolved` |
 | **OQ-03** | Reuse an existing ADR template from another project as is? | No; the FaberSEP ADR template is written new, shorter and project-type agnostic (owner, 2026-12-06). | `Resolved` |
-| **OQ-04** | Does the developer's yes to an ADR proposal make it `accepted` at once? | Yes when the choice was already settled in the conversation (the pin only proposes then); a draft for an open choice is `proposed` (author default under the owner's rule to decide non-critical choices; owner to confirm). | `Resolved` |
-| **OQ-05** | Does agreeing to a lesson let the agent commit? | No; the lesson joins the fix's working-tree change; committing follows the developer's usual instruction (author default; owner to confirm). | `Resolved` |
+| **OQ-04** | Does the developer's yes to an ADR proposal make it `accepted` at once? | Yes when the choice was already settled in the conversation (the pin only proposes then); a draft for an open choice is `proposed` (author default, confirmed by the owner, 2026-12-06). | `Resolved` |
+| **OQ-05** | Does agreeing to a lesson let the agent commit? | No; the lesson joins the fix's working-tree change; committing follows the developer's usual instruction (author default, confirmed by the owner, 2026-12-06). | `Resolved` |
 | **DEP-01** | `06-pins` `FR-11`–`FR-13` (default-on pins, the project context pin, template pins). | The `adr` and `lesson` pins and the context pin's pointer to records need them. | `Open` |
 
 ---
@@ -165,3 +165,4 @@ flowchart TD
 | Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-06 | discussion | whole spec | Claude Opus 5.5 (high) | Codex gpt-6-sol (medium) | done | private |
+| 2026-12-06 | approval | whole spec | Claude Opus 5.5 | none | Approved by the owner | private |
