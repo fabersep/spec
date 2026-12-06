@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: draft
-last_updated: 2026-11-28
+last_updated: 2026-12-06
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -31,6 +31,11 @@ last_updated: 2026-11-28
 | `AC-13` | `FR-03` | Honest Status | `status` reports a folder FaberSEP Spec does not own as not managed | `Verified` |
 | `AC-14` | `FR-03` | Linked Checkout Status | After `init --link`, `status` reports the tools as linked to the checkout | `Verified` |
 | `AC-15` | `FR-02` | Valid Plugin Manifests | Every shipped rule declares a trigger and the Antigravity manifest has at most three suggested prompts | `Verified` |
+| `AC-16` | `FR-04` | Codex Read-Only Command | `--cli codex` builds a read-only, non-ephemeral `codex exec` with the prompt on stdin | `Planned` |
+| `AC-17` | `FR-04` | Codex Resume | A later round resumes the recorded Codex session | `Planned` |
+| `AC-18` | `FR-04` | Codex Usage Ledger | Codex JSON events are normalized into the ledger's usage keys, reply text and status | `Planned` |
+| `AC-19` | `FR-04` | Codex Test Guard & Inference | `--test` allows only `gpt-6-luna` for Codex, and a `gpt-6-*` model selects Codex | `Planned` |
+| `AC-20` | `FR-04` | Hydrogen Test Models | `--test` with `agy` allows only the Gemini 4 Hydrogen test models | `Planned` |
 
 ---
 
@@ -79,7 +84,7 @@ last_updated: 2026-11-28
 - **THEN:** `status` reports the installed version and linked tools AND `uninstall` removes the managed links and `~/.faber/spec/` while leaving all project `docs/` folders untouched.
 
 #### Scenario AC-07: Strict read-only reviewer commands
-- **GIVEN:** A `faber-discuss` round targeting either the `agy` or `claude` reviewer CLI
+- **GIVEN:** A `faber-discuss` round targeting the `agy` or `claude` reviewer CLI (Codex: see `AC-16`)
 - **WHEN:** The reviewer invocation command is constructed
 - **THEN:** File-editing and shell-execution tools are explicitly denied AND only read-only file inspection is permitted.
 
@@ -124,3 +129,30 @@ last_updated: 2026-11-28
 - **GIVEN:** The packaged plugin
 - **WHEN:** Its manifests and rules are inspected
 - **THEN:** Every rule file declares a trigger AND the Antigravity manifest lists at most three suggested prompts.
+
+### Group D: Codex Reviewer (v0.7.0)
+
+#### Scenario AC-16: Codex read-only command
+- **GIVEN:** A round with `--cli codex`, a model, an effort and one `--add-dir` folder
+- **WHEN:** The reviewer command is built
+- **THEN:** It is `codex exec` with `-c sandbox_mode="read-only"`, `-c approval_policy="never"`, `--json`, `--skip-git-repo-check`, `-m <model>`, `-c model_reasoning_effort=<effort>` (default `medium`) and `-` AND the prompt is passed on stdin AND `--ephemeral`, `resume` and every sandbox bypass flag are absent.
+
+#### Scenario AC-17: Codex resumes the recorded session
+- **GIVEN:** Round 1 ran on Codex and recorded session id `S` as its conversation id
+- **WHEN:** Round 2 runs with `--conversation S`
+- **THEN:** The command is `codex exec resume S -` with the same read-only flags AND an answer in another session exits `5` with `NEW CONVERSATION`.
+
+#### Scenario AC-18: Codex usage, reply and errors in the ledger
+- **GIVEN:** Codex JSON events holding a session id, an agent message and a usage event
+- **WHEN:** The round's reply is normalized
+- **THEN:** The ledger records `cli: codex`, the session id, the last agent message as the response, and input, output, thinking and cache-read tokens per turn AND a usage-limit or sign-in error stops the round with exit `2`.
+
+#### Scenario AC-19: Codex test guard and model inference
+- **GIVEN:** A developer running `discuss_round.py` without `--cli`
+- **WHEN:** The model is `gpt-6-sol`, or `--test` is set with `--cli codex`
+- **THEN:** `gpt-6-sol` selects `codex` AND with `--test` only `gpt-6-luna` is accepted for Codex, any other Codex model is rejected with the allowed list.
+
+#### Scenario AC-20: Hydrogen test models for agy
+- **GIVEN:** A developer testing with `--test --cli agy`
+- **WHEN:** No model is given, or `gemini-4-neon-medium` is requested
+- **THEN:** The default is `gemini-4-hydrogen-low` AND the Neon model is rejected with the list `gemini-4-hydrogen-low`, `gemini-4-hydrogen-medium`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One faber-discuss round: send <ledger>/<tag>-prompt.md to a read-only reviewer CLI (agy or claude),
+"""One faber-discuss round: send <ledger>/<tag>-prompt.md to a read-only reviewer CLI (agy, claude or codex),
 save the raw reply, and print status, conversation id, token usage, verdict, and phase totals.
 
 Exit codes:
@@ -26,21 +26,27 @@ from discuss_log import parse_findings, redact_text  # noqa: E402
 AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
 CLAUDE_READONLY_TOOLS = "Read,Glob,Grep"
 CLAUDE_DISALLOWED_TOOLS = "Edit,Write,Bash,Agent,WebSearch,WebFetch,NotebookEdit"
+# Codex reads files only through its shell tool, so it keeps the shell inside a read-only sandbox:
+# it can read and search, never write, and never asks for approval.
+CODEX_READONLY_CONFIG = ("-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"')
 
 DEFAULT_MODELS = {
     "agy": "gemini-4-neon-medium",
     "claude": "opus",
+    "codex": "gpt-6-sol",
 }
+DEFAULT_EFFORTS = {"codex": "medium"}
 # Cheapest models, strictly for testing the skill itself.
 CHEAPEST_TEST_MODELS = {
     "agy": ("gemini-4-hydrogen-low", "gemini-4-hydrogen-medium"),
     "claude": ("haiku",),
+    "codex": ("gpt-6-luna",),
 }
 WARM_MINUTES = 7
 DEFAULT_VERDICTS = ("CONTINUE", "DONE")
 USAGE_KEYS = ("input_tokens", "output_tokens", "thinking_tokens", "cache_read_tokens", "total_tokens")
 STOP_WORDS = re.compile(
-    r"quota|resource.?exhausted|rate.?limit|not logged in|login|unauthenticated|oauth|credit balance",
+    r"quota|resource.?exhausted|rate.?limit|usage limit|hit your limit|not logged in|login|unauthenticated|unauthori[sz]ed|oauth|credit balance",
     re.I,
 )
 
@@ -68,6 +74,8 @@ def infer_cli(model: str | None) -> str | None:
     lower = model.lower()
     if lower in ("haiku", "sonnet", "opus", "fable"):
         return "claude"
+    if lower.startswith(("gpt-6", "gpt-5")):
+        return "codex"
     if lower.startswith(("gemini-", "gpt-oss-")) or lower.endswith(("-low", "-medium", "-high", "-xhigh")):
         return "agy"
     if lower.startswith("claude-"):
@@ -95,6 +103,8 @@ def resolve_cli_and_model(cli: str | None, model: str | None, effort: str | None
             )
     else:
         resolved_model = model or DEFAULT_MODELS[resolved_cli]
+    if resolved_cli == "codex" and effort not in ("", "minimal", "low", "medium", "high", "xhigh"):
+        raise ValueError(f"invalid --effort for codex: {effort}")
     if resolved_cli == "claude" and effort not in ("", "low", "medium", "high", "xhigh", "max"):
         raise ValueError(f"invalid --effort for claude: {effort}")
     return resolved_cli, resolved_model
@@ -156,11 +166,83 @@ def build_command(
             cmd += ["--resume", conversation]
         return cmd, prompt
 
+    if cli == "codex":
+        # The read-only sandbox can read every folder, so --add-dir needs no flag here.
+        effort = effort or DEFAULT_EFFORTS["codex"]
+        cmd = ["codex", "exec"]
+        if conversation:
+            cmd += ["resume", conversation]
+        cmd += [
+            *CODEX_READONLY_CONFIG,
+            "-m",
+            model,
+            "-c",
+            f"model_reasoning_effort={effort}",
+            "--json",
+            "--skip-git-repo-check",
+            "-",
+        ]
+        return cmd, prompt
+
     raise ValueError(f"unsupported reviewer CLI: {cli}")
 
 
+def parse_codex_events(stdout: str) -> dict:
+    """Fold `codex exec --json` JSONL events into one payload: thread id, last message, usage, errors."""
+    payload: dict = {"thread_id": "", "message": "", "usage": {}, "errors": [], "turns": 0}
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        kind = event.get("type")
+        if kind == "thread.started":
+            payload["thread_id"] = event.get("thread_id", "")
+        elif kind == "item.completed" and (event.get("item") or {}).get("type") == "agent_message":
+            payload["message"] = event["item"].get("text", "") or ""
+        elif kind == "turn.completed":
+            payload["turns"] += 1
+            for key, value in (event.get("usage") or {}).items():
+                payload["usage"][key] = payload["usage"].get(key, 0) + int(value or 0)
+        elif kind == "turn.failed":
+            payload["errors"].append(str((event.get("error") or {}).get("message", "turn failed")))
+        elif kind == "error":
+            payload["errors"].append(str(event.get("message", "error")))
+    return payload
+
+
 def normalize_reply(cli: str, raw: dict, stderr: str) -> dict:
-    """Normalize agy and claude JSON payloads into a common ledger schema."""
+    """Normalize agy, claude and codex payloads into a common ledger schema."""
+    if cli == "codex":
+        usage = raw.get("usage") or {}
+        cached = int(usage.get("cached_input_tokens") or 0)
+        inp = max(int(usage.get("input_tokens") or 0) - cached, 0)
+        out = int(usage.get("output_tokens") or 0)
+        think = int(usage.get("reasoning_output_tokens") or 0)
+        ok = bool(raw.get("thread_id")) and bool(raw.get("message")) and not raw.get("errors")
+        reply = {
+            "cli": "codex",
+            "status": "SUCCESS" if ok else "ERROR",
+            "conversation_id": raw.get("thread_id", ""),
+            "response": raw.get("message", ""),
+            "num_turns": raw.get("turns", 0),
+            "usage": {
+                "input_tokens": inp,
+                "output_tokens": out,
+                "thinking_tokens": think,
+                "cache_read_tokens": cached,
+                "total_tokens": inp + out,
+            },
+            "usage_cumulative": False,
+            "raw_provider": {k: v for k, v in raw.items() if k != "message"},
+        }
+        if raw.get("errors"):
+            reply["error"] = " | ".join(raw["errors"])[:1000]
+        if stderr.strip():
+            reply["stderr"] = stderr[-4000:]
+        return reply
     if cli == "agy":
         reply = dict(raw)
         reply["cli"] = "agy"
@@ -338,9 +420,9 @@ def _parse(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("ledger")
     parser.add_argument("tag", help="p1-r1, p2-r3, ...")
-    parser.add_argument("--cli", choices=("agy", "claude"), default=None)
+    parser.add_argument("--cli", choices=("agy", "claude", "codex"), default=None)
     parser.add_argument("--model", default=None)
-    parser.add_argument("--effort", default="", help="reasoning effort for claude CLI (low, medium, high)")
+    parser.add_argument("--effort", default="", help="reasoning effort for the claude or codex CLI (low, medium, high)")
     parser.add_argument("--conversation", default="")
     parser.add_argument("--add-dir", action="append", default=[])
     parser.add_argument("--cwd", default="", help="working directory for the external reviewer CLI")
@@ -411,7 +493,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 3
 
-    raw = _parse_stdout(done.stdout, done.stderr)
+    raw = parse_codex_events(done.stdout) if cli == "codex" else _parse_stdout(done.stdout, done.stderr)
     reply = normalize_reply(cli, raw, done.stderr)
     reply["finished_at"] = time.time()
     if args.conversation:

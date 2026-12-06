@@ -61,7 +61,7 @@ After answering `OQ-n` owner questions or adjusting constraints, resume a previo
 
 - Custom ledger folder:
   > *"/faber-discuss cli=claude model=opus topic=billing-v2 ledger=docs/reviews/custom-billing"*
-- Testing the skill itself (`--test` allows only the cheapest test models: `haiku` or `gemini-4-hydrogen-low`):
+- Testing the skill itself (`--test` allows only the cheapest test models: `haiku`, `gemini-4-hydrogen-low` or `gpt-6-luna`):
   > *"Test `faber-discuss` with `--test` on a small design topic."*
 
 ---
@@ -72,8 +72,8 @@ After answering `OQ-n` owner questions or adjusting constraints, resume a previo
 
 | Parameter | Default | Allowed Values | Behavior |
 | :--- | :--- | :--- | :--- |
-| `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy` | External reviewer CLI to invoke via `discuss_round.py`. |
-| `model` | `opus` (`claude`) or `gemini-4-neon-medium` (`agy`) | Any model supported by the chosen CLI | With `--test`, strictly restricted to `haiku` (`claude`) or `gemini-4-hydrogen-low` (`agy`). |
+| `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy`, `codex` | External reviewer CLI to invoke via `discuss_round.py`. |
+| `model` | `opus` (`claude`), `gemini-4-neon-medium` (`agy`) or `gpt-6-sol` (`codex`) | Any model supported by the chosen CLI | With `--test`, strictly restricted to `haiku` (`claude`), `gemini-4-hydrogen-low` (`agy`) or `gpt-6-luna` (`codex`). |
 | `rounds` | `5` | Positive integer | Hard round cap **per phase**. |
 | `budget` | `500000` | Positive integer (uncached tokens) | Total uncached token budget (`input + output`, including cache writes; cache reads logged separately). |
 | `phase1` | Half of `budget` | Positive integer | Uncached token cap for Phase 1; remainder goes to Phase 2. |

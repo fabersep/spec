@@ -14,7 +14,7 @@ Run an evidence-verified, spec-aware deep review of a pull request, local branch
 - Never post comments to a remote Git host (`gh`, `glab`, `az`) without an explicit user request, full secret-redacted preview, and confirmation.
 - Never loop beyond **2 passes total** (1 review pass + at most 1 short verification pass after fixes).
 - Respond to the user in the user's language; write ledger files, review packets, and PR comment previews in English.
-- **Testing the skill itself (`cross-model`):** always pass `--test` to `discuss_round.py` so only the cheapest test models are allowed (`gemini-4-hydrogen-low` for `agy`, `haiku` for `claude`).
+- **Testing the skill itself (`cross-model`):** always pass `--test` to `discuss_round.py` so only the cheapest test models are allowed (`gemini-4-hydrogen-low` for `agy`, `haiku` for `claude`, `gpt-6-luna` for `codex`).
 
 ---
 
@@ -40,7 +40,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 | `verify` | `on` (when `action=fix` edits files) | `on` (1 short verification pass on pure fix diff, hard cap 2 passes total) or `off` |
 | `output` | `full` | `full` (the eight-section report of Step 7) or `compact` (actionable-only report of Step 7); both write the same ledger and `result.json` |
 | `confidence` | `80` | Minimum final confidence score (`0–100`) for primary actionable findings |
-| `cli` / `model` / `budget` | Opposite vendor CLI (`claude` or `agy`), default model (`opus` / `gemini-4-neon-medium`), `300000` uncached tokens | Used only when `engine_mode=cross-model`; `--test` restricts to cheapest test models |
+| `cli` / `model` / `budget` | Opposite vendor CLI (`claude` or `agy`; `codex` when the user names it), default model (`opus` / `gemini-4-neon-medium` / `gpt-6-sol`), `300000` uncached tokens | Used only when `engine_mode=cross-model`; `--test` restricts to cheapest test models |
 | `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Out-of-repo (`0700` permissions), outside `~/.faber/spec/` so it survives `init`/`uninstall`; in-repo path only on explicit user request. A caller (such as `faber-pr-review-and-fix`) may pass its own ledger. |
 | `worktree` | none | Caller-owned review worktree already at the pinned head. When given, use it as the review root and **do not** create or remove a worktree or temporary ref; the caller cleans up. |
 

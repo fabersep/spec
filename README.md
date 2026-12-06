@@ -104,7 +104,7 @@ Before writing code for a big or risky change, let a second AI model challenge y
 
 > *"Run `faber-discuss` on this design."*
 
-Customize rounds, model, or budget in plain language: *"Run `faber-discuss` with claude opus, 3 rounds, 300K."* Needs Python 3 and the reviewer CLI (`agy` or `claude`) signed in. See the full [faber-discuss reference](docs/skills/faber-discuss.md) for all options, examples, and loop details.
+Customize rounds, model, or budget in plain language: *"Run `faber-discuss` with claude opus, 3 rounds, 300K."* Needs Python 3 and the reviewer CLI (`agy`, `claude` or `codex`) signed in. See the full [faber-discuss reference](docs/skills/faber-discuss.md) for all options, examples, and loop details.
 
 ---
 

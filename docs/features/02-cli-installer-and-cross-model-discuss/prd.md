@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: draft
-last_updated: 2026-11-28
+last_updated: 2026-12-06
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -20,6 +20,7 @@ last_updated: 2026-11-28
 | **Status & Clean Uninstall (`status`, `uninstall`)** | `v0.2.0` | `P0 (Must Have)` | Developer inspecting or removing setup | `Implemented` |
 | **Claude Code / Desktop Plugin Support** | `v0.2.0` | `P0 (Must Have)` | Developer using Claude Code or Desktop | `Implemented` |
 | **Cross-Model Design & Spec Review (`faber-discuss`)** | `v0.2.0` | `P0 (Must Have)` | Developer wanting a second-model review | `Implemented` |
+| **Codex as a reviewer CLI (`faber-discuss`, `faber-pr-review` cross-model)** | `v0.7.0` | `P1 (Should Have)` | Developer whose second model is OpenAI Codex | `Planned` |
 
 ---
 
@@ -37,7 +38,7 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 
 - **NG-01:** Running an MCP server or automated spec linter CLI (deferred to `v0.3`).
 - **NG-02:** Editing user repository files during `init` or `uninstall`.
-- **NG-03:** Allowing the `faber-discuss` reviewer to edit files or execute shell commands.
+- **NG-03:** Allowing the `faber-discuss` reviewer to edit files, or (for `agy` and `claude`) to execute shell commands. Codex's read-only shell is the one exception (`OQ-02`).
 
 ---
 
@@ -64,8 +65,15 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 - `npx @fabersep/spec uninstall` (and `init --undo`) must remove managed links/files and the canonical store without touching any project repository's `docs/` folder.
 
 ### FR-04: Model-Agnostic Cross-Model Review (`faber-discuss`)
-- `faber-discuss` must support both `agy` and `claude` CLIs as read-only reviewers, enforcing strict read-only permissions (no file writes, no shell execution).
+- `faber-discuss` must support the `agy`, `claude` and `codex` CLIs as read-only reviewers, enforcing strict read-only permissions: no file writes, and no shell execution for `agy` and `claude`. Codex reads files only through its shell tool, so it keeps the shell inside a read-only sandbox (it can read and search, never write; see `OQ-02`).
 - Every round must record normalized token usage, verdict, and findings in a structured run ledger and support a `--test` guard restricted to the cheapest test models.
+- **Codex reviewer (`v0.7.0`):** `discuss_round.py` must also accept `--cli codex` and run OpenAI Codex as a read-only reviewer, so every skill that calls it (`faber-discuss`, `faber-pr-review` and `faber-pr-review-and-fix` in `cross-model` mode) can use Codex.
+  - **Read-only run:** `codex exec -c sandbox_mode="read-only" -c approval_policy="never" --json --skip-git-repo-check` with the round prompt on stdin (`-`), the model by `-m` and the effort by `-c model_reasoning_effort=<effort>`. The sandbox is set by config because `codex exec resume` has no `--sandbox` flag; the read-only sandbox can read every folder, so `--add-dir` needs no Codex flag. The run is never `--ephemeral`, because later rounds resume it.
+  - **Warm conversation:** round 1 records the session id from Codex's JSON events as the conversation id; later rounds run `codex exec resume <id> -` with the same read-only flags. An answer in a different session is reported like the other CLIs (exit `5`, `NEW CONVERSATION`).
+  - **Usage and status:** token usage is read from Codex's JSON events (input, cached input, output, reasoning) and normalized to the ledger's usage keys, per turn (not cumulative); the reply text is the last agent message. A quota, usage-limit or sign-in error stops the round like the other CLIs.
+  - **Models:** default `gpt-6-sol` with effort `medium`; `--test` allows only `gpt-6-luna` (effort `low`). A model name starting with `gpt-6` or `gpt-5` selects `codex` when `--cli` is omitted (`gpt-oss-*` stays with `agy`).
+  - **Choosing the reviewer:** with no `--cli` and no model, the reviewer stays the opposite vendor of the author as today; Codex is used when the user names it (`cli=codex`) or names a Codex model. The skill docs list `codex` beside `agy` and `claude`.
+- **Test models (`agy`):** `--test` allows `gemini-4-hydrogen-low` and `gemini-4-hydrogen-medium` (Gemini 3.8 Flash is no longer offered).
 
 ---
 
@@ -94,6 +102,8 @@ flowchart TD
 | **Unmanaged directory exists at a target path** | Moves the existing directory to a timestamped `.bak` backup before linking. |
 | **A user's own link sits at a skill or plugin path** | `uninstall` leaves it in place; `status` reports it as not managed. |
 | **Empty tool list (`--engine=`)** | Rejects with the list of supported tools and exits non-zero without modifying disk. |
+| **`codex` not installed or not signed in** | The round stops with the CLI's error (exit `2`), calls no other model, and the skill offers `standalone` mode. |
+| **Codex answers in a new session instead of resuming** | Reported as `NEW CONVERSATION` (exit `5`), like `agy` and `claude`. |
 
 ---
 
@@ -102,3 +112,4 @@ flowchart TD
 | ID | Question / Dependency | Impact | Status |
 | :--- | :--- | :--- | :--- |
 | **OQ-01** | Whether to add Windsurf or Gemini CLI standalone skill targets in `v0.3` | Additional engines | `Open` |
+| **OQ-02** | Codex's `read-only` sandbox still lets the reviewer run read-only shell commands (for example `rg`, `git log`), which `NG-03` forbids for `agy` and `claude`. Owner's answer 2026-12-06: same rules as `agy`, no risk seen. Codex has no separate file-reading tool; with its shell tool turned off it cannot read the repository at all (checked), so the read-only sandbox is the boundary and read-only shell commands are allowed. | Reviewer safety boundary | `Answered` |

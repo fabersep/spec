@@ -69,7 +69,7 @@ flowchart LR
 
 ### Journey 3: Cross-Model Design & Spec Review (`faber-discuss`)
 1. **Trigger:** Developer explicitly asks the active agent to run `faber-discuss` on a design or feature spec.
-2. **Loop:** Active agent (`author`) briefs an external read-only reviewer CLI (`agy` or `claude`), rules on numbered findings (`F-n`), tracks token budgets and warm cache windows, and verifies the resulting PRD/BDD.
+2. **Loop:** Active agent (`author`) briefs an external read-only reviewer CLI (`agy`, `claude` or `codex`), rules on numbered findings (`F-n`), tracks token budgets and warm cache windows, and verifies the resulting PRD/BDD.
 3. **Outcome:** Developer receives a concise key-point summary, numbered owner questions (`OQ-n`) with recommended defaults, and full stats in the run ledger.
 
 ### Journey 4: Spec-Aware Deep Pull Request Review (`faber-pr-review`)
