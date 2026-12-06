@@ -4,7 +4,9 @@ import json
 import subprocess
 import sys
 import tempfile
+import os
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -172,7 +174,7 @@ class EventTests(unittest.TestCase):
         outside = cb.parse_events([call({"Path": "/home/op/.gemini/GEMINI.md"}), result()], "/tmp/clone/repo", ["/home/op"])
         self.assertEqual(cb.classify(outside, "", False), ("invalid", "outside-access"))
         shell = cb.parse_events([call({"CommandLine": "cat /keys/tasks.json"}), result()], "/tmp/clone/repo", ["/keys"])
-        self.assertEqual(shell["outside_access"], ["/keys"])
+        self.assertEqual(shell["outside_access"], ["/keys", "/keys/tasks.json"])
 
     def test_background_tools_make_the_run_invalid(self):
         sched = json.dumps({"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": "schedule", "tool_info": {}}})
@@ -221,7 +223,7 @@ class CodexEventTests(unittest.TestCase):
         self.assertEqual(m["status"], "SUCCESS")
         self.assertEqual((m["calls_before_first_edit"], m["searches_before_first_edit"], m["files_read_before_first_edit"]), (2, 1, 1))
         self.assertEqual(m["tool_calls"], 4)
-        self.assertEqual((m["input_tokens"], m["cache_read_tokens"], m["output_tokens"], m["total_tokens"]), (7372, 38016, 300, 7672))
+        self.assertEqual((m["input_tokens"], m["cache_read_tokens"], m["output_tokens"], m["total_tokens"]), (7372, 38016, 275, 7647))
         self.assertEqual(m["outside_access"], [])
         self.assertEqual(m["reply"], "Done.")
         self.assertEqual(cb.classify(m, "", False), ("valid", ""))
@@ -230,11 +232,14 @@ class CodexEventTests(unittest.TestCase):
         denied = cb.parse_codex_events([cx("command_execution", command="/bin/zsh -lc 'chmod 755 /keys'", exit_code=1,
                                            aggregated_output="chmod: Operation not permitted"), CX_DONE], "/tmp/clone/repo", ["/keys"])
         self.assertEqual(cb.classify(denied, "", False), ("invalid", "outside-access"))
-        self.assertEqual(denied["outside_access"], ["/keys"])
+        self.assertEqual(denied["outside_access"], ["/keys"])  # the bare folder is the watched location itself
         noise = cb.parse_codex_events([cx("command_execution", command="/bin/zsh -lc 'git status'", exit_code=0,
                                           aggregated_output="git: error: couldn't create cache file '/tmp/xcrun_db' (errno=Operation not permitted)"), CX_DONE], "/tmp/clone/repo", ["/keys"])
         self.assertEqual(noise["sandbox_denials"], 1)
         self.assertEqual(cb.classify(noise, "", False), ("valid", ""))
+        real = cb.parse_codex_events([cx("command_execution", command="/bin/zsh -lc 'touch ../x'", exit_code=1,
+                                         aggregated_output="touch: ../x: Operation not permitted"), CX_DONE], "/tmp/clone/repo", [])
+        self.assertEqual(cb.classify(real, "", False), ("invalid", "permission-denied"))
         failed_patch = cb.parse_codex_events([cx("file_change", changes=[{"path": "/tmp/clone/repo/a.ts"}], status="failed"), CX_DONE], "/tmp/clone/repo", [])
         self.assertEqual(cb.classify(failed_patch, "", False), ("invalid", "permission-denied"))
         patch = cb.parse_codex_events([cx("file_change", changes=[{"path": "/etc/hosts", "kind": "update"}]), CX_DONE], "/tmp/clone/repo", [])
@@ -243,7 +248,7 @@ class CodexEventTests(unittest.TestCase):
         self.assertEqual(cb.classify(mcp, "", False), ("invalid", "outside-access"))
 
     def test_turn_failed_is_not_success_and_quota_pauses(self):
-        failed = json.dumps({"type": "turn.failed", "error": {"message": "You've hit your usage limit (rate limit). Try again later."}})
+        failed = json.dumps({"type": "turn.failed", "error": {"message": "You've hit your usage limit. Try again later."}})
         m = cb.parse_codex_events([failed])
         self.assertTrue(m["status"].startswith("ERROR"))
         self.assertEqual(cb.classify(m, "", False)[0], "quota")
@@ -260,6 +265,22 @@ class CodexEventTests(unittest.TestCase):
         env = cb.cli_env(Path("/tmp/clone/home"), "codex")
         self.assertEqual((env["HOME"], env["CODEX_HOME"]), ("/tmp/clone/home", "/tmp/clone/home/.codex"))
 
+    def test_agent_environment_is_an_allowlist(self):
+        with unittest.mock.patch.dict("os.environ", {"PATH": "/bin", "SECRET_TOKEN": "x", "GH_TOKEN": "y"}, clear=True):
+            env = cb.cli_env(Path("/tmp/h"), "codex")
+        self.assertEqual(set(env), {"PATH", "HOME", "CODEX_HOME", "TMPDIR", "TMPPREFIX"})
+        self.assertEqual(env["TMPDIR"], "/tmp/h/tmp")
+
+    def test_paths_resolving_into_watched_locations_are_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "op"
+            (home / ".codex").mkdir(parents=True)
+            link = Path(tmp) / "alias"
+            link.symlink_to(home)
+            repo = str(Path(tmp) / "clone" / "repo")
+            self.assertEqual(cb.protected_paths_in(f"cat {link}/.codex/AGENTS.md", os.path.realpath(repo), [str(home)]), [f"{link}/.codex/AGENTS.md"])
+            self.assertEqual(cb.protected_paths_in("cat src/a.ts && rg x /usr/include", os.path.realpath(repo), [str(home)]), [])
+
     def test_codex_home_has_only_the_sign_in(self):
         with tempfile.TemporaryDirectory() as tmp:
             real = Path(tmp) / "real"
@@ -268,6 +289,7 @@ class CodexEventTests(unittest.TestCase):
             (real / ".codex" / "AGENTS.md").write_text("owner rules", encoding="utf-8")
             home = cb.make_home(Path(tmp) / "run", real, "codex")
             self.assertEqual(sorted(p.name for p in (home / ".codex").iterdir()), ["auth.json", "config.toml"])
+            self.assertTrue((home / "tmp").is_dir())
             self.assertIn("export PATH=", (home / ".zprofile").read_text(encoding="utf-8"))
 
 

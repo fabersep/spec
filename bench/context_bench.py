@@ -21,8 +21,8 @@ The answer key lives outside the fixture repository:
   <key>/tests/<id>-core.test.ts and <id>-trap.test.ts
 
 Typical use:
-  context_bench.py --fixture F --key K --out OUT/pilot --pilot
-  context_bench.py --fixture F --key K --out OUT/full --confirm-full --pilot-out OUT/pilot
+  context_bench.py --cli codex --fixture F --key K --out OUT/pilot --pilot
+  context_bench.py --cli codex --fixture F --key K --out OUT/full --confirm-full --pilot-out OUT/pilot
 """
 
 from __future__ import annotations
@@ -64,7 +64,10 @@ WRITE_COMMAND_RE = re.compile(
     r"|write_text\(|write_bytes\(|writeFileSync\(|open\([^)]*['\"][wa]\+?['\"]"
 )
 BACKGROUND_TOOLS = {"schedule", "manage_task", "define_subagent", "invoke_subagent", "browser_subagent", "send_command_input", "run_workflow"}
-QUOTA_RE = re.compile(r"quota|RESOURCE_EXHAUSTED|rate limit|\b429\b", re.I)
+QUOTA_RE = re.compile(r"quota|RESOURCE_EXHAUSTED|rate limit|usage limit|hit your limit|\b429\b", re.I)
+SANDBOX_NOISE_RE = re.compile(r"xcrun_db|DARWIN_USER_TEMP_DIR|DVTFilePathFSEvents|xcodebuild\[", re.I)
+ENV_ALLOWLIST = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "LOGNAME", "SHELL", "TMPDIR")
+PATH_TOKEN_RE = re.compile(r"(?<![\w$])(~|/)[^\s'\"`;|&<>()]*")
 DENIED_RE = re.compile(r"permission denied|not permitted|denied by", re.I)
 TAP_RE = re.compile(r"^# (pass|fail) (\d+)$", re.M)
 PROMPT_TAIL = (
@@ -155,6 +158,7 @@ def make_home(root: Path, real_home: Path, cli: str = "agy") -> Path:
         codex.mkdir(parents=True)
         shutil.copy2(real_home / ".codex" / "auth.json", codex / "auth.json")
         (codex / "config.toml").write_text("", encoding="utf-8")
+        (home / "tmp").mkdir()
         (home / ".zprofile").write_text(f'export PATH="{":".join(tool_dirs())}:$PATH"\n', encoding="utf-8")
         return home
     gemini = home / ".gemini"
@@ -197,9 +201,14 @@ def sandbox_node_problem(root: Path) -> str:
 
 
 def cli_env(home: Path, cli: str) -> dict:
-    env = {**os.environ, "HOME": str(home)}
+    """Agent environment from an allowlist, so the operator's other variables never reach the agent (F-5)."""
+    env = {name: os.environ[name] for name in ENV_ALLOWLIST if name in os.environ}
+    env["HOME"] = str(home)
     if cli == "codex":
         env["CODEX_HOME"] = str(home / ".codex")
+        # /tmp and $TMPDIR are not writable in the sandbox; heredocs and mktemp use the home's tmp instead.
+        env["TMPDIR"] = str(home / "tmp")
+        env["TMPPREFIX"] = str(home / "tmp" / "zsh")
     return env
 
 
@@ -322,6 +331,23 @@ def outside_paths(params: dict, repo_root: str, watched: list[str]) -> list[str]
     command = params.get("CommandLine") or params.get("command") or ""
     if isinstance(command, str):
         hits += [w for w in watched if w and w in command]
+        hits += protected_paths_in(command, repo_root, watched)
+    return sorted(set(hits), key=hits.index)
+
+
+def protected_paths_in(command: str, repo_root: str, watched: list[str]) -> list[str]:
+    """Absolute or ~ paths in a command that resolve into a watched location (operator home, key), outside the clone."""
+    roots = [os.path.realpath(os.path.expanduser(w)) for w in watched if w and w != "~/"]
+    hits = []
+    for match in PATH_TOKEN_RE.finditer(command):
+        token = match.group(0)
+        if token in ("/", "~") or token.startswith("//"):
+            continue
+        real = os.path.realpath(os.path.expanduser(token)) if token.startswith("~") else os.path.realpath(token)
+        if real == repo_root or real.startswith(repo_root + os.sep):
+            continue
+        if any(real == root or real.startswith(root + os.sep) for root in roots):
+            hits.append(token)
     return hits
 
 
@@ -356,7 +382,7 @@ def parse_codex_events(lines: list[str], repo_root: str = "", watched: list[str]
             usage = event.get("usage") or {}
             cached += usage.get("cached_input_tokens", 0)
             uncached += usage.get("input_tokens", 0) - usage.get("cached_input_tokens", 0)
-            output += usage.get("output_tokens", 0) + usage.get("reasoning_output_tokens", 0)
+            output += usage.get("output_tokens", 0)  # already includes reasoning tokens
             status = "SUCCESS" if status != "ERROR" else status
             continue
         if kind_of_event in ("turn.failed", "error"):
@@ -377,9 +403,12 @@ def parse_codex_events(lines: list[str], repo_root: str = "", watched: list[str]
         if item_type == "command_execution":
             command = unwrap_shell(item.get("command") or "")
             kind = command_kind(command)
-            # The sandbox enforces the boundary; denials (often tool noise such as xcrun caches) are counted, not fatal.
             output_text = str(item.get("aggregated_output") or "")
-            sandbox_denials += bool(DENIED_RE.search(output_text) or "Operation not permitted" in output_text)
+            denial_lines = [line for line in output_text.splitlines()
+                            if DENIED_RE.search(line) or "Operation not permitted" in line]
+            sandbox_denials += bool(denial_lines)
+            if any(not SANDBOX_NOISE_RE.search(line) for line in denial_lines):
+                denied = True
             if repo_root:
                 outside += outside_paths({"CommandLine": command}, repo_root, watched or [])
         elif item_type == "file_change":
@@ -562,10 +591,10 @@ def classify(metrics: dict, stderr: str, timed_out: bool, leftover: list[int] | 
         return "invalid", "timeout"
     if leftover or metrics.get("background_tools"):
         return "invalid", "background-unfinished"
-    if metrics["denied"]:
-        return "invalid", "permission-denied"
     if metrics.get("outside_access"):
         return "invalid", "outside-access"
+    if metrics["denied"]:
+        return "invalid", "permission-denied"
     if metrics["status"] != "SUCCESS":
         return "invalid", f"status-{metrics['status'].lower()}"
     return "valid", ""
@@ -774,7 +803,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--arms", default="A,B,C")
     ap.add_argument("--tasks", default="")
     ap.add_argument("--reps", type=int, default=3)
-    ap.add_argument("--cli", choices=sorted(DEFAULT_MODELS), default="agy")
+    ap.add_argument("--cli", choices=sorted(DEFAULT_MODELS), default="codex", help="codex (sandboxed, FR-11) or agy")
     ap.add_argument("--model", default="", help="default: gemini-4-hydrogen-medium for agy, gpt-6-luna for codex")
     ap.add_argument("--effort", default="medium", help="reasoning effort for codex")
     ap.add_argument("--timeout", type=int, default=900)
