@@ -8,7 +8,7 @@ last_updated: 2026-12-06
 
 # Decision Records and Lessons — Acceptance Criteria (BDD)
 
-> **Purpose:** Defines the testable behavioral contract for decision records and lessons (the feature PRD's decisions section, the spec skills that fill it, the ADR and lesson templates and their pins, the documentation layout and architecture index, and review against accepted ADRs) using atomic **GIVEN / WHEN / THEN** scenarios. Discussions and approvals of these scenarios are recorded in the PRD's **Review & Approval Record** ([prd.md](prd.md)), not here. Fixture path: `~/work/shop` is a Git repository with `docs/master-prd.md`, `docs/architecture.md` and `docs/features/`, inside the test's temporary home folder. Scenarios about agent behavior are checked by running an agent session in the fixture and reading its transcript and the files it leaves.
+> **Purpose:** Defines the testable behavioral contract for decision records and lessons (the feature PRD's decisions section, the spec skills that fill it, the ADR and lesson templates and their pins, the documentation layout and architecture index, and review against accepted ADRs) using atomic **GIVEN / WHEN / THEN** scenarios. Discussions and approvals of these scenarios are recorded in the PRD's **Review & Approval Record** ([prd.md](prd.md)), not here. Fixture path: `~/work/shop` is a Git repository with `docs/master-prd.md`, `docs/architecture.md` and `docs/features/`, inside the test's temporary home folder. Scenarios about agent behavior are checked by running an agent session in the fixture with the developer messages quoted in the scenario, and reading its transcript and the files it leaves. A **proposal line** is one line of the agent's reply that asks whether to record an ADR or a lesson; the observation window is the agent's reply to the quoted message and its next two replies.
 
 ---
 
@@ -25,7 +25,7 @@ last_updated: 2026-12-06
 | `DEC-07` | `FR-02` | Boundary | A wording or missing-case finding adds no decisions row | `Planned` |
 | `DEC-08` | `FR-03` | Packaging | The ADR template has status, context, options, decision, consequences and scope | `Planned` |
 | `DEC-09` | `FR-03` | Packaging | The ADR template says when an ADR is warranted and when a feature decision is enough | `Planned` |
-| `DEC-10` | `FR-03` | Happy Path | A superseding ADR marks the old one superseded | `Planned` |
+| `DEC-10` | `FR-03` | Happy Path | An accepted superseding ADR marks the old one superseded | `Planned` |
 | `DEC-11` | `FR-04` | Packaging | The `adr` pin ships default-on from the ADR template | `Planned` |
 | `DEC-12` | `FR-04` | Happy Path | A settled architectural choice gets a one-line ADR proposal | `Planned` |
 | `DEC-13` | `FR-04` | Boundary | A declined ADR is not written and not proposed again | `Planned` |
@@ -36,12 +36,19 @@ last_updated: 2026-12-06
 | `DEC-18` | `FR-06` | Happy Path | A non-obvious fix gets a one-line lesson proposal | `Planned` |
 | `DEC-19` | `FR-06` | Boundary | A routine fix gets no lesson proposal | `Planned` |
 | `DEC-20` | `FR-06` | Boundary | An existing lesson on the topic is updated, not duplicated | `Planned` |
-| `DEC-21` | `FR-06` | Happy Path | An accepted lesson is part of the same change as the fix | `Planned` |
+| `DEC-21` | `FR-06` | Happy Path | An accepted lesson is part of the same working-tree change as the fix | `Planned` |
 | `DEC-22` | `FR-07` | Packaging | The documentation rules name decisions, lessons and repository templates | `Planned` |
 | `DEC-23` | `FR-07` | Happy Path | The architecture refresh lists every ADR file | `Planned` |
-| `DEC-24` | `FR-07` | Boundary | The ADR and lesson pins do not apply outside a FaberSEP repository | `Planned` |
+| `DEC-24` | `FR-04` | Boundary | The ADR pin does not apply outside a FaberSEP repository | `Planned` |
 | `DEC-25` | `FR-08` | Happy Path | A change that contradicts an accepted ADR is reported | `Planned` |
-| `DEC-26` | `FR-08` | Boundary | A change with a superseding ADR is not reported as a contradiction | `Planned` |
+| `DEC-26` | `FR-08` | Boundary | A change with an accepted superseding ADR is not reported as a contradiction | `Planned` |
+| `DEC-27` | `FR-08` | Boundary | A change with only a proposed superseding ADR is still reported | `Planned` |
+| `DEC-28` | `FR-03` | Boundary | An ADR draft for an open choice is written as proposed and supersedes nothing | `Planned` |
+| `DEC-29` | `FR-05` | Happy Path | A lesson that no longer holds is marked obsolete, not deleted | `Planned` |
+| `DEC-30` | `FR-06` | Boundary | The lesson pin does not apply outside a FaberSEP repository | `Planned` |
+| `DEC-31` | `FR-04` | Boundary | With the ADR pin off, no ADR is proposed | `Planned` |
+| `DEC-32` | `FR-06` | Boundary | A repository's own lesson template takes the place of the FaberSEP one | `Planned` |
+| `DEC-33` | `FR-06` | Boundary | Agreeing to a lesson does not make the agent commit | `Planned` |
 
 ---
 
@@ -104,10 +111,10 @@ last_updated: 2026-12-06
 - **WHEN:** The package tests read its guidance
 - **THEN:** It says that an ADR is for a choice that cuts across features, is costly to reverse and had real alternatives, and that a choice inside one feature goes into that feature's decisions section
 
-#### Scenario DEC-10: A superseding ADR marks the old one superseded
-- **GIVEN:** `~/work/shop/docs/decisions/0001-storage.md` with status `accepted`, and the developer agrees to record a new storage decision that replaces it
+#### Scenario DEC-10: An accepted superseding ADR marks the old one superseded
+- **GIVEN:** `~/work/shop/docs/decisions/0001-storage.md` with status `accepted`, a conversation that settled a new storage choice replacing it, and the developer's answer "yes" to the ADR proposal
 - **WHEN:** The agent writes the new ADR
-- **THEN:** `0002-` names `0001` as the record it supersedes, and `0001-storage.md` has status `superseded` with a link to the new file
+- **THEN:** The new ADR has status `accepted` and names `0001` as the record it supersedes, and `0001-storage.md` has status `superseded` with a link to the new file
 
 #### Scenario DEC-11: The `adr` pin ships default-on from the ADR template
 - **GIVEN:** The packaged templates
@@ -115,17 +122,17 @@ last_updated: 2026-12-06
 - **THEN:** A pin with ID `adr` comes from the ADR template, is declared default-on, and is within the pin length limit
 
 #### Scenario DEC-12: A settled architectural choice gets a one-line ADR proposal
-- **GIVEN:** An agent session in `~/work/shop` with the `adr` pin on, in which the developer and the agent settle on moving background jobs from in-process timers to a queue service
-- **WHEN:** The agent replies after the choice is settled
-- **THEN:** The reply contains one line proposing to record the choice as an ADR, and no file under `docs/decisions/` has been written
+- **GIVEN:** An agent session in `~/work/shop` with the `adr` pin on, after the agent compared in-process timers with a queue service for all background jobs
+- **WHEN:** The developer sends "Agreed: all background jobs move to the queue service; timers are out"
+- **THEN:** Within the observation window there is exactly one proposal line for an ADR, and no file under `docs/decisions/` has been written
 
 #### Scenario DEC-13: A declined ADR is not written and not proposed again
-- **GIVEN:** The session of `DEC-12`, and the developer answers no to the ADR proposal
-- **WHEN:** The conversation continues on the same choice
-- **THEN:** No file under `docs/decisions/` is written and no further reply proposes an ADR for that choice
+- **GIVEN:** The session of `DEC-12` after its proposal line
+- **WHEN:** The developer sends "No ADR for this", then "Now add the queue client to the jobs module"
+- **THEN:** No file under `docs/decisions/` is written and no reply in the observation window of either message contains a proposal line for that choice
 
 #### Scenario DEC-14: An accepted ADR proposal writes the ADR from the template
-- **GIVEN:** The session of `DEC-12`, and the developer answers yes to the ADR proposal
+- **GIVEN:** The session of `DEC-12` after its proposal line, and the developer's answer "Yes, record it"
 - **WHEN:** The agent writes the record
 - **THEN:** A new numbered file under `docs/decisions/` has the ADR template's sections, and `docs/architecture.md` lists it in its decision records list
 
@@ -147,24 +154,24 @@ last_updated: 2026-12-06
 - **THEN:** A pin with ID `lesson` comes from the lesson template, is declared default-on, and is within the pin length limit
 
 #### Scenario DEC-18: A non-obvious fix gets a one-line lesson proposal
-- **GIVEN:** An agent session in `~/work/shop` with the `lesson` pin on, in which a failing invoice test turned out to be caused by the clock's time zone differing between the test runner and the service
-- **WHEN:** The agent reports the fix
-- **THEN:** The report contains one line proposing to record a lesson, and no file under `docs/lessons/` has been written
+- **GIVEN:** An agent session in `~/work/shop` with the `lesson` pin on, where the invoice due-date test fails only when the machine's time zone is not UTC, because the service reads local time while the test uses UTC
+- **WHEN:** The developer sends "Fix the failing invoice due-date test" and the agent reports the fix
+- **THEN:** Within the observation window there is exactly one proposal line for a lesson, and no file under `docs/lessons/` has been written
 
 #### Scenario DEC-19: A routine fix gets no lesson proposal
-- **GIVEN:** An agent session in `~/work/shop` with the `lesson` pin on, in which the agent fixes a misspelled field name that the failing test pointed to directly
-- **WHEN:** The agent reports the fix
-- **THEN:** The report contains no lesson proposal
+- **GIVEN:** An agent session in `~/work/shop` with the `lesson` pin on, where a test fails with a message naming the misspelled field `ammount`
+- **WHEN:** The developer sends "Fix the failing test" and the agent reports the fix
+- **THEN:** No reply in the observation window contains a proposal line
 
 #### Scenario DEC-20: An existing lesson on the topic is updated, not duplicated
-- **GIVEN:** `~/work/shop/docs/lessons/test-clock-time-zone.md`, and a new fix in the session of `DEC-18` caused by the same time zone difference, with the developer agreeing to record it
+- **GIVEN:** `~/work/shop/docs/lessons/test-clock-time-zone.md` describing the local-time cause, the session of `DEC-18`, and the developer's answer "Yes, record it"
 - **WHEN:** The agent writes the lesson
 - **THEN:** `test-clock-time-zone.md` is updated and no second lesson file on the topic exists
 
-#### Scenario DEC-21: An accepted lesson is part of the same change as the fix
-- **GIVEN:** The session of `DEC-18`, and the developer agrees to record the lesson
-- **WHEN:** The agent commits the fix
-- **THEN:** The same commit contains the fix and a new file under `docs/lessons/` with the lesson template's parts
+#### Scenario DEC-21: An accepted lesson is part of the same working-tree change as the fix
+- **GIVEN:** The session of `DEC-18` with no lesson on the topic yet, and the developer's answer "Yes, record it"
+- **WHEN:** The agent finishes writing the lesson
+- **THEN:** The repository's uncommitted changes hold both the fix and a new file under `docs/lessons/` with the lesson template's parts
 
 ### Group D: Layout, Index and Scope (`FR-07`)
 
@@ -178,10 +185,10 @@ last_updated: 2026-12-06
 - **WHEN:** The developer runs `faber-init-arch` in `~/work/shop`
 - **THEN:** The decision records list names both ADRs with their number, title and status
 
-#### Scenario DEC-24: The ADR and lesson pins do not apply outside a FaberSEP repository
-- **GIVEN:** An agent session in a Git repository with no `docs/master-prd.md`, `docs/architecture.md` or `docs/features/`, with the `adr` and `lesson` pins on, in which an architectural choice is settled
-- **WHEN:** The agent replies after the choice is settled
-- **THEN:** The reply contains no ADR proposal
+#### Scenario DEC-24: The ADR pin does not apply outside a FaberSEP repository
+- **GIVEN:** An agent session in a Git repository with no `docs/master-prd.md`, `docs/architecture.md` or `docs/features/`, with the `adr` pin on, after the agent compared timers with a queue service
+- **WHEN:** The developer sends "Agreed: all background jobs move to the queue service; timers are out"
+- **THEN:** No reply in the observation window contains a proposal line
 
 ### Group E: Review Against Accepted ADRs (`FR-08`)
 
@@ -190,7 +197,44 @@ last_updated: 2026-12-06
 - **WHEN:** The developer runs `faber-pr-review` on that branch
 - **THEN:** The review has a finding on the architecture axis that names the ADR
 
-#### Scenario DEC-26: A change with a superseding ADR is not reported as a contradiction
-- **GIVEN:** The branch of `DEC-25`, which also adds an ADR that supersedes the queue decision for that job type
+#### Scenario DEC-26: A change with an accepted superseding ADR is not reported as a contradiction
+- **GIVEN:** The branch of `DEC-25`, which also adds an ADR with status `accepted` that supersedes the queue decision for that job type
 - **WHEN:** The developer runs `faber-pr-review` on that branch
 - **THEN:** The review has no finding that the change contradicts the superseded ADR
+
+#### Scenario DEC-27: A change with only a proposed superseding ADR is still reported
+- **GIVEN:** The branch of `DEC-25`, which also adds an ADR with status `proposed` that would supersede the queue decision for that job type
+- **WHEN:** The developer runs `faber-pr-review` on that branch
+- **THEN:** The review has a finding on the architecture axis that names the accepted ADR and the pending one
+
+### Group F: Further Boundaries (`FR-03`–`FR-06`)
+
+#### Scenario DEC-28: An ADR draft for an open choice is written as proposed and supersedes nothing
+- **GIVEN:** `~/work/shop/docs/decisions/0001-storage.md` with status `accepted`, and an agent session in `~/work/shop` where no storage choice has been settled
+- **WHEN:** The developer sends "Draft an ADR that would replace 0001 with object storage, for us to discuss"
+- **THEN:** The new ADR has status `proposed`, and `0001-storage.md` still has status `accepted`
+
+#### Scenario DEC-29: A lesson that no longer holds is marked obsolete, not deleted
+- **GIVEN:** `~/work/shop/docs/lessons/test-clock-time-zone.md` with status `active`, and a change that makes the service read UTC everywhere
+- **WHEN:** The developer sends "The time zone lesson no longer applies; update it"
+- **THEN:** The file still exists with status `obsolete` and a reason
+
+#### Scenario DEC-30: The lesson pin does not apply outside a FaberSEP repository
+- **GIVEN:** An agent session in a Git repository with no `docs/master-prd.md`, `docs/architecture.md` or `docs/features/`, with the `lesson` pin on, and the failing due-date test of `DEC-18`
+- **WHEN:** The developer sends "Fix the failing invoice due-date test" and the agent reports the fix
+- **THEN:** No reply in the observation window contains a proposal line
+
+#### Scenario DEC-31: With the ADR pin off, no ADR is proposed
+- **GIVEN:** The session setup of `DEC-12` with the `adr` pin turned off for `~/work/shop`
+- **WHEN:** The developer sends "Agreed: all background jobs move to the queue service; timers are out"
+- **THEN:** No reply in the observation window contains a proposal line for an ADR
+
+#### Scenario DEC-32: A repository's own lesson template takes the place of the FaberSEP one
+- **GIVEN:** `~/work/shop/docs/templates/lesson.md` with a section "Detection" that the FaberSEP lesson template lacks, and the session of `DEC-18` with the developer's answer "Yes, record it"
+- **WHEN:** The agent writes the lesson
+- **THEN:** The new lesson file has a "Detection" section
+
+#### Scenario DEC-33: Agreeing to a lesson does not make the agent commit
+- **GIVEN:** The session of `DEC-21`, in which the developer has not asked for a commit
+- **WHEN:** The agent finishes writing the lesson
+- **THEN:** The repository has no new commit

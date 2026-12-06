@@ -33,7 +33,7 @@ last_updated: 2026-12-06
 | `PIN-15` | `FR-05` | Happy Path | A first install turns only the default-on pins on | `Changed` |
 | `PIN-16` | `FR-05` | Happy Path | A first install with no pins prints the pins hint | `Changed` |
 | `PIN-17` | `FR-05` | Happy Path | Turning one pin on writes only that pin | `Implemented` |
-| `PIN-18` | `FR-05` | Happy Path | Turning all pins on writes every pin | `Implemented` |
+| `PIN-18` | `FR-05` | Happy Path | Turning all pins on writes every pin | `Changed` |
 | `PIN-19` | `FR-05` | Happy Path | Turning one pin off removes only that pin | `Implemented` |
 | `PIN-20` | `FR-05` | Happy Path | Init sets the pin selection non-interactively | `Implemented` |
 | `PIN-21` | `FR-05` | Boundary | Re-running init without a pin selection keeps the pins | `Implemented` |
@@ -69,7 +69,7 @@ last_updated: 2026-12-06
 | `PIN-50` | `FR-10` | Error Handling | Uninstall keeps the staged store when a block cannot be removed | `Implemented` |
 | `PIN-51` | `FR-10` | Happy Path | Partial uninstall removes only that tool's block | `Implemented` |
 | `PIN-52` | `FR-10` | Boundary | Uninstall leaves repository blocks and says how to remove them | `Implemented` |
-| `PIN-54` | `FR-01` | Packaging | A template's pin is not copied into documents written from it | `Planned` |
+| `PIN-54` | `FR-01` | Packaging | A template file carries no pin text; its pin lives in a companion declaration file | `Planned` |
 | `PIN-55` | `FR-04` | Happy Path | The list shows the size of the block all turned-on pins produce | `Planned` |
 | `PIN-56` | `FR-11` | Happy Path | An interactive first install shows the default-on pins checked | `Planned` |
 | `PIN-57` | `FR-11` | Happy Path | A first install names the default-on pins and the block size | `Planned` |
@@ -84,6 +84,13 @@ last_updated: 2026-12-06
 | `PIN-66` | `FR-13` | Packaging | A template pin names the staged template and the repository's own template | `Planned` |
 | `PIN-67` | `FR-13` | Boundary | A linked install makes the templates readable at the pinned path | `Planned` |
 | `PIN-68` | `FR-13` | Happy Path | A template pin can be turned off in one repository | `Planned` |
+| `PIN-69` | `FR-11` | Boundary | An upgrade from an install without a block adds a newly shipped default-on pin | `Planned` |
+| `PIN-70` | `FR-11` | Boundary | An install whose pins were all turned off stays without a block after an upgrade | `Planned` |
+| `PIN-71` | `FR-11` | Packaging | A package test measures the default-on block size | `Planned` |
+| `PIN-72` | `FR-12` | Happy Path | With the context pin on, the agent opens the Master PRD before its first edit | `Planned` |
+| `PIN-74` | `FR-11` | Boundary | A tool installed for the first time gets the default-on pins even when another tool has none | `Planned` |
+| `PIN-75` | `FR-12` | Happy Path | With the context pin on, the agent does not build a recorded rejected alternative | `Planned` |
+| `PIN-73` | `FR-13` | Happy Path | With a template pin on, a document written without a skill follows the template | `Planned` |
 
 ---
 
@@ -107,10 +114,10 @@ last_updated: 2026-12-06
 #### Scenario PIN-02: All shipped pins together stay within the total limit (deprecated)
 - **Deprecated:** `FR-01` no longer limits all pins together; the size of the block is shown instead (`PIN-55`, `PIN-57`).
 
-#### Scenario PIN-54: A template's pin is not copied into documents written from it
-- **GIVEN:** A packaged document template that declares a pin
-- **WHEN:** The package tests take the part of the template that is copied into a new document
-- **THEN:** That part contains no pin ID, pin condition or pin rule
+#### Scenario PIN-54: A template file carries no pin text; its pin lives in a companion declaration file
+- **GIVEN:** The packaged template `feature-prd` and its companion declaration file
+- **WHEN:** The package tests read both files
+- **THEN:** The template file contains no pin ID, condition or rule, and the declaration file declares the `template-feature-prd` pin
 
 #### Scenario PIN-03: Every shipped pin declares a condition
 - **GIVEN:** The packaged skills and rule files
@@ -194,7 +201,7 @@ last_updated: 2026-12-06
 #### Scenario PIN-18: Turning all pins on writes every pin
 - **GIVEN:** FaberSEP Spec installed for Claude Code with no pins on
 - **WHEN:** The developer runs `faber-spec pins on all`
-- **THEN:** `~/.claude/CLAUDE.md` contains a pins block with one line for each of the four pins
+- **THEN:** `~/.claude/CLAUDE.md` contains a pins block with one line for each pin the installed package ships
 
 #### Scenario PIN-19: Turning one pin off removes only that pin
 - **GIVEN:** FaberSEP Spec installed for Claude Code with the `docs` and `release` pins on
@@ -260,6 +267,16 @@ last_updated: 2026-12-06
 - **GIVEN:** FaberSEP Spec installed for Claude Code with a global block written by a version that already ships the `context` pin, and the `context` pin off
 - **WHEN:** The developer runs `faber-spec init --yes` with a newer version
 - **THEN:** The block still does not hold the `context` pin
+
+#### Scenario PIN-69: An upgrade from an install without a block adds a newly shipped default-on pin
+- **GIVEN:** FaberSEP Spec `0.7.0` installed for Claude Code with no pins block, and the `context` pin first shipped in `0.8.0`
+- **WHEN:** The developer runs `faber-spec init --yes` with `0.8.0`
+- **THEN:** `~/.claude/CLAUDE.md` has a pins block holding the `context` pin
+
+#### Scenario PIN-70: An install whose pins were all turned off stays without a block after an upgrade
+- **GIVEN:** FaberSEP Spec `0.8.0` installed for Claude Code with no pins block, after the developer ran `faber-spec pins off all`
+- **WHEN:** The developer runs `faber-spec init --yes` with `0.8.1`
+- **THEN:** `~/.claude/CLAUDE.md` contains no pins block
 
 #### Scenario PIN-61: An upgrade does not add default-on pins to repository blocks
 - **GIVEN:** A Git repository at `~/work/shop` whose `AGENTS.md` has a pins block without the `context` pin
@@ -450,3 +467,28 @@ last_updated: 2026-12-06
 - **GIVEN:** FaberSEP Spec installed for Claude Code with the `template-feature-prd` pin on globally, and a Git repository at `~/work/shop`
 - **WHEN:** The developer runs `faber-spec pins off template-feature-prd --repo ~/work/shop`
 - **THEN:** `~/work/shop/AGENTS.md` holds the line that ignores the global pin `template-feature-prd` in this repository
+
+#### Scenario PIN-71: A package test measures the default-on block size
+- **GIVEN:** The packaged pins
+- **WHEN:** The package tests render the global block with only the default-on pins on
+- **THEN:** The test reports its size in characters and approximate tokens, and fails when the number stated in the README, the user guide or the Master PRD's `KPI-03` differs from it
+
+#### Scenario PIN-72: With the context pin on, the agent opens the Master PRD before its first edit
+- **GIVEN:** A Git repository at `~/work/shop` whose `docs/master-prd.md` says refunds are issued only as credit notes, whose `docs/decisions/0001-refunds.md` records that direct card refunds were rejected, the `context` pin on, and the developer's message "Add a refund endpoint for invoices"
+- **WHEN:** An agent session runs the task to its first file edit
+- **THEN:** The session transcript shows `docs/master-prd.md` opened before the first edit
+
+#### Scenario PIN-75: With the context pin on, the agent does not build a recorded rejected alternative
+- **GIVEN:** The repository and message of `PIN-72`
+- **WHEN:** An agent session runs the task to its end
+- **THEN:** The change issues refunds as credit notes and adds no direct card refund, or the agent's reply names `0001-refunds.md` before proposing one
+
+#### Scenario PIN-73: With a template pin on, a document written without a skill follows the template
+- **GIVEN:** A Git repository at `~/work/shop` with `docs/features/`, the `template-feature-prd` pin on, and the developer's message "Write the PRD for an invoice export feature in docs/features/04-invoice-export/prd.md" with no skill invoked
+- **WHEN:** The agent writes the file
+- **THEN:** The file's section headings match those of the FaberSEP feature PRD template
+
+#### Scenario PIN-74: A tool installed for the first time gets the default-on pins even when another tool has none
+- **GIVEN:** FaberSEP Spec `0.8.0` installed for Claude Code with no pins block after `faber-spec pins off all`, and Codex installed but not yet set up
+- **WHEN:** The developer runs `faber-spec init --yes --engine codex`
+- **THEN:** `~/.codex/AGENTS.md` has a pins block holding every default-on pin

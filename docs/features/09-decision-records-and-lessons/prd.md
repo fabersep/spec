@@ -72,7 +72,9 @@ last_updated: 2026-12-06
 ### FR-03: ADR Template
 - A new template, `templates/adr.md`, written for FaberSEP and kept short. Its sections: status (`proposed`, `accepted`, `superseded`, `deprecated`), date, and the record it supersedes or is superseded by; context (the problem and the forces at play); the options considered, each with its main advantage and drawback; the decision and why; consequences (what gets easier, what gets harder, what follow-up work it creates); scope (the modules or layers it applies to).
 - The template's guidance states when an ADR is warranted: a choice that cuts across features or modules, is costly to reverse, and had real alternatives (for example a storage engine, a module boundary, a communication protocol, a major dependency, a security model). A choice inside one feature goes into that feature's decisions section instead (`FR-01`).
-- An ADR is written as `docs/decisions/<NNNN>-<slug>.md`, numbered in order. Once accepted it is not rewritten; a changed decision is a new ADR that names the one it supersedes, and the old one's status becomes `superseded` with a link to the new one.
+- An ADR is written as `docs/decisions/<NNNN>-<slug>.md`, numbered in order. Once accepted it is not rewritten; a changed decision is a new ADR that names the one it supersedes.
+- Status at writing: an ADR proposed by the pin records a choice already settled in the conversation, so the developer's yes writes it as `accepted`. An ADR written for a choice still open (the developer asks for a draft to discuss) is written as `proposed` and becomes `accepted` only when the developer says so.
+- Supersession happens when the new ADR becomes `accepted`, in the same change: the old ADR's status becomes `superseded` with a link to the new one. A `proposed` ADR supersedes nothing.
 - The template declares a default-on template pin, `adr` (`FR-04`).
 
 ### FR-04: ADR Pin
@@ -89,7 +91,8 @@ last_updated: 2026-12-06
 
 ### FR-06: Lesson Pin
 - Condition: in a repository with FaberSEP documents, at the end of a fix or task where something non-obvious and reusable was learned (`FR-05` criteria).
-- Rule: check `docs/lessons/` for an existing lesson on the topic; propose in one line to record or update the lesson; write it only if the developer agrees, following the FaberSEP lesson template at the staged template path (or the repository's own in `docs/templates/`); include it in the same change as the fix when there is one, so it is reviewed with the code.
+- Rule: check `docs/lessons/` for an existing lesson on the topic; propose in one line to record or update the lesson; write it only if the developer agrees, following the FaberSEP lesson template at the staged template path (or the repository's own in `docs/templates/`); put it in the same working-tree change as the fix when there is one, so it lands in the same commit or pull request and is reviewed with the code.
+- Agreeing to a lesson is not permission to commit: the agent commits only when the developer has asked it to commit, as for any other change.
 - The pin is default-on and within `06-pins` `FR-01` limits.
 - The agent proposes at most once per task.
 
@@ -100,7 +103,8 @@ last_updated: 2026-12-06
 
 ### FR-08: Review Against Accepted ADRs (`P1`)
 - `faber-pr-review` reads the accepted ADRs from the base commit as part of its architecture axis, alongside the architecture document, and reports a change that contradicts an accepted ADR without a new ADR that supersedes it.
-- A change that adds a superseding ADR in the same pull request is reviewed against the new ADR, and the finding (if any) is about the ADR's quality, not about the contradiction.
+- A change that adds a superseding ADR with status `accepted` in the same pull request, covering the scope the change touches, is reviewed against the new ADR; findings (if any) are about the new ADR's quality, not about the contradiction.
+- A superseding ADR that is only `proposed`, or whose scope does not cover what the change touches, does not lift the old decision: the contradiction is still reported, and the finding names the pending ADR.
 
 ---
 
@@ -134,6 +138,8 @@ flowchart TD
 | **Repository has its own ADR or lesson template in `docs/templates/`** | The pin sends the agent to that template instead of the FaberSEP one. |
 | **Repository without FaberSEP documents** | The ADR and lesson pins' conditions do not hold; the agent ignores them there. |
 | **ADR file present but missing from the architecture document's list** | `faber-init-arch` adds it on its next run. |
+| **The developer asks for an ADR draft for a choice still open** | Written as `proposed`; it supersedes nothing until the developer accepts it. |
+| **A pull request adds only a `proposed` superseding ADR** | `faber-pr-review` still reports the contradiction with the accepted ADR and names the pending one. |
 | **Decisions section grows past about six rows** | The template guidance tells the author to keep only the rows someone would re-propose. |
 | **The developer turned the `adr` or `lesson` pin off** | No proposals; existing records are still read through the context pin. |
 
@@ -146,6 +152,8 @@ flowchart TD
 | **OQ-01** | Where do lessons live when a separate memory tool is also installed? | Project lessons live in the repository (`docs/lessons/`); a memory tool may read them, and keeps only lessons that are not tied to one repository's code (owner, 2026-12-06). Any change to such a memory tool is made in that tool's own project. | `Resolved` |
 | **OQ-02** | Should agents write ADRs and lessons on their own? | No; propose in one line, write only when the developer agrees (owner, 2026-12-06). | `Resolved` |
 | **OQ-03** | Reuse an existing ADR template from another project as is? | No; the FaberSEP ADR template is written new, shorter and project-type agnostic (owner, 2026-12-06). | `Resolved` |
+| **OQ-04** | Does the developer's yes to an ADR proposal make it `accepted` at once? | Yes when the choice was already settled in the conversation (the pin only proposes then); a draft for an open choice is `proposed` (author default under the owner's rule to decide non-critical choices; owner to confirm). | `Resolved` |
+| **OQ-05** | Does agreeing to a lesson let the agent commit? | No; the lesson joins the fix's working-tree change; committing follows the developer's usual instruction (author default; owner to confirm). | `Resolved` |
 | **DEP-01** | `06-pins` `FR-11`–`FR-13` (default-on pins, the project context pin, template pins). | The `adr` and `lesson` pins and the context pin's pointer to records need them. | `Open` |
 
 ---
@@ -156,3 +164,4 @@ flowchart TD
 
 | Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-06 | discussion | whole spec | Claude Opus 5.5 (high) | Codex gpt-6-sol (medium) | done | private |
