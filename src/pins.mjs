@@ -1,5 +1,6 @@
-// Pins (feature 06): short, conditional rules that a skill or rule file declares in its
-// frontmatter and that the user can turn on so they load in every agent session. Turned-on
+// Pins (feature 06): short, conditional rules that a skill, rule file or document template
+// declares and that the user can turn on so they load in every agent session. A few pins are
+// default-on: init turns them on unless the user unchecks them. Turned-on
 // pins live in a managed block inside each tool's global instruction file (global pins) or
 // in a repository's AGENTS.md (repository pins). The blocks are the only record of what is
 // pinned; there is no state file.
@@ -12,8 +13,12 @@ export const HEADING_PREFIX = 'FaberSEP pinned rules (@fabersep/spec ';
 export const GLOBAL_NOTE =
   "A repository's own FaberSEP pins block in its AGENTS.md overrides these pins; when you work in another repository, check that file.";
 export const OVERRIDE_PREFIX = 'Ignore the global FaberSEP pin ';
-export const PIN_TEXT_LIMIT = 300;
-export const PIN_TOTAL_LIMIT = 1500;
+// Per-pin limit only: it keeps a pin from becoming a skill body. There is no total limit;
+// the user chooses which pins are on and sees the block size (FR-01, FR-04).
+export const PIN_TEXT_LIMIT = 500;
+// A template's pin is declared in this companion file, because the template's own
+// frontmatter is copied into every document written from it (FR-01, FR-13).
+export const TEMPLATE_PIN_SUFFIX = '.pin.md';
 
 const HEADING_RE = /^FaberSEP pinned rules \(@fabersep\/spec ([^)\s]+)\)\s*$/;
 const ENTRY_RE = /^- \[([a-z0-9-]+)\] (.*)$/;
@@ -59,8 +64,8 @@ function firstSentence(text) {
   return m ? m[1] : t;
 }
 
-// Every skill and rule file under sourceRoot, in display order (skills, then rules), each
-// with its pin or null.
+// Every skill, rule file and template pin declaration under sourceRoot, in display order
+// (skills, rules, templates), each with its pin or null.
 export function loadCatalog(sourceRoot) {
   const entries = [];
   const skillsDir = path.join(sourceRoot, 'skills');
@@ -83,6 +88,15 @@ export function loadCatalog(sourceRoot) {
       entries.push(toEntry('rule', source, source, fs.readFileSync(path.join(rulesDir, file), 'utf8')));
     }
   }
+  const templatesDir = path.join(sourceRoot, 'templates');
+  if (fs.existsSync(templatesDir)) {
+    const files = fs.readdirSync(templatesDir).filter((f) => f.endsWith(TEMPLATE_PIN_SUFFIX)).sort();
+    for (const file of files) {
+      const source = `templates/${file}`;
+      const name = `templates/${file.slice(0, -TEMPLATE_PIN_SUFFIX.length)}.md`;
+      entries.push(toEntry('template', name, source, fs.readFileSync(path.join(templatesDir, file), 'utf8')));
+    }
+  }
   return entries;
 }
 
@@ -90,13 +104,39 @@ function toEntry(kind, name, source, markdown) {
   const { data, metadata } = parseDeclaration(markdown);
   const id = metadata['pin-id'];
   const pin = id
-    ? { id, condition: metadata['pin-condition'] || '', rule: metadata['pin-rule'] || '' }
+    ? {
+        id,
+        condition: metadata['pin-condition'] || '',
+        rule: metadata['pin-rule'] || '',
+        defaultOn: metadata['pin-default'] === 'on',
+        since: metadata['pin-since'] || null,
+      }
     : null;
   return { kind, name, source, description: firstSentence(data.description), pin };
 }
 
 export function shippedPins(catalog) {
   return catalog.filter((e) => e.pin).map((e) => ({ ...e.pin, source: e.source }));
+}
+
+export function defaultOnIds(pins) {
+  return pins.filter((p) => p.defaultOn).map((p) => p.id);
+}
+
+// Default-on pins first shipped after `previousVersion`: the ones an upgrade adds once (FR-11).
+// An unknown previous version adds nothing, so a pin the user turned off is never re-added.
+export function newDefaultOnIds(pins, previousVersion) {
+  if (!previousVersion) return [];
+  return pins
+    .filter((p) => p.defaultOn && p.since && compareVersions(p.since, previousVersion) > 0)
+    .map((p) => p.id);
+}
+
+// The version a pins block and the staged store record: the package version, or the newest
+// pin-since when an unreleased build already ships pins of the next release. A block written
+// by such a build then counts as having offered those pins, so turning one off sticks (FR-11).
+export function pinsVersion(pins, packageVersion) {
+  return pins.reduce((v, p) => (p.since && compareVersions(p.since, v) > 0 ? p.since : v), packageVersion);
 }
 
 export function pinText(pin) {

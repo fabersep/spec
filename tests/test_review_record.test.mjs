@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACKAGE_ROOT } from '../src/installer.mjs';
-import { PIN_TEXT_LIMIT, PIN_TOTAL_LIMIT, loadCatalog, pinText, shippedPins } from '../src/pins.mjs';
+import { PIN_TEXT_LIMIT, loadCatalog, pinText, shippedPins } from '../src/pins.mjs';
 
 const read = (rel) => fs.readFileSync(path.join(PACKAGE_ROOT, rel), 'utf8');
 const HEADER = '| Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |';
@@ -60,8 +60,6 @@ test('REV-43: the docs pin stays within the pin limits', () => {
   const pins = shippedPins(loadCatalog(PACKAGE_ROOT));
   const docs = pins.find((p) => p.id === 'docs');
   assert.ok(pinText(docs).length <= PIN_TEXT_LIMIT, String(pinText(docs).length));
-  const total = pins.reduce((n, p) => n + pinText(p).length, 0);
-  assert.ok(total <= PIN_TOTAL_LIMIT, String(total));
 });
 
 test('REV-17/38/51/52: faber-discuss records one row with the agreed outcome mapping', () => {

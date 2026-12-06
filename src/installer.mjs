@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { removeGlobalBlock } from './pins.mjs';
+import { loadCatalog, pinsVersion, removeGlobalBlock, shippedPins } from './pins.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -140,6 +140,8 @@ export function stageCanonicalInstall({
   const meta = {
     name: '@fabersep/spec',
     version,
+    // The pins this store offered, for the one-time default-on upgrade (06 FR-11).
+    pinsVersion: pinsVersion(shippedPins(loadCatalog(sourceRoot)), version),
     installedAt: new Date().toISOString(),
     skills: getSkillNames(canonicalRoot),
   };
@@ -200,6 +202,22 @@ function isManagedTarget(p, { canonicalRoot } = {}) {
     return hasOwnerMarker(real);
   }
   return hasOwnerMarker(p);
+}
+
+// Template pins name the staged template path (feature 06 FR-13). A --link install stages
+// nothing else, so it points that one folder of the store at the checkout's templates.
+function linkStoreTemplates(checkoutRoot, canonicalRoot, { dryRun = false } = {}) {
+  const src = path.join(checkoutRoot, 'templates');
+  const dst = path.join(canonicalRoot, 'templates');
+  if (dryRun || !fs.existsSync(src)) return;
+  fs.rmSync(dst, { recursive: true, force: true });
+  fs.mkdirSync(canonicalRoot, { recursive: true });
+  try {
+    fs.symlinkSync(src, dst, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (err) {
+    if (!err || !['EPERM', 'EACCES', 'EXDEV'].includes(err.code)) throw err;
+    copyTree(src, dst);
+  }
 }
 
 function linkTargetOf(p) {
@@ -290,6 +308,7 @@ export function installEngines({
   const skills = getSkillNames(linkDev ? effectiveRoot : sourceRoot);
   const canonicalRoot = getCanonicalRoot(userHome);
   const results = [];
+  if (linkDev) linkStoreTemplates(effectiveRoot, canonicalRoot, { dryRun });
 
   for (const id of selectedIds) {
     const def = allDefs.get(id);
@@ -364,6 +383,7 @@ export function getStatus({ userHome = getUserHome() } = {}) {
       return {
         ...engine,
         installed,
+        linked: Boolean(installed && linkTarget && !isInside(linkTarget, canonicalRoot)),
         unmanaged: !installed && present(engine.targetPath),
         linkTarget,
         installedSkills: installed ? expectedSkills : [],
@@ -371,12 +391,16 @@ export function getStatus({ userHome = getUserHome() } = {}) {
     }
     const installedSkills = [];
     const unmanagedSkills = [];
+    let linked = false;
     for (const skill of expectedSkills) {
       const p = path.join(engine.targetPath, skill);
       if (owned(p)) {
         installedSkills.push(skill);
         const t = linkTargetOf(p);
-        if (t && !isInside(t, canonicalRoot)) linkedRoots.add(path.dirname(path.dirname(t)));
+        if (t && !isInside(t, canonicalRoot)) {
+          linkedRoots.add(path.dirname(path.dirname(t)));
+          linked = true;
+        }
       } else if (present(p)) {
         unmanagedSkills.push(skill);
       }
@@ -384,6 +408,7 @@ export function getStatus({ userHome = getUserHome() } = {}) {
     return {
       ...engine,
       installed: installedSkills.length > 0,
+      linked,
       unmanaged: installedSkills.length === 0 && unmanagedSkills.length > 0,
       unmanagedSkills,
       linkTarget: null,
@@ -393,9 +418,11 @@ export function getStatus({ userHome = getUserHome() } = {}) {
 
   const linkedRoot = linkedRoots.size > 0 ? [...linkedRoots][0] : null;
   let linkedVersion = null;
+  let linkedPinsVersion = null;
   if (linkedRoot) {
     try {
       linkedVersion = JSON.parse(fs.readFileSync(path.join(linkedRoot, 'package.json'), 'utf8')).version;
+      linkedPinsVersion = pinsVersion(shippedPins(loadCatalog(linkedRoot)), linkedVersion);
     } catch {
       linkedVersion = null;
     }
@@ -403,10 +430,13 @@ export function getStatus({ userHome = getUserHome() } = {}) {
 
   return {
     canonicalRoot,
-    canonicalExists: fs.existsSync(canonicalRoot),
+    // A staged install writes its meta file; a --link install only links templates/ in (06 FR-13).
+    canonicalExists: fs.existsSync(metaPath),
     installedVersion: meta?.version || null,
+    installedPinsVersion: meta?.pinsVersion || meta?.version || null,
     linkedRoot,
     linkedVersion,
+    linkedPinsVersion,
     packageVersion: getPackageVersion(),
     skills: expectedSkills,
     engines,

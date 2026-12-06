@@ -2,7 +2,7 @@
 id: feature.pins.acceptance_criteria
 type: acceptance_criteria
 feature: pins
-status: in_review
+status: verified
 last_updated: 2026-12-06
 ---
 
@@ -16,7 +16,7 @@ last_updated: 2026-12-06
 
 | Scenario ID | Requirement | Group | Summary | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `PIN-01` | `FR-01` | Packaging | Every shipped pin is within the length limit | `Changed` |
+| `PIN-01` | `FR-01` | Packaging | Every shipped pin is within the length limit | `Implemented` |
 | `PIN-02` | `FR-01` | Packaging | All shipped pins together stay within the total limit | `Deprecated` |
 | `PIN-03` | `FR-01` | Packaging | Every shipped pin declares a condition | `Implemented` |
 | `PIN-04` | `FR-01` | Packaging | Shipped pins contain no home-folder paths, e-mail addresses or secrets | `Implemented` |
@@ -30,10 +30,10 @@ last_updated: 2026-12-06
 | `PIN-12` | `FR-04` | Happy Path | The list ends with the block size | `Implemented` |
 | `PIN-13` | `FR-04` | Happy Path | The list is available as JSON | `Implemented` |
 | `PIN-14` | `FR-04` | Boundary | Disagreeing tools show state per tool | `Implemented` |
-| `PIN-15` | `FR-05` | Happy Path | A first install turns only the default-on pins on | `Changed` |
-| `PIN-16` | `FR-05` | Happy Path | A first install with no pins prints the pins hint | `Changed` |
+| `PIN-15` | `FR-05` | Happy Path | A first install turns only the default-on pins on | `Implemented` |
+| `PIN-16` | `FR-05` | Happy Path | A first install with no pins prints the pins hint | `Implemented` |
 | `PIN-17` | `FR-05` | Happy Path | Turning one pin on writes only that pin | `Implemented` |
-| `PIN-18` | `FR-05` | Happy Path | Turning all pins on writes every pin | `Changed` |
+| `PIN-18` | `FR-05` | Happy Path | Turning all pins on writes every pin | `Implemented` |
 | `PIN-19` | `FR-05` | Happy Path | Turning one pin off removes only that pin | `Implemented` |
 | `PIN-20` | `FR-05` | Happy Path | Init sets the pin selection non-interactively | `Implemented` |
 | `PIN-21` | `FR-05` | Boundary | Re-running init without a pin selection keeps the pins | `Implemented` |
@@ -41,7 +41,7 @@ last_updated: 2026-12-06
 | `PIN-23` | `FR-05` | Error Handling | An unknown pin ID is rejected | `Implemented` |
 | `PIN-24` | `FR-05` | Error Handling | A skill without a pin is rejected | `Implemented` |
 | `PIN-25` | `FR-05` | Boundary | Preview shows the block change without writing | `Implemented` |
-| `PIN-53` | `FR-05` | Happy Path | The init pins step is a short checklist with a link to the guide | `Changed` |
+| `PIN-53` | `FR-05` | Happy Path | The init pins step is a short checklist with a link to the guide | `Implemented` |
 | `PIN-26` | `FR-06` | Happy Path | The block heading names the writing version | `Implemented` |
 | `PIN-27` | `FR-06` | Happy Path | The global block tells agents that repositories override it | `Implemented` |
 | `PIN-28` | `FR-06` | Boundary | Content outside the block is preserved byte for byte | `Implemented` |
@@ -69,28 +69,28 @@ last_updated: 2026-12-06
 | `PIN-50` | `FR-10` | Error Handling | Uninstall keeps the staged store when a block cannot be removed | `Implemented` |
 | `PIN-51` | `FR-10` | Happy Path | Partial uninstall removes only that tool's block | `Implemented` |
 | `PIN-52` | `FR-10` | Boundary | Uninstall leaves repository blocks and says how to remove them | `Implemented` |
-| `PIN-54` | `FR-01` | Packaging | A template file carries no pin text; its pin lives in a companion declaration file | `Planned` |
-| `PIN-55` | `FR-04` | Happy Path | The list shows the size of the block all turned-on pins produce | `Planned` |
-| `PIN-56` | `FR-11` | Happy Path | An interactive first install shows the default-on pins checked | `Planned` |
-| `PIN-57` | `FR-11` | Happy Path | A first install names the default-on pins and the block size | `Planned` |
-| `PIN-58` | `FR-11` | Boundary | A first install with no pins writes no block | `Planned` |
-| `PIN-59` | `FR-11` | Happy Path | An upgrade adds a newly shipped default-on pin once | `Planned` |
-| `PIN-60` | `FR-11` | Boundary | A default-on pin turned off stays off after an upgrade | `Planned` |
-| `PIN-61` | `FR-11` | Boundary | An upgrade does not add default-on pins to repository blocks | `Planned` |
-| `PIN-62` | `FR-12` | Packaging | The context pin ships default-on from the project context rule file | `Planned` |
-| `PIN-63` | `FR-12` | Packaging | The context pin names the constitution role, the reading step, recorded decisions and the developer's precedence | `Planned` |
-| `PIN-64` | `FR-12` | Boundary | The context pin carries no document content | `Planned` |
-| `PIN-65` | `FR-13` | Packaging | Every document template ships one default-on template pin | `Planned` |
-| `PIN-66` | `FR-13` | Packaging | A template pin names the staged template and the repository's own template | `Planned` |
-| `PIN-67` | `FR-13` | Boundary | A linked install makes the templates readable at the pinned path | `Planned` |
-| `PIN-68` | `FR-13` | Happy Path | A template pin can be turned off in one repository | `Planned` |
-| `PIN-69` | `FR-11` | Boundary | An upgrade from an install without a block adds a newly shipped default-on pin | `Planned` |
-| `PIN-70` | `FR-11` | Boundary | An install whose pins were all turned off stays without a block after an upgrade | `Planned` |
-| `PIN-71` | `FR-11` | Packaging | A package test measures the default-on block size | `Planned` |
-| `PIN-72` | `FR-12` | Happy Path | With the context pin on, the agent opens the Master PRD before its first edit | `Planned` |
-| `PIN-74` | `FR-11` | Boundary | A tool installed for the first time gets the default-on pins even when another tool has none | `Planned` |
-| `PIN-75` | `FR-12` | Happy Path | With the context pin on, the agent does not build a recorded rejected alternative | `Planned` |
-| `PIN-73` | `FR-13` | Happy Path | With a template pin on, a document written without a skill follows the template | `Planned` |
+| `PIN-54` | `FR-01` | Packaging | A template file carries no pin text; its pin lives in a companion declaration file | `Implemented` |
+| `PIN-55` | `FR-04` | Happy Path | The list shows the size of the block all turned-on pins produce | `Implemented` |
+| `PIN-56` | `FR-11` | Happy Path | An interactive first install shows the default-on pins checked | `Implemented` |
+| `PIN-57` | `FR-11` | Happy Path | A first install names the default-on pins and the block size | `Implemented` |
+| `PIN-58` | `FR-11` | Boundary | A first install with no pins writes no block | `Implemented` |
+| `PIN-59` | `FR-11` | Happy Path | An upgrade adds a newly shipped default-on pin once | `Implemented` |
+| `PIN-60` | `FR-11` | Boundary | A default-on pin turned off stays off after an upgrade | `Implemented` |
+| `PIN-61` | `FR-11` | Boundary | An upgrade does not add default-on pins to repository blocks | `Implemented` |
+| `PIN-62` | `FR-12` | Packaging | The context pin ships default-on from the project context rule file | `Implemented` |
+| `PIN-63` | `FR-12` | Packaging | The context pin names the constitution role, the reading step, recorded decisions and the developer's precedence | `Implemented` |
+| `PIN-64` | `FR-12` | Boundary | The context pin carries no document content | `Implemented` |
+| `PIN-65` | `FR-13` | Packaging | Every document template ships one default-on template pin | `Implemented` |
+| `PIN-66` | `FR-13` | Packaging | A template pin names the staged template and the repository's own template | `Implemented` |
+| `PIN-67` | `FR-13` | Boundary | A linked install makes the templates readable at the pinned path | `Implemented` |
+| `PIN-68` | `FR-13` | Happy Path | A template pin can be turned off in one repository | `Implemented` |
+| `PIN-69` | `FR-11` | Boundary | An upgrade from an install without a block adds a newly shipped default-on pin | `Implemented` |
+| `PIN-70` | `FR-11` | Boundary | An install whose pins were all turned off stays without a block after an upgrade | `Implemented` |
+| `PIN-71` | `FR-11` | Packaging | A package test measures the default-on block size | `Implemented` |
+| `PIN-72` | `FR-12` | Happy Path | With the context pin on, the agent opens the Master PRD before its first edit | `Implemented` |
+| `PIN-74` | `FR-11` | Boundary | A tool installed for the first time gets the default-on pins even when another tool has none | `Implemented` |
+| `PIN-75` | `FR-12` | Happy Path | With the context pin on, the agent does not build a recorded rejected alternative | `Implemented` |
+| `PIN-73` | `FR-13` | Happy Path | With a template pin on, a document written without a skill follows the template | `Implemented` |
 
 ---
 

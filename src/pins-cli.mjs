@@ -6,10 +6,13 @@ import {
   blockSize,
   claudeImportsAgents,
   compareVersions,
+  defaultOnIds,
   findRepoRoot,
   globalBlockState,
   globalFileFor,
   loadCatalog,
+  newDefaultOnIds,
+  pinsVersion,
   repoState,
   shippedPins,
   syncGlobalBlock,
@@ -21,7 +24,7 @@ import { bold, dim, green, red, yellow } from './term.mjs';
 export const REPO_RESET_HINT =
   'Repository pins blocks stay in their AGENTS.md files; `npx @fabersep/spec pins reset all --repo <path>` removes one.';
 export const PINS_HINT =
-  'Pins (short always-on rules from the skills) are available and all off: run `faber-spec pins` to see them and turn them on.\n  What each pin says: https://github.com/fabersep/spec/blob/main/docs/guide.md#pins-always-on-rules';
+  'Pins (short always-on rules from the skills and templates) are available and all off: run `faber-spec pins` to see them and turn them on.\n  What each pin says: https://github.com/fabersep/spec/blob/main/docs/guide.md#pins-always-on-rules';
 const CURSOR_NOTICE =
   'Cursor keeps its global rules in its app settings, so FaberSEP Spec writes no global pins for it; repository pins (--repo) work for Cursor through AGENTS.md.';
 
@@ -93,7 +96,7 @@ async function runPinsInner(flags, positionals) {
     throw new UsageError('faber-spec pins reset works on a repository: add --repo <path>. Global pins are turned off with faber-spec pins off <id>.');
   }
   const { catalog, pins } = catalogAndPins();
-  const version = getPackageVersion();
+  const version = pinsVersion(pins, getPackageVersion());
 
   // Repository reset works without an install (FR-03), so it is handled before the check.
   if (action === 'reset') {
@@ -318,35 +321,69 @@ export const PINS_DOCS_URL = 'https://github.com/fabersep/spec/blob/main/docs/gu
 // with a link to the guide for the full text.
 export function initPinsPrompt(pins, onIds = new Set()) {
   return {
-    title: 'Pins: short rules that load in every session (all off by default). Check the ones to turn on:',
+    title: 'Pins: short rules that load in every session (default-on pins are checked). Check the ones to turn on:',
     subtitle: `What each pin says: ${PINS_DOCS_URL}  (or run: faber-spec pins)`,
     items: pins.map((p) => ({
       id: p.id,
       label: p.id,
-      hint: `(${p.source.replace(/^rules\//, '').replace(/\.md$/, '')})`,
+      hint: `(${p.source.replace(/^(rules|templates)\//, '').replace(/(\.pin)?\.md$/, '')}${p.defaultOn ? ', default-on' : ''})`,
       checked: onIds.has(p.id),
     })),
   };
 }
 
+// The pins init gives one tool when the user makes no selection (FR-05, FR-11): a tool
+// installed for the first time gets the default-on pins plus the pins already on in the
+// user's other tools; an installed tool keeps its block and gains, once, the default-on pins
+// shipped after the version that wrote its block (or, with no block, after the previously
+// staged package). `previousVersion` maps each tool to the pins version it had before this
+// init. Returns { desired, fromOthers, newDefaults }.
+export function proposedPins({ engineId, pins, installedBefore, previousVersion, unionOn, home }) {
+  const known = new Set(pins.map((p) => p.id));
+  const st = globalBlockState(engineId, home);
+  if (!installedBefore.includes(engineId)) {
+    const defaults = defaultOnIds(pins);
+    const fromOthers = unionOn.filter((id) => !defaults.includes(id));
+    return { desired: [...defaults, ...fromOthers], fromOthers, newDefaults: [] };
+  }
+  const current = st.ids.filter((x) => known.has(x));
+  const since = st.info && st.info.state === 'ok' ? st.version : (previousVersion || {})[engineId] || null;
+  const newDefaults = newDefaultOnIds(pins, since).filter((x) => !current.includes(x));
+  return { desired: [...current, ...newDefaults], fromOthers: [], newDefaults };
+}
+
+function unionOfOn(pins, home) {
+  const known = new Set(pins.map((p) => p.id));
+  const states = ['antigravity', 'claude-code', 'codex'].map((id) => globalBlockState(id, home));
+  return [...new Set(states.flatMap((s) => s.ids))].filter((id) => known.has(id));
+}
+
 // Interactive pins checklist for init. Returns the selected IDs, or null to keep each tool's block.
-export async function promptPins(selectedIds) {
+export async function promptPins(selectedIds, { installedBefore = [], previousVersion = {} } = {}) {
   const { pins } = catalogAndPins();
   const home = getUserHome();
-  const onIds = new Set(selectedIds.flatMap((id) => globalBlockState(id, home).ids));
+  const unionOn = unionOfOn(pins, home);
+  const onIds = new Set(
+    selectedIds
+      .filter((id) => globalFileFor(id, home))
+      .flatMap((id) => proposedPins({ engineId: id, pins, installedBefore, previousVersion, unionOn, home }).desired),
+  );
   console.log('');
   return promptMultiSelect(initPinsPrompt(pins, onIds));
 }
 
-// Applies the pins step of init to every selected tool. `selection` is null to keep each
-// tool's own block (sticky). Returns { failed, anyOn }.
-export function applyInitPins({ selectedIds, installedBefore, selection, dryRun }) {
+// Applies the pins step of init to every selected tool. `selection` is null for the default
+// (proposedPins); `previousVersion` maps each tool to the pins version it had before this init.
+// Returns { failed, anyOn }.
+export function applyInitPins({ selectedIds, installedBefore, selection, dryRun, previousVersion = {} }) {
   const { pins } = catalogAndPins();
-  const version = getPackageVersion();
+  const version = pinsVersion(pins, getPackageVersion());
   const home = getUserHome();
   const known = new Set(pins.map((p) => p.id));
-  const allStates = ['antigravity', 'claude-code', 'codex'].map((id) => globalBlockState(id, home));
-  const unionOn = [...new Set(allStates.flatMap((s) => s.ids))].filter((id) => known.has(id));
+  const defaults = new Set(defaultOnIds(pins));
+  const written = new Set();
+  const unionOn = unionOfOn(pins, home);
+  const defaultsTurnedOn = new Set();
   let failed = false;
   let anyOn = false;
   const prefix = dryRun ? '[dry-run] would ' : '';
@@ -362,21 +399,18 @@ export function applyInitPins({ selectedIds, installedBefore, selection, dryRun 
       failed = true;
       continue;
     }
-    let desired;
-    let added = [];
-    if (selection) {
-      desired = selection;
-    } else {
-      desired = st.ids.filter((x) => known.has(x));
-      if (desired.length === 0 && !installedBefore.includes(id) && unionOn.length > 0) {
-        desired = unionOn;
-        added = unionOn;
-      }
-    }
-    const res = syncGlobalBlock(id, home, desired, { pins, version, dryRun });
+    const proposal = selection
+      ? { desired: selection, fromOthers: [], newDefaults: [] }
+      : proposedPins({ engineId: id, pins, installedBefore, previousVersion, unionOn, home });
+    const res = syncGlobalBlock(id, home, proposal.desired, { pins, version, dryRun });
     if (res.after.length > 0) anyOn = true;
+    for (const x of res.after) if (defaults.has(x) && !res.before.includes(x)) defaultsTurnedOn.add(x);
+    for (const x of res.after) written.add(x);
     const where = tilde(file);
-    if (added.length > 0) console.log(`  ${green('✓')} ${prefix}add pins for ${id} (already on in your other tools): ${added.join(', ')} → ${where}`);
+    if (proposal.fromOthers.length > 0) console.log(`  ${green('✓')} ${prefix}add pins for ${id} (already on in your other tools): ${proposal.fromOthers.join(', ')} → ${where}`);
+    for (const x of proposal.newDefaults) {
+      console.log(`  ${green('✓')} ${prefix}add new default-on pin for ${id}: ${x} → ${where} (turn it off: faber-spec pins off ${x})`);
+    }
     if (selection) {
       const on = res.after.filter((x) => !res.before.includes(x));
       const off = res.before.filter((x) => !res.after.includes(x) && known.has(x));
@@ -386,6 +420,14 @@ export function applyInitPins({ selectedIds, installedBefore, selection, dryRun 
     if (res.textChanged.length) console.log(`  ${green('✓')} ${prefix}update pin text in ${where}: ${res.textChanged.join(', ')}`);
     if (res.dropped.length) console.log(`  ${green('✓')} ${prefix}remove pins no longer shipped from ${where}: ${res.dropped.join(', ')}`);
     if (res.headingUpdated) console.log(dim(`  ${prefix}refresh pins block heading in ${where}: v${res.previousVersion} → v${version}`));
+  }
+  if (defaultsTurnedOn.size > 0) {
+    const ids = [...defaultsTurnedOn];
+    // The size of the block written (every pin on, not only the default-on ones).
+    const size = blockSize(pins, [...written], version);
+    console.log(
+      `  ${prefix}Default-on pins on: ${ids.join(', ')} (pins block: ${size.chars} characters, about ${size.tokens} tokens per session). See their text or turn them off: faber-spec pins`,
+    );
   }
   return { failed, anyOn };
 }

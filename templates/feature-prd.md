@@ -73,7 +73,17 @@ flowchart TD
 
 ---
 
-## 7. Open Questions & Dependencies
+## 7. Decisions & Rejected Alternatives
+
+> Only choices where a reasonable alternative was actually considered and rejected, and someone (a person or an agent) is likely to propose it again. One row each; the full argument stays in the linked discussion. **Not here:** choices with no real alternative, implementation details, anything already stated as a non-goal or requirement. Past about six rows most entries are probably noise: keep the ones someone would re-propose and drop the rest. Write `None` when there are none. Choices that cut across features belong in an ADR (`docs/decisions/`).
+
+| Decision | Rejected option(s) | Reason | Link |
+| :--- | :--- | :--- | :--- |
+| [What was chosen] | [What was rejected] | [One sentence] | [Discussion ledger, pull request, or `private`] |
+
+---
+
+## 8. Open Questions & Dependencies
 
 | ID | Question / Dependency | Impact | Status |
 | :--- | :--- | :--- | :--- |
@@ -81,7 +91,7 @@ flowchart TD
 
 ---
 
-## 8. Review & Approval Record
+## 9. Review & Approval Record
 
 > One row per event, appended at the end, never rewritten. **Kind:** `discussion`, `waiver` or `approval`. **Scope:** the requirement and scenario IDs covered, an ID-less item by section and first words, or `whole spec`. **Outcome** of a discussion: `done`, `cap`, `budget`, `stalemate`, `stopped` or `error` (only `done` qualifies); a waiver holds the owner's reason, an approval the approver. **Ledger:** a publishable reference, or `private`. Rules: `rules/documentation-rules.md` §6.
 

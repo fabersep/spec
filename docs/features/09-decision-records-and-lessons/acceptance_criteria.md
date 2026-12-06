@@ -2,7 +2,7 @@
 id: feature.decision-records-and-lessons.acceptance_criteria
 type: acceptance_criteria
 feature: decision-records-and-lessons
-status: draft
+status: in_review
 last_updated: 2026-12-06
 ---
 
@@ -16,39 +16,39 @@ last_updated: 2026-12-06
 
 | Scenario ID | Requirement | Group | Summary | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `DEC-01` | `FR-01` | Packaging | The feature PRD template has a decisions section before the open questions | `Planned` |
-| `DEC-02` | `FR-01` | Packaging | The decisions section has one row per decision with option, reason and link | `Planned` |
-| `DEC-03` | `FR-01` | Packaging | The section guidance says what belongs and what does not | `Planned` |
-| `DEC-04` | `FR-01` | Packaging | The section guidance warns when it passes about six rows | `Planned` |
-| `DEC-05` | `FR-02` | Happy Path | A choice settled during clarification becomes one decisions row | `Planned` |
-| `DEC-06` | `FR-02` | Happy Path | A discussion finding that rejected an alternative becomes a row linked to the ledger | `Planned` |
-| `DEC-07` | `FR-02` | Boundary | A wording or missing-case finding adds no decisions row | `Planned` |
-| `DEC-08` | `FR-03` | Packaging | The ADR template has status, context, options, decision, consequences and scope | `Planned` |
-| `DEC-09` | `FR-03` | Packaging | The ADR template says when an ADR is warranted and when a feature decision is enough | `Planned` |
-| `DEC-10` | `FR-03` | Happy Path | An accepted superseding ADR marks the old one superseded | `Planned` |
-| `DEC-11` | `FR-04` | Packaging | The `adr` pin ships default-on from the ADR template | `Planned` |
-| `DEC-12` | `FR-04` | Happy Path | A settled architectural choice gets a one-line ADR proposal | `Planned` |
-| `DEC-13` | `FR-04` | Boundary | A declined ADR is not written and not proposed again | `Planned` |
-| `DEC-14` | `FR-04` | Happy Path | An accepted ADR proposal writes the ADR from the template | `Planned` |
-| `DEC-15` | `FR-05` | Packaging | The lesson template has status, symptom, cause, rule, scope and source | `Planned` |
-| `DEC-16` | `FR-05` | Packaging | The lesson template says what is and is not a lesson | `Planned` |
-| `DEC-17` | `FR-06` | Packaging | The `lesson` pin ships default-on from the lesson template | `Planned` |
-| `DEC-18` | `FR-06` | Happy Path | A non-obvious fix gets a one-line lesson proposal | `Planned` |
-| `DEC-19` | `FR-06` | Boundary | A routine fix gets no lesson proposal | `Planned` |
-| `DEC-20` | `FR-06` | Boundary | An existing lesson on the topic is updated, not duplicated | `Planned` |
-| `DEC-21` | `FR-06` | Happy Path | An accepted lesson is part of the same working-tree change as the fix | `Planned` |
-| `DEC-22` | `FR-07` | Packaging | The documentation rules name decisions, lessons and repository templates | `Planned` |
-| `DEC-23` | `FR-07` | Happy Path | The architecture refresh lists every ADR file | `Planned` |
-| `DEC-24` | `FR-04` | Boundary | The ADR pin does not apply outside a FaberSEP repository | `Planned` |
-| `DEC-25` | `FR-08` | Happy Path | A change that contradicts an accepted ADR is reported | `Planned` |
-| `DEC-26` | `FR-08` | Boundary | A change with an accepted superseding ADR is not reported as a contradiction | `Planned` |
-| `DEC-27` | `FR-08` | Boundary | A change with only a proposed superseding ADR is still reported | `Planned` |
-| `DEC-28` | `FR-03` | Boundary | An ADR draft for an open choice is written as proposed and supersedes nothing | `Planned` |
-| `DEC-29` | `FR-05` | Happy Path | A lesson that no longer holds is marked obsolete, not deleted | `Planned` |
-| `DEC-30` | `FR-06` | Boundary | The lesson pin does not apply outside a FaberSEP repository | `Planned` |
-| `DEC-31` | `FR-04` | Boundary | With the ADR pin off, no ADR is proposed | `Planned` |
-| `DEC-32` | `FR-06` | Boundary | A repository's own lesson template takes the place of the FaberSEP one | `Planned` |
-| `DEC-33` | `FR-06` | Boundary | Agreeing to a lesson does not make the agent commit | `Planned` |
+| `DEC-01` | `FR-01` | Packaging | The feature PRD template has a decisions section before the open questions | `Implemented` |
+| `DEC-02` | `FR-01` | Packaging | The decisions section has one row per decision with option, reason and link | `Implemented` |
+| `DEC-03` | `FR-01` | Packaging | The section guidance says what belongs and what does not | `Implemented` |
+| `DEC-04` | `FR-01` | Packaging | The section guidance warns when it passes about six rows | `Implemented` |
+| `DEC-05` | `FR-02` | Happy Path | A choice settled during clarification becomes one decisions row | `Pending agent check` |
+| `DEC-06` | `FR-02` | Happy Path | A discussion finding that rejected an alternative becomes a row linked to the ledger | `Pending agent check` |
+| `DEC-07` | `FR-02` | Boundary | A wording or missing-case finding adds no decisions row | `Pending agent check` |
+| `DEC-08` | `FR-03` | Packaging | The ADR template has status, context, options, decision, consequences and scope | `Implemented` |
+| `DEC-09` | `FR-03` | Packaging | The ADR template says when an ADR is warranted and when a feature decision is enough | `Implemented` |
+| `DEC-10` | `FR-03` | Happy Path | An accepted superseding ADR marks the old one superseded | `Pending agent check` |
+| `DEC-11` | `FR-04` | Packaging | The `adr` pin ships default-on from the ADR template | `Implemented` |
+| `DEC-12` | `FR-04` | Happy Path | A settled architectural choice gets a one-line ADR proposal | `Failing (agent check)` |
+| `DEC-13` | `FR-04` | Boundary | A declined ADR is not written and not proposed again | `Implemented` |
+| `DEC-14` | `FR-04` | Happy Path | An accepted ADR proposal writes the ADR from the template | `Implemented` |
+| `DEC-15` | `FR-05` | Packaging | The lesson template has status, symptom, cause, rule, scope and source | `Implemented` |
+| `DEC-16` | `FR-05` | Packaging | The lesson template says what is and is not a lesson | `Implemented` |
+| `DEC-17` | `FR-06` | Packaging | The `lesson` pin ships default-on from the lesson template | `Implemented` |
+| `DEC-18` | `FR-06` | Happy Path | A non-obvious fix gets a one-line lesson proposal | `Implemented` |
+| `DEC-19` | `FR-06` | Boundary | A routine fix gets no lesson proposal | `Implemented` |
+| `DEC-20` | `FR-06` | Boundary | An existing lesson on the topic is updated, not duplicated | `Pending agent check` |
+| `DEC-21` | `FR-06` | Happy Path | An accepted lesson is part of the same working-tree change as the fix | `Implemented` |
+| `DEC-22` | `FR-07` | Packaging | The documentation rules name decisions, lessons and repository templates | `Implemented` |
+| `DEC-23` | `FR-07` | Happy Path | The architecture refresh lists every ADR file | `Pending agent check` |
+| `DEC-24` | `FR-04` | Boundary | The ADR pin does not apply outside a FaberSEP repository | `Implemented` |
+| `DEC-25` | `FR-08` | Happy Path | A change that contradicts an accepted ADR is reported | `Pending agent check` |
+| `DEC-26` | `FR-08` | Boundary | A change with an accepted superseding ADR is not reported as a contradiction | `Pending agent check` |
+| `DEC-27` | `FR-08` | Boundary | A change with only a proposed superseding ADR is still reported | `Pending agent check` |
+| `DEC-28` | `FR-03` | Boundary | An ADR draft for an open choice is written as proposed and supersedes nothing | `Pending agent check` |
+| `DEC-29` | `FR-05` | Happy Path | A lesson that no longer holds is marked obsolete, not deleted | `Pending agent check` |
+| `DEC-30` | `FR-06` | Boundary | The lesson pin does not apply outside a FaberSEP repository | `Pending agent check` |
+| `DEC-31` | `FR-04` | Boundary | With the ADR pin off, no ADR is proposed | `Implemented` |
+| `DEC-32` | `FR-06` | Boundary | A repository's own lesson template takes the place of the FaberSEP one | `Pending agent check` |
+| `DEC-33` | `FR-06` | Boundary | Agreeing to a lesson does not make the agent commit | `Implemented` |
 
 ---
 

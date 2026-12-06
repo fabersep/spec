@@ -159,7 +159,7 @@ Needs Python 3 and the reviewer's CLI (`agy`, `claude` or `codex`) signed in.
 
 ## Pins (always-on rules)
 
-Skills load only when the agent calls them, so a rule inside a skill is skipped whenever the agent does not think of it. A **pin** is the short part of a skill's rules that should hold in every session. Pins are **off by default**; you choose which to turn on.
+Skills load only when the agent calls them, so a rule inside a skill is skipped whenever the agent does not think of it. A **pin** is the short part of a skill's, rule file's or template's rules that should hold in every session. The **default-on** pins (`context`, the `template-*` pins, `adr`, `lesson`) are on after a first install and cost **685 tokens** per session together; `init --pins none` or `faber-spec pins off <id>` turns them off, and an upgrade never turns a pin back on that you turned off. The other pins are off until you turn them on.
 
 | Pin | From | Applies when |
 | :--- | :--- | :--- |
@@ -167,6 +167,10 @@ Skills load only when the agent calls them, so a rule inside a skill is skipped 
 | `standards` | `faber-standards` | the repository has no coding standards of its own: load them before non-trivial code |
 | `docs` | `rules/documentation-rules.md` | editing FaberSEP documents: keep IDs stable, never mark a spec `verified` without the owner |
 | `release` | `rules/release-rules.md` | the repository has `release-please-config.json`: Conventional Commit titles, no hand edits to the version or `CHANGELOG.md` |
+| `context` (default-on) | `rules/project-context.md` | the repository has `docs/master-prd.md` or `docs/architecture.md`: treat them as the constitution, read the relevant parts before changing code or specs, check `docs/decisions/` and `docs/lessons/` before proposing an alternative; your current instructions win |
+| `template-master-prd`, `template-architecture`, `template-feature-prd`, `template-feature-bdd` (default-on) | `templates/*.pin.md` | writing that document: follow the FaberSEP template in `~/.faber/spec/templates/`, or the repository's own in `docs/templates/` |
+| `adr` (default-on) | `templates/adr.pin.md` | an architectural choice is settled: propose an ADR in one line, write it in `docs/decisions/` only if you agree |
+| `lesson` (default-on) | `templates/lesson.pin.md` | a fix taught something non-obvious: propose a lesson in one line, write it in `docs/lessons/` only if you agree; never commits on its own |
 
 ```bash
 faber-spec pins                              # every skill, its pin text, on/off, and the block size
@@ -207,7 +211,7 @@ node src/cli.mjs init --link  # your tools now read this checkout directly
 node src/cli.mjs status       # shows "Linked checkout: <path>"
 ```
 
-See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rules (specs first, zero dependencies, zero idle tokens).
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rules (specs first, zero dependencies, a small measured idle footprint).
 
 ## Troubleshooting
 

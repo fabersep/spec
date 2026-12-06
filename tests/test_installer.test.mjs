@@ -321,6 +321,8 @@ test('AC-14: after init --link, status reports the linked checkout', () => {
     installEngines({ engines: ['claude-code', 'codex'], userHome: home, linkDev: true });
     const st = getStatus({ userHome: home });
     assert.equal(st.canonicalExists, false);
+    // Only the templates folder is linked into the store, for the template pins (06 FR-13).
+    assert.equal(fs.realpathSync(path.join(getCanonicalRoot(home), 'templates')), fs.realpathSync(path.join(PACKAGE_ROOT, 'templates')));
     assert.equal(st.linkedRoot, path.resolve(PACKAGE_ROOT));
     assert.equal(st.linkedVersion, getPackageVersion());
     assert.equal(st.engines.find((e) => e.id === 'claude-code').installed, true);
@@ -410,7 +412,9 @@ test('AC-30: faber-pr-review-and-fix installs next to the other skills, is liste
       assert.equal(fs.existsSync(path.join(staged, file)), true, `${file} must be staged for fallbacks`);
     }
     assert.equal(fs.existsSync(path.join(getCanonicalRoot(home), 'rules', 'AGENTS.md')), false);
-    assert.equal(fs.existsSync(path.join(home, '.claude', 'CLAUDE.md')), false);
+    // A default install writes only the default-on pins block (06 FR-11), never a skill's rules.
+    const claude = fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8');
+    assert.ok(!/faber-pr-review-and-fix/.test(claude));
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
