@@ -52,7 +52,7 @@ If key dimensions are missing, it asks **3–5 numbered questions** (each with a
 2. Reads existing `docs/master-prd.md`, `docs/architecture.md`, and `docs/features/README.md` (to pick the next sequential `<NN>` number and avoid slug collisions).
 3. Clarifies missing dimensions (or states brief assumptions when already complete).
 4. Generates `prd.md` and `acceptance_criteria.md` (`status: draft`) and updates `docs/features/README.md`.
-5. Presents a short key-point summary so you can approve the spec before coding, and reminds you to run `faber-standards` at the start of implementation.
+5. Presents a short key-point summary, says the next step is a `faber-discuss` review of the whole spec (or your waiver) before approval and code, and reminds you to run `faber-standards` at the start of implementation.
 
 ---
 

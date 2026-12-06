@@ -101,3 +101,12 @@ Document the external surfaces that users or other tools rely on (keep only the 
 ## 7. Technical Debt & Open Architectural Questions
 
 - **GAP-01:** [Known architectural debt, missing coverage, or unresolved scaling question]
+
+---
+
+## Review & Approval Record
+
+> **Optional:** delete this section if the project does not record reviews for this document; the discussion gate applies only to feature specs. One row per event, appended at the end, never rewritten. **Kind:** `discussion`, `waiver` or `approval`. **Scope:** the requirement and scenario IDs covered, an ID-less item by section and first words, or `whole spec`. **Outcome** of a discussion: `done`, `cap`, `budget`, `stalemate`, `stopped` or `error` (only `done` qualifies); a waiver holds the owner's reason, an approval the approver. **Ledger:** a publishable reference, or `private`. Rules: `rules/documentation-rules.md` §6.
+
+| Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |

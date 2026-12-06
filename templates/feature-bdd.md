@@ -8,7 +8,7 @@ last_updated: YYYY-MM-DD
 
 # <Feature Name> — Acceptance Criteria (BDD)
 
-> **Purpose:** Defines the testable behavioral contract for `<Feature Name>` using atomic **GIVEN / WHEN / THEN** scenarios. Serves as the shared verification truth for developers, reviewers, and AI coding agents.
+> **Purpose:** Defines the testable behavioral contract for `<Feature Name>` using atomic **GIVEN / WHEN / THEN** scenarios. Serves as the shared verification truth for developers, reviewers, and AI coding agents. Discussions and approvals of these scenarios are recorded in the PRD's **Review & Approval Record** ([prd.md](prd.md)), not here.
 
 ---
 

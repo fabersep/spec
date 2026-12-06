@@ -143,6 +143,6 @@ In Phase 2 (`spec` / `both`), the skill also writes `docs/features/<NN>-<slug>/p
 
 ## Safety Guardrails
 
-- Never approves a spec, commits, pushes, or moves task-tracker items.
+- Never approves a spec, commits, pushes, or moves task-tracker items; its only record edit is one discussion row in the feature PRD's Review & Approval Record (`done` only when no blocker or major finding is open, with the owner, or in stalemate; a `phase=discuss` run writes none).
 - Never lets the reviewer edit files, execute shell commands, or launch subagents/workflows.
 - Always presents a short key-point summary and numbered `OQ-n` questions with recommended defaults in your language so you can approve with a quick yes/no.

@@ -132,6 +132,7 @@ To except a specific rule within a scope, add a `## Coding Standard Exceptions` 
 - **Budgets.** Default 5 rounds per phase and 500K uncached tokens in total; you can change both (`"claude opus, 3 rounds, 300K"`).
 - **Ledger.** Every prompt, reply, ruling and token count is saved under `docs/reviews/YYYY-MM-DD-<reviewer>-<topic>/` (or `records/external-reviews/` if that folder exists), with `decisions.md`, `stats.md` and `summary.md`.
 - **The end.** You get a short summary to approve with yes or no, numbered owner questions (`OQ-n`) with recommended answers, and the stats.
+- **The record.** A run that reviewed spec text appends one row to the feature PRD's **Review & Approval Record** (scope, both models, outcome, ledger reference or `private`). A behavior change reaches code only after a `done` row or your waiver, then your approval row (`rules/documentation-rules.md` §6). Small wording fixes need no discussion, and a change to an existing spec is discussed on the changed items only.
 - **Testing the skill** passes `--test`, which allows only the cheapest models (`gemini-3.8-flash-low` / `haiku`).
 
 Needs Python 3 and the reviewer's CLI (`agy` or `claude`) signed in.
