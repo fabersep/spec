@@ -293,12 +293,21 @@ class CodexEventTests(unittest.TestCase):
             self.assertIn("export PATH=", (home / ".zprofile").read_text(encoding="utf-8"))
 
 
+def _node_strips_types() -> bool:
+    """The harness needs a Node that strips TypeScript types (22.6 or later)."""
+    try:
+        return subprocess.run(["node", "--experimental-strip-types", "-e", "0"], capture_output=True).returncode == 0
+    except FileNotFoundError:
+        return False
+
+
 class NodeTestRunTests(unittest.TestCase):
     def _repo(self, tmp, body):
         repo = Path(tmp)
         (repo / "t.test.mjs").write_text(body, encoding="utf-8")
         return repo
 
+    @unittest.skipUnless(_node_strips_types(), "needs Node 22.6+ (type stripping), as the harness does")
     def test_passing_tests_are_ok(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = self._repo(tmp, "import {test} from 'node:test'; test('a', () => {});\n")
