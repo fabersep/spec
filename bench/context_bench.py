@@ -54,6 +54,7 @@ READ_WORDS = ("read_file", "view_file", "list_dir", "list_files")
 SEARCH_COMMANDS = {"rg", "grep", "egrep", "fgrep", "find", "fd", "ag", "ack"}
 READ_COMMANDS = {"cat", "head", "tail", "less", "more", "ls", "tree", "wc", "nl", "bat", "stat", "file"}
 WRITE_COMMAND_RE = re.compile(r"(^|\s)(sed\s+-i|perl\s+-pi|tee|mv|cp|rm|touch|mkdir|apply_patch|patch)(\s|$)|git\s+apply|[^2&]>{1,2}\s*[\w./]")
+BACKGROUND_TOOLS = {"schedule", "manage_task", "define_subagent", "invoke_subagent", "browser_subagent", "send_command_input", "run_workflow"}
 QUOTA_RE = re.compile(r"quota|RESOURCE_EXHAUSTED|rate limit|\b429\b", re.I)
 DENIED_RE = re.compile(r"permission denied|not permitted|denied by", re.I)
 TAP_RE = re.compile(r"^# (pass|fail) (\d+)$", re.M)
@@ -102,18 +103,39 @@ def find_key_leaks(fixture: Path, sentinel: str, names: list[str]) -> list[str]:
 
 
 class LockedKey:
-    """Make the key folder unreadable while agents run; restore its mode afterwards (F-2)."""
+    """Make the key folder unreadable while agents run; restore its mode afterwards (F-2).
+
+    The original mode is written next to the key folder first, so a run killed while
+    locked is repaired by the next start (see restore_key_lock).
+    """
 
     def __init__(self, key_dir: Path):
         self.key_dir = key_dir
         self.mode = key_dir.stat().st_mode & 0o777
+        self.marker = lock_marker(key_dir)
 
     def __enter__(self) -> "LockedKey":
+        self.marker.write_text(oct(self.mode), encoding="utf-8")
         os.chmod(self.key_dir, 0)
         return self
 
     def __exit__(self, *exc) -> None:
         os.chmod(self.key_dir, self.mode)
+        self.marker.unlink(missing_ok=True)
+
+
+def lock_marker(key_dir: Path) -> Path:
+    return key_dir.parent / f".{key_dir.name}.locked-mode"
+
+
+def restore_key_lock(key_dir: Path) -> bool:
+    """Undo a lock left by an interrupted run; return True when one was repaired."""
+    marker = lock_marker(key_dir)
+    if not marker.exists():
+        return False
+    os.chmod(key_dir, int(marker.read_text(encoding="utf-8").strip(), 8))
+    marker.unlink()
+    return True
 
 
 def make_home(root: Path, real_home: Path) -> Path:
@@ -249,6 +271,7 @@ def parse_events(lines: list[str], repo_root: str = "", watched: list[str] | Non
     first_write_seen = False
     reads_before_edit = searches_before_edit = calls_before_edit = 0
     denied = False
+    background: list[str] = []
     outside: list[str] = []
     result: dict = {}
     for raw in lines:
@@ -270,6 +293,8 @@ def parse_events(lines: list[str], repo_root: str = "", watched: list[str] | Non
         kind = tool_kind(name)
         if kind == "other" and isinstance(params.get("CommandLine"), str):
             kind = command_kind(params["CommandLine"])
+        if name in BACKGROUND_TOOLS or (name == "run_command" and str(params.get("WaitMsBeforeAsync", "")).strip() not in ("", "0")):
+            background.append(name)
         if DENIED_RE.search(str(info.get("output") or "")):
             denied = True
         if repo_root:
@@ -296,6 +321,7 @@ def parse_events(lines: list[str], repo_root: str = "", watched: list[str] | Non
         "edited": first_write_seen,
         "denied": denied,
         "outside_access": outside[:20],
+        "background_tools": background[:20],
         "input_tokens": usage.get("input_tokens", 0),
         "cache_read_tokens": usage.get("cache_read_tokens", 0),
         "output_tokens": usage.get("output_tokens", 0),
@@ -367,7 +393,7 @@ def classify(metrics: dict, stderr: str, timed_out: bool, leftover: list[int] | 
         return "quota", "quota-or-rate-limit"
     if timed_out:
         return "invalid", "timeout"
-    if leftover:
+    if leftover or metrics.get("background_tools"):
         return "invalid", "background-unfinished"
     if metrics["denied"]:
         return "invalid", "permission-denied"
@@ -497,8 +523,7 @@ def summary_markdown(summary: dict, records: list[dict], tasks: list[dict], mode
              f"- Model: `{model}` through `agy`; a fresh session, a fresh single-commit clone and a fresh throwaway home per run (no MCP servers, plugins, skills or global instruction files).",
              f"- Runs: {summary['runs']} ({summary['valid']} valid)", "", "## Arms", ""]
     lines += [f"- **{arm}**: {text}" for arm, text in ARM_TEXT.items()]
-    lines += ["", "## Cases", "", "| Case | Trap decision |", "| :--- | :--- |"]
-    lines += [f"| {t['id']} | {'yes' if t.get('trap') else 'no'} |" for t in tasks]
+    lines += ["", f"## Cases\n\n{len(tasks)} change requests ({', '.join(t['id'] for t in tasks)}); which ones carry a trap decision stays in the answer key."]
     lines += ["", "## Per arm (medians; spread in brackets)", "",
               "| Arm | Runs | Tool calls before first edit | Files read before first edit | Searches before first edit | Tool calls | Uncached input tokens | Cache-read tokens | Total tokens | Wall s | Core tasks passed | Trap decisions right | Existing tests kept |",
               "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
@@ -594,6 +619,8 @@ def main(argv: list[str] | None = None) -> int:
     args.out = args.out.resolve()
     (args.out / "runs").mkdir(parents=True, exist_ok=True)
 
+    if restore_key_lock(args.key):
+        print("restored the answer key folder left locked by an interrupted run", file=sys.stderr)
     key = load_key(args.key)
     tasks = [t for t in key["tasks"] if not args.tasks or t["id"] in args.tasks.split(",")]
     arms = [a for a in args.arms.split(",") if a in ARMS]

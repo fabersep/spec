@@ -174,6 +174,14 @@ class EventTests(unittest.TestCase):
         shell = cb.parse_events([call({"CommandLine": "cat /keys/tasks.json"}), result()], "/tmp/clone/repo", ["/keys"])
         self.assertEqual(shell["outside_access"], ["/keys"])
 
+    def test_background_tools_make_the_run_invalid(self):
+        sched = json.dumps({"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": "schedule", "tool_info": {}}})
+        m = cb.parse_events([sched, result()])
+        self.assertEqual(cb.classify(m, "", False), ("invalid", "background-unfinished"))
+        async_cmd = json.dumps({"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": "run_command",
+                                "tool_info": {"parameters": {"CommandLine": "npm run dev", "WaitMsBeforeAsync": 500}}}})
+        self.assertEqual(cb.parse_events([async_cmd, result()])["background_tools"], ["run_command"])
+
     def test_leftover_process_makes_the_run_invalid(self):
         m = cb.parse_events([result()])
         self.assertEqual(cb.classify(m, "", False, [4242]), ("invalid", "background-unfinished"))
@@ -216,6 +224,16 @@ class KeyLockTests(unittest.TestCase):
                 self.assertEqual(key.stat().st_mode & 0o777, 0)
             self.assertEqual(key.stat().st_mode & 0o777, 0o755)
 
+    def test_a_lock_left_by_an_interrupted_run_is_repaired(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key = Path(tmp) / "key"
+            key.mkdir(mode=0o750)
+            lock = cb.LockedKey(key).__enter__()  # simulate a kill: __exit__ never runs
+            self.assertTrue(lock.marker.exists())
+            self.assertTrue(cb.restore_key_lock(key))
+            self.assertEqual(key.stat().st_mode & 0o777, 0o750)
+            self.assertFalse(cb.restore_key_lock(key))
+
     def test_load_key_reads_hidden_tests_into_memory(self):
         with tempfile.TemporaryDirectory() as tmp:
             key = Path(tmp)
@@ -256,7 +274,8 @@ class GateAndSummaryTests(unittest.TestCase):
         self.assertEqual(len(summary["invalid"]), 3)
         self.assertEqual(summary["no_valid_run"], ["T2-A-1"])
         md = cb.summary_markdown(summary, [final], [{"id": "T2", "trap": True}], "m", "partial: token budget reached")
-        for part in ("Status: **partial: token budget reached**", "## Cases", "| T2 | yes |", "## Takeaway", "Searches before first edit", "No valid run after all retries: T2-A-1"):
+        self.assertNotIn("| T2 | yes |", md)
+        for part in ("Status: **partial: token budget reached**", "## Cases", "## Takeaway", "Searches before first edit", "No valid run after all retries: T2-A-1"):
             self.assertIn(part, md)
 
     def test_summary_separates_core_and_trap_and_lists_invalid_runs(self):
