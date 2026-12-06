@@ -2,6 +2,21 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.6.0](https://github.com/fabersep/spec/compare/v0.5.2...v0.6.0) (2026-12-06)
+
+
+### Features
+
+* review record and discussion gate for feature specs ([722d85c](https://github.com/fabersep/spec/commit/722d85cc5ea664511eb2ad191633e260ab1dff95))
+* review record and discussion gate for feature specs ([e6e7fca](https://github.com/fabersep/spec/commit/e6e7fca961a4b73dbfc98308c0af551570719e4d))
+* the implementing pull request sets the spec to verified ([835182e](https://github.com/fabersep/spec/commit/835182e0cf9631f92242c00b40f9a44cdf4e66d4))
+* the implementing pull request sets the spec to verified ([22087ae](https://github.com/fabersep/spec/commit/22087aecb97ac08b95c7ed8a3b1520e3fc924e91))
+
+
+### Bug Fixes
+
+* discuss reviewer reads round snapshots; row scope leaves out later edits ([e6da7fa](https://github.com/fabersep/spec/commit/e6da7fa834025ee3267ea35163f826cc677bc6f5))
+
 ## [0.5.2](https://github.com/fabersep/spec/compare/v0.5.1...v0.5.2) (2026-12-03)
 
 

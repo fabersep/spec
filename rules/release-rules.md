@@ -4,7 +4,7 @@ id: faber.release-rules
 type: release_rules
 status: verified
 # x-release-please-start-version
-version: 0.5.2
+version: 0.6.0
 # x-release-please-end
 description: How to write commits and pull requests in a repository that releases automatically with release-please, so versions and changelogs come out right.
 metadata:
