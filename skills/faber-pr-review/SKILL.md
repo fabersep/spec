@@ -14,7 +14,7 @@ Run an evidence-verified, spec-aware deep review of a pull request, local branch
 - Never post comments to a remote Git host (`gh`, `glab`, `az`) without an explicit user request, full secret-redacted preview, and confirmation.
 - Never loop beyond **2 passes total** (1 review pass + at most 1 short verification pass after fixes).
 - Respond to the user in the user's language; write ledger files, review packets, and PR comment previews in English.
-- **Testing the skill itself (`cross-model`):** always pass `--test` to `discuss_round.py` so only the cheapest test models are allowed (`gemini-3.8-flash-low` for `agy`, `haiku` for `claude`).
+- **Testing the skill itself (`cross-model`):** always pass `--test` to `discuss_round.py` so only the cheapest test models are allowed (`gemini-4-hydrogen-low` for `agy`, `haiku` for `claude`).
 
 ---
 

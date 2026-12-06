@@ -12,7 +12,7 @@ Run a structured, read-only second-opinion loop with an external reviewer CLI (`
 - Respond to the user in the user's language; write every ledger file, brief, prompt, and spec in English (quoting the user's own constraints verbatim with an English gloss).
 - Never let the reviewer edit files, run shell commands, or launch subagents/workflows.
 - Never approve a spec, commit, push, or move task-tracker items inside this skill. The only record edit is the one discussion row of Step 6; never write an approval or waiver row.
-- **Testing the skill itself:** always pass `--test` to `discuss_round.py` so only the cheapest test model is used (`gemini-3.8-flash-low` for `agy`, `haiku` for `claude`).
+- **Testing the skill itself:** always pass `--test` to `discuss_round.py` so only the cheapest test model is used (`gemini-4-hydrogen-low` for `agy`, `haiku` for `claude`).
 
 ---
 
@@ -36,7 +36,7 @@ The user may give arguments in any order or as natural language (for example: `"
 | Argument | Default | Rule |
 | :--- | :--- | :--- |
 | `cli` | Cross-vendor opposite of `author` (`claude` if author is Antigravity; `agy` if author is Claude) | Supported: `agy`, `claude` |
-| `model` | `opus` (if `cli=claude`) / `gemini-4-neon-medium` (if `cli=agy`) | With `--test`: cheapest only (`haiku` / `gemini-3.8-flash-low`) |
+| `model` | `opus` (if `cli=claude`) / `gemini-4-neon-medium` (if `cli=agy`) | With `--test`: cheapest only (`haiku` / `gemini-4-hydrogen-low`) |
 | `rounds` | `5` per phase | Hard cap per phase |
 | `budget` | `500000` uncached tokens total | `input + output` (including cache write); cache reads logged separately |
 | `phase1` | Half of `budget` | Remaining budget goes to Phase 2 |

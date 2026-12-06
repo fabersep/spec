@@ -106,7 +106,7 @@ Export a secret-redacted PR comment after a review finishes (never posted withou
 Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 
 - Natural language:
-  > *"Test `faber-pr-review` in cross-model mode with `--test`."* *(restricts `agy` to `gemini-3.8-flash-low` and `claude` to `haiku`)*
+  > *"Test `faber-pr-review` in cross-model mode with `--test`."* *(restricts `agy` to `gemini-4-hydrogen-low` and `claude` to `haiku`)*
 
 ---
 
@@ -121,7 +121,7 @@ Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 | `output` | `full` | `full`, `compact` | `full`: the eight-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode. `MINOR`, `Existing Debt`, and prose stay in `summary.md`. |
 | `confidence` | `80` | Integer `0–100` | Minimum post-verification confidence score for the primary actionable list. Low-confidence `BLOCKER` or `security` findings are **never** dropped — they move to **Unconfirmed (Manual Check)**. |
 | `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy` | Used only when `engine_mode=cross-model`. |
-| `model` | `opus` (`claude`) or `gemini-4-neon-medium` (`agy`) | Any model accepted by the chosen CLI | Used only when `engine_mode=cross-model`. With `--test`, only `haiku` / `gemini-3.8-flash-low` are allowed. |
+| `model` | `opus` (`claude`) or `gemini-4-neon-medium` (`agy`) | Any model accepted by the chosen CLI | Used only when `engine_mode=cross-model`. With `--test`, only `haiku` / `gemini-4-hydrogen-low` are allowed. |
 | `budget` | `300000` | Positive integer (uncached tokens) | Used only when `engine_mode=cross-model`. Tracks uncached token usage against the cap. |
 | `ledger` | `~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Any filesystem path | Out-of-repo (`0700` permissions) by default, respecting `FABER_USER_HOME`. In-repo path is used only when explicitly requested. |
 | `worktree` | none | Path of an existing worktree at the pinned head | For callers such as `faber-pr-review-and-fix`: review there and leave its cleanup to the caller. |
