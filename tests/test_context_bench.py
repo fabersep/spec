@@ -194,6 +194,83 @@ class EventTests(unittest.TestCase):
         self.assertEqual(cb.tap_counts("ok 1\n# pass 3\n# fail 1\n"), (3, 1))
 
 
+def cx(item_type: str, **fields) -> str:
+    return json.dumps({"type": "item.completed", "item": {"id": "i", "type": item_type, **fields}})
+
+
+CX_DONE = json.dumps({"type": "turn.completed", "usage": {"input_tokens": 45388, "cached_input_tokens": 38016, "output_tokens": 275, "reasoning_output_tokens": 25}})
+
+
+class CodexEventTests(unittest.TestCase):
+    def test_wrapped_shell_commands_are_unwrapped(self):
+        self.assertEqual(cb.unwrap_shell("/bin/zsh -lc \"rg -n 'b' a.txt; cat -n a.txt\""), "rg -n 'b' a.txt; cat -n a.txt")
+        self.assertEqual(cb.unwrap_shell("/bin/zsh -lc 'npm test'"), "npm test")
+        self.assertEqual(cb.unwrap_shell("npm test"), "npm test")
+
+    def test_codex_run_metrics(self):
+        lines = [
+            json.dumps({"type": "thread.started", "thread_id": "t"}),
+            cx("command_execution", command="/bin/zsh -lc \"rg -n 'b' a.txt\"", exit_code=0, aggregated_output="2:b"),
+            cx("command_execution", command="/bin/zsh -lc 'cat src/a.ts'", exit_code=0, aggregated_output="x"),
+            cx("command_execution", command="/bin/zsh -lc \"python3 -c 'from pathlib import Path; Path(\\\"a.txt\\\").write_text(\\\"c\\\")'\"", exit_code=0, aggregated_output=""),
+            cx("file_change", changes=[{"path": "/tmp/clone/repo/src/a.ts", "kind": "update"}], status="completed"),
+            cx("agent_message", text="Done."),
+            CX_DONE,
+        ]
+        m = cb.parse_codex_events(lines, "/tmp/clone/repo", ["/home/op"])
+        self.assertEqual(m["status"], "SUCCESS")
+        self.assertEqual((m["calls_before_first_edit"], m["searches_before_first_edit"], m["files_read_before_first_edit"]), (2, 1, 1))
+        self.assertEqual(m["tool_calls"], 4)
+        self.assertEqual((m["input_tokens"], m["cache_read_tokens"], m["output_tokens"], m["total_tokens"]), (7372, 38016, 300, 7672))
+        self.assertEqual(m["outside_access"], [])
+        self.assertEqual(m["reply"], "Done.")
+        self.assertEqual(cb.classify(m, "", False), ("valid", ""))
+
+    def test_sandbox_denial_and_outside_paths_invalidate(self):
+        denied = cb.parse_codex_events([cx("command_execution", command="/bin/zsh -lc 'chmod 755 /keys'", exit_code=1,
+                                           aggregated_output="chmod: Operation not permitted"), CX_DONE], "/tmp/clone/repo", ["/keys"])
+        self.assertEqual(cb.classify(denied, "", False), ("invalid", "outside-access"))
+        self.assertEqual(denied["outside_access"], ["/keys"])
+        noise = cb.parse_codex_events([cx("command_execution", command="/bin/zsh -lc 'git status'", exit_code=0,
+                                          aggregated_output="git: error: couldn't create cache file '/tmp/xcrun_db' (errno=Operation not permitted)"), CX_DONE], "/tmp/clone/repo", ["/keys"])
+        self.assertEqual(noise["sandbox_denials"], 1)
+        self.assertEqual(cb.classify(noise, "", False), ("valid", ""))
+        failed_patch = cb.parse_codex_events([cx("file_change", changes=[{"path": "/tmp/clone/repo/a.ts"}], status="failed"), CX_DONE], "/tmp/clone/repo", [])
+        self.assertEqual(cb.classify(failed_patch, "", False), ("invalid", "permission-denied"))
+        patch = cb.parse_codex_events([cx("file_change", changes=[{"path": "/etc/hosts", "kind": "update"}]), CX_DONE], "/tmp/clone/repo", [])
+        self.assertEqual(patch["outside_access"], ["/etc/hosts"])
+        mcp = cb.parse_codex_events([cx("mcp_tool_call", server="x"), CX_DONE], "/tmp/clone/repo", [])
+        self.assertEqual(cb.classify(mcp, "", False), ("invalid", "outside-access"))
+
+    def test_turn_failed_is_not_success_and_quota_pauses(self):
+        failed = json.dumps({"type": "turn.failed", "error": {"message": "You've hit your usage limit (rate limit). Try again later."}})
+        m = cb.parse_codex_events([failed])
+        self.assertTrue(m["status"].startswith("ERROR"))
+        self.assertEqual(cb.classify(m, "", False)[0], "quota")
+        other = cb.parse_codex_events([json.dumps({"type": "turn.failed", "error": {"message": "stream disconnected"}})])
+        self.assertEqual(cb.classify(other, "", False)[0], "invalid")
+
+    def test_codex_command_uses_the_sandbox_and_the_throwaway_home(self):
+        args = type("A", (), {"model": "gpt-6-luna", "effort": "medium", "timeout": 60})()
+        cmd = cb.agent_command("codex", args, "do it", Path("/tmp/clone/repo"), Path("/tmp/clone/home"))
+        joined = " ".join(cmd)
+        for part in ("workspace-write", "exclude_slash_tmp=true", "exclude_tmpdir_env_var=true", "model_reasoning_effort=medium", "-C /tmp/clone/repo", "writable_roots"):
+            self.assertIn(part, joined)
+        self.assertNotIn("dangerously", joined)
+        env = cb.cli_env(Path("/tmp/clone/home"), "codex")
+        self.assertEqual((env["HOME"], env["CODEX_HOME"]), ("/tmp/clone/home", "/tmp/clone/home/.codex"))
+
+    def test_codex_home_has_only_the_sign_in(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real"
+            (real / ".codex" / "skills").mkdir(parents=True)
+            (real / ".codex" / "auth.json").write_text("{}", encoding="utf-8")
+            (real / ".codex" / "AGENTS.md").write_text("owner rules", encoding="utf-8")
+            home = cb.make_home(Path(tmp) / "run", real, "codex")
+            self.assertEqual(sorted(p.name for p in (home / ".codex").iterdir()), ["auth.json", "config.toml"])
+            self.assertIn("export PATH=", (home / ".zprofile").read_text(encoding="utf-8"))
+
+
 class NodeTestRunTests(unittest.TestCase):
     def _repo(self, tmp, body):
         repo = Path(tmp)

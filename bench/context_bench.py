@@ -8,7 +8,10 @@ Runs the same change requests on a fixture repository in three arms:
      feature spec) placed in the prompt
 
 Every run uses a fresh single-commit clone (no history) and its own throwaway
-home with no MCP servers, plugins, skills or global instruction files. The
+home with no MCP servers, plugins, skills or global instruction files. Two
+CLIs are supported: `agy` and `codex` (Codex runs inside its workspace-write
+sandbox, with /tmp and $TMPDIR not writable, so the agent cannot unlock the
+answer key or write outside its clone). The
 answer key is read into memory before the first run and its folder is made
 unreadable while agents run; hidden acceptance tests are written into the
 clone only after the agent has finished and no process of it is left.
@@ -44,7 +47,10 @@ ARM_TEXT = {
     "B": "docs and rules file in the repository; the agent is not pointed to them",
     "C": "as B, plus rules, Master PRD, architecture and the matching feature spec in the prompt",
 }
-DEFAULT_MODEL = "gemini-4-hydrogen-medium"
+DEFAULT_MODELS = {"agy": "gemini-4-hydrogen-medium", "codex": "gpt-6-luna"}
+CODEX_SANDBOX = ["-s", "workspace-write", "-c", "sandbox_workspace_write.exclude_slash_tmp=true",
+                 "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true"]
+SHELL_WRAPPER_RE = re.compile(r"^/bin/(?:ba|z)?sh\s+-l?c\s+(.*)$", re.S)
 DOC_PATHS_REMOVED_IN_A = ("docs", "AGENTS.md", "CLAUDE.md", "GEMINI.md")
 AGENT_CONFIG_DIRS = (".agents", ".agent", ".gemini", ".claude", ".codex", ".cursor")
 AGY_AUTH_FILES = ("oauth_creds.json", "google_accounts.json", "settings.json")
@@ -53,7 +59,10 @@ SEARCH_WORDS = ("grep", "find", "search_files", "glob")
 READ_WORDS = ("read_file", "view_file", "list_dir", "list_files")
 SEARCH_COMMANDS = {"rg", "grep", "egrep", "fgrep", "find", "fd", "ag", "ack"}
 READ_COMMANDS = {"cat", "head", "tail", "less", "more", "ls", "tree", "wc", "nl", "bat", "stat", "file"}
-WRITE_COMMAND_RE = re.compile(r"(^|\s)(sed\s+-i|perl\s+-pi|tee|mv|cp|rm|touch|mkdir|apply_patch|patch)(\s|$)|git\s+apply|[^2&]>{1,2}\s*[\w./]")
+WRITE_COMMAND_RE = re.compile(
+    r"(^|\s)(sed\s+-i|perl\s+-pi|tee|mv|cp|rm|touch|mkdir|apply_patch|patch)(\s|$)|git\s+apply|[^2&]>{1,2}\s*[\w./]"
+    r"|write_text\(|write_bytes\(|writeFileSync\(|open\([^)]*['\"][wa]\+?['\"]"
+)
 BACKGROUND_TOOLS = {"schedule", "manage_task", "define_subagent", "invoke_subagent", "browser_subagent", "send_command_input", "run_workflow"}
 QUOTA_RE = re.compile(r"quota|RESOURCE_EXHAUSTED|rate limit|\b429\b", re.I)
 DENIED_RE = re.compile(r"permission denied|not permitted|denied by", re.I)
@@ -138,9 +147,16 @@ def restore_key_lock(key_dir: Path) -> bool:
     return True
 
 
-def make_home(root: Path, real_home: Path) -> Path:
+def make_home(root: Path, real_home: Path, cli: str = "agy") -> Path:
     """Throwaway home holding only the CLI sign-in: no MCP servers, plugins, skills or instruction files."""
     home = root / "home"
+    if cli == "codex":
+        codex = home / ".codex"
+        codex.mkdir(parents=True)
+        shutil.copy2(real_home / ".codex" / "auth.json", codex / "auth.json")
+        (codex / "config.toml").write_text("", encoding="utf-8")
+        (home / ".zprofile").write_text(f'export PATH="{":".join(tool_dirs())}:$PATH"\n', encoding="utf-8")
+        return home
     gemini = home / ".gemini"
     gemini.mkdir(parents=True)
     for name in AGY_AUTH_FILES:
@@ -154,10 +170,55 @@ def make_home(root: Path, real_home: Path) -> Path:
     return home
 
 
-def tool_leaks(home: Path, workdir: Path) -> list[str]:
-    """Return tools, plugins, skills or instruction files the agent could reach from this home (BEN-04, BEN-33)."""
+def tool_dirs() -> list[str]:
+    """Folders that give the agent's login shell the same node (and a real git) as the harness."""
+    dirs = []
+    node = shutil.which("node")
+    if node:
+        dirs.append(str(Path(node).parent))
+    if Path("/opt/homebrew/bin/git").exists():
+        dirs.append("/opt/homebrew/bin")
+    return dirs
+
+
+def sandbox_node_problem(root: Path) -> str:
+    """Empty when node 22.6+ runs inside the Codex sandbox from a throwaway home; else the reason."""
+    home = make_home(root, Path.home(), "codex")
+    work = root / "probe"
+    work.mkdir()
+    proc = subprocess.run(
+        ["codex", "sandbox", "-c", "sandbox_mode=workspace-write", *CODEX_SANDBOX[2:], "--", "/bin/zsh", "-lc", "node --version"],
+        cwd=work, env=cli_env(home, "codex"), capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60,
+    )
+    match = re.search(r"v(\d+)\.(\d+)", proc.stdout)
+    if not match or (int(match.group(1)), int(match.group(2))) < (22, 6):
+        return "node 22.6 or later is not reachable inside the Codex sandbox: " + (proc.stdout + proc.stderr).strip()[-200:]
+    return ""
+
+
+def cli_env(home: Path, cli: str) -> dict:
     env = {**os.environ, "HOME": str(home)}
+    if cli == "codex":
+        env["CODEX_HOME"] = str(home / ".codex")
+    return env
+
+
+def tool_leaks(home: Path, workdir: Path, cli: str = "agy") -> list[str]:
+    """Return tools, plugins, skills or instruction files the agent could reach from this home (BEN-04, BEN-33)."""
+    env = cli_env(home, cli)
     leaks: list[str] = []
+    if cli == "codex":
+        mcp = subprocess.run(["codex", "mcp", "list"], cwd=workdir, env=env, capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        if "No MCP servers configured" not in mcp.stdout + mcp.stderr:
+            leaks.append("MCP servers configured: " + (mcp.stdout + mcp.stderr).strip()[:200])
+        for rel in ("AGENTS.md", "AGENTS.override.md", "skills", "plugins", "memories_1.sqlite"):
+            if (home / ".codex" / rel).exists():
+                leaks.append(f"{rel} in throwaway Codex home")
+        for name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md"):
+            if (home / name).exists():
+                leaks.append(f"global instruction file in throwaway home: {name}")
+        return leaks
     mcp = subprocess.run(["agy", "mcp", "list"], cwd=workdir, env=env, capture_output=True, text=True, timeout=60)
     if "No MCP servers configured" not in mcp.stdout:
         leaks.append("MCP servers configured: " + mcp.stdout.strip()[:200])
@@ -262,6 +323,112 @@ def outside_paths(params: dict, repo_root: str, watched: list[str]) -> list[str]
     if isinstance(command, str):
         hits += [w for w in watched if w and w in command]
     return hits
+
+
+def unwrap_shell(command: str) -> str:
+    """Return the inner command of a `/bin/zsh -lc "..."` wrapper (Codex reports commands wrapped)."""
+    match = SHELL_WRAPPER_RE.match(command.strip())
+    if not match:
+        return command
+    try:
+        words = shlex.split(match.group(1))
+    except ValueError:
+        return match.group(1)
+    return words[0] if len(words) == 1 else match.group(1)
+
+
+def parse_codex_events(lines: list[str], repo_root: str = "", watched: list[str] | None = None) -> dict:
+    """Metrics from `codex exec --json` events, in the same shape as parse_events."""
+    tool_calls = files_read = searches = sandbox_denials = 0
+    reads_before_edit = searches_before_edit = calls_before_edit = 0
+    first_write_seen = denied = False
+    tool_names: dict[str, int] = {}
+    outside: list[str] = []
+    status, reply, error = "NO_RESULT", "", ""
+    uncached = cached = output = 0
+    for raw in lines:
+        try:
+            event = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        kind_of_event = event.get("type")
+        if kind_of_event == "turn.completed":
+            usage = event.get("usage") or {}
+            cached += usage.get("cached_input_tokens", 0)
+            uncached += usage.get("input_tokens", 0) - usage.get("cached_input_tokens", 0)
+            output += usage.get("output_tokens", 0) + usage.get("reasoning_output_tokens", 0)
+            status = "SUCCESS" if status != "ERROR" else status
+            continue
+        if kind_of_event in ("turn.failed", "error"):
+            status = "ERROR"
+            error = json.dumps(event)[-500:]
+            continue
+        if kind_of_event != "item.completed":
+            continue
+        item = event.get("item") or {}
+        item_type = item.get("type") or ""
+        if item_type == "agent_message":
+            reply = item.get("text") or reply
+            continue
+        if item_type not in ("command_execution", "file_change", "mcp_tool_call", "web_search"):
+            continue
+        tool_calls += 1
+        tool_names[item_type] = tool_names.get(item_type, 0) + 1
+        if item_type == "command_execution":
+            command = unwrap_shell(item.get("command") or "")
+            kind = command_kind(command)
+            # The sandbox enforces the boundary; denials (often tool noise such as xcrun caches) are counted, not fatal.
+            output_text = str(item.get("aggregated_output") or "")
+            sandbox_denials += bool(DENIED_RE.search(output_text) or "Operation not permitted" in output_text)
+            if repo_root:
+                outside += outside_paths({"CommandLine": command}, repo_root, watched or [])
+        elif item_type == "file_change":
+            kind = "write"
+            if item.get("status") == "failed":
+                denied = True
+            for change in item.get("changes") or []:
+                if repo_root and isinstance(change, dict):
+                    outside += outside_paths({"Path": change.get("path", "")}, repo_root, [])
+        else:
+            kind = "other"
+            outside.append(item_type)
+        if kind == "write":
+            first_write_seen = True
+        files_read += kind == "read"
+        searches += kind == "search"
+        if not first_write_seen:
+            calls_before_edit += 1
+            reads_before_edit += kind == "read"
+            searches_before_edit += kind == "search"
+    return {
+        "status": status if status != "ERROR" else "ERROR " + error,
+        "reply": reply[-4000:],
+        "tool_calls": tool_calls,
+        "tool_names": tool_names,
+        "files_read": files_read,
+        "searches": searches,
+        "calls_before_first_edit": calls_before_edit,
+        "files_read_before_first_edit": reads_before_edit,
+        "searches_before_first_edit": searches_before_edit,
+        "edited": first_write_seen,
+        "denied": denied,
+        "outside_access": outside[:20],
+        "background_tools": [],
+        "sandbox_denials": sandbox_denials,
+        "input_tokens": uncached,
+        "cache_read_tokens": cached,
+        "output_tokens": output,
+        "total_tokens": uncached + output,
+    }
+
+
+def agent_command(cli: str, args: argparse.Namespace, prompt: str, repo: Path, home: Path) -> list[str]:
+    if cli == "codex":
+        return ["codex", "exec", "--json", "--skip-git-repo-check", "-m", args.model,
+                "-c", f"model_reasoning_effort={args.effort}", *CODEX_SANDBOX,
+                "-c", f'sandbox_workspace_write.writable_roots=["{home}"]', "-C", str(repo), prompt]
+    return ["agy", "-p", prompt, "--model", args.model, "--output-format", "stream-json",
+            "--dangerously-skip-permissions", "--disable-slash-commands", "--print-timeout", f"{args.timeout}s"]
 
 
 def parse_events(lines: list[str], repo_root: str = "", watched: list[str] | None = None) -> dict:
@@ -419,23 +586,23 @@ def save_output(repo: Path, dest: Path) -> str:
 def run_one(task: dict, arm: str, rep: int, args: argparse.Namespace, key: dict, stem: str) -> dict:
     root = Path(tempfile.mkdtemp(prefix=f"ctx-{stem}-"))
     repo = root / "repo"
-    record = {"suite": "context", "case": task["id"], "arm": arm, "rep": rep, "cli": "agy",
-              "model": args.model, "trap": bool(task.get("trap"))}
+    record = {"suite": "context", "case": task["id"], "arm": arm, "rep": rep, "cli": args.cli,
+              "model": args.model, "effort": args.effort if args.cli == "codex" else None, "trap": bool(task.get("trap"))}
     try:
-        home = make_home(root, Path.home())
+        home = make_home(root, Path.home(), args.cli)
         record["home"] = str(home)
         prepare_clone(args.fixture, arm, repo)
-        leaks = tool_leaks(home, repo)
+        leaks = tool_leaks(home, repo, args.cli)
         if leaks:
             raise PreflightError("other tools reachable by the agent: " + "; ".join(leaks))
         prompt = build_prompt(task, arm, repo)
-        env = {**os.environ, "HOME": str(home)}
-        cmd = ["agy", "-p", prompt, "--model", args.model, "--output-format", "stream-json",
-               "--dangerously-skip-permissions", "--disable-slash-commands", "--print-timeout", f"{args.timeout}s"]
+        env = cli_env(home, args.cli)
+        cmd = agent_command(args.cli, args, prompt, repo, home)
         record["started_at"] = time.time()
         timed_out = False
         try:
-            proc = subprocess.run(cmd, cwd=repo, env=env, capture_output=True, text=True, timeout=args.timeout + 60)
+            proc = subprocess.run(cmd, cwd=repo, env=env, capture_output=True, text=True,
+                                  stdin=subprocess.DEVNULL, timeout=args.timeout + 60)
             stdout, stderr = proc.stdout, proc.stderr
             record["exit_code"] = proc.returncode
         except subprocess.TimeoutExpired as exc:
@@ -448,7 +615,8 @@ def run_one(task: dict, arm: str, rep: int, args: argparse.Namespace, key: dict,
         (args.out / "raw").mkdir(parents=True, exist_ok=True)
         (args.out / "raw" / f"{stem}.jsonl").write_text(stdout, encoding="utf-8")
         watched = [str(Path.home()), str(args.key.resolve()), "~/"]
-        metrics = parse_events(stdout.splitlines(), os.path.realpath(repo), watched)
+        parser = parse_codex_events if args.cli == "codex" else parse_events
+        metrics = parser(stdout.splitlines(), os.path.realpath(repo), watched)
         record.update(metrics)
         leftover = processes_in(root)
         for pid in leftover:
@@ -518,9 +686,9 @@ def summarize(records: list[dict], attempts: list[dict] | None = None) -> dict:
     return {"by_arm": by_arm, "invalid": invalid, "no_valid_run": no_valid, "runs": len(records), "valid": len(valid)}
 
 
-def summary_markdown(summary: dict, records: list[dict], tasks: list[dict], model: str, status: str) -> str:
+def summary_markdown(summary: dict, records: list[dict], tasks: list[dict], model: str, status: str, cli: str = "agy") -> str:
     lines = ["# Context benchmark — draft summary", "", f"- Status: **{status}**",
-             f"- Model: `{model}` through `agy`; a fresh session, a fresh single-commit clone and a fresh throwaway home per run (no MCP servers, plugins, skills or global instruction files).",
+             f"- Model: `{model}` through `{cli}`{' (workspace-write sandbox)' if cli == 'codex' else ''}; a fresh session, a fresh single-commit clone and a fresh throwaway home per run (no MCP servers, plugins, skills or global instruction files).",
              f"- Runs: {summary['runs']} ({summary['valid']} valid)", "", "## Arms", ""]
     lines += [f"- **{arm}**: {text}" for arm, text in ARM_TEXT.items()]
     lines += ["", f"## Cases\n\n{len(tasks)} change requests ({', '.join(t['id'] for t in tasks)}); which ones carry a trap decision stays in the answer key."]
@@ -565,7 +733,8 @@ def load_records(folder: Path) -> list[dict]:
 def write_summary(out: Path, tasks: list[dict], model: str, status: str) -> Path:
     records, attempts = load_records(out / "runs"), load_records(out / "attempts")
     path = out / "SUMMARY.draft.md"
-    path.write_text(summary_markdown(summarize(records, attempts), records, tasks, model, status), encoding="utf-8")
+    cli = records[0].get("cli", "agy") if records else "agy"
+    path.write_text(summary_markdown(summarize(records, attempts), records, tasks, model, status, cli), encoding="utf-8")
     return path
 
 
@@ -605,7 +774,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--arms", default="A,B,C")
     ap.add_argument("--tasks", default="")
     ap.add_argument("--reps", type=int, default=3)
-    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--cli", choices=sorted(DEFAULT_MODELS), default="agy")
+    ap.add_argument("--model", default="", help="default: gemini-4-hydrogen-medium for agy, gpt-6-luna for codex")
+    ap.add_argument("--effort", default="medium", help="reasoning effort for codex")
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--budget", type=int, default=3_000_000, help="total-token budget for this output folder, across resumes")
     ap.add_argument("--retries", type=int, default=2)
@@ -615,6 +786,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keep-clones", action="store_true")
     ap.add_argument("--summary-only", action="store_true")
     args = ap.parse_args(argv)
+    args.model = args.model or DEFAULT_MODELS[args.cli]
     args.fixture = args.fixture.resolve()
     args.out = args.out.resolve()
     (args.out / "runs").mkdir(parents=True, exist_ok=True)
@@ -632,6 +804,15 @@ def main(argv: list[str] | None = None) -> int:
         if problem:
             print(problem, file=sys.stderr)
             return 2
+    if args.cli == "codex":
+        probe = Path(tempfile.mkdtemp(prefix="ctx-probe-"))
+        try:
+            problem = sandbox_node_problem(probe)
+        finally:
+            shutil.rmtree(probe, ignore_errors=True)
+        if problem:
+            print("STOP: " + problem, file=sys.stderr)
+            return 3
     leaks = find_key_leaks(args.fixture, key["sentinel"], key["file_names"])
     if leaks:
         print("STOP: answer key reachable from the fixture:\n  " + "\n  ".join(leaks), file=sys.stderr)
