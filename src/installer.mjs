@@ -202,6 +202,22 @@ function isManagedTarget(p, { canonicalRoot } = {}) {
   return hasOwnerMarker(p);
 }
 
+// Template pins name the staged template path (feature 06 FR-13). A --link install stages
+// nothing else, so it points that one folder of the store at the checkout's templates.
+function linkStoreTemplates(checkoutRoot, canonicalRoot, { dryRun = false } = {}) {
+  const src = path.join(checkoutRoot, 'templates');
+  const dst = path.join(canonicalRoot, 'templates');
+  if (dryRun || !fs.existsSync(src)) return;
+  fs.rmSync(dst, { recursive: true, force: true });
+  fs.mkdirSync(canonicalRoot, { recursive: true });
+  try {
+    fs.symlinkSync(src, dst, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (err) {
+    if (!err || !['EPERM', 'EACCES', 'EXDEV'].includes(err.code)) throw err;
+    copyTree(src, dst);
+  }
+}
+
 function linkTargetOf(p) {
   return isSymlink(p) ? path.resolve(path.dirname(p), fs.readlinkSync(p)) : null;
 }
@@ -290,6 +306,7 @@ export function installEngines({
   const skills = getSkillNames(linkDev ? effectiveRoot : sourceRoot);
   const canonicalRoot = getCanonicalRoot(userHome);
   const results = [];
+  if (linkDev) linkStoreTemplates(effectiveRoot, canonicalRoot, { dryRun });
 
   for (const id of selectedIds) {
     const def = allDefs.get(id);
@@ -403,7 +420,8 @@ export function getStatus({ userHome = getUserHome() } = {}) {
 
   return {
     canonicalRoot,
-    canonicalExists: fs.existsSync(canonicalRoot),
+    // A staged install writes its meta file; a --link install only links templates/ in (06 FR-13).
+    canonicalExists: fs.existsSync(metaPath),
     installedVersion: meta?.version || null,
     linkedRoot,
     linkedVersion,

@@ -44,7 +44,8 @@ Evaluate the user's request across 5 dimensions:
    - Cover happy path, boundary/edge cases, and error handling with atomic `GIVEN / WHEN / THEN` scenarios (`AC-01`, ...).
    - Map every `FR-XX` to one or more `AC-XX` rows in the Scenario Coverage Matrix.
    - Use plain product/behavioral language — never internal variable or function names.
-3. Update `docs/features/README.md` (create it if it does not exist) with the new feature row.
+3. Fill the PRD's **Decisions & Rejected Alternatives** section: one row for each choice the owner settled between real alternatives while clarifying (the decision, the rejected option, a one-sentence reason). Follow the section's guidance in the template; write `None` when no such choice was made. Do not add a row for every answer.
+4. Update `docs/features/README.md` (create it if it does not exist) with the new feature row.
 
 ## Definition of Done
 

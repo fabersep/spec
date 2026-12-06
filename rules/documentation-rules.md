@@ -27,6 +27,12 @@ Every project separates three distinct kinds of truth:
 2. **Product Requirements (`docs/master-prd.md`, `docs/features/<slug>/prd.md`) — *WHAT & WHY*:** Problem statement, users/personas, capabilities, functional requirements (`FR-XX`), boundaries (non-goals), and edge cases in plain product language.
 3. **Acceptance Criteria (`docs/features/<slug>/acceptance_criteria.md`) — *HOW we verify it*:** Atomic, testable `GIVEN / WHEN / THEN` behavioral contracts (`AC-XX`) written in user/domain language — never code identifiers.
 
+**Decision and lesson records** (feature 09) keep what a project chose and learned, so a stateless agent does not re-propose a rejected option or fall into a known trap:
+
+- **Feature decision** — one feature's choices between real alternatives: the feature PRD's **Decisions & Rejected Alternatives** section, one row each.
+- **Architecture decision record (ADR)** — a choice that cuts across features, is costly to reverse and had real alternatives: `docs/decisions/<NNNN>-<slug>.md`, listed in `docs/architecture.md`. Agents propose one and write it only when the developer agrees.
+- **Lesson** — something learned while building or fixing, not chosen: `docs/lessons/<slug>.md`. Agents propose one only for a non-obvious, reusable cause and write it only when the developer agrees.
+
 **Conflict Rule:** When a PRD disagrees with the codebase, the codebase reflects *current reality* and the PRD reflects *intended behavior*. Record the gap explicitly — never invent code to hide a mismatch.
 
 ---
@@ -59,6 +65,9 @@ Every project separates three distinct kinds of truth:
 docs/
 ├── master-prd.md                        # Product vision, users, workflows, non-goals, KPIs
 ├── architecture.md                      # System & code architecture (or docs/architecture/ for multi-tier repos)
+├── decisions/                           # Architecture decision records (<NNNN>-<slug>.md)
+├── lessons/                             # Lessons learned (<slug>.md), one per file
+├── templates/                           # Optional: the repository's own templates, replacing FaberSEP ones of the same name
 └── features/
     ├── README.md                        # Feature index with status & links
     └── <NN>-<feature-slug>/

@@ -25,6 +25,10 @@
         },
         {
           "type": "generic",
+          "path": "rules/project-context.md"
+        },
+        {
+          "type": "generic",
           "path": "rules/release-rules.md"
         },
         {

@@ -211,9 +211,13 @@ test('AC-03: default init writes zero always-on coding standards to global rules
       encoding: 'utf8',
     });
 
-    assert.equal(fs.existsSync(path.join(home, '.claude', 'CLAUDE.md')), false);
-    assert.equal(fs.existsSync(path.join(home, '.gemini', 'GEMINI.md')), false);
-    assert.equal(fs.existsSync(path.join(home, '.codex', 'AGENTS.md')), false);
+    // A default install writes only the default-on pins block (06 FR-11); no coding standards.
+    for (const rel of [['.claude', 'CLAUDE.md'], ['.gemini', 'GEMINI.md'], ['.codex', 'AGENTS.md']]) {
+      const file = path.join(home, ...rel);
+      const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      assert.doesNotMatch(text, /\b(DATA|ERR|SEC|ARCH|CODE|API|TEST)-\d\d\b/, rel.join('/'));
+      assert.doesNotMatch(text, /\[standards\]/, rel.join('/'));
+    }
 
     for (const file of fs.readdirSync(path.join(PACKAGE_ROOT, 'rules')).filter((f) => f.endsWith('.md'))) {
       const content = fs.readFileSync(path.join(PACKAGE_ROOT, 'rules', file), 'utf8');

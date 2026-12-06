@@ -38,7 +38,7 @@ ${bold('Init options:')}
   --preview, --dry-run       Show what would change without modifying disk
   --apply                    Accepted for compatibility; init applies by default
   --link                     Link directly to this local checkout (for contributors)
-  --pins <ids|all|none>      Global pins to turn on (default: keep current; none on first install)
+  --pins <ids|all|none>      Global pins to turn on (default: default-on pins on first install; keep current on upgrade, plus new default-on pins once)
   --undo                     Alias for uninstall
 
 ${bold('Pins options:')}
@@ -147,6 +147,8 @@ async function runInit(flags) {
   const pinSelection = parseInitPins(flags.pins);
   const statusBefore = getStatus();
   const installedBefore = statusBefore.engines.filter((e) => e.installed).map((e) => e.id);
+  // Read before init restages: the upgrade adds default-on pins shipped after it (FR-11).
+  const previousVersion = statusBefore.installedVersion || statusBefore.linkedVersion || null;
   const detectedList = statusBefore.engines;
   const availableList = detectedList.filter((e) => e.detected || e.installed);
   let selectedIds = flags.engines;
@@ -238,7 +240,7 @@ async function runInit(flags) {
         console.log(`    would remove skill no longer shipped: ${stale}`);
       }
     }
-    const pinsPreview = applyInitPins({ selectedIds, installedBefore, selection: pinSelection, dryRun: true });
+    const pinsPreview = applyInitPins({ selectedIds, installedBefore, selection: pinSelection, dryRun: true, previousVersion });
     return pinsPreview.failed ? 1 : 0;
   }
 
@@ -260,9 +262,9 @@ async function runInit(flags) {
   }
   let selection = pinSelection;
   if (selection === null && !flags.yes && process.stdin.isTTY) {
-    selection = await promptPins(selectedIds);
+    selection = await promptPins(selectedIds, { installedBefore, previousVersion });
   }
-  const pinsResult = applyInitPins({ selectedIds, installedBefore, selection, dryRun: false });
+  const pinsResult = applyInitPins({ selectedIds, installedBefore, selection, dryRun: false, previousVersion });
   if (installedBefore.length === 0 && !pinsResult.anyOn) {
     console.log('');
     console.log(PINS_HINT);

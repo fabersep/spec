@@ -98,6 +98,14 @@ Document the external surfaces that users or other tools rely on (keep only the 
 
 ---
 
+## Decision Records
+
+> One line per architecture decision record in `docs/decisions/`, in number order. Omit this section until the project has its first ADR.
+
+- [ADR 0001: <title>](decisions/0001-<slug>.md) — `accepted`
+
+---
+
 ## 7. Technical Debt & Open Architectural Questions
 
 - **GAP-01:** [Known architectural debt, missing coverage, or unresolved scaling question]

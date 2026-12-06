@@ -34,6 +34,7 @@ If no source code exists yet, ask the user 3–5 concise questions covering runt
 - Match the structure of `templates/architecture.md`, adapting subsections to the actual project archetype (omit or mark `N/A` any inapplicable interface subsections).
 - Set frontmatter `last_updated` to today's date (`YYYY-MM-DD`) and `status: draft`.
 - If `docs/architecture.md` already exists, update only the sections that changed and report what was updated.
+- **Decision Records:** when `docs/decisions/` has ADR files, keep the **Decision Records** list: one line per ADR in number order with its number, title and status, linking to the file. Add any ADR file missing from the list; never rewrite an ADR itself.
 
 ## Definition of Done
 

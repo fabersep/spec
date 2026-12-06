@@ -118,6 +118,7 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
    - (d) **Boundaries:** non-goals and failure modes are explicit.
    Continue finding numbering (`F-n`).
 4. **Rounds 2+:** send the ruling table, the paths of this round's snapshots, and `diff -u` between this round's and the previous round's snapshots (`snapshots/p2-r<n-1>-*`).
+5. **Decisions section:** when you finalize the spec, add a row to the PRD's **Decisions & Rejected Alternatives** section for each finding whose outcome rejected a concrete alternative that someone is likely to propose again, with the ledger as the link (`private` when the ledger is outside the repository). Findings that only fixed wording, added a missing case or clarified scope are not decisions. Follow the section's guidance in the template; do it before the final round so the reviewer reads it.
 5. Apply the same stop rules against remaining budget.
 
 ---

@@ -1,4 +1,5 @@
-// Feature 06 pins: scenarios PIN-01..PIN-52 (docs/features/06-pins/acceptance_criteria.md).
+// Feature 06 pins: scenarios PIN-01..PIN-75 (agent-session scenarios PIN-72, PIN-73, PIN-75 are
+// checked by running an agent, not here) (docs/features/06-pins/acceptance_criteria.md).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -11,13 +12,14 @@ import {
   PINS_END,
   PINS_START,
   PIN_TEXT_LIMIT,
-  PIN_TOTAL_LIMIT,
+  blockSize,
+  defaultOnIds,
   loadCatalog,
   pinLine,
   pinText,
   shippedPins,
 } from '../src/pins.mjs';
-import { PINS_DOCS_URL, initPinsPrompt } from '../src/pins-cli.mjs';
+import { PINS_DOCS_URL, initPinsPrompt, proposedPins } from '../src/pins-cli.mjs';
 
 const CLI = path.join(PACKAGE_ROOT, 'src', 'cli.mjs');
 const VERSION = getPackageVersion();
@@ -49,14 +51,29 @@ function cli(home, args) {
   }
 }
 
-function install(home, engines) {
+// Installs with no pins unless `pins` says otherwise, so scenarios start from a known block.
+function install(home, engines, pins = 'none') {
   for (const e of engines) {
     const dir = { 'claude-code': '.claude', antigravity: '.gemini', codex: '.codex', cursor: '.cursor' }[e];
     fs.mkdirSync(path.join(home, dir), { recursive: true });
   }
-  const res = cli(home, ['init', '--yes', '--engine', engines.join(',')]);
+  const args = ['init', '--yes', '--engine', engines.join(',')];
+  if (pins !== null) args.push('--pins', pins);
+  const res = cli(home, args);
   assert.equal(res.code, 0, res.out);
   return res;
+}
+
+const DEFAULTS = defaultOnIds(PINS);
+const ALL_IDS = PINS.map((p) => p.id);
+// Fakes the package version staged before an upgrade.
+function setStagedVersion(home, version) {
+  const meta = path.join(getCanonicalRoot(home), '.faber-spec-meta.json');
+  const data = JSON.parse(read(meta));
+  fs.writeFileSync(meta, JSON.stringify({ ...data, version }), 'utf8');
+}
+function setBlockVersion(file, version) {
+  fs.writeFileSync(file, read(file).replace(/\(@fabersep\/spec [^)]+\)/, `(@fabersep/spec ${version})`), 'utf8');
 }
 
 const claudeMd = (home) => path.join(home, '.claude', 'CLAUDE.md');
@@ -96,9 +113,14 @@ test('PIN-01: every shipped pin is within the length limit', () => {
   for (const p of PINS) assert.ok(pinText(p).length <= PIN_TEXT_LIMIT, `${p.id}: ${pinText(p).length} chars`);
 });
 
-test('PIN-02: all shipped pins together stay within the total limit', () => {
-  const total = PINS.reduce((n, p) => n + pinText(p).length, 0);
-  assert.ok(total <= PIN_TOTAL_LIMIT, `total ${total}`);
+// PIN-02 is deprecated: there is no total limit (FR-01); PIN-55 and PIN-71 cover the size.
+
+test('PIN-54: a template file carries no pin text; its pin lives in a companion declaration file', () => {
+  const tpl = fs.readFileSync(path.join(PACKAGE_ROOT, 'templates', 'feature-prd.md'), 'utf8');
+  const pin = pinById('template-feature-prd');
+  assert.ok(pin, 'template-feature-prd pin');
+  assert.equal(pin.source, 'templates/feature-prd.pin.md');
+  assert.ok(!tpl.includes('pin-id') && !tpl.includes(pin.rule) && !tpl.includes(pin.condition));
 });
 
 test('PIN-03: every shipped pin declares a condition and a rule, and its line starts with the condition', () => {
@@ -125,17 +147,18 @@ test('PIN-04: shipped pins contain no home-folder paths, e-mail addresses or sec
   assert.equal(masked, '0');
 });
 
-test('PIN-05: the four first pins ship with their IDs and sources', () =>
+test('PIN-05: the four first pins ship with their IDs and sources, and stay off by default', () =>
   withHome((home) => {
     install(home, ['claude-code']);
     const data = JSON.parse(cli(home, ['pins', '--json']).out);
     const pinned = data.entries.filter((e) => e.pin).map((e) => [e.pin.id, e.source]);
-    assert.deepEqual(pinned, [
+    for (const pair of [
       ['new-feature', 'faber-new-feature'],
       ['standards', 'faber-standards'],
       ['docs', 'rules/documentation-rules.md'],
       ['release', 'rules/release-rules.md'],
-    ]);
+    ]) assert.ok(pinned.some(([id, src]) => id === pair[0] && src === pair[1]), pair[0]);
+    for (const id of ['new-feature', 'standards', 'docs', 'release']) assert.ok(!pinById(id).defaultOn, id);
   }));
 
 test('PIN-06: skills that only matter while they run ship without a pin', () =>
@@ -235,16 +258,92 @@ test('PIN-14: disagreeing tools show state per tool', () =>
 
 // ---------------------------------------------------------------- Group C
 
-test('PIN-15: a first install turns no pin on', () =>
+test('PIN-15: a first install turns only the default-on pins on', () =>
   withHome((home) => {
-    install(home, ['claude-code']);
+    install(home, ['claude-code'], null);
     assert.ok(fs.existsSync(path.join(home, '.claude', 'skills', 'faber-spec', 'skills', 'faber-standards')));
+    assert.deepEqual(pinIdsIn(claudeMd(home)), DEFAULTS);
+    for (const id of ['new-feature', 'standards', 'docs', 'release']) assert.ok(!pinIdsIn(claudeMd(home)).includes(id));
+  }));
+
+test('PIN-57: a first install names the default-on pins and the block size', () =>
+  withHome((home) => {
+    const res = install(home, ['claude-code'], null);
+    const size = blockSize(PINS, DEFAULTS, VERSION);
+    const lines = res.out.split('\n').filter((l) => l.includes('Default-on pins on:'));
+    assert.equal(lines.length, 1, res.out);
+    for (const id of DEFAULTS) assert.ok(lines[0].includes(id), id);
+    assert.ok(lines[0].includes(`${size.chars} characters`) && lines[0].includes(`about ${size.tokens} tokens`), lines[0]);
+    assert.ok(lines[0].includes('faber-spec pins'));
+  }));
+
+test('PIN-58: a first install with no pins writes no block', () =>
+  withHome((home) => {
+    install(home, ['claude-code'], 'none');
     assert.equal(blockOf(claudeMd(home)), null);
   }));
 
-test('PIN-16: a first install prints the pins hint', () =>
+test('PIN-59: an upgrade adds a newly shipped default-on pin once', () =>
   withHome((home) => {
-    const res = install(home, ['claude-code']);
+    install(home, ['claude-code']);
+    cli(home, ['pins', 'on', 'docs']);
+    setBlockVersion(claudeMd(home), OLD);
+    const res = cli(home, ['init', '--yes']);
+    assert.equal(res.code, 0, res.out);
+    assert.deepEqual(pinIdsIn(claudeMd(home)), ['docs', ...DEFAULTS].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
+    assert.match(res.out, /add new default-on pin for claude-code: context .*faber-spec pins off context/);
+  }));
+
+test('PIN-60: a default-on pin turned off stays off after an upgrade', () =>
+  withHome((home) => {
+    install(home, ['claude-code'], null);
+    cli(home, ['pins', 'off', 'context']);
+    const res = cli(home, ['init', '--yes']);
+    assert.equal(res.code, 0, res.out);
+    assert.ok(!pinIdsIn(claudeMd(home)).includes('context'));
+  }));
+
+test('PIN-61: an upgrade does not add default-on pins to repository blocks', () =>
+  withHome((home) => {
+    install(home, ['claude-code']);
+    const repo = makeRepo(home);
+    cli(home, ['pins', 'on', 'docs', '--repo', repo]);
+    const before = read(path.join(repo, 'AGENTS.md'));
+    setStagedVersion(home, OLD);
+    assert.equal(cli(home, ['init', '--yes']).code, 0);
+    assert.equal(read(path.join(repo, 'AGENTS.md')), before);
+  }));
+
+test('PIN-69: an upgrade from an install without a block adds a newly shipped default-on pin', () =>
+  withHome((home) => {
+    install(home, ['claude-code']);
+    assert.equal(blockOf(claudeMd(home)), null);
+    setStagedVersion(home, OLD);
+    assert.equal(cli(home, ['init', '--yes']).code, 0);
+    assert.ok(pinIdsIn(claudeMd(home)).includes('context'));
+  }));
+
+test('PIN-70: an install whose pins were all turned off stays without a block after an upgrade', () =>
+  withHome((home) => {
+    install(home, ['claude-code'], null);
+    cli(home, ['pins', 'off', 'all']);
+    assert.equal(cli(home, ['init', '--yes']).code, 0);
+    assert.equal(blockOf(claudeMd(home)), null);
+  }));
+
+test('PIN-74: a tool installed for the first time gets the default-on pins even when another tool has none', () =>
+  withHome((home) => {
+    install(home, ['claude-code'], null);
+    cli(home, ['pins', 'off', 'all']);
+    fs.mkdirSync(path.join(home, '.codex'));
+    const res = cli(home, ['init', '--yes', '--engine', 'codex']);
+    assert.equal(res.code, 0, res.out);
+    assert.deepEqual(pinIdsIn(codexMd(home)), DEFAULTS);
+  }));
+
+test('PIN-16: a first install with no pins prints the pins hint', () =>
+  withHome((home) => {
+    const res = install(home, ['claude-code'], 'none');
     const hints = res.out.split('\n').filter((l) => /Pins .*available and all off.*faber-spec pins/.test(l));
     assert.equal(hints.length, 1, res.out);
   }));
@@ -260,7 +359,7 @@ test('PIN-18: turning all pins on writes every pin', () =>
   withHome((home) => {
     install(home, ['claude-code']);
     cli(home, ['pins', 'on', 'all']);
-    assert.deepEqual(pinIdsIn(claudeMd(home)), ['new-feature', 'standards', 'docs', 'release']);
+    assert.deepEqual(pinIdsIn(claudeMd(home)), ALL_IDS);
   }));
 
 test('PIN-19: turning one pin off removes only that pin', () =>
@@ -293,7 +392,7 @@ test('PIN-22: a newly added tool gets the pins already on', () =>
     fs.mkdirSync(path.join(home, '.codex'));
     const res = cli(home, ['init', '--yes', '--engine', 'claude-code,codex']);
     assert.equal(res.code, 0, res.out);
-    assert.deepEqual(pinIdsIn(codexMd(home)), ['docs']);
+    assert.deepEqual(pinIdsIn(codexMd(home)), [...DEFAULTS, 'docs'].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
     assert.match(res.out, /add pins for codex .*: docs/);
   }));
 
@@ -302,7 +401,7 @@ test('PIN-23: an unknown pin ID is rejected', () =>
     install(home, ['claude-code']);
     const res = cli(home, ['pins', 'on', 'foo']);
     assert.notEqual(res.code, 0);
-    assert.match(res.out, /Valid pin IDs: new-feature, standards, docs, release/);
+    assert.match(res.out, new RegExp(`Valid pin IDs: ${ALL_IDS.join(', ')}`));
     assert.equal(fs.existsSync(claudeMd(home)), false);
   }));
 
@@ -311,7 +410,7 @@ test('PIN-24: a skill without a pin is rejected', () =>
     install(home, ['claude-code']);
     const res = cli(home, ['pins', 'on', 'faber-discuss']);
     assert.notEqual(res.code, 0);
-    assert.match(res.out, /faber-discuss has no pin\. Valid pin IDs: new-feature, standards, docs, release/);
+    assert.match(res.out, new RegExp(`faber-discuss has no pin\\. Valid pin IDs: ${ALL_IDS.join(', ')}`));
     assert.equal(fs.existsSync(claudeMd(home)), false);
   }));
 
@@ -332,8 +431,10 @@ test('PIN-53: the init pins step is a short checklist with a link to the guide',
   assert.ok(shown.includes(PINS_DOCS_URL));
   assert.match(PINS_DOCS_URL, /^https:\/\/github\.com\/fabersep\/spec\/blob\/main\/docs\/guide\.md#pins-always-on-rules$/);
   assert.ok(fs.readFileSync(path.join(PACKAGE_ROOT, 'docs', 'guide.md'), 'utf8').includes('\n## Pins (always-on rules)\n'));
-  assert.deepEqual(prompt.items.map((i) => i.label), ['new-feature', 'standards', 'docs', 'release']);
-  assert.deepEqual(prompt.items.map((i) => i.hint), ['(faber-new-feature)', '(faber-standards)', '(documentation-rules)', '(release-rules)']);
+  assert.deepEqual(prompt.items.map((i) => i.label), ALL_IDS);
+  assert.equal(prompt.items.find((i) => i.label === 'docs').hint, '(documentation-rules)');
+  assert.equal(prompt.items.find((i) => i.label === 'context').hint, '(project-context, default-on)');
+  assert.equal(prompt.items.find((i) => i.label === 'template-feature-prd').hint, '(feature-prd, default-on)');
   for (const p of PINS) assert.ok(!shown.includes(p.rule) && !shown.includes(p.condition), p.id);
   for (const e of CATALOG) assert.ok(!shown.includes(e.description), e.name);
   assert.ok(prompt.items.every((i) => !i.checked));
@@ -517,7 +618,8 @@ test('PIN-42: init refreshes an older heading when no pin text changed', () =>
     const res = cli(home, ['init', '--yes']);
     const b = blockOf(claudeMd(home));
     assert.equal(b[1], `FaberSEP pinned rules (@fabersep/spec ${VERSION})`);
-    assert.deepEqual(pinIdsIn(claudeMd(home)), ['docs']);
+    // A block from an older version also gains the default-on pins shipped since (FR-11).
+    assert.deepEqual(pinIdsIn(claudeMd(home)), [...DEFAULTS, 'docs'].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
     assert.doesNotMatch(res.out, /update pin text/);
   }));
 
@@ -526,7 +628,7 @@ test('PIN-43: a pin removed by an upgrade is removed from global blocks', () =>
     install(home, ['claude-code']);
     fs.writeFileSync(claudeMd(home), block({ version: OLD, lines: ['- [retired] When x: do y.', pinLine(pinById('docs'))] }) + '\n');
     const res = cli(home, ['init', '--yes']);
-    assert.deepEqual(pinIdsIn(claudeMd(home)), ['docs']);
+    assert.deepEqual(pinIdsIn(claudeMd(home)), [...DEFAULTS, 'docs'].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
     assert.match(res.out, /remove pins no longer shipped from .*: retired/);
   }));
 
@@ -624,3 +726,97 @@ test('PIN-52: uninstall leaves repository blocks and says how to remove them', (
     assert.equal(read(path.join(repo, 'AGENTS.md')), before);
     assert.match(res.out, /Repository pins blocks stay.*npx @fabersep\/spec pins reset all --repo/);
   }));
+
+// ---------------------------------------------------------------- Group H
+
+test('PIN-55: the list shows the size of the block all turned-on pins produce', () =>
+  withHome((home) => {
+    install(home, ['claude-code'], 'all');
+    const res = cli(home, ['pins']);
+    assert.equal(res.code, 0, res.out);
+    const size = blockSize(PINS, ALL_IDS, VERSION);
+    const last = res.out.trim().split('\n').pop();
+    assert.ok(last.includes(String(size.chars)) && last.includes(String(size.tokens)), last);
+    assert.deepEqual(pinIdsIn(claudeMd(home)), ALL_IDS);
+  }));
+
+test('PIN-56: an interactive first install shows the default-on pins checked', () =>
+  withHome((home) => {
+    const proposal = proposedPins({ engineId: 'claude-code', pins: PINS, installedBefore: [], previousVersion: null, unionOn: [], home });
+    const prompt = initPinsPrompt(PINS, new Set(proposal.desired));
+    for (const item of prompt.items) assert.equal(item.checked, DEFAULTS.includes(item.id), item.id);
+  }));
+
+test('PIN-62: the context pin ships default-on from the project context rule file', () => {
+  const pin = pinById('context');
+  assert.ok(pin);
+  assert.equal(pin.source, 'rules/project-context.md');
+  assert.equal(pin.defaultOn, true);
+});
+
+test('PIN-63: the context pin names the constitution role, the reading step, recorded decisions and the developer\'s precedence', () => {
+  const pin = pinById('context');
+  for (const s of ['docs/master-prd.md', 'docs/architecture.md']) assert.ok(pin.condition.includes(s), s);
+  for (const s of ['constitution', 'read the parts that bear on it', 'docs/decisions/', 'docs/lessons/', 'current instructions take precedence'])
+    assert.ok(pin.rule.includes(s), s);
+});
+
+test('PIN-64: the context pin carries no document content', () =>
+  withHome((home) => {
+    install(home, ['claude-code']);
+    const repo = makeRepo(home);
+    fs.mkdirSync(path.join(repo, 'docs'));
+    const prdLine = 'Refunds are issued only as credit notes.';
+    fs.writeFileSync(path.join(repo, 'docs', 'master-prd.md'), `# Shop\n\n${prdLine}\n`);
+    cli(home, ['pins', 'on', 'context', '--repo', repo]);
+    const agents = read(path.join(repo, 'AGENTS.md'));
+    assert.ok(agents.includes(pinLine(pinById('context'))));
+    assert.ok(!agents.includes(prdLine));
+  }));
+
+test('PIN-65: every document template ships one default-on template pin', () => {
+  for (const name of ['master-prd', 'architecture', 'feature-prd', 'feature-bdd']) {
+    const pins = PINS.filter((p) => p.source === `templates/${name}.pin.md`);
+    assert.equal(pins.length, 1, name);
+    assert.equal(pins[0].id, `template-${name}`);
+    assert.equal(pins[0].defaultOn, true, name);
+  }
+});
+
+test('PIN-66: a template pin names the staged template and the repository\'s own template', () => {
+  const rule = pinById('template-feature-prd').rule;
+  assert.ok(rule.includes('~/.faber/spec/templates/feature-prd.md'));
+  assert.ok(rule.includes('docs/templates/feature-prd.md'));
+});
+
+test('PIN-67: a linked install makes the templates readable at the pinned path', () =>
+  withHome((home) => {
+    fs.mkdirSync(path.join(home, '.claude'));
+    const res = cli(home, ['init', '--link', '--yes', '--engine', 'claude-code', '--pins', 'none']);
+    assert.equal(res.code, 0, res.out);
+    const staged = path.join(getCanonicalRoot(home), 'templates', 'feature-prd.md');
+    assert.equal(read(staged), read(path.join(PACKAGE_ROOT, 'templates', 'feature-prd.md')));
+  }));
+
+test('PIN-68: a template pin can be turned off in one repository', () =>
+  withHome((home) => {
+    install(home, ['claude-code'], null);
+    const repo = makeRepo(home);
+    const res = cli(home, ['pins', 'off', 'template-feature-prd', '--repo', repo]);
+    assert.equal(res.code, 0, res.out);
+    assert.ok(read(path.join(repo, 'AGENTS.md')).includes('[template-feature-prd] Ignore the global FaberSEP pin `template-feature-prd` in this repository.'));
+  }));
+
+test('PIN-71: a package test measures the default-on block size', () => {
+  const size = blockSize(PINS, DEFAULTS, VERSION);
+  assert.ok(size.tokens > 0);
+  const stated = (rel, re) => {
+    const text = fs.readFileSync(path.join(PACKAGE_ROOT, rel), 'utf8');
+    const found = [...text.matchAll(re)].map((m) => Number(m[1]));
+    assert.ok(found.length > 0, `${rel}: no stated size`);
+    return found;
+  };
+  for (const n of stated('README.md', /(\d+) tokens(?:\*\*)? (?:per session )?for the default-on pins/g)) assert.equal(n, size.tokens, 'README');
+  for (const n of stated('docs/guide.md', /cost \*\*(\d+) tokens\*\* per session together/g)) assert.equal(n, size.tokens, 'guide');
+  for (const n of stated('docs/master-prd.md', /\*\*KPI-03\*\*.*?(\d+) tokens per session for the default-on pins/g)) assert.equal(n, size.tokens, 'KPI-03');
+});

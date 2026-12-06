@@ -23,9 +23,9 @@ last_updated: 2026-12-06
 | **Repository pins and per-repository overrides** | `v0.5` | `P0 (Must Have)` | Developer who wants pins only in chosen repositories, or not in one | `Implemented` |
 | **First pins: spec-first, coding standards, documentation rules, release rules** | `v0.5` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
 | **Stale install warning (staged skills or pin text older than the package)** | `v0.5` | `P1 (Should Have)` | Developer who upgrades the package | `Implemented` |
-| **Default-on pins (preselected at install, added once on upgrade)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Planned` |
-| **Project context pin (Master PRD and architecture as the project's constitution)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Planned` |
-| **Template pins (one per FaberSEP document template)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Planned` |
+| **Default-on pins (preselected at install, added once on upgrade)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
+| **Project context pin (Master PRD and architecture as the project's constitution)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
+| **Template pins (one per FaberSEP document template)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
 | **Local web page to browse skills and toggle pins** | `v0.6` | `P2 (Later)` | Developer who prefers a visual list | `Planned` |
 
 ---
