@@ -2,7 +2,7 @@
 id: feature.spec-review-record.acceptance_criteria
 type: acceptance_criteria
 feature: spec-review-record
-status: in_review
+status: verified
 last_updated: 2026-12-06
 ---
 
@@ -39,7 +39,8 @@ last_updated: 2026-12-06
 | `REV-32` | `FR-03` | Boundary | A wording-only edit keeps the earlier rows valid | `Pending` |
 | `REV-33` | `FR-03` | Happy Path | A review run outside `faber-discuss` is recorded from the user's report | `Pending` |
 | `REV-34` | `FR-04` | Happy Path | A behavior change moves a verified spec to `in_review` | `Pending` |
-| `REV-35` | `FR-04` | Happy Path | The spec returns to `verified` once the code matches it | `Pending` |
+| `REV-35` | `FR-04` | Happy Path | The implementing pull request sets `verified` | `Implemented` |
+| `REV-54` | `FR-04` | Boundary | An unmerged pull request leaves the status unchanged | `Pending` |
 | `REV-21` | `FR-04` | Boundary | A spec approved before this feature keeps its status | `Pending` |
 | `REV-36` | `FR-04` | Error Handling | An old `verified` status does not authorize a new behavior change | `Pending` |
 | `REV-13` | `FR-05` | Happy Path | A change to an existing spec is discussed on its changed scope | `Pending` |
@@ -205,10 +206,15 @@ last_updated: 2026-12-06
 - **WHEN:** an agent makes a behavior change to it
 - **THEN:** the spec's status becomes `in_review`
 
-#### Scenario REV-35: The spec returns to `verified` once the code matches it
+#### Scenario REV-35: The implementing pull request sets `verified`
 - **GIVEN:** an `in_review` spec with an approval row for its change
-- **WHEN:** the implementation is merged and matches the spec
-- **THEN:** the status may be set to `verified` with the owner's approval
+- **WHEN:** the agent opens the pull request that completes the implementation
+- **THEN:** that pull request also sets the PRD and acceptance criteria status to `verified`, so the owner's merge approves it with no separate step
+
+#### Scenario REV-54: An unmerged pull request leaves the status unchanged
+- **GIVEN:** a pull request that sets a spec to `verified`
+- **WHEN:** the pull request is closed without merging
+- **THEN:** the spec on the main branch is still `in_review`
 
 #### Scenario REV-21: A spec approved before this feature keeps its status
 - **GIVEN:** a `verified` spec with no review & approval record

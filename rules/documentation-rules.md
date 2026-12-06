@@ -73,7 +73,7 @@ docs/
 - `draft` — Initial synthesis awaiting human review.
 - `in_review` — Under review before implementation or release.
 - `verified` — Approved by the project owner and aligned with codebase reality.
-- A `verified` feature spec that receives a behavior change (§6) moves to `in_review`; it returns to `verified` only after the owner's approval row and once the code matches it.
+- A `verified` feature spec that receives a behavior change (§6) moves to `in_review`; the pull request that completes its implementation sets it back to `verified` in the same pull request, and the owner's merge of that pull request is the owner's approval of `verified` (no separate step).
 - `stale` — Code has diverged; refresh required.
 - `deprecated` — Replaced or retired (link to replacement).
 

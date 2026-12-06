@@ -92,3 +92,9 @@ test('REV-53: faber-discuss reviews snapshots and leaves later edits out of the 
   assert.match(skill, /snapshot pair of the final round the reviewer answered/);
   assert.match(skill, /whole spec except AC-04/);
 });
+
+test('REV-35: the implementing pull request sets verified and the merge approves it', () => {
+  const rules = read('rules/documentation-rules.md');
+  assert.match(rules, /sets it back to `verified` in the same pull request/);
+  assert.match(rules, /owner's merge of that pull request is the owner's approval of `verified`/);
+});

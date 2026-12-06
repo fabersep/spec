@@ -2,7 +2,7 @@
 id: feature.spec-review-record.prd
 type: prd
 feature: spec-review-record
-status: in_review
+status: verified
 last_updated: 2026-12-06
 ---
 
@@ -74,7 +74,8 @@ Every feature PRD carries a short, uniform record of its discussions and its app
 
 ### FR-04: Status and Approval
 - The approval row, not the document status, is what allows implementation to start.
-- A `verified` spec that receives a behavior change moves to `in_review`; it returns to `verified` only after the owner's approval row and, as the status lifecycle already requires, once the code matches it.
+- A `verified` spec that receives a behavior change moves to `in_review`.
+- The pull request that completes the implementation of an approved change sets the PRD and acceptance criteria status to `verified` in the same pull request. The owner's merge of that pull request is the owner's approval of `verified`; no separate step follows. A pull request that is not merged leaves the status unchanged. When a change is implemented over several pull requests, the last one sets `verified`.
 - A spec that is `verified` without a record (approved before this feature) does not authorize a new behavior change; that change follows the gate.
 
 ### FR-05: Scoped Discussion
@@ -175,3 +176,5 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-05 | discussion | whole spec | claude-opus-5-5 | codex gpt-6.2-sol (medium) | done | private |
 | 2026-12-05 | approval | whole spec | - | - | approved by the owner | - |
+| 2026-12-06 | waiver | FR-04 (verified set by the implementing pull request), REV-35, REV-54 | - | - | waived by the owner: small change, no discussion needed | - |
+| 2026-12-06 | approval | FR-04, REV-35, REV-54 | - | - | approved by the owner | - |
