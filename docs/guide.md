@@ -133,9 +133,9 @@ To except a specific rule within a scope, add a `## Coding Standard Exceptions` 
 - **Ledger.** Every prompt, reply, ruling and token count is saved under `docs/reviews/YYYY-MM-DD-<reviewer>-<topic>/` (or `records/external-reviews/` if that folder exists), with `decisions.md`, `stats.md` and `summary.md`.
 - **The end.** You get a short summary to approve with yes or no, numbered owner questions (`OQ-n`) with recommended answers, and the stats.
 - **The record.** A run that reviewed spec text appends one row to the feature PRD's **Review & Approval Record** (scope, both models, outcome, ledger reference or `private`). A behavior change reaches code only after a `done` row or your waiver, then your approval row (`rules/documentation-rules.md` §6). Small wording fixes need no discussion, and a change to an existing spec is discussed on the changed items only.
-- **Testing the skill** passes `--test`, which allows only the cheapest models (`gemini-4-hydrogen-low` / `haiku`).
+- **Testing the skill** passes `--test`, which allows only the cheapest models (`gemini-4-hydrogen-low` / `haiku` / `gpt-6-luna`).
 
-Needs Python 3 and the reviewer's CLI (`agy` or `claude`) signed in.
+Needs Python 3 and the reviewer's CLI (`agy`, `claude` or `codex`) signed in.
 
 ## faber-pr-review in detail
 
@@ -217,6 +217,6 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rules (specs first, zero depen
 | The skills don't show up in your AI tool | Start a new chat (or restart the tool). Then run `faber-spec status`. |
 | `status` says `not managed` | Something else is at that path. Run `init` for that tool: it moves the folder to a `.bak` backup and links FaberSEP Spec. |
 | `backed up previous directory to: …` | `init` found a folder it did not create and kept it there. Look inside; delete it when you no longer need it. |
-| `faber-discuss` stops with a quota or sign-in error | Sign in to the reviewer's CLI (`agy` or `claude`) and run it again. |
+| `faber-discuss` stops with a quota or sign-in error | Sign in to the reviewer's CLI (`agy`, `claude` or `codex`) and run it again. |
 
 Still stuck? [Open an issue](https://github.com/fabersep/spec/issues).

@@ -38,7 +38,7 @@ Resolve relative to this `SKILL.md` (`../..`), falling back to `~/.faber/spec/` 
 | `debate_rounds` | `5` in `cross-model`, `0` in `standalone` | Cap on alignment rounds for disputed findings |
 | `max_fix_cycles` | `5` | Cap on fix + verify cycles |
 | `confidence` | `80` | As in `faber-pr-review` |
-| `cli` / `model` | Opposite vendor CLI; `opus` / `gemini-4-neon-medium` | `cross-model` only; `--test` restricts to cheapest models |
+| `cli` / `model` | Opposite vendor CLI (`codex` when the user names it); `opus` / `gemini-4-neon-medium` / `gpt-6-sol` | `cross-model` only; `--test` restricts to cheapest models |
 | `budget` | `500000` uncached tokens | One budget for review, debate, and verification together |
 | `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>-fix/` | One `0700` directory for the whole run |
 

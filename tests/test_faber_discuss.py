@@ -303,5 +303,71 @@ class TestDiscussLog(unittest.TestCase):
             self.assertIn("Owner questions raised: 1", report)
 
 
+class TestCodexReviewer(unittest.TestCase):
+    EVENTS = "\n".join(
+        json.dumps(e)
+        for e in (
+            {"type": "thread.started", "thread_id": "th-1"},
+            {"type": "turn.started"},
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "rg x"}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "F-1 ok\nVERDICT: DONE"}},
+            {"type": "turn.completed", "usage": {"input_tokens": 1000, "cached_input_tokens": 600,
+                                                 "output_tokens": 50, "reasoning_output_tokens": 20}},
+        )
+    ) + "\nnot json\n"
+
+    def test_ac16_readonly_command(self) -> None:
+        cmd, stdin = discuss_round.build_command(
+            cli="codex", model="gpt-6-sol", prompt="hello", timeout=120,
+            add_dirs=["/tmp/other"], conversation="", effort="",
+        )
+        self.assertEqual(stdin, "hello")
+        self.assertEqual(cmd[:2], ["codex", "exec"])
+        self.assertIn('sandbox_mode="read-only"', cmd)
+        self.assertIn('approval_policy="never"', cmd)
+        self.assertIn("model_reasoning_effort=medium", cmd)
+        self.assertEqual(cmd[cmd.index("-m") + 1], "gpt-6-sol")
+        self.assertIn("--json", cmd)
+        self.assertEqual(cmd[-1], "-")
+        for banned in ("--ephemeral", "--dangerously-bypass-approvals-and-sandbox", "danger-full-access", "resume"):
+            self.assertNotIn(banned, cmd)
+
+    def test_ac17_resume(self) -> None:
+        cmd, _ = discuss_round.build_command(
+            cli="codex", model="gpt-6-luna", prompt="p", timeout=120,
+            add_dirs=[], conversation="th-1", effort="low",
+        )
+        self.assertEqual(cmd[:4], ["codex", "exec", "resume", "th-1"])
+        self.assertIn('sandbox_mode="read-only"', cmd)
+        self.assertEqual(cmd[-1], "-")
+
+    def test_ac18_events_normalized(self) -> None:
+        reply = discuss_round.normalize_reply("codex", discuss_round.parse_codex_events(self.EVENTS), "")
+        self.assertEqual(reply["status"], "SUCCESS")
+        self.assertEqual(reply["conversation_id"], "th-1")
+        self.assertEqual(reply["response"], "F-1 ok\nVERDICT: DONE")
+        self.assertEqual(reply["usage"], {"input_tokens": 400, "output_tokens": 50, "thinking_tokens": 20,
+                                          "cache_read_tokens": 600, "total_tokens": 450})
+        self.assertFalse(reply["usage_cumulative"])
+
+    def test_ac18_errors_stop(self) -> None:
+        events = json.dumps({"type": "thread.started", "thread_id": "th-2"}) + "\n" + json.dumps(
+            {"type": "turn.failed", "error": {"message": "You've hit your usage limit."}})
+        reply = discuss_round.normalize_reply("codex", discuss_round.parse_codex_events(events), "")
+        self.assertEqual(reply["status"], "ERROR")
+        self.assertTrue(discuss_round.STOP_WORDS.search(reply["error"]))
+
+    def test_ac19_guard_and_inference(self) -> None:
+        self.assertEqual(discuss_round.infer_cli("gpt-6-sol"), "codex")
+        self.assertEqual(discuss_round.infer_cli("gpt-oss-120b-medium"), "agy")
+        self.assertEqual(discuss_round.resolve_cli_and_model(None, "gpt-6-sol", "", test=False), ("codex", "gpt-6-sol"))
+        self.assertEqual(discuss_round.resolve_cli_and_model("codex", None, "", test=True), ("codex", "gpt-6-luna"))
+        self.assertEqual(discuss_round.resolve_cli_and_model("codex", None, "", test=False), ("codex", "gpt-6-sol"))
+        with self.assertRaises(ValueError):
+            discuss_round.resolve_cli_and_model("codex", "gpt-6-sol", "", test=True)
+        with self.assertRaises(ValueError):
+            discuss_round.resolve_cli_and_model("codex", None, "max", test=False)
+
+
 if __name__ == "__main__":
     unittest.main()
