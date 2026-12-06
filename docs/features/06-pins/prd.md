@@ -2,13 +2,13 @@
 id: feature.pins.prd
 type: prd
 feature: pins
-status: verified
-last_updated: 2026-12-02
+status: in_review
+last_updated: 2026-12-06
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, user goals, functional requirements (`FR-01`–`FR-10`), boundaries, and edge cases for **pins**: short, conditional rules that a skill or rule file declares and that the user can turn on so they apply in every agent session, even when the skill itself is never invoked (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`PIN-` prefix). Builds on `02-cli-installer-and-cross-model-discuss` (`init`, `status`, `uninstall`) and generalizes and supersedes `04-coding-standards` `FR-02` (the single-purpose standards always-on block, never built).
+> **Purpose:** Defines the intended behavior, user goals, functional requirements (`FR-01`–`FR-13`), boundaries, and edge cases for **pins**: short, conditional rules that a skill or rule file declares and that the user can turn on so they apply in every agent session, even when the skill itself is never invoked (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`PIN-` prefix). Builds on `02-cli-installer-and-cross-model-discuss` (`init`, `status`, `uninstall`) and generalizes and supersedes `04-coding-standards` `FR-02` (the single-purpose standards always-on block, never built).
 
 ---
 
@@ -23,6 +23,9 @@ last_updated: 2026-12-02
 | **Repository pins and per-repository overrides** | `v0.5` | `P0 (Must Have)` | Developer who wants pins only in chosen repositories, or not in one | `Implemented` |
 | **First pins: spec-first, coding standards, documentation rules, release rules** | `v0.5` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
 | **Stale install warning (staged skills or pin text older than the package)** | `v0.5` | `P1 (Should Have)` | Developer who upgrades the package | `Implemented` |
+| **Default-on pins (preselected at install, added once on upgrade)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Planned` |
+| **Project context pin (Master PRD and architecture as the project's constitution)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Planned` |
+| **Template pins (one per FaberSEP document template)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Planned` |
 | **Local web page to browse skills and toggle pins** | `v0.6` | `P2 (Later)` | Developer who prefers a visual list | `Planned` |
 
 ---
@@ -33,10 +36,14 @@ last_updated: 2026-12-02
 - Skills load only when the agent decides to call them. Some of their rules matter exactly at moments when no skill is being called: before building a capability (is there an approved spec?), before writing code (load the coding standards), while editing a spec document by hand (do not mark it approved), and while writing a commit or pull request title in a repository that releases automatically. Because these rules live inside the skill body, agents skip them whenever they do not think of the skill.
 - Repository instruction files (`AGENTS.md`, `CLAUDE.md`) are not a reliable home either: an agent session started in one folder does not load the instruction files of other repositories it edits, so a developer who works on many repositories from one main project never gets those rules.
 - Putting whole rule sets (for example the 8 KB universal coding standards) into every session would cost tokens and attention in every session and would clash with repositories that define their own standards.
+- The project's Master PRD and architecture document are read only inside the skills that need them. In everyday work outside a skill, an agent opens them only when it happens to think of them: in a controlled run with the documents present in the repository but not pointed to, the agent opened them in 1 of 18 runs. A project's direction and its recorded decisions then do not reach the agent at all. Putting the full documents into every prompt is not the answer either: in a large project they are long, and most of them do not bear on a given task.
+- Document templates are read only inside the skills. When an agent writes or reshapes a FaberSEP document in a normal conversation (for example at the end of a design talk), nothing tells it that a template exists, so the document's shape is left to the model.
 
 ### 2.2 Expected Outcome
 - Each skill or rule file may declare one short **pin**: the part of its rules that must hold in every session. Most skills declare none.
-- The developer sees every skill, its description and the exact pin text, and turns pins on one at a time (or all at once). Nothing is pinned until they do.
+- The developer sees every skill, its description and the exact pin text, and turns pins on one at a time (or all at once). Most pins are off until the developer turns them on; a few pins that every FaberSEP project needs are **default-on**: preselected at install and easy to turn off (`FR-11`).
+- A default-on **project context pin** tells the agent that the Master PRD and architecture document are the project's constitution, to read the parts that bear on its task, and to check recorded decisions and lessons before proposing an alternative (`FR-12`). The pin points to the documents; it never carries their content.
+- Default-on **template pins**, one per document template, tell the agent which FaberSEP template to follow when it writes that kind of document, with or without a skill (`FR-13`).
 - Turned-on pins are written once, as a small managed block, into each installed tool's global instruction file (global pins), and/or into a chosen repository's `AGENTS.md` (repository pins). A repository can turn a global pin off, or a pin on, for itself.
 - Every pin names the condition under which it applies (for example "in a repository that has `docs/features/`"), so a global pin never misfires in a repository it does not fit.
 
@@ -44,7 +51,7 @@ last_updated: 2026-12-02
 
 ## 3. Explicit Non-Goals
 
-- **NG-01:** No full rule sets in the always-on block. A pin is a short condition and rule (`FR-01` limits), never the body of a skill or the full coding standards.
+- **NG-01:** No full rule sets or document content in the always-on block. A pin is a condition and rule (`FR-01` limits), never the body of a skill, the full coding standards, a template, or the text of a project's Master PRD or architecture document.
 - **NG-02:** No machine evaluation of pin conditions. The agent reads the condition and applies it; the installer does not inspect repositories to decide which pins apply.
 - **NG-03:** No change to how skills are installed, discovered or invoked. Skills stay installed by default and load on demand exactly as before.
 - **NG-04:** No editing of repository files by `init` or `uninstall`. Only an explicit `faber-spec pins … --repo <path>` command writes to a repository (`02-cli-installer-and-cross-model-discuss` `NG-02` stays true for `init` and `uninstall`).
@@ -52,6 +59,8 @@ last_updated: 2026-12-02
 - **NG-06:** No web page in `v0.5`. The local web page (scope matrix, `P2`) is a later release.
 - **NG-07:** No new release automation in this feature. The release-rules pin describes the convention; installing a release workflow into a repository is a separate feature.
 - **NG-08:** No migration of the `04-coding-standards` `FR-02` block: it was specified but never released.
+- **NG-09:** No check command for template conformance. A template pin tells the agent which template to follow; whether the result fits is left to review (owner decision, 2026-12-06).
+- **NG-10:** No default-on state for the four first pins (`new-feature`, `standards`, `docs`, `release`); they stay off until turned on.
 
 ---
 
@@ -59,10 +68,12 @@ last_updated: 2026-12-02
 
 ### FR-01: Pin Declaration
 - A skill (`skills/<name>/SKILL.md`) or a rule file (`rules/<name>.md`) may declare at most one pin in its frontmatter with three parts: a stable **pin ID**, a **condition** (when the pin applies), and a **rule** (what the agent does). A source without a pin declares nothing and is shown as having no pin.
+- A document template (`templates/<name>.md`) may also have one pin (`FR-13`). Because a template's frontmatter is copied into every document written from it, the pin is not declared in the template file: it is declared in a companion declaration file next to it (`templates/<name>.pin.md`), with the same frontmatter fields a rule file uses. The pins listing reads these files as a third kind of source (skills, rule files, templates), they are staged with the templates, and the template file itself carries no pin text.
+- A pin may be declared **default-on** together with the package version that first ships it (`FR-11`).
 - The block line for a pin is the condition followed by the rule, so every pin line states where it applies and is safe in any repository and with any tool that reads the file without the skill.
 - Limits, checked by the package's own tests:
-  - Condition plus rule at most 300 characters per pin, in English, plain sentences.
-  - All pins shipped in a release together at most 1,500 characters.
+  - Condition plus rule at most 500 characters per pin, in English, plain sentences. The limit keeps a pin from turning into a skill body; it is never a reason to drop part of a rule. A pin must carry the rule's full meaning; when it does not fit, the full rule moves into its source file and the pin points there.
+  - No limit on all pins together: the developer chooses which pins are on, and the listing (`FR-04`) and `init` (`FR-11`) show the size of the resulting block.
   - No home-folder path (`/Users/`, `/home/`, `C:\Users\`), no e-mail address, and no text matching the secret patterns the package already masks.
 - The pin ID is the short name the user types (`new-feature`, `standards`, `docs`, `release`) and never changes once released.
 - A rule file that declares a pin keeps the frontmatter that `rules/documentation-rules.md` already has (`trigger: manual`, `id`, `type`, `status`, `version` moving with the package version).
@@ -78,6 +89,7 @@ last_updated: 2026-12-02
 
 - `faber-init-arch`, `faber-init-prd`, `faber-extract-features`, `faber-pr-review`, `faber-pr-review-and-fix` and `faber-discuss` ship without a pin: their rules apply only while they run, and their "start only when the user asks" rule is already in their always-loaded description.
 - `rules/release-rules.md` is a new rule file holding the full release convention (the pin is its summary). It is packaged and staged like `rules/documentation-rules.md`.
+- Pins added later: the project context pin (`FR-12`), the template pins (`FR-13`), and the decision record and lesson pins of `09-decision-records-and-lessons`.
 
 ### FR-03: Target Tools
 - `faber-spec pins` acts on the tools where FaberSEP Spec is installed (as `faber-spec status` reports them) and accepts `--engine <list>` to narrow them, with the same tool names as `init`.
@@ -91,14 +103,14 @@ last_updated: 2026-12-02
 - `faber-spec pins --json` prints the same data as JSON for scripts and for the later web page.
 
 ### FR-05: Turning Global Pins On and Off
-- All pins are **off** after a first install. Skills stay installed regardless of pin state.
+- After a first install, only the default-on pins (`FR-11`) are on; every other pin is **off**. Skills stay installed regardless of pin state.
 - After a first install that leaves every pin off, `init` prints one line saying that pins are available and off, naming `faber-spec pins`, followed by the link to the user guide's pins section.
-- Interactive `init` keeps the pins step short: a checklist with one line per pin (its ID and the skill or rule file it comes from), every pin unchecked on a first install and in its current global state on later runs, and one line pointing to the user guide's pins section on GitHub and to `faber-spec pins` for the full text. It prints no skill descriptions and no pin text (owner feedback after `v0.5.0`, 2026-12-02).
+- Interactive `init` keeps the pins step short: a checklist with one line per pin (its ID and the skill or rule file it comes from), on a first install the default-on pins checked and every other pin unchecked, on later runs each pin in its current global state, and one line pointing to the user guide's pins section on GitHub and to `faber-spec pins` for the full text. It prints no skill descriptions and no pin text (owner feedback after `v0.5.0`, 2026-12-02).
 - Commands (global, on every target tool):
   - `faber-spec pins on <id> [<id> …]` and `faber-spec pins off <id> [<id> …]`
   - `faber-spec pins on all` and `faber-spec pins off all`
   - `init --pins <id,…|all|none>` sets the global selection non-interactively.
-- `init --yes` without `--pins` keeps each tool's existing global block (sticky across upgrades). A tool that `init` installs for the first time while other tools already have global pins gets the union of the pins on in those blocks, and `init` names the pins it added.
+- `init --yes` without `--pins` turns the default-on pins on for a tool installed for the first time, and keeps each existing tool's global block (sticky across upgrades), apart from the one-time addition of newly shipped default-on pins (`FR-11`). A tool that `init` installs for the first time while other tools already have global pins gets the union of the pins on in those blocks, and `init` names the pins it added.
 - An unknown pin ID, or the name of a skill without a pin, is rejected with the list of valid pin IDs; nothing is written; the exit status is non-zero.
 - `--preview` / `--dry-run` prints the exact block lines that would be added, changed or removed in each target file without writing.
 
@@ -135,6 +147,28 @@ last_updated: 2026-12-02
 - `faber-spec uninstall` removes the global blocks before deleting the staged store (`04-coding-standards` `FR-02` order); if a block cannot be removed, the store is kept, the file is named, and the exit status is non-zero. `uninstall --engine <id>` removes only that tool's block.
 - `uninstall` never touches repository blocks (`NG-04`); it prints one line saying that repository blocks stay and that `npx @fabersep/spec pins reset all --repo <path>` removes one.
 
+### FR-11: Default-On Pins
+- A pin declared default-on is turned on in every global block that a first install writes, unless the developer unchecks it in the interactive step or passes `--pins` (`--pins none` turns every pin off).
+- On an upgrade, `init` turns a default-on pin on for a tool only when the previous install predates the pin: the tool's global block was written by a package version older than the version that first shipped the pin, or, when the tool has no global block, the previously staged package (read before `init` replaces it) is older than that version. A tool with no block and a previously staged package that already shipped the pin had every pin turned off by the developer and stays without a block. This upgrade rule applies only to tools FaberSEP Spec was already installed for.
+- A tool that `init` installs for the first time, while other tools are already installed, is a first install for that tool: it gets the default-on pins (unless unchecked or `--pins` says otherwise) together with the union of pins on in the other tools' blocks (`FR-05`). Pins the developer turned off in another tool's block are not carried over as "off". It names each pin it added and prints the command that turns it off (`faber-spec pins off <id>`). A default-on pin that the developer turned off later stays off on every following upgrade, because the block is then written by a version that already shipped the pin.
+- When a global block lacks a default-on pin that its own version already shipped, the developer turned it off; `init` leaves it off.
+- Repository blocks never change on their own (`NG-04`); default-on applies only to global blocks.
+- After writing default-on pins, `init` prints one line with their IDs, the size of the block (characters and approximate tokens), and the command that lists them with their full text (`faber-spec pins`).
+- The first default-on pins are the project context pin (`FR-12`), the template pins (`FR-13`), and the decision record and lesson pins of `09-decision-records-and-lessons`.
+
+### FR-12: Project Context Pin
+- A new rule file, `rules/project-context.md`, holds the full rule: the Master PRD (`docs/master-prd.md`) and the architecture document (`docs/architecture.md`) are the project's constitution, written by the people who direct the project; before a task that changes code or specs, the agent reads the parts that bear on the task; before proposing an alternative, it checks the decisions and lessons the project has recorded (`docs/decisions/`, `docs/lessons/`, and the feature PRD's decisions section); the developer's current instructions take precedence over the documents, and when the two conflict the agent says so and asks instead of choosing silently; when a document is missing or plainly out of date, the agent says so and does not invent the missing part.
+- Its pin, `context`, is default-on. Condition: the repository has `docs/master-prd.md` or `docs/architecture.md`. Rule: the summary above, within `FR-01` limits, naming the constitution role, the read-before-change step, the check of recorded decisions and lessons, and the precedence of the developer's instructions.
+- The pin points to the documents and never carries their content (`NG-01`). Reading only the parts that bear on the task keeps large documents affordable.
+- Its effect is checked by running an agent session in a fixture repository whose Master PRD holds a rule relevant to the task and whose `docs/decisions/` holds a rejected alternative for it, and observing in the session transcript that the agent opens the Master PRD before its first edit and that it does not build or propose the rejected alternative without naming the record that rejected it.
+
+### FR-13: Template Pins
+- Each FaberSEP document template declares one default-on pin, named `template-<template name>`: `template-master-prd`, `template-architecture`, `template-feature-prd` and `template-feature-bdd` in this feature. The ADR and lesson templates of `09-decision-records-and-lessons` declare the `adr` and `lesson` pins instead, which also say when to propose such a record and to write it only on the developer's approval.
+- Condition: the agent writes or restructures that kind of document (for example a feature PRD under `docs/features/`). Rule: follow the FaberSEP template for it at the staged template path (`~/.faber/spec/templates/<name>.md`); if the repository has its own template for that document in `docs/templates/`, follow that one instead.
+- The pin applies with or without a skill, so a document written at the end of a normal conversation gets the same shape as one written by `faber-new-feature`. Its effect is checked by asking an agent, with the pin on and no skill invoked, to write a feature PRD, and comparing the result's section headings with the template's.
+- Every install mode (copy or `--link`) makes the templates readable at the path the pins name.
+- A template pin is turned off like any other pin, globally or per repository (`FR-05`, `FR-07`).
+
 ---
 
 ## 5. Primary User / Execution Flow
@@ -159,7 +193,12 @@ flowchart TD
 
 | Condition | Expected System Response |
 | :--- | :--- |
-| **First install with `--yes` and no `--pins`** | Skills installed, no pin turned on, no block written, one-line pins hint. |
+| **First install with `--yes` and no `--pins`** | Skills installed; only the default-on pins turned on; one line naming them, the block size and the command to list them (`FR-11`). |
+| **First install with `--pins none`** | Skills installed, no pin turned on, no block written, one-line pins hint. |
+| **Upgrade to a version that ships a new default-on pin** | The pin is added once to each global block written by an older version; `init` names it and prints how to turn it off. |
+| **Default-on pin turned off by the developer, then upgrade** | Stays off: the block was written by a version that already shipped the pin. |
+| **Repository without `docs/master-prd.md` or `docs/architecture.md`** | The context pin's condition does not hold; the agent ignores it there. |
+| **Repository with its own template in `docs/templates/`** | The template pin sends the agent to the repository's template instead of the FaberSEP one. |
 | **Upgrade with `--yes` and no `--pins`** | Each tool's global block kept; changed pin text refreshed (`FR-08`). |
 | **New tool added on upgrade while others have pins** | It gets the union of pins on in the other blocks; `init` names them. |
 | **`pins` before any install** | Error naming `faber-spec init`; nothing written; non-zero exit. |
@@ -179,6 +218,7 @@ flowchart TD
 - `CONTRIBUTING.md`: the "Zero idle tokens" bullet allows the opt-in pins block (instead of "at most one managed trigger line").
 - `docs/architecture.md`: the always-on opt-in row and invariant point to pins; module table adds the pins command.
 - `docs/guide.md` and `README.md`: a short pins section with the list command and an example.
+- With `FR-11`–`FR-13`: `docs/master-prd.md` (the differentiator line and `KPI-03` "zero idle tokens on default install" change: a default install now loads only the default-on pins block; its size in characters and approximate tokens is measured by a package test on every release, and the test fails when the number stated in the Master PRD (`KPI-03`), the README or the guide differs from it; `--pins none` keeps the old zero-token install), `CONTRIBUTING.md` ("Zero idle tokens" bullet), `docs/architecture.md` (always-on invariant), `README.md` and `docs/guide.md` (idle-token claims and the pins section), and `rules/documentation-rules.md` §3 (the layout gains `docs/decisions/`, `docs/lessons/` and the optional `docs/templates/`).
 - `04-coding-standards/prd.md`: `FR-02` marked superseded by this feature (done with this spec).
 
 ---
@@ -194,3 +234,18 @@ flowchart TD
 | **OQ-05** | One-line hint after a first install that pins are available but off? | Yes (`FR-05`). | `Resolved` |
 | **OQ-06** | Store a `global` or `repository` scope mode? | No. Global commands manage global blocks, `--repo` commands manage repository blocks; blocks are the only record (`NG-05`). Same user choice as decided, without a state file. | `Resolved` |
 | **OQ-07** | How is a repository override cleared, as opposed to turned off? | `faber-spec pins reset <id|all> --repo <path>` (`FR-07`); `pins off --repo` always means "off in this repository". | `Resolved` |
+| **OQ-08** | Should the Master PRD and architecture document be put into every prompt? | No. A default-on pin names them as the project's constitution and the agent reads the parts that bear on its task (`FR-12`); large documents are never pasted into every session (owner, 2026-12-06). | `Resolved` |
+| **OQ-09** | One pin for all templates, or one per template? | One per template, so a template added later brings its own pin and each can be turned off alone (owner, 2026-12-06). | `Resolved` |
+| **OQ-10** | Keep the 300-character pin limit and the 1,500-character total? | No total limit; 500 characters per pin, and a rule is never cut to fit (owner, 2026-12-06). | `Resolved` |
+| **DEP-01** | `09-decision-records-and-lessons` defines `docs/decisions/` and `docs/lessons/`, which the context pin points to. | Both specs land together; the context pin's text names the folders even before a project has any record. | `Open` |
+
+---
+
+## 9. Review & Approval Record
+
+> One row per event, appended at the end, never rewritten. **Kind:** `discussion`, `waiver` or `approval`. **Scope:** the requirement and scenario IDs covered, an ID-less item by section and first words, or `whole spec`. **Outcome** of a discussion: `done`, `cap`, `budget`, `stalemate`, `stopped` or `error` (only `done` qualifies); a waiver holds the owner's reason, an approval the approver. **Ledger:** a publishable reference, or `private`. Rules: `rules/documentation-rules.md` §6.
+
+| Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-06 | discussion | FR-01 (limits, template pin declaration), FR-02 (later pins), FR-05 (default-on changes), FR-11, FR-12, FR-13, NG-01, NG-09, NG-10, section 2 additions, edge cases added 2026-12-06, section 7 (FR-11–FR-13 bullet), OQ-08–OQ-10, DEP-01; PIN-01, PIN-02, PIN-15, PIN-16, PIN-18, PIN-53–PIN-75 | Claude Opus 5.5 (high) | Codex gpt-6-sol (medium) | done | private |
+| 2026-12-06 | approval | every item of the 2026-12-06 discussion row | Claude Opus 5.5 | none | Approved by the owner | private |
