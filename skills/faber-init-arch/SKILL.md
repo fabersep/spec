@@ -26,7 +26,7 @@ Determine whether the repository already has source code (brownfield) or is empt
 4. **Never guess:** Do not invent infrastructure, layers, or patterns that are not in the codebase. Record missing concerns honestly as `None` or `N/A` and log ambiguities under `GAP-XX`.
 
 ### Greenfield (New / Empty Project)
-If no source code exists yet, ask the user 3–5 concise questions covering runtime/language, archetype (CLI, library, API, web/mobile app, plugin), storage/external dependencies, and key boundaries. Draft `docs/architecture.md` with `status: draft` and record open decisions under `GAP-XX`.
+If no source code exists yet, do not use a fixed questionnaire or draft immediately. If the runtime/language, archetype (CLI, library, API, web/mobile app, plugin), storage/external dependencies, and key boundaries have not yet been talked through in plain chat and the owner has not explicitly asked to write `docs/architecture.md`, stop and return to normal conversation to discuss the design freely first. Once talked through and the owner says to write, **stop before creating or editing any file**, present a concise outline (around 10 lines: stack/archetype, modules/boundaries, data flow, external dependencies, assumptions, open `GAP-XX` items), and end your turn to wait for the owner's explicit yes before writing `docs/architecture.md` (`status: draft`).
 
 ## Step 3: Write `docs/architecture.md`
 

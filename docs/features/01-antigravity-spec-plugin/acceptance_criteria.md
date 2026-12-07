@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-11-26
+last_updated: 2026-12-07
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -21,7 +21,9 @@ last_updated: 2026-11-26
 | `AC-03` | `FR-02` | Lean Context | Plugin adds no always-on rules file when idle | `Verified` |
 | `AC-04` | `FR-03` | Brownfield Init | `faber-init-arch` and `faber-init-prd` produce grounded docs without Atlas MCP | `Verified` |
 | `AC-05` | `FR-04` | Feature Extraction | `faber-extract-features` generates feature index, PRDs, and traceable BDDs | `Verified` |
-| `AC-06` | `FR-04` | New Feature Flow | `faber-new-feature` asks clarifying questions when scope is incomplete before writing specs | `Pending` |
+| `AC-06` | `FR-04` | New Feature Flow | `faber-new-feature` stops and returns to plain chat when the feature has not been talked through and the owner has not said write | `Pending` |
+| `AC-07` | `FR-04` | New Feature Flow | `faber-new-feature` shows a short outline and waits for explicit yes before writing spec files | `Pending` |
+| `AC-08` | `FR-03` | Greenfield Init | Greenfield `faber-init-prd` and `faber-init-arch` talk through the design first and confirm a short outline before writing | `Pending` |
 
 ---
 
@@ -64,7 +66,17 @@ last_updated: 2026-11-26
 - **WHEN:** The developer runs `faber-extract-features`
 - **THEN:** `docs/features/README.md` is created listing each extracted feature AND every feature folder contains both `prd.md` and `acceptance_criteria.md` where every `FR-XX` maps to at least one `AC-XX` scenario written without internal code identifiers.
 
-#### Scenario AC-06: Greenfield feature clarification before spec generation
-- **GIVEN:** A developer invokes `faber-new-feature` with an underspecified one-line feature idea
-- **WHEN:** The agent evaluates the request
-- **THEN:** The agent asks 3 to 5 concise clarifying questions before writing `prd.md` and `acceptance_criteria.md`.
+#### Scenario AC-06: Greenfield feature entry gate returns to conversation
+- **GIVEN:** A developer invokes `faber-new-feature` with an untalked-through idea or design question and has not yet asked to write the spec
+- **WHEN:** The agent runs the entry gate
+- **THEN:** The agent stops without creating or editing spec files AND returns to normal conversation to answer questions and discuss the design freely with no fixed question count.
+
+#### Scenario AC-07: Outline confirmation before writing feature spec files
+- **GIVEN:** A feature has been talked through in chat and the developer asks `faber-new-feature` to write the spec
+- **WHEN:** The agent prepares to write `prd.md` and `acceptance_criteria.md`
+- **THEN:** The agent presents a concise outline (around 10 lines covering FR titles, non-goals, flow, assumptions, and open questions) AND writes files only after the developer says yes.
+
+#### Scenario AC-08: Greenfield Master PRD and architecture talk-first gate
+- **GIVEN:** An empty repository with no source code or README yet, and the design has not yet been talked through in chat
+- **WHEN:** A developer invokes `faber-init-prd` or `faber-init-arch`
+- **THEN:** The agent stops and returns to plain chat to discuss the product or architecture freely without a fixed questionnaire, AND confirms a concise outline before writing `docs/master-prd.md` or `docs/architecture.md`.

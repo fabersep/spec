@@ -18,7 +18,7 @@ Read these two files relative to this `SKILL.md` (or from `~/.faber/spec/` if in
 1. **Read `docs/architecture.md` first** if it exists (recommend running `faber-init-arch` first for brownfield codebases if it is missing, or inspect the codebase directly if the user wants to proceed immediately).
 2. **Inspect project context:** Read `README.md`, `ROADMAP.md` (if present), package manifest, and existing `docs/features/` (if any).
 3. **Use Atlas MCP if available** (`map`, `hubs`) to verify major user-facing capabilities and entry points when documenting an existing codebase.
-4. **Greenfield mode:** If the repository has no code or README yet, ask the user 3–5 focused questions (problem, primary persona, core workflow, non-goals, target platform) before drafting.
+4. **Greenfield mode (no code or README yet):** Do not use a fixed questionnaire or draft immediately. If the product vision, personas, core workflow, and boundaries have not yet been talked through in plain chat and the owner has not explicitly asked to write `docs/master-prd.md`, stop and return to normal conversation to discuss them freely first. Once talked through and the owner says to write, **stop before creating or editing any file**, present a concise outline (around 10 lines: problem, primary personas, core capabilities/journeys, non-goals, assumptions, open questions), and end your turn to wait for the owner's explicit yes before writing `docs/master-prd.md`.
 
 ## Step 3: Write `docs/master-prd.md`
 

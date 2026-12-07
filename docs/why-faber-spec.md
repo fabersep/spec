@@ -60,7 +60,7 @@ In automated or agent-assisted workflows, a pull request can modify `AGENTS.md`,
 
 Writing a 20-page enterprise specification slows everything down. Writing a **one-page feature PRD (`FR-XX`) + atomic BDD checklist (`AC-XX`)** before touching code usually makes the total cycle **faster**:
 
-- `faber-new-feature` asks 3–5 targeted questions about what is missing (callers, edge cases, state, non-goals) instead of letting the agent guess across 15 files.
+- You talk through the idea freely in plain chat, confirm a short outline, and let `faber-new-feature` write the one-page spec instead of letting the agent guess across 15 files.
 - You review a short summary and approve or adjust before a single line of code is written.
 - During implementation and PR review, both you and the agent have an objective checklist instead of re-explaining intent in chat.
 

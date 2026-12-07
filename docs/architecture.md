@@ -104,7 +104,7 @@ sequenceDiagram
   - `faber-init-arch` -> writes `docs/architecture.md`
   - `faber-init-prd` -> writes `docs/master-prd.md`
   - `faber-extract-features` -> writes `docs/features/README.md` and `docs/features/<NN>-<slug>/{prd.md,acceptance_criteria.md}`
-  - `faber-new-feature` -> clarifies scope, writes `docs/features/<NN>-<slug>/{prd.md,acceptance_criteria.md}`, updates `docs/features/README.md`, and hands off to `faber-standards`
+  - `faber-new-feature` -> verifies the feature was talked through in chat, confirms a short outline, writes `docs/features/<NN>-<slug>/{prd.md,acceptance_criteria.md}`, updates `docs/features/README.md`, and hands off to `faber-standards`
   - `faber-discuss` -> runs a read-only cross-model design/spec review loop via `discuss_round.py` and logs structured stats via `discuss_log.py`
   - `faber-pr-review` -> runs a five-axis spec-aware PR/branch review in `standalone` (default) or `cross-model` mode (via sibling `../faber-discuss/discuss_round.py --cwd <worktree> --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION`), writes out-of-repo ledgers under `~/.faber/reviews/` (`0700`) with a schema-versioned, secret-masked `result.json` handoff (`skills/faber-pr-review/review_result.py`), prints `full` or `compact` output, accepts a caller-owned worktree, and supports optional `fix` mode with bounded `1+1` verification
   - `faber-pr-review-and-fix` -> performs the `faber-pr-review` steps itself (no skill-calls-skill), owns one review worktree and one ledger for the run, debates disputed findings on the same reviewer conversation, and runs bounded fix/verify cycles using `discuss_log.py budget`, `cycle`, and `redact`
