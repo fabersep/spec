@@ -28,10 +28,10 @@ When `docs/architecture.md` already exists, the skill updates **only** the secti
 
 ### Level 3 — Greenfield (Empty / New Repository)
 
-If no source code exists yet, the skill asks 3–5 concise questions (runtime/language, archetype, storage/external dependencies, key boundaries) before drafting:
+If no source code exists yet, the skill stops to talk through the runtime, archetype, storage/dependencies, and boundaries in plain chat first, and confirms a short (~10-line) outline before writing `docs/architecture.md`:
 
 - Natural language:
-  > *"Run `faber-init-arch` for a greenfield TypeScript CLI tool that reads local SQLite files and exports Markdown reports; no server or external APIs."*
+  > *"We've agreed on the TypeScript CLI architecture — write `docs/architecture.md` with `faber-init-arch`."*
 
 ---
 
@@ -42,7 +42,7 @@ If no source code exists yet, the skill asks 3–5 concise questions (runtime/la
    - Calls Atlas MCP (`map` zoom 0/1, `hubs`) when connected, then verifies manifests (`package.json`, `pyproject.toml`, `pubspec.yaml`, `Cargo.toml`, etc.), entry points, CLI/API/MCP definitions, config files, and test setup directly on disk.
    - Traces 1–3 core execution flows from real entry points to outputs or storage.
    - Records absent concerns honestly as `None` or `N/A` and logs unverified ambiguities under `GAP-XX`.
-3. **Greenfield mode:** Asks 3–5 focused questions, drafts `docs/architecture.md` (`status: draft`), and logs open decisions under `GAP-XX`.
+3. **Greenfield mode:** Stops to talk through the design in plain chat first, confirms a concise outline, then drafts `docs/architecture.md` (`status: draft`) and logs open decisions under `GAP-XX`.
 4. Writes `<workspace>/docs/architecture.md` (never copies templates or rule files into your repo) and summarizes key findings plus any `GAP-XX` items.
 
 ---

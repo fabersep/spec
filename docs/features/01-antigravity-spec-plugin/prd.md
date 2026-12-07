@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.prd
 type: prd
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-11-26
+last_updated: 2026-12-07
 ---
 
 # Antigravity Spec Plugin — Product Requirements Document (PRD)
@@ -56,7 +56,7 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 
 ### FR-04: Feature Extraction & New Feature Specification
 - `faber-extract-features` must identify cohesive features in an existing codebase and generate `docs/features/README.md` plus `prd.md` and `acceptance_criteria.md` per feature.
-- `faber-new-feature` must evaluate missing product dimensions, ask 3–5 focused questions when scope is unclear, and generate `prd.md` and atomic `GIVEN / WHEN / THEN` `acceptance_criteria.md` with `FR-XX` to `AC-XX` traceability and zero internal code identifiers.
+- `faber-new-feature` acts as a writer, not an explorer: it writes only after the feature has been talked through in plain chat and the owner explicitly asks to write the spec (otherwise it stops and returns to the conversation), confirms a concise outline (around 10 lines: FR titles, non-goals, flow, assumptions, open questions) before creating or editing files, and then generates `prd.md` and atomic `GIVEN / WHEN / THEN` `acceptance_criteria.md` with `FR-XX` to `AC-XX` traceability and zero internal code identifiers.
 
 ---
 
@@ -67,7 +67,7 @@ flowchart TD
     A["Developer installs faber-spec plugin"] --> B["Opens any repository in Antigravity"]
     B --> C{"Existing codebase or new feature?"}
     C -->|Existing codebase| D["Run faber-init-arch -> faber-init-prd -> faber-extract-features"]
-    C -->|New feature| E["Run faber-new-feature -> answer clarifying questions"]
+    C -->|New feature| E["Talk through feature in chat -> confirm outline -> write spec"]
     D --> F["Verified docs/ created in target repo"]
     E --> F
 ```
@@ -80,7 +80,7 @@ flowchart TD
 | :--- | :--- |
 | **Atlas MCP not installed** | Skills fall back cleanly to direct repository inspection without error. |
 | **Target repo already has `docs/architecture.md` or `docs/features/`** | Skills update affected sections surgically and skip duplicating existing feature folders. |
-| **Empty / greenfield repository** | `faber-init-arch` and `faber-init-prd` ask 3–5 focused setup questions before drafting instead of hallucinating a codebase. |
+| **Empty / greenfield repository** | `faber-init-arch` and `faber-init-prd` stop to talk through the design in plain chat first and confirm a short outline before drafting instead of using a fixed questionnaire or hallucinating a codebase. |
 
 ---
 
@@ -89,3 +89,14 @@ flowchart TD
 | ID | Question / Dependency | Impact | Status |
 | :--- | :--- | :--- | :--- |
 | **OQ-01** | Whether to add a square SVG logo for Antigravity UI cards | Visual polish | `Open` |
+
+---
+
+## 8. Review & Approval Record
+
+> One row per event, appended at the end, never rewritten. **Kind:** `discussion`, `waiver` or `approval`. **Scope:** the requirement and scenario IDs covered, an ID-less item by section and first words, or `whole spec`. **Outcome** of a discussion: `done`, `cap`, `budget`, `stalemate`, `stopped` or `error` (only `done` qualifies); a waiver holds the owner's reason, an approval the approver. **Ledger:** a publishable reference, or `private`. Rules: `rules/documentation-rules.md` §6.
+
+| Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-07 | waiver | FR-04 (`faber-new-feature` talk-first entry gate and outline confirmation), greenfield edge case (`faber-init-arch`, `faber-init-prd`); AC-06, AC-07, AC-08, AC-09 | owner | none | Talk-first writer gate and outline confirmation; discussion waived by the owner | private |
+| 2026-12-07 | approval | FR-04 (`faber-new-feature` talk-first entry gate and outline confirmation), greenfield edge case (`faber-init-arch`, `faber-init-prd`); AC-06, AC-07, AC-08, AC-09 | Gemini 4 Neon (medium) | none | Approved by the owner | private |

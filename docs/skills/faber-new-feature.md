@@ -1,56 +1,51 @@
-# `faber-new-feature` — Greenfield Feature Specification
+# `faber-new-feature` — Feature Specification Writer
 
-Turn a feature idea into an owner-ready, one-page `prd.md` and atomic `acceptance_criteria.md` (BDD) aligned with your repository's `docs/master-prd.md` and `docs/architecture.md` — before writing any implementation code.
+Turn a talked-through feature design into an owner-ready, one-page `prd.md` and atomic `acceptance_criteria.md` (BDD) aligned with your repository's `docs/master-prd.md` and `docs/architecture.md` — before writing any implementation code. This skill is a writer, not an explorer.
 
-- **Invocation:** Call before building any new capability.
+- **Invocation:** Talk through the feature freely in plain chat first; call `faber-new-feature` when you are ready to write the spec.
 - **Prerequisites:** None (works in any repository, with or without existing `docs/`).
 
 ---
 
 ## How to Use It (Examples: Simple → Detailed)
 
-### Level 1 — Simplest (One-Line Idea)
+### Level 1 — After Talking Through the Feature in Chat
 
-The skill reads your existing `docs/master-prd.md`, `docs/architecture.md`, and `docs/features/README.md`, then asks 3–5 concise numbered questions (with recommended defaults) before writing the spec:
+Once you and the assistant have discussed the idea, trade-offs, and boundaries in normal chat, ask it to write the spec. It confirms a short (~10-line) outline before creating any files:
+
+- Natural language:
+  > *"We're aligned on CSV export. Write the spec with `faber-new-feature`."*
+  > *"Run `faber-new-feature` to write the dark mode spec we just agreed on."*
+- Slash command:
+  > *"/faber-new-feature write the CSV export spec we just discussed"*
+
+### Level 2 — Called Early With a Rough Idea or Question
+
+If you invoke `faber-new-feature` before discussing the feature (or with a design question), the entry gate stops without writing files and returns to normal conversation so you can explore freely with no fixed question count:
 
 - Natural language:
   > *"Run `faber-new-feature` for: users can export their data as CSV."*
-  > *"Run `faber-new-feature` to specify dark mode support."*
-- Slash command:
-  > *"/faber-new-feature users can export their data as CSV"*
-
-### Level 2 — Providing Scope & Constraints Upfront
-
-When you already know the boundaries, state them upfront so the skill asks fewer questions (or proceeds directly with stated assumptions):
-
-- Natural language:
-  > *"Run `faber-new-feature` for: API key rotation. Callers are authenticated admins via CLI and REST API. Keys expire after 90 days, old keys remain valid for a 24-hour grace window. Non-goal: automated email reminders in v1."*
 
 ### Level 3 — Naming the Feature Slug or Number
 
 - Natural language:
-  > *"Run `faber-new-feature` for feature `05-webhook-retries`: exponential backoff up to 5 attempts, dead-letter queue on final failure, no UI dashboard in v1."*
+  > *"Write feature `05-webhook-retries` with `faber-new-feature` based on what we just agreed: exponential backoff up to 5 attempts, dead-letter queue on final failure, no UI dashboard in v1."*
 
 ---
 
-## What It Checks & Clarifies
+## Entry Gate & Outline Confirmation
 
-Before writing files, the skill evaluates your request across **5 dimensions**:
-1. **Caller / Persona:** Who triggers this feature and what permissions/context do they have?
-2. **Happy Path vs. Edge Cases:** What happens on empty input, invalid arguments, conflicts, or failures?
-3. **State / Persistence:** Is anything stored on disk, cached, or stateless?
-4. **External Interfaces / Compatibility:** Does it change a CLI flag, API, MCP schema, or file format?
-5. **Boundaries / Non-Goals:** What is explicitly out of scope for v1?
-
-If key dimensions are missing, it asks **3–5 numbered questions** (each with a recommended default) and waits for your answers.
+Before creating or editing any files:
+1. **Talk first, write on go:** The skill checks whether the feature has been talked through in chat and you explicitly asked to write. If not, it stops and returns to plain conversation — it never bypasses the talk by assuming defaults on its own.
+2. **Confirm a short outline:** Once you say write, it shows a concise ~10-line outline (**FR titles**, **non-goals**, **flow**, **assumptions**, **open questions**) and waits for your explicit yes before writing files.
 
 ---
 
 ## How the Flow Works
 
-1. Loads `rules/documentation-rules.md`, `templates/feature-prd.md`, and `templates/feature-bdd.md`.
-2. Reads existing `docs/master-prd.md`, `docs/architecture.md`, and `docs/features/README.md` (to pick the next sequential `<NN>` number and avoid slug collisions).
-3. Clarifies missing dimensions (or states brief assumptions when already complete).
+1. Runs the entry gate: verifies the feature was talked through in chat and you asked to write; otherwise stops and returns to normal conversation.
+2. Loads `rules/documentation-rules.md`, `templates/feature-prd.md`, `templates/feature-bdd.md`, and existing `docs/master-prd.md`, `docs/architecture.md`, and `docs/features/README.md` (to pick the next sequential `<NN>` number and avoid slug collisions).
+3. Presents a ~10-line outline and waits for your explicit yes.
 4. Generates `prd.md` and `acceptance_criteria.md` (`status: draft`) and updates `docs/features/README.md`.
 5. Presents a short key-point summary, says the next step is a `faber-discuss` review of the whole spec (or your waiver) before approval and code, and reminds you to run `faber-standards` at the start of implementation.
 

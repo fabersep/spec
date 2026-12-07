@@ -26,10 +26,10 @@ Reads `docs/architecture.md` (if present), `README.md`, `ROADMAP.md`, package ma
 
 ### Level 3 — Greenfield Product (No Code Yet)
 
-If no code or README exists yet, the skill asks 3–5 focused questions (problem, primary persona, core workflow, non-goals, target platform) before drafting:
+If no code or README exists yet, the skill stops to talk through the product vision, personas, core workflow, and boundaries in plain chat first, and confirms a short (~10-line) outline before writing `docs/master-prd.md`:
 
 - Natural language:
-  > *"Run `faber-init-prd` for a new developer CLI that validates OpenAPI specs in CI. Primary persona: backend engineers. Non-goals: hosted dashboard, code generation."*
+  > *"We've agreed on the CLI vision and non-goals — write `docs/master-prd.md` with `faber-init-prd`."*
 
 ---
 

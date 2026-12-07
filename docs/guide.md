@@ -91,7 +91,7 @@ Each skill has its own full reference page under [`docs/skills/`](skills/README.
 | [`faber-init-arch`](skills/faber-init-arch.md) | Documenting an existing codebase, or drafting the architecture of a new one | `docs/architecture.md` |
 | [`faber-init-prd`](skills/faber-init-prd.md) | Writing down the product's vision, users, journeys, non-goals and KPIs | `docs/master-prd.md` |
 | [`faber-extract-features`](skills/faber-extract-features.md) | Bringing an existing repository up to the standard, feature by feature | `docs/features/README.md` + one `prd.md` and `acceptance_criteria.md` per feature |
-| [`faber-new-feature`](skills/faber-new-feature.md) | Before building something new: it asks 3–5 questions, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
+| [`faber-new-feature`](skills/faber-new-feature.md) | After talking through a feature in chat: confirms a short outline, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
 | [`faber-discuss`](skills/faber-discuss.md) | A second opinion from another AI model on a design and its spec | Review ledger + reviewed PRD and BDD |
 | [`faber-pr-review`](skills/faber-pr-review.md) | Deep spec-aware review of a pull request or local branch (`standalone` or `cross-model`, read-only `review` or `fix`, `full` or `compact` output) | Verdict report + out-of-repo ledger with `result.json` under `~/.faber/reviews/` |
 | [`faber-pr-review-and-fix`](skills/faber-pr-review-and-fix.md) | Review, settle disputed findings with a second model, then fix and verify in bounded cycles | Uncommitted fixes + compact summary + ledger under `~/.faber/reviews/` |

@@ -231,7 +231,7 @@ Re-running `faber-spec init --yes` refreshes the installed skills, rules, and pi
 ## Common questions
 
 **Do I need to know how to write specs?**
-No. The assistant asks 3–5 plain questions, writes `prd.md` and `acceptance_criteria.md`, and gives you a short summary to approve with yes or no.
+No. Talk through the idea in plain chat first; when you say write, the assistant confirms a short outline, writes `prd.md` and `acceptance_criteria.md`, and gives you a summary to approve with yes or no.
 
 **How do I update or remove it?**
 Update with `npm install -g @fabersep/spec@latest && faber-spec init --yes`. Remove from your tools with `faber-spec uninstall` (your `docs/` folders stay untouched) and `npm uninstall -g @fabersep/spec`.

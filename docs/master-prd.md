@@ -2,7 +2,7 @@
 id: project.master_prd
 type: master_prd
 status: draft
-last_updated: 2026-12-03
+last_updated: 2026-12-07
 ---
 
 # FaberSEP Spec — Master Product Requirements Document (PRD)
@@ -63,8 +63,8 @@ flowchart LR
 3. **First Value:** Developer opens any repository in their AI tool and runs `faber-init-arch` followed by `faber-init-prd`, receiving verified `docs/architecture.md` and `docs/master-prd.md` with zero template clutter added to the repo.
 
 ### Journey 2: Specifying a New Feature (Greenfield Core Loop)
-1. **Trigger:** Developer invokes `faber-new-feature` with a brief feature idea.
-2. **Clarification:** Agent checks `docs/master-prd.md` and `docs/architecture.md`, then asks 3–5 focused questions on missing dimensions (caller, edge cases, state, interfaces, non-goals).
+1. **Talk First:** Developer talks through the feature idea, trade-offs, and boundaries freely in plain chat, then asks `faber-new-feature` to write the spec.
+2. **Outline Confirmation:** Agent checks `docs/master-prd.md` and `docs/architecture.md`, presents a concise (~10-line) outline (FR titles, non-goals, flow, assumptions, open questions), and waits for explicit yes.
 3. **Output:** Agent writes `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (with `FR-XX` to `AC-XX` traceability) and updates `docs/features/README.md` for owner review before implementation.
 
 ### Journey 3: Cross-Model Design & Spec Review (`faber-discuss`)
