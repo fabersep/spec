@@ -2,6 +2,35 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.8.0](https://github.com/fabersep/spec/compare/v0.7.0...v0.8.0) (2026-12-07)
+
+
+### Features
+
+* **bench:** add context benchmark harness (feature 08 FR-04) ([cf02c35](https://github.com/fabersep/spec/commit/cf02c354d5e8819e92ca204345251875a38e13b0))
+* **bench:** add context benchmark harness (feature 08 FR-04) ([495ce0c](https://github.com/fabersep/spec/commit/495ce0cad0e8dec4ae86d4b59f366a7d2e60149c))
+* **bench:** run the context suite on Codex inside its sandbox ([f3efb1f](https://github.com/fabersep/spec/commit/f3efb1f16a000be3c369013ccb2b11dcc4869164))
+* **pins:** default-on context and template pins, ADR and lesson records ([84cfa5c](https://github.com/fabersep/spec/commit/84cfa5cf97285ec84a659841e8c6293b21428bf5))
+* **pins:** default-on context and template pins, ADR and lesson records ([5fcb3c9](https://github.com/fabersep/spec/commit/5fcb3c9b1548eb91332cf3b2781e432d0a9ae039))
+* **skills:** apply audit behavior fixes and default-on docs/standards pins ([63c630d](https://github.com/fabersep/spec/commit/63c630d0340200594ec518f74750e65cd387c877))
+* **skills:** apply audit behavior fixes and default-on docs/standards pins ([721af23](https://github.com/fabersep/spec/commit/721af23464c102946b65c652dd913cdb3c75a012))
+* **skills:** require free conversation and outline confirmation before writing specs ([a72bb5d](https://github.com/fabersep/spec/commit/a72bb5d971c40c3c1bf5800340edb3ab819e42a8))
+* **skills:** require free conversation and outline confirmation before writing specs ([ec1d467](https://github.com/fabersep/spec/commit/ec1d467788adfe4370af3c3d6c1e2fc8aeab7978))
+
+
+### Bug Fixes
+
+* **bench:** address context harness review findings ([2d28712](https://github.com/fabersep/spec/commit/2d28712b9b0a8f7a544cd1f9bb46317e21268c8f))
+* **bench:** address the Codex adapter review ([ff17b92](https://github.com/fabersep/spec/commit/ff17b92c32f96566a14dce0e2c876a330a1e4577))
+* **bench:** hide per-case trap flags, repair a stale key lock, treat background tools as unfinished ([e95f0aa](https://github.com/fabersep/spec/commit/e95f0aa25927dd46ae5c87c82f0c39e3684d082d))
+* **docs:** align skill guides, template references, token counts, and tests with PR review ([5911059](https://github.com/fabersep/spec/commit/59110598876f42442111a05bc13e978644bd7b45))
+* **docs:** split AC-08 into atomic scenarios and tighten talk-first test checks ([4c96133](https://github.com/fabersep/spec/commit/4c961331652c0d845472441c7bf510cc7de8a362))
+* **pins:** choose the previous pins version per tool ([2007dc4](https://github.com/fabersep/spec/commit/2007dc44a48be4e880c697154d11cfb69ebb4299))
+* **pins:** keep turned-off default pins off across unreleased builds and linked installs ([71247a2](https://github.com/fabersep/spec/commit/71247a2bab9d716dbd243bfe445ff418dedf3a23))
+* **pins:** sharpen the adr and lesson pins after agent checks ([c56e6fd](https://github.com/fabersep/spec/commit/c56e6fdaf2ce06ef15c1d8843f5a116e3d2d23aa))
+* **pins:** ship the adr pin off by default until its ask-first step works ([cb50568](https://github.com/fabersep/spec/commit/cb50568795bf62e2db8196c7b48ad11c6ea30a1f))
+* **pins:** ship the adr pin off by default until its ask-first step works ([3ad78b6](https://github.com/fabersep/spec/commit/3ad78b61ad51aacb46131d9793f5de10f07f174e))
+
 ## [0.7.0](https://github.com/fabersep/spec/compare/v0.6.0...v0.7.0) (2026-12-06)
 
 
