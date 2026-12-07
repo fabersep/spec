@@ -3,7 +3,7 @@ id: feature.coding-standards.prd
 type: prd
 feature: coding-standards
 status: verified
-last_updated: 2026-12-01
+last_updated: 2026-12-07
 ---
 
 # Coding Standards — Product Requirements Document (PRD)

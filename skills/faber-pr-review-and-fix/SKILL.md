@@ -148,6 +148,8 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
    python3 <discuss_log_path> stats <ledger>
    python3 <discuss_log_path> redact <ledger>
    ```
+3. Write the secret-redacted `<ledger>/summary.md`, then clean up the owned worktree and temporary ref (Step 3.4).
+4. Present a **compact final summary**: initial verdict; stop reason (`approve`, `needs decision`, `refused: <why>`, `nothing to fix`, `clean`, `zero progress`, `cap`, `budget`, `error`); per-cycle progress (open before → after); checks before/after or `declined`; remaining `NOT_ADDRESSED` findings and regressions; debate rulings; every `OQ-n` with its recommended default; unconfirmed items; uncovered files; token totals against `budget`; ledger path; any cleanup leftover. State plainly that all edits are uncommitted and nothing was pushed.
 
 ---
 
@@ -157,5 +159,3 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
 - [ ] Only settled `BLOCKER`/`MAJOR` findings and regressions were patched in the working tree; no `MINOR`, `Existing Debt`, or `OQ-n` items were edited.
 - [ ] `result.json` was updated via `review_result.py write`, the ledger was closed and redacted, and temporary worktree/ref cleanup completed.
 - [ ] No commits, pushes, merges, or remote PR comments were made; the final status report includes any remaining `OQ-n`, unconfirmed items, or uncovered files.
-3. Write the secret-redacted `<ledger>/summary.md`, then clean up the owned worktree and temporary ref (Step 3.4).
-4. Present a **compact final summary**: initial verdict; stop reason (`approve`, `needs decision`, `refused: <why>`, `nothing to fix`, `clean`, `zero progress`, `cap`, `budget`, `error`); per-cycle progress (open before → after); checks before/after or `declined`; remaining `NOT_ADDRESSED` findings and regressions; debate rulings; every `OQ-n` with its recommended default; unconfirmed items; uncovered files; token totals against `budget`; ledger path; any cleanup leftover. State plainly that all edits are uncommitted and nothing was pushed.
