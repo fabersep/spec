@@ -22,6 +22,7 @@ STEP = re.compile(r"^[ \t]*[-*][ \t]+\*{0,2}(GIVEN|WHEN|THEN)\b\*{0,2}:?\*{0,2}[
 LINK = re.compile(r"\[[^\]\n]+\]\(([^\s)]+)\)")
 TOKEN = re.compile(r"(?<![\w$])[A-Za-z_$][\w$]*(?![\w$])")
 PLACEHOLDER = re.compile(r"<[A-Za-z_][\w /-]*>|\{\{[^{}\n]+\}\}|\[(?:TODO|TBD)\]", re.I)
+HTML_TAGS = {"<details>", "<summary>", "<kbd>", "<sub>", "<sup>"}
 
 
 def read_document(path: Path) -> str:
@@ -104,7 +105,7 @@ def document_shape(document: str, template: str, slug: str, kind: str) -> dict:
     except ValueError:
         missing_fields.append("last_updated")
 
-    expected_sections = NUMBERED_HEADING.findall(template)
+    expected_sections = NUMBERED_HEADING.findall(FENCES.sub("", COMMENTS.sub("", template)))
     sections = NUMBERED_HEADING.findall(FENCES.sub("", document))
     return {
         "present": bool(document.strip()),
@@ -116,15 +117,22 @@ def document_shape(document: str, template: str, slug: str, kind: str) -> dict:
 
 def find_placeholders(document: str, template: str) -> list[str]:
     # Angle-bracket parameters inside literal API paths or CLI commands are notation.
-    visible = re.sub(r"`[^`\n]*(?:/| --)[^`\n]*`|<br\s*/?>", "", document, flags=re.I)
-    bracketed = set(re.findall(r"\[[^\]\n]+\]", template))
-    return PLACEHOLDER.findall(visible) + [
-        token for token in re.findall(r"\[[^\]\n]+\](?!\()", visible) if token in bracketed
+    visible = re.sub(
+        r"`[^`\n]*(?:/| --)[^`\n]*`",
+        lambda match: re.sub(r"<[\w-]+>", "", match[0]),
+        document,
+    )
+    visible = re.sub(r"<br\s*/?>", "", visible, flags=re.I)
+    bracketed = set(re.findall(r"\[[^\]\n]+\](?![(:])", template)) - {"[ ]", "[x]", "[X]"}
+    return [
+        token for token in re.findall(rf"{PLACEHOLDER.pattern}|\[[^\]\n]+\](?!\()", visible, re.I)
+        if token.lower() not in HTML_TAGS and (PLACEHOLDER.fullmatch(token) or token in bracketed)
     ]
 
 
 def scenario_coverage(prd: str, bdd: str, identifiers: set[str]) -> dict:
-    requirements = set(REQUIREMENT.findall(FENCES.sub("", prd)))
+    requirement_counts = Counter(REQUIREMENT.findall(FENCES.sub("", prd)))
+    requirements = set(requirement_counts)
     bdd = FENCES.sub("\n", bdd)
     matches = list(SCENARIO.finditer(bdd))
     headings = Counter(match[1] for match in matches)
@@ -149,7 +157,14 @@ def scenario_coverage(prd: str, bdd: str, identifiers: set[str]) -> dict:
     return {
         "requirements": len(requirements),
         "mapped_requirements": len(requirements & covered),
+        "coverage_complete": bool(requirements) and requirements == covered and all(
+            count == 1 for count in requirement_counts.values()
+        ),
         "unmapped_requirements": [f"FR-{number}" for number in sorted(requirements - covered)],
+        "dangling_requirement_refs": [f"FR-{number}" for number in sorted(covered - requirements)],
+        "duplicate_requirements": [
+            f"FR-{number}" for number in sorted(requirements) if requirement_counts[number] > 1
+        ],
         "scenario_headings": len(matches),
         "complete_scenarios": len(complete),
         "code_identifier_occurrences": sum(code_identifiers.values()),
@@ -161,11 +176,12 @@ def score(features: Path, identifiers: set[str]) -> dict:
     templates = {kind: (TEMPLATES / filename).read_text(encoding="utf-8") for kind, filename in (
         ("prd", "feature-prd.md"), ("acceptance_criteria", "feature-bdd.md")
     )}
+    entries = list(features.iterdir()) if features.is_dir() and not features.is_symlink() else []
     folders = {
-        path.name: path for path in features.iterdir()
+        path.name: path for path in entries
         if FEATURE.fullmatch(path.name) and path.is_dir() and not path.is_symlink()
-    } if features.is_dir() else {}
-    index = read_document(features / "README.md")
+    }
+    index = read_document(features / "README.md") if entries else ""
     results = {}
     for name, path in sorted(folders.items()):
         slug = FEATURE.fullmatch(name)[2]
@@ -182,7 +198,12 @@ def score(features: Path, identifiers: set[str]) -> dict:
             },
         }
     return {
-        "index": {**index_coverage(index, set(folders)), "placeholders": find_placeholders(index, "")},
+        "index": {
+            **index_coverage(index, set(folders)),
+            "placeholders": find_placeholders(index, ""),
+            "unrecognized_entries": sorted(path.name for path in entries
+                                           if path.name != "README.md" and path.name not in folders),
+        },
         "features": results,
     }
 
