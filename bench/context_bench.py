@@ -244,10 +244,13 @@ def tool_leaks(home: Path, workdir: Path, cli: str = "agy") -> list[str]:
 
 # ---------------------------------------------------------------- arms
 
-def prepare_clone(fixture: Path, arm: str, dest: Path) -> None:
+def prepare_clone(fixture: Path, arm: str, dest: Path, *, exclude: tuple[str, ...] = ()) -> None:
     """Fresh single-commit repository from the fixture's HEAD tree; arm A drops docs and rules files."""
     dest.mkdir(parents=True)
-    archive = subprocess.run(["git", "-C", str(fixture), "archive", "HEAD"], capture_output=True, check=True, timeout=60)
+    archive = subprocess.run(
+        ["git", "-C", str(fixture), "archive", "HEAD", "--", *exclude],
+        capture_output=True, check=True, timeout=60,
+    )
     subprocess.run(["tar", "-x", "-C", str(dest)], input=archive.stdout, check=True, timeout=60)
     if arm == "A":
         for rel in DOC_PATHS_REMOVED_IN_A:
