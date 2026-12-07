@@ -28,10 +28,10 @@ Read these files relative to this `SKILL.md` (or from `~/.faber/spec/` if instal
 ## Step 3: Generate Feature Specs
 
 For each feature `<NN>-<slug>` (e.g., `01-core-scan`):
-1. Create `docs/features/<NN>-<slug>/prd.md` following `templates/feature-prd.md` (`status: draft`, `last_updated: YYYY-MM-DD`):
+1. Create `docs/features/<NN>-<slug>/prd.md` following the feature PRD template resolved in Step 1 (`status: draft`, `last_updated: YYYY-MM-DD`):
    - Ground every `FR-XX` strictly in verified implemented behavior (mark planned/missing items explicitly as `Planned`, never as `Implemented`).
    - Do not put internal code identifiers in functional requirements.
-2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following `templates/feature-bdd.md` (`status: draft`, `last_updated: YYYY-MM-DD`):
+2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following the feature BDD template resolved in Step 1 (`status: draft`, `last_updated: YYYY-MM-DD`):
    - Write atomic `GIVEN / WHEN / THEN` scenarios (`AC-01`, `AC-02`, ...) covering happy path, edge cases, and error handling evidence-grounded against the codebase and tests.
    - Map every `AC-XX` back to its `FR-XX` in the Scenario Coverage Matrix using the closed status set (`Pending`, `Verified`, `Failed`, `Deprecated`): default to `Pending`; set `Verified` **only** when you can name the covering test (recorded in the matrix `Evidence` column or inline); set `Failed` only after an observed failing run.
    - Zero internal variable/function/class names in scenarios.
@@ -40,7 +40,7 @@ For each feature `<NN>-<slug>` (e.g., `01-core-scan`):
 ## Definition of Done
 
 - [ ] `docs/features/README.md` lists all extracted features with links and statuses.
-- [ ] Every feature folder contains both `prd.md` and `acceptance_criteria.md` following the templates.
+- [ ] Every feature folder contains both `prd.md` and `acceptance_criteria.md` following the templates resolved in Step 1.
 - [ ] Every `FR-XX` is covered by at least one `AC-XX` scenario.
 - [ ] Zero invented features, zero code identifiers in BDD scenarios, zero unresolved placeholders, and zero unbracketed template instruction prose or example rows.
 - [ ] Report a concise summary of extracted features and any detected gaps to the user.

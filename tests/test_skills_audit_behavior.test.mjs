@@ -14,7 +14,7 @@ test('F-1 (01 AC-10/16/17): faber-init-arch and faber-init-prd separate new docs
     const text = read(rel);
     assert.match(text, /Refreshing an existing/, rel);
     assert.match(text, /minor wording or date fixes/, rel);
-    assert.match(text, /verified.*stale.*in_review|in_review/, rel);
+    assert.match(text, /move `verified` or `stale` to `in_review` on substantive refreshes/, rel);
     assert.match(text, /never reset an existing document back to `draft`/, rel);
   }
   const rules = read('rules/documentation-rules.md');
@@ -38,6 +38,9 @@ test('F-2 (01 AC-11): all five writing skills check repo-local docs/templates/ b
     assert.ok(iPlugin !== -1, `${rel}: missing ${pluginPath}`);
     assert.ok(iFallback !== -1, `${rel}: missing ${fallbackPath}`);
     assert.ok(iLocal < iPlugin && iPlugin < iFallback, `${rel}: wrong template lookup order`);
+    // Ensure later steps do not contradict Step 1/2 by pointing back to bare `templates/<name>.md`.
+    const afterLookup = text.slice(iFallback + fallbackPath.length);
+    assert.doesNotMatch(afterLookup, /`templates\/(architecture|master-prd|feature-prd|feature-bdd)\.md`/, `${rel}: bare templates/ reference after lookup step`);
   }
 });
 
@@ -49,18 +52,18 @@ test('F-3 (01 AC-12): documentation-rules.md widens placeholder rule and exempts
 });
 
 test('F-11 (01 AC-13/18/19): closed BDD matrix status set and evidence rule in rules, template, and skills', () => {
-  for (const rel of [
-    'rules/documentation-rules.md',
-    'templates/feature-bdd.md',
-    'skills/faber-new-feature/SKILL.md',
-    'skills/faber-extract-features/SKILL.md',
-  ]) {
+  assert.match(
+    read('rules/documentation-rules.md'),
+    /closed status set `Pending`, `Verified`, `Failed`, `Deprecated`.*`Verified` requires named evidence/,
+  );
+  assert.match(
+    read('templates/feature-bdd.md'),
+    /closed set for new or edited rows.*`Pending` \(default\), `Verified` \(only with named test or recorded manual-run evidence/,
+  );
+  for (const rel of ['skills/faber-new-feature/SKILL.md', 'skills/faber-extract-features/SKILL.md']) {
     const text = read(rel);
-    assert.match(text, /Pending/, rel);
-    assert.match(text, /Verified/, rel);
-    assert.match(text, /Failed/, rel);
-    assert.match(text, /Deprecated/, rel);
-    assert.match(text, /Evidence|evidence/, rel);
+    assert.match(text, /closed status set \(`Pending`, `Verified`, `Failed`, `Deprecated`\)/, rel);
+    assert.match(text, /`Failed`.*observed failing run/, rel);
   }
 });
 

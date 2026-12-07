@@ -136,7 +136,7 @@ See the full [faber-pr-review reference](docs/skills/faber-pr-review.md) and [fa
 
 ## On-demand coding standards (`faber-standards`)
 
-Load a compact, stack-aware engineering checklist right before you start coding — **zero idle tokens** in everyday chats. `faber-standards` loads 40 universal invariants (`DATA-*`, `ERR-*`, `SEC-*`, `ARCH-*`, `CODE-*`, `API-*`, `TEST-*`), automatically detects matching stack pack(s) from your repo manifests (including per-directory resolution in monorepos), and honors any scoped exceptions recorded under `## Coding Standard Exceptions` in your repo's `docs/architecture.md`.
+Load a compact, stack-aware engineering checklist right before you start coding — full rulebooks load only on demand (never injected into everyday chats). `faber-standards` loads 40 universal invariants (`DATA-*`, `ERR-*`, `SEC-*`, `ARCH-*`, `CODE-*`, `API-*`, `TEST-*`), automatically detects matching stack pack(s) from your repo manifests (including per-directory resolution in monorepos), and honors any scoped exceptions recorded under `## Coding Standard Exceptions` in your repo's `docs/architecture.md`.
 
 **Try it in your AI tool:**
 

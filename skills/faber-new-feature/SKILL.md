@@ -27,7 +27,7 @@ Once the feature has been talked through and the owner says to write, read these
 Read if present in the active repository:
 - `docs/master-prd.md` (align terminology, personas, and non-goals)
 - `docs/architecture.md` (respect real system boundaries and constraints)
-- `docs/features/README.md` (determine the next sequential feature number `<NN>` and avoid slug collisions)
+- `docs/features/README.md` and existing `docs/features/` folders (determine the next sequential feature number `<NN>` from the higher of `docs/features/README.md` entries and existing `docs/features/` folders, avoiding slug collisions)
 
 ## Step 3: Confirm the Outline Before Writing (Hard Stop)
 
@@ -44,8 +44,8 @@ Read if present in the active repository:
 
 Only after the owner has confirmed the Step 3 outline in a subsequent reply:
 
-1. Create `docs/features/<NN>-<slug>/prd.md` following `templates/feature-prd.md` (`status: draft`, `last_updated: YYYY-MM-DD`).
-2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following `templates/feature-bdd.md` (`status: draft`, `last_updated: YYYY-MM-DD`):
+1. Create `docs/features/<NN>-<slug>/prd.md` following the feature PRD template resolved in Step 2 (`status: draft`, `last_updated: YYYY-MM-DD`).
+2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following the feature BDD template resolved in Step 2 (`status: draft`, `last_updated: YYYY-MM-DD`):
    - Cover happy path, boundary/edge cases, and error handling with atomic `GIVEN / WHEN / THEN` scenarios (`AC-01`, ...).
    - Map every `FR-XX` to one or more `AC-XX` rows in the Scenario Coverage Matrix using the closed status set (`Pending`, `Verified`, `Failed`, `Deprecated`): default new scenarios to `Pending`; `Verified` requires named test/run evidence (set in the implementation pull request); `Failed` is used only after an observed failing run.
    - Use plain product/behavioral language — never internal variable or function names.
@@ -64,7 +64,7 @@ When updating an existing feature spec instead of creating a new one (the same S
 ## Definition of Done
 
 - [ ] The feature was talked through in chat, the owner asked to write, and the short outline was confirmed before writing files.
-- [ ] `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` are created with `status: draft`.
+- [ ] For a new feature, `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` are created with `status: draft`; for a change to an existing spec, only changed items were edited, IDs and the Review & Approval Record were preserved, and a `verified` spec moved to `in_review`.
 - [ ] `docs/features/README.md` is updated with the new feature.
 - [ ] Every `FR-XX` maps to at least one atomic `AC-XX` scenario.
 - [ ] Zero code identifiers in BDD scenarios, zero unresolved placeholders, and zero unbracketed template instruction prose or example rows (inline code spans for path/CLI/grammar notation are exempt).

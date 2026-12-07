@@ -31,7 +31,7 @@ If no source code exists yet, do not use a fixed questionnaire or draft immediat
 ## Step 3: Write `docs/architecture.md`
 
 - Write directly to `<workspace>/docs/architecture.md` (create `docs/` if needed). Never copy template or rule files into the user's repository.
-- Match the structure of `templates/architecture.md`, adapting subsections to the actual project archetype (omit or mark `N/A` any inapplicable interface subsections).
+- Match the structure of the architecture template resolved in Step 1, adapting subsections to the actual project archetype (omit or mark `N/A` any inapplicable interface subsections).
 - Set frontmatter `last_updated` to today's date (`YYYY-MM-DD`).
 - **New `docs/architecture.md`:** set `status: draft`.
 - **Refreshing an existing `docs/architecture.md`:** update only the sections that changed and report what was updated. Apply the `rules/documentation-rules.md` §6 behavior-change test: keep the current `status` on minor wording or date fixes; move `verified` or `stale` to `in_review` on substantive refreshes whose meaning changes; keep `draft` or `in_review` as-is; never reset an existing document back to `draft`.
@@ -39,7 +39,7 @@ If no source code exists yet, do not use a fixed questionnaire or draft immediat
 
 ## Definition of Done
 
-- [ ] `docs/architecture.md` exists and follows `templates/architecture.md`.
+- [ ] `docs/architecture.md` exists and follows the architecture template resolved in Step 1.
 - [ ] Every file path, module name, command, and interface mentioned was verified in source (or explicitly marked as greenfield draft).
 - [ ] Cross-cutting concerns table is honestly populated (`Implemented`, `Partial`, `None`, or `N/A`).
 - [ ] Zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), zero unbracketed template instruction prose, and zero template example rows (inline code spans for path/CLI/grammar notation are exempt).

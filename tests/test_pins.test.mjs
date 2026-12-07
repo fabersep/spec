@@ -825,6 +825,7 @@ test('PIN-71: a package test measures the default-on block size', () => {
   for (const n of stated('README.md', /(\d+) tokens(?:\*\*)? (?:per session )?for the default-on pins/g)) assert.equal(n, size.tokens, 'README');
   for (const n of stated('docs/guide.md', /cost \*\*(\d+) tokens\*\* per session together/g)) assert.equal(n, size.tokens, 'guide');
   for (const n of stated('docs/master-prd.md', /\*\*KPI-03\*\*.*?(\d+) tokens per session for the default-on pins/g)) assert.equal(n, size.tokens, 'KPI-03');
+  for (const n of stated('docs/why-faber-spec.md', /\*\*(\d+) tokens\*\* per session for the default-on pins/g)) assert.equal(n, size.tokens, 'why-faber-spec');
 });
 
 test('PIN-60 (unreleased build): a block written by this build has offered every shipped default-on pin', () => {
@@ -866,6 +867,12 @@ test('PIN-77: upgrading a 0.7.0 block holding only release adds docs and standar
     assert.ok(ids.includes('standards'), 'adds standards');
     assert.match(res.out, /add new default-on pin for claude-code: docs/);
     assert.match(res.out, /add new default-on pin for claude-code: standards/);
+    // Turning docs off after the 0.8.0 upgrade must stick on a subsequent init --yes (added once).
+    assert.equal(cli(home, ['pins', 'off', 'docs']).code, 0);
+    const res2 = cli(home, ['init', '--yes']);
+    assert.equal(res2.code, 0, res2.out);
+    assert.ok(!pinIdsIn(claudeMd(home)).includes('docs'), 'docs stays off on re-init');
+    assert.doesNotMatch(res2.out, /add new default-on pin for claude-code: docs/);
   }));
 
 test('PIN-69 (mixed tools): a staged tool gains new default-on pins even when another tool is linked', () =>

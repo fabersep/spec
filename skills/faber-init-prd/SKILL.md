@@ -23,7 +23,7 @@ Read these two files relative to this `SKILL.md` (or from `~/.faber/spec/` if in
 ## Step 3: Write `docs/master-prd.md`
 
 - Write directly to `<workspace>/docs/master-prd.md`. Never copy template or rule files into the user's repository.
-- Follow `templates/master-prd.md` strictly:
+- Follow the Master PRD template resolved in Step 1 strictly:
   - Keep it **product-centric ("WHAT & WHY")**, not a repetition of low-level code details from `docs/architecture.md`.
   - Tailor personas, journeys, constraints, and KPIs to the actual product archetype (CLI, library, MCP server, API, web/mobile app, plugin). Do not inject irrelevant mobile/monetization boilerplate into non-applicable projects.
   - Number all non-goals (`NG-01`, `NG-02`, ...) and context gaps (`GAP-01`, `GAP-02`, ...).
@@ -33,7 +33,7 @@ Read these two files relative to this `SKILL.md` (or from `~/.faber/spec/` if in
 
 ## Definition of Done
 
-- [ ] `docs/master-prd.md` exists and follows `templates/master-prd.md`.
+- [ ] `docs/master-prd.md` exists and follows the Master PRD template resolved in Step 1.
 - [ ] Personas, journeys, capabilities, and constraints accurately reflect the real product domain.
 - [ ] Non-goals (`NG-XX`) and gaps (`GAP-XX`) are explicit and numbered.
 - [ ] Zero hallucinated metrics/formulas, zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), zero unbracketed template instruction prose, and zero template example rows (inline code spans for path/CLI/grammar notation are exempt).

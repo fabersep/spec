@@ -252,4 +252,4 @@ flowchart TD
 | 2026-12-07 | waiver | FR-11 (first default-on pins: adr off by default) | owner | none | Follows the 09 FR-04 change; owner: "Waive, go ahead" | private |
 | 2026-12-07 | approval | items of the 2026-12-07 waiver row | Claude Opus 5.5 | none | Approved by the owner | private |
 | 2026-12-07 | discussion | §1 scope row, `NG-10`, `FR-01` (`pin-since`), `FR-11` (`docs` and `standards` default-on in `v0.8`, `pin-since` upgrade wording), §6 upgrade row, §7 token-count note; `PIN-15`, `PIN-21`, `PIN-76`, `PIN-77` | Gemini 4 Neon (medium) | Claude Opus | done | private |
-| 2026-12-07 | approval | items of the 2026-12-07 discussion row (including `OQ-1`: `0.7` -> `0.8` adds `docs` and `standards` once) | Gemini 4 Neon (medium) | none | Approved by the owner | private |
+| 2026-12-07 | approval | items of the 2026-12-07 discussion row (including `0.7` -> `0.8` upgrade adding `docs` and `standards` once) | Gemini 4 Neon (medium) | none | Approved by the owner | private |

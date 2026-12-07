@@ -11,7 +11,7 @@ metadata:
 
 # faber-standards — On-Demand Coding Standards
 
-Load the universal engineering invariants, matching stack pack(s), requested topic pack(s), and repository-root exceptions before writing or modifying code. Zero idle tokens when not invoked.
+Load the universal engineering invariants, matching stack pack(s), requested topic pack(s), and repository-root exceptions before writing or modifying code. Full rulebooks load only on demand (never injected into unrelated chats).
 
 ## Step 1: Locate `standards/` (3-Step Lookup)
 

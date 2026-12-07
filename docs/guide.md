@@ -95,7 +95,7 @@ Each skill has its own full reference page under [`docs/skills/`](skills/README.
 | [`faber-discuss`](skills/faber-discuss.md) | A second opinion from another AI model on a design and its spec | Review ledger + reviewed PRD and BDD |
 | [`faber-pr-review`](skills/faber-pr-review.md) | Deep spec-aware review of a pull request or local branch (`standalone` or `cross-model`, read-only `review` or `fix`, `full` or `compact` output) | Verdict report + out-of-repo ledger with `result.json` under `~/.faber/reviews/` |
 | [`faber-pr-review-and-fix`](skills/faber-pr-review-and-fix.md) | Review, settle disputed findings with a second model, then fix and verify in bounded cycles | Uncommitted fixes + compact summary + ledger under `~/.faber/reviews/` |
-| [`faber-standards`](skills/faber-standards.md) | Before writing or changing code: loads universal + matching stack coding standards and repo exceptions | Active Rule ID checklist (zero idle tokens) |
+| [`faber-standards`](skills/faber-standards.md) | Before writing or changing code: loads universal + matching stack coding standards and repo exceptions | Active Rule ID checklist (rulebooks loaded on demand) |
 
 Skills load only when you call them, so they cost no tokens in a chat that does not use them. If [FaberSEP Atlas](https://github.com/fabersep/atlas) is connected as an MCP server, `faber-init-arch`, `faber-init-prd` and `faber-extract-features` use its code map and read far fewer files.
 
@@ -164,8 +164,8 @@ Skills load only when the agent calls them, so a rule inside a skill is skipped 
 | Pin | From | Applies when |
 | :--- | :--- | :--- |
 | `new-feature` | `faber-new-feature` | the repository has `docs/features/`: build a new capability only from an approved spec |
-| `standards` | `faber-standards` | the repository has no coding standards of its own: load them before non-trivial code |
-| `docs` | `rules/documentation-rules.md` | editing FaberSEP documents: keep IDs stable, never mark a spec `verified` without the owner |
+| `standards` (default-on) | `faber-standards` | the repository has no coding standards of its own: load them before non-trivial code |
+| `docs` (default-on) | `rules/documentation-rules.md` | editing FaberSEP documents: keep IDs stable, never mark a spec `verified` without the owner |
 | `release` | `rules/release-rules.md` | the repository has `release-please-config.json`: Conventional Commit titles, no hand edits to the version or `CHANGELOG.md` |
 | `context` (default-on) | `rules/project-context.md` | the repository has `docs/master-prd.md` or `docs/architecture.md`: treat them as the constitution, read the relevant parts before changing code or specs, check `docs/decisions/` and `docs/lessons/` before proposing an alternative; your current instructions win |
 | `template-master-prd`, `template-architecture`, `template-feature-prd`, `template-feature-bdd` (default-on) | `templates/*.pin.md` | writing that document: follow the FaberSEP template in `~/.faber/spec/templates/`, or the repository's own in `docs/templates/` |

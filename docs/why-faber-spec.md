@@ -14,7 +14,7 @@ A short `AGENTS.md` or `CLAUDE.md` is great for repo-level orientation: how to r
 - **No structured verification.** A bullet point saying *"review PRs carefully"* does not force the agent to read governance rules from the **base commit**, isolate remote diffs in a temporary worktree, check callers on disk, or redact secrets before printing a report.
 - **Drift across repositories.** Copy-pasting workflow instructions into five repositories means maintaining five diverging copies.
 
-`@fabersep/spec` installs **once globally** (`~/.faber/spec/`), loads skills **only on demand** (**0 idle tokens** in everyday chats by default), and keeps optional always-on reminders (`pins`) tiny (**315 tokens** total if you turn all four on).
+`@fabersep/spec` installs **once globally** (`~/.faber/spec/`), loads full skills and rulebooks **only on demand**, and keeps the default-on always-on reminders (`pins`) tiny (**688 tokens** per session for the default-on pins; **0** with `--pins none`).
 
 ---
 
@@ -27,7 +27,7 @@ Most tools in this space fall into two camps:
 | Dimension | Plain `AGENTS.md` / generic skill packs | Heavy spec frameworks | **FaberSEP Spec** |
 | :--- | :--- | :--- | :--- |
 | **Target repo footprint** | Copy-pasted files per repo | Many generated templates/configs in repo | **Zero boilerplate** — installed once in `~/.faber/spec/`; only the `docs/` you ask for enter the repo |
-| **Idle token overhead** | Grows with every rule added | Often heavy always-on prompts | **0 idle tokens** by default (`pins` are opt-in: 315 tokens for all 4) |
+| **Idle token overhead** | Grows with every rule added | Often heavy always-on prompts | **688 tokens** per session for the default-on pins (**0** with `--pins none`) |
 | **Multi-tool support** | Usually one tool's format | Often single-tool or custom wrapper | **Claude Code, Antigravity, OpenAI Codex, Cursor** — same `docs/` and same 8 skills |
 | **Second-model critique** | None (single model reviews its own assumptions) | Rarely built in | **Read-only cross-model loops** (`faber-discuss`, `faber-pr-review`, `faber-pr-review-and-fix`) |
 | **PR review trust boundary** | Diff-only; PR can edit its own rules | Usually no deep PR review | **Reads rules & specs from base commit**, verifies every finding on disk, redacts secrets |

@@ -87,8 +87,8 @@ docs/
 - `in_review` — Under review before implementation or release.
 - `verified` — Approved by the project owner and aligned with codebase reality.
 - A `verified` feature spec that receives a behavior change (§6) moves to `in_review`; the pull request that completes its implementation sets it back to `verified` in the same pull request, and the owner's merge of that pull request is the owner's approval of `verified` (no separate step).
-- For `docs/architecture.md` and `docs/master-prd.md`, a minor wording or date refresh (§6 test) keeps the existing `status`; a substantive refresh moves a `verified` or `stale` document to `in_review` (never back to `draft`), and owner approval (or merging the refresh pull request) returns `in_review` to `verified`.
 - `stale` — Code has diverged; refresh required.
+- For `docs/architecture.md` and `docs/master-prd.md`, a minor wording or date refresh (§6 test) keeps the existing `status`; a substantive refresh moves a `verified` or `stale` document to `in_review` (never back to `draft`), and owner approval (or merging the refresh pull request) returns `in_review` to `verified`.
 - `deprecated` — Replaced or retired (link to replacement).
 
 ---
