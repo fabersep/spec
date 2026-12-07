@@ -190,7 +190,7 @@ flowchart TD
 | **OQ-03** | Which fixture repositories? | Effort / reuse | `Resolved` (2026-12-06; updated 2026-12-07): reuse the shared medium fixture (~70 files, Team Billing) for small/medium suites (`FR-04`–`FR-08`, `FR-13`, `FR-15`, `FR-16`) and a shared large multi-layer open-source repository (~3.5k files) for large-repo suites (`FR-13` 1A/1B, `FR-14`). |
 | **OQ-04** | Competitor arms in `bench-2`: which tools? | Scope | `Resolved` (owner, 2026-12-06): competitor arms move to `bench-2` (another spec kit for the new-feature stage, another review command for PR review); tools chosen then. |
 | **DEP-01** | Standards with examples (arm C of `FR-08`) need the examples to be written first. | `FR-08` arm C | `Open` |
-| **DEP-02** | Cross-model consistency and quality audit of all shipped skills, templates, pins and documentation rules before starting new benchmark runs (`FR-09`). | Waves 1–4 | `Open` |
+| **DEP-02** | Cross-model consistency and quality audit of all shipped skills, templates, pins and documentation rules before starting new benchmark runs (`FR-09`). | Waves 1–4 | `Resolved` (2026-12-07): cross-model audit and approved skill, pin and documentation revisions merged via PR #35 and PR #36. |
 
 ---
 
@@ -204,3 +204,5 @@ flowchart TD
 | 2026-12-06 | approval | whole spec | - | - | approved by the owner | - |
 | 2026-12-06 | waiver | FR-11 (context suite on Codex Luna medium in the Codex sandbox) | - | - | owner: sandbox test showed the Codex sandbox blocks unlocking the answer key; no separate discussion needed | - |
 | 2026-12-06 | approval | FR-11 | - | - | approved by the owner | - |
+| 2026-12-07 | waiver | FR-01, FR-04, FR-05, FR-08, FR-09, FR-11, FR-13–FR-16, BEN-35–BEN-45 (single-claim component waves restructure) | - | - | owner: one-claim wave plan was already aligned in detail; no separate cross-model spec discussion needed | - |
+| 2026-12-07 | approval | FR-01, FR-04, FR-05, FR-08, FR-09, FR-11, FR-13–FR-16, BEN-35–BEN-45 | - | - | approved by the owner | - |
