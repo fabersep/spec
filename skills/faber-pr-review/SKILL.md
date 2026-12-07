@@ -238,6 +238,6 @@ Evaluate the change across all five axes:
 ## Definition of Done
 
 - [ ] Review read from the pinned commit/worktree (or explicit `working-tree`), with governance/specs read from the base commit.
-- [ ] Every reported finding was verified on disk; false positives were logged in `rejected.md` and `result.json` was written and validated via `review_result.py`.
+- [ ] Every reported finding was verified on disk; false positives were logged in `rejected.md` and `result.json` was written and validated via `review_result.py write`.
 - [ ] Ledger files were secret-redacted, temporary worktree/ref cleanup completed, and no unconfirmed commands or remote PR comments were run.
 - [ ] Final report matches the requested `output` format (`full` or `compact`) and strict verdict precedence (`REQUEST_CHANGES` / `NEEDS_DECISION` / `APPROVE`).

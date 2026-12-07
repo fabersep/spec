@@ -106,7 +106,7 @@ flowchart TD
     E -->|Yes| G["Write decisions.md"]
     G --> H{"Any BLOCKER in<br/>OWNER or STALEMATE,<br/>or phase=discuss?"}
     H -->|Yes| Z["End: discuss_log.py end + stats,<br/>write summary.md & present key points"]
-    H -->|No| I["Phase 2: Draft PRD + BDD (status: draft)<br/>Snapshot files before each round"]
+    H -->|No| I["Phase 2: Draft new (draft) or update existing (in_review)<br/>PRD + BDD; snapshot files before each round"]
     I --> J["Phase 2 Round 1..N (p2-rN)<br/>Reviewer checks traceability, testability,<br/>consistency & boundaries"]
     J --> K{"VERDICT: DONE &<br/>no open BLOCKER/MAJOR,<br/>or cap/budget hit?"}
     K -->|No| L["Patch PRD/BDD, snapshot,<br/>send ruling table + diff -u"]
@@ -137,7 +137,7 @@ flowchart TD
 └── snapshots/          # Phase 2 PRD & BDD snapshots before each round
 ```
 
-In Phase 2 (`spec` / `both`), the skill also writes `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) and updates `docs/features/README.md`.
+In Phase 2 (`spec` / `both`), the skill also writes new `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) — or updates an existing spec (moving a `verified` spec with a behavior change to `in_review`) — and updates `docs/features/README.md`.
 
 ---
 

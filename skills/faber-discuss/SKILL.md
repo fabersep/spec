@@ -156,7 +156,7 @@ Syntax: `continue [rounds=2] [budget=100K] [phase=last] [topic] [note]`
 
 ## Definition of Done
 
-- [ ] Ledger (`README.md`, `run.json`, round prompts/replies, `decisions.md`, `summary.md`) is complete and closed via `discuss_log.py end` and `stats`.
+- [ ] Ledger (`README.md`, `run.json`, round prompts/replies, `decisions.md` when Phase 1 completed, `summary.md`) is complete and closed via `discuss_log.py end` and `stats`.
 - [ ] Every finding was verified on disk before ruling; no files were edited by the reviewer, and no spec was approved, committed, pushed, or moved in a task tracker.
 - [ ] For `phase=spec` or `both`, one `discussion` row was appended to the feature PRD's **Review & Approval Record** (or an unwriteable row was reported), and uncovered snapshot diffs were excluded from scope.
 - [ ] User summary includes key design/spec points, numbered `OQ-n` with defaults, open `MINOR` items, stats table, `conversation_id`, and next step.

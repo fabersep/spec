@@ -142,13 +142,13 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
 ## Step 9: End of Run
 
 1. If the fix phase ran, rewrite `result.json` through `review_result.py write` with `action: "fix"`, the final `checks_status`, total `uncached_tokens`, the latest `reviewer_conversation_id` / `last_round_timestamp`, and `post_fix`: `{stop_reason, cycles, findings: {F-n: ADDRESSED|NOT_ADDRESSED}, regressions, checks_before, checks_after}`. The `verdict` stays the initial PR verdict.
-2. Close the record and mask the ledger:
+2. Write the secret-redacted `<ledger>/summary.md`, then close the record and mask every file in the ledger:
    ```bash
    python3 <discuss_log_path> end <ledger> --reason done|cap|budget|error|stalemate|zero-progress
    python3 <discuss_log_path> stats <ledger>
    python3 <discuss_log_path> redact <ledger>
    ```
-3. Write the secret-redacted `<ledger>/summary.md`, then clean up the owned worktree and temporary ref (Step 3.4).
+3. Clean up the owned worktree and temporary ref (Step 3.4).
 4. Present a **compact final summary**: initial verdict; stop reason (`approve`, `needs decision`, `refused: <why>`, `nothing to fix`, `clean`, `zero progress`, `cap`, `budget`, `error`); per-cycle progress (open before → after); checks before/after or `declined`; remaining `NOT_ADDRESSED` findings and regressions; debate rulings; every `OQ-n` with its recommended default; unconfirmed items; uncovered files; token totals against `budget`; ledger path; any cleanup leftover. State plainly that all edits are uncommitted and nothing was pushed.
 
 ---
