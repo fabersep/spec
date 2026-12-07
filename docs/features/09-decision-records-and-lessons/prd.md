@@ -3,7 +3,7 @@ id: feature.decision-records-and-lessons.prd
 type: prd
 feature: decision-records-and-lessons
 status: in_review
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 ---
 
 # Decision Records and Lessons — Product Requirements Document (PRD)
@@ -38,7 +38,7 @@ last_updated: 2026-12-06
 - A feature PRD has a short **Decisions & Rejected Alternatives** section with only the choices someone is likely to re-propose, one line each, linking to the discussion for the detail.
 - A cross-cutting architectural choice gets an **ADR** under `docs/decisions/`, written from a FaberSEP template, and the architecture document lists it.
 - A non-obvious, reusable thing learned while building or fixing gets a **lesson** under `docs/lessons/`, written from a FaberSEP template.
-- Agents never write ADRs or lessons on their own initiative: a default-on pin tells them to propose one in a line and write it only when the developer agrees. The templates themselves say what belongs in a record and what does not.
+- Agents never write ADRs or lessons on their own initiative: a pin tells them to propose one in a line and write it only when the developer agrees (the `lesson` pin is default-on; the `adr` pin is off by default until its proposal step passes its agent check, `FR-04`). The templates themselves say what belongs in a record and what does not.
 - The project context pin (`06-pins` `FR-12`) sends every agent to these records before it proposes an alternative, so a rejected option stays rejected unless someone reopens it on purpose.
 
 ---
@@ -75,12 +75,12 @@ last_updated: 2026-12-06
 - An ADR is written as `docs/decisions/<NNNN>-<slug>.md`, numbered in order. Once accepted it is not rewritten; a changed decision is a new ADR that names the one it supersedes.
 - Status at writing: an ADR proposed by the pin records a choice already settled in the conversation, so the developer's yes writes it as `accepted`. An ADR written for a choice still open (the developer asks for a draft to discuss) is written as `proposed` and becomes `accepted` only when the developer says so.
 - Supersession happens when the new ADR becomes `accepted`, in the same change: the old ADR's status becomes `superseded` with a link to the new one. A `proposed` ADR supersedes nothing.
-- The template declares a default-on template pin, `adr` (`FR-04`).
+- The template declares a template pin, `adr` (`FR-04`), off by default.
 
 ### FR-04: ADR Pin
 - Condition: in a repository with FaberSEP documents (`docs/master-prd.md`, `docs/architecture.md` or `docs/features/`), when the conversation settles an architectural choice that meets the `FR-03` criteria.
 - Rule: propose in one line to record it as an ADR; write it only if the developer agrees, following the FaberSEP ADR template at the staged template path (or the repository's own in `docs/templates/`), and add it to the architecture document's decision list (`FR-07`).
-- The pin is default-on (`06-pins` `FR-11`) and within `06-pins` `FR-01` limits.
+- The pin is **off by default** and within `06-pins` `FR-01` limits; the developer turns it on with `faber-spec pins on adr`. Agent checks on the cheapest model showed that agents write the ADR as soon as the choice is settled instead of asking first (`DEC-12`), which breaks `NG-02`; the pin becomes default-on (`06-pins` `FR-11`) only when `DEC-12` passes.
 - The agent proposes at most once per choice; a "no" is final for that choice in that conversation.
 
 ### FR-05: Lesson Template
@@ -154,6 +154,7 @@ flowchart TD
 | **OQ-03** | Reuse an existing ADR template from another project as is? | No; the FaberSEP ADR template is written new, shorter and project-type agnostic (owner, 2026-12-06). | `Resolved` |
 | **OQ-04** | Does the developer's yes to an ADR proposal make it `accepted` at once? | Yes when the choice was already settled in the conversation (the pin only proposes then); a draft for an open choice is `proposed` (author default, confirmed by the owner, 2026-12-06). | `Resolved` |
 | **OQ-05** | Does agreeing to a lesson let the agent commit? | No; the lesson joins the fix's working-tree change; committing follows the developer's usual instruction (author default, confirmed by the owner, 2026-12-06). | `Resolved` |
+| **OQ-06** | Ship the `adr` pin default-on while its proposal step fails its agent check? | No; off by default until `DEC-12` passes, so no agent writes an ADR without being asked unless the developer turned the pin on (owner, 2026-12-07). | `Resolved` |
 | **DEP-01** | `06-pins` `FR-11`–`FR-13` (default-on pins, the project context pin, template pins). | The `adr` and `lesson` pins and the context pin's pointer to records need them. | `Open` |
 
 ---
@@ -166,3 +167,5 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-06 | discussion | whole spec | Claude Opus 5.5 (high) | Codex gpt-6-sol (medium) | done | private |
 | 2026-12-06 | approval | whole spec | Claude Opus 5.5 | none | Approved by the owner | private |
+| 2026-12-07 | waiver | FR-04 (adr pin off by default), purpose bullet in 2.2, FR-03 pin line, OQ-06; DEC-11 | owner | none | Small change to one pin default after its agent check failed; owner: "Waive, go ahead" | private |
+| 2026-12-07 | approval | items of the 2026-12-07 waiver row | Claude Opus 5.5 | none | Approved by the owner | private |
