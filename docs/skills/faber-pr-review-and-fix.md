@@ -3,7 +3,7 @@
 Review a pull request, local branch, or working tree with the [`faber-pr-review`](faber-pr-review.md) procedure and, **only when verified `BLOCKER`/`MAJOR` defects exist**, fix them in bounded cycles until they are gone. A clean review costs nothing extra: the skill stops right after it.
 
 - **Invocation:** Runs **only** when you explicitly ask for `faber-pr-review-and-fix` or `/faber-pr-review-and-fix`.
-- **Prerequisites:** the same as `faber-pr-review` (Git; Python 3 for the helper scripts; for `cross-model`, a signed-in `claude` or `agy`; for remote PRs, `gh`, `glab`, or `az`).
+- **Prerequisites:** the same as `faber-pr-review` (Git; Python 3 for the helper scripts; for `cross-model`, a signed-in `claude`, `agy`, or `codex`; for remote PRs, `gh`, `glab`, or `az`).
 - **Never** commits, pushes, merges, posts PR comments, or edits for `MINOR`, `Existing Debt`, or owner questions. All edits stay uncommitted in your working tree.
 
 ---

@@ -1,9 +1,9 @@
 # `faber-discuss` — Cross-Model Design & Spec Review
 
-Run a structured, read-only second-opinion loop with an external reviewer CLI (`claude` or `agy`) before writing code. Your active agent (**author**) briefs the second model (**reviewer**), closes numbered findings (`F-1`, `F-2`, …) round by round against real files on disk, drafts the feature PRD and BDD, has the reviewer verify them in the same conversation, and hands you a concise summary with numbered yes/no owner questions (`OQ-n`).
+Run a structured, read-only second-opinion loop with an external reviewer CLI (`claude`, `agy`, or `codex`) before writing code. Your active agent (**author**) briefs the second model (**reviewer**), closes numbered findings (`F-1`, `F-2`, …) round by round against real files on disk, drafts the feature PRD and BDD, has the reviewer verify them in the same conversation, and hands you a concise summary with numbered yes/no owner questions (`OQ-n`).
 
 - **Invocation:** Runs **only** when you explicitly ask for `faber-discuss`, `discuss`, or `/faber-discuss` (never unprompted).
-- **Prerequisites:** Python 3 and a signed-in external reviewer CLI (`claude` or `agy`).
+- **Prerequisites:** Python 3 and a signed-in external reviewer CLI (`claude`, `agy`, or `codex`).
 
 ---
 
@@ -106,7 +106,7 @@ flowchart TD
     E -->|Yes| G["Write decisions.md"]
     G --> H{"Any BLOCKER in<br/>OWNER or STALEMATE,<br/>or phase=discuss?"}
     H -->|Yes| Z["End: discuss_log.py end + stats,<br/>write summary.md & present key points"]
-    H -->|No| I["Phase 2: Draft PRD + BDD (status: draft)<br/>Snapshot files before each round"]
+    H -->|No| I["Phase 2: Draft new (draft) or update existing (in_review)<br/>PRD + BDD; snapshot files before each round"]
     I --> J["Phase 2 Round 1..N (p2-rN)<br/>Reviewer checks traceability, testability,<br/>consistency & boundaries"]
     J --> K{"VERDICT: DONE &<br/>no open BLOCKER/MAJOR,<br/>or cap/budget hit?"}
     K -->|No| L["Patch PRD/BDD, snapshot,<br/>send ruling table + diff -u"]
@@ -116,7 +116,7 @@ flowchart TD
 
 ### Key Mechanics
 
-- **Strictly read-only reviewer:** The reviewer can read files from disk, but writing/editing files, shell commands, subagents, workflows, schedules, and web search are denied (`agy` permission deny list; `claude` plan mode with `Read`, `Glob`, `Grep` only).
+- **Strictly read-only reviewer:** The reviewer can read files from disk, but writing/editing files, subagents, workflows, schedules, and web search are denied (`agy` permission deny list; `claude` plan mode with `Read`, `Glob`, `Grep` only; `codex` read-only sandbox).
 - **Rulings & Stalemate rule:** After every round, the author checks each finding against actual files on disk and logs a ruling (`ACCEPT`, `REJECT`, `PARTIAL`, `OWNER`, `SETTLED`) via `discuss_log.py`. Any finding still `OPEN` after the author's second `REJECT` becomes `STALEMATE` and is escalated to the owner.
 - **Owner-decision boundary:** Money/billing, store/console actions, user-visible product changes, scope, and data deletion always go to `## Owner questions` (`OQ-n`) — neither model decides them. If a `BLOCKER` sits in `OWNER` or `STALEMATE` at the end of Phase 1, the skill stops before Phase 2 so you can decide first and rerun with `phase=spec`.
 - **Cache & cost discipline:** If >7 minutes elapse between rounds and previous input exceeded 30K tokens (cold cache), the skill opens a fresh reviewer conversation with a compact packet built from `decisions.md` + open IDs instead of paying to re-send stale history.
@@ -137,7 +137,7 @@ flowchart TD
 └── snapshots/          # Phase 2 PRD & BDD snapshots before each round
 ```
 
-In Phase 2 (`spec` / `both`), the skill also writes `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) and updates `docs/features/README.md`.
+In Phase 2 (`spec` / `both`), the skill also writes new `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) — or updates an existing spec (moving a `verified` spec with a behavior change to `in_review`) — and updates `docs/features/README.md`.
 
 ---
 

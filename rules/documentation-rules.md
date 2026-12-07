@@ -88,6 +88,12 @@ docs/
 
 ---
 
+## 5. Reserved
+
+*(Package-internal skill naming rules live in `CONTRIBUTING.md`; `§5` is reserved so existing `§6` references remain stable.)*
+
+---
+
 ## 6. Review & Approval Record and Discussion Gate
 
 Every feature PRD ends with a **Review & Approval Record** (see `templates/feature-prd.md`). The master PRD and architecture templates carry it as an optional section; the gate below applies only to feature specs.
@@ -101,9 +107,3 @@ Every feature PRD ends with a **Review & Approval Record** (see `templates/featu
 - **Waiver:** only the owner waives, with a reason; an agent never writes a waiver on its own. A waiver qualifies the change for approval directly.
 - **Spec first:** a request to change product behavior without a spec edit starts with the spec edit, then the gate, then code.
 - **Legacy:** a spec `verified` before its record existed keeps its status, but does not authorize a new behavior change.
-
----
-
-## 5. Plugin Skill Naming Convention
-
-- Every skill in `fabersep/spec` **must** use the `faber-` prefix (e.g. `faber-init-arch`, `faber-new-feature`, `faber-discuss`) to prevent naming collisions across global agent plugins.

@@ -91,7 +91,7 @@ Every later step reads the findings, verdict, `reviewer_conversation_id`, and `l
    - Before each round: `python3 <discuss_log_path> budget <ledger> --budget <budget>`; exit `1` means do not send it — disputed findings become `OQ-n` and the run stops before the fix loop (Step 9, `budget`).
    - **Warm or cold:** resume `reviewer_conversation_id` (`--conversation <id>`) when less than 7 minutes passed since `last_round_timestamp` (or the last round) or the prior input was at most 30K tokens. Otherwise send a compact cold packet (role, settled and open IDs, needed excerpts only) in a new conversation.
    - Prompt: only the disputed IDs, your ruling (`REJECT` / `PARTIAL` with the adjusted minimal fix) and the disk evidence (`path:line` quotes). Ask the reviewer to reply per ID with `WITHDRAW` (agrees it is not a defect), `AGREE` (accepts your adjusted fix), `HOLD` (still a defect, with new evidence), or `OWNER` (needs the owner), and to end with `VERDICT: CONTINUE | DONE`.
-   - Run: `python3 <runner_path> <ledger> p2-r<n> --cli <cli> --model <model> --conversation <id> --cwd <worktree> --add-dir <ledger> [--test]` (default verdicts `CONTINUE,DONE`).
+   - Run: `python3 <runner_path> <ledger> p2-r<n> --cli <cli> --model <model> [--conversation <id>] --cwd <worktree> --add-dir <ledger> [--test]` (default verdicts `CONTINUE,DONE`).
    - Record every ruling: `python3 <discuss_log_path> rule <ledger> p2-r<n> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|STALEMATE --reason <reason> --note "<one line>"`.
 4. **Settlement:** `ACCEPT` (you agreed after the reviewer's `HOLD`) → will be fixed; `REJECT` with the reviewer's `WITHDRAW` → dropped and logged; `PARTIAL` with `AGREE` → fixed with the adjusted minimal fix; `OWNER` → `OQ-n`. A finding the reviewer still holds after your **second** `REJECT` becomes `STALEMATE` → `OQ-n`, never fixed. Any finding still disputed at the round cap or when the budget runs out → `OQ-n`, never fixed.
 5. If no settled `BLOCKER`/`MAJOR` remains, stop **before** any snapshot or edit and report the rulings (Step 9, `done`, or `stalemate` when only stalemates remain).
@@ -127,7 +127,7 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
 2. **Checks:** if the fix touched test/build/CI configuration, re-confirm first; then re-run the confirmed checks. A check that passed at baseline and fails now is an open regression.
 3. **Diffs:** cumulative fix diff = working tree vs `snapshot-tree`, including files the fix created and excluding pre-existing untracked files and the ledger; cycle diff = what changed in this cycle.
 4. **Verify:**
-   - `cross-model`: run the `budget` check (exit `1` → stop with reason `budget`). Sync the owned worktree: `git -C <worktree> reset --hard <pinned-head> && git -C <worktree> clean -fd && git -C <worktree> apply --binary <ledger>/fix-cumulative.diff` (working-tree targets read in place). Send `p3-r<k>` on the same conversation with only the cycle diff and the open finding IDs (the cumulative diff after a cold restart), `--verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION`, same `--cwd <worktree> --add-dir <ledger>`. Failures: table in Step 6.
+   - `cross-model`: run the `budget` check (exit `1` → stop with reason `budget`). Sync the owned worktree: `git -C <worktree> reset --hard <pinned-head> && git -C <worktree> clean -fd && git -C <worktree> apply --binary <ledger>/fix-cumulative.diff` (working-tree targets read in place). Send `p3-r<k>` with `[--conversation <id>]` (same warm conversation with only the cycle diff and open finding IDs, or a new conversation with the cumulative diff and open finding IDs after a cold restart), `--verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION`, same `--cwd <worktree> --add-dir <ledger>`. Failures: table in Step 6.
    - `standalone`: re-read the cycle diff and the touched callers yourself, and say in the summary that verification was a same-model re-read plus checks.
 5. **Mark** each open finding `ADDRESSED` or `NOT_ADDRESSED` (disk-verify reviewer claims); add any new verified `BLOCKER`/`MAJOR` regression as a new open finding. A new `OQ-n` or unconfirmed critical item goes to the final report and is never fixed.
 6. **Decide:**
@@ -142,11 +142,20 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
 ## Step 9: End of Run
 
 1. If the fix phase ran, rewrite `result.json` through `review_result.py write` with `action: "fix"`, the final `checks_status`, total `uncached_tokens`, the latest `reviewer_conversation_id` / `last_round_timestamp`, and `post_fix`: `{stop_reason, cycles, findings: {F-n: ADDRESSED|NOT_ADDRESSED}, regressions, checks_before, checks_after}`. The `verdict` stays the initial PR verdict.
-2. Close the record and mask the ledger:
+2. Write the secret-redacted `<ledger>/summary.md`, then close the record and mask every file in the ledger:
    ```bash
    python3 <discuss_log_path> end <ledger> --reason done|cap|budget|error|stalemate|zero-progress
    python3 <discuss_log_path> stats <ledger>
    python3 <discuss_log_path> redact <ledger>
    ```
-3. Write the secret-redacted `<ledger>/summary.md`, then clean up the owned worktree and temporary ref (Step 3.4).
+3. Clean up the owned worktree and temporary ref (Step 3.4).
 4. Present a **compact final summary**: initial verdict; stop reason (`approve`, `needs decision`, `refused: <why>`, `nothing to fix`, `clean`, `zero progress`, `cap`, `budget`, `error`); per-cycle progress (open before → after); checks before/after or `declined`; remaining `NOT_ADDRESSED` findings and regressions; debate rulings; every `OQ-n` with its recommended default; unconfirmed items; uncovered files; token totals against `budget`; ledger path; any cleanup leftover. State plainly that all edits are uncommitted and nothing was pushed.
+
+---
+
+## Definition of Done
+
+- [ ] Pre-fix state was snapshotted non-destructively (when edits were made) and `checks_status` was recorded per Step 7.
+- [ ] Only settled `BLOCKER`/`MAJOR` findings and regressions were patched in the working tree; no `MINOR`, `Existing Debt`, or `OQ-n` items were edited.
+- [ ] `result.json` was updated via `review_result.py write` (when the fix phase ran), the ledger was closed and redacted, and temporary worktree/ref cleanup completed.
+- [ ] No commits, pushes, merges, or remote PR comments were made; the final status report includes any remaining `OQ-n`, unconfirmed items, or uncovered files.

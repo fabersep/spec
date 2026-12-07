@@ -38,7 +38,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 | `engine_mode` | `standalone` | `standalone` (active agent, zero external CLI) or `cross-model` (read-only external CLI) |
 | `action` | `review` | `review` (strictly read-only) or `fix` (surgical patches for verified technical `BLOCKER`/`MAJOR`) |
 | `verify` | `on` (when `action=fix` edits files) | `on` (1 short verification pass on pure fix diff, hard cap 2 passes total) or `off` |
-| `output` | `full` | `full` (the eight-section report of Step 7) or `compact` (actionable-only report of Step 7); both write the same ledger and `result.json` |
+| `output` | `full` | `full` (the nine-section report of Step 7) or `compact` (actionable-only report of Step 7); both write the same ledger and `result.json` |
 | `confidence` | `80` | Minimum final confidence score (`0–100`) for primary actionable findings |
 | `cli` / `model` / `budget` | Opposite vendor CLI (`claude` or `agy`; `codex` when the user names it), default model (`opus` / `gemini-4-neon-medium` / `gpt-6-sol`), `300000` uncached tokens | Used only when `engine_mode=cross-model`; `--test` restricts to cheapest test models |
 | `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Out-of-repo (`0700` permissions), outside `~/.faber/spec/` so it survives `init`/`uninstall`; in-repo path only on explicit user request. A caller (such as `faber-pr-review-and-fix`) may pass its own ledger. |
@@ -232,3 +232,12 @@ Evaluate the change across all five axes:
    - **Checks Status** (ran with counts, or `checks skipped` with exact reason)
    - **Ledger Path** (and token/model stats if `cross-model`)
 6. **Remote PR Comment Export:** Never post a comment unless the user explicitly asks. When asked, display the full secret-redacted Markdown comment preview first and post (`gh` / `glab` / `az`) **only** after explicit user confirmation.
+
+---
+
+## Definition of Done
+
+- [ ] Review read from the pinned commit/worktree (or explicit `working-tree`), with governance/specs read from the base commit.
+- [ ] Every reported finding was verified on disk; false positives were logged in `rejected.md` and `result.json` was written and validated via `review_result.py write`.
+- [ ] Ledger files were secret-redacted, temporary worktree/ref cleanup completed, and no unconfirmed commands or remote PR comments were run.
+- [ ] Final report matches the requested `output` format (`full` or `compact`) and strict verdict precedence (`REQUEST_CHANGES` / `NEEDS_DECISION` / `APPROVE`).

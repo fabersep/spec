@@ -28,11 +28,11 @@ Read these files relative to this `SKILL.md` (or from `~/.faber/spec/` if instal
 ## Step 3: Generate Feature Specs
 
 For each feature `<NN>-<slug>` (e.g., `01-core-scan`):
-1. Create `docs/features/<NN>-<slug>/prd.md` following `templates/feature-prd.md`:
+1. Create `docs/features/<NN>-<slug>/prd.md` following `templates/feature-prd.md` (`status: draft`, `last_updated: YYYY-MM-DD`):
    - Ground every `FR-XX` strictly in verified implemented behavior (mark planned/missing items explicitly as `Planned`, never as `Implemented`).
    - Do not put internal code identifiers in functional requirements.
-2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following `templates/feature-bdd.md`:
-   - Write atomic `GIVEN / WHEN / THEN` scenarios (`AC-01`, `AC-02`, ...) covering happy path, edge cases, and error handling verified against the codebase and tests.
+2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following `templates/feature-bdd.md` (`status: draft`, `last_updated: YYYY-MM-DD`):
+   - Write atomic `GIVEN / WHEN / THEN` scenarios (`AC-01`, `AC-02`, ...) covering happy path, edge cases, and error handling evidence-grounded against the codebase and tests.
    - Map every `AC-XX` back to its `FR-XX` in the Scenario Coverage Matrix.
    - Zero internal variable/function/class names in scenarios.
 3. Create or update `docs/features/README.md` with a summary table linking every feature folder, its status, and a one-line description.
