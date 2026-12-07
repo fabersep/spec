@@ -116,7 +116,7 @@ flowchart TD
 
 ### Key Mechanics
 
-- **Strictly read-only reviewer:** The reviewer can read files from disk, but writing/editing files, shell commands, subagents, workflows, schedules, and web search are denied (`agy` permission deny list; `claude` plan mode with `Read`, `Glob`, `Grep` only).
+- **Strictly read-only reviewer:** The reviewer can read files from disk, but writing/editing files, subagents, workflows, schedules, and web search are denied (`agy` permission deny list; `claude` plan mode with `Read`, `Glob`, `Grep` only; `codex` read-only sandbox).
 - **Rulings & Stalemate rule:** After every round, the author checks each finding against actual files on disk and logs a ruling (`ACCEPT`, `REJECT`, `PARTIAL`, `OWNER`, `SETTLED`) via `discuss_log.py`. Any finding still `OPEN` after the author's second `REJECT` becomes `STALEMATE` and is escalated to the owner.
 - **Owner-decision boundary:** Money/billing, store/console actions, user-visible product changes, scope, and data deletion always go to `## Owner questions` (`OQ-n`) — neither model decides them. If a `BLOCKER` sits in `OWNER` or `STALEMATE` at the end of Phase 1, the skill stops before Phase 2 so you can decide first and rerun with `phase=spec`.
 - **Cache & cost discipline:** If >7 minutes elapse between rounds and previous input exceeded 30K tokens (cold cache), the skill opens a fresh reviewer conversation with a compact packet built from `decisions.md` + open IDs instead of paying to re-send stale history.

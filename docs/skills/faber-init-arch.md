@@ -1,6 +1,6 @@
 # `faber-init-arch` — Project Architecture Synthesis
 
-Reverse-engineer (brownfield) or draft (greenfield) a verified `docs/architecture.md` grounded strictly in real repository files — never guessed infrastructure.
+Reverse-engineer (brownfield) or draft (greenfield) an evidence-grounded `docs/architecture.md` (`status: draft`) built strictly from real repository files — never guessed infrastructure.
 
 - **Invocation:** Use when onboarding an existing codebase into FaberSEP Spec, starting a new repo, or refreshing a stale `docs/architecture.md`.
 - **Prerequisites:** None. If [FaberSEP Atlas](https://github.com/fabersep/atlas) MCP is connected, `faber-init-arch` automatically uses `map`, `hubs`, `brief`, and `flow` to inspect the codebase with far fewer file reads.

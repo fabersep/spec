@@ -127,7 +127,7 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
 2. **Checks:** if the fix touched test/build/CI configuration, re-confirm first; then re-run the confirmed checks. A check that passed at baseline and fails now is an open regression.
 3. **Diffs:** cumulative fix diff = working tree vs `snapshot-tree`, including files the fix created and excluding pre-existing untracked files and the ledger; cycle diff = what changed in this cycle.
 4. **Verify:**
-   - `cross-model`: run the `budget` check (exit `1` → stop with reason `budget`). Sync the owned worktree: `git -C <worktree> reset --hard <pinned-head> && git -C <worktree> clean -fd && git -C <worktree> apply --binary <ledger>/fix-cumulative.diff` (working-tree targets read in place). Send `p3-r<k>` with `[--conversation <id>]` (same warm conversation, or a new conversation with the cumulative diff after a cold restart), only the cycle diff and the open finding IDs, `--verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION`, same `--cwd <worktree> --add-dir <ledger>`. Failures: table in Step 6.
+   - `cross-model`: run the `budget` check (exit `1` → stop with reason `budget`). Sync the owned worktree: `git -C <worktree> reset --hard <pinned-head> && git -C <worktree> clean -fd && git -C <worktree> apply --binary <ledger>/fix-cumulative.diff` (working-tree targets read in place). Send `p3-r<k>` with `[--conversation <id>]` (same warm conversation with only the cycle diff and open finding IDs, or a new conversation with the cumulative diff and open finding IDs after a cold restart), `--verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION`, same `--cwd <worktree> --add-dir <ledger>`. Failures: table in Step 6.
    - `standalone`: re-read the cycle diff and the touched callers yourself, and say in the summary that verification was a same-model re-read plus checks.
 5. **Mark** each open finding `ADDRESSED` or `NOT_ADDRESSED` (disk-verify reviewer claims); add any new verified `BLOCKER`/`MAJOR` regression as a new open finding. A new `OQ-n` or unconfirmed critical item goes to the final report and is never fixed.
 6. **Decide:**
@@ -157,5 +157,5 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
 
 - [ ] Pre-fix state was snapshotted non-destructively (when edits were made) and `checks_status` was recorded per Step 7.
 - [ ] Only settled `BLOCKER`/`MAJOR` findings and regressions were patched in the working tree; no `MINOR`, `Existing Debt`, or `OQ-n` items were edited.
-- [ ] `result.json` was updated via `review_result.py write`, the ledger was closed and redacted, and temporary worktree/ref cleanup completed.
+- [ ] `result.json` was updated via `review_result.py write` (when the fix phase ran), the ledger was closed and redacted, and temporary worktree/ref cleanup completed.
 - [ ] No commits, pushes, merges, or remote PR comments were made; the final status report includes any remaining `OQ-n`, unconfirmed items, or uncovered files.
