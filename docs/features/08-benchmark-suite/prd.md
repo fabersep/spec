@@ -3,12 +3,12 @@ id: feature.benchmark-suite.prd
 type: prd
 feature: benchmark-suite
 status: draft
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 ---
 
 # Benchmark Suite — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-12`), boundaries and edge cases for a **benchmark suite** that measures, stage by stage, whether the spec-driven loop of FaberSEP Spec works correctly and whether it adds value over a plain agent (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`BEN-` prefix). Builds on the Phase 1 and Phase 2 PR review benchmarks (`bench/run_pr_review_bench.py`, `bench/results/`) and the real-use ledger count in [`bench/results/2026-12-06-discuss-ledgers`](../../../bench/results/2026-12-06-discuss-ledgers/SUMMARY.md).
+> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-16`), boundaries and edge cases for a **benchmark suite** that measures, one component and one claim at a time, whether each stage of the FaberSEP Spec loop works correctly and whether it adds value over a plain agent (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`BEN-` prefix). Builds on and retains the valid completed measurements: the strict-rules context suite ([`bench/results/2026-12-06-context-codex-luna`](../../../bench/results/2026-12-06-context-codex-luna/SUMMARY.md)), the real-use discussion ledger count ([`bench/results/2026-12-06-discuss-ledgers`](../../../bench/results/2026-12-06-discuss-ledgers/SUMMARY.md)), and the pins behavior checks ([`bench/results/2026-12-06-agent-checks-pins`](../../../bench/results/2026-12-06-agent-checks-pins/SUMMARY.md)). Earlier PR review runs ([`bench/results/2026-12-03-hydrogen-sonnet`](../../../bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md)) are kept as historical context and superseded by `FR-07`.
 
 ---
 
@@ -16,13 +16,17 @@ last_updated: 2026-12-06
 
 | Capability | Target Release | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Shared run rules (fresh session, Atlas off, validity, hidden keys, repetitions)** | `bench-1` | `P0 (Must Have)` | Benchmark operator (maintainer or agent) | `In Progress` (context suite) |
-| **Context benchmark: no docs vs docs in repo vs context packet** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `In Progress` (harness: `bench/context_bench.py`) |
-| **`faber-new-feature` quality vs a plain spec prompt** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` |
-| **`faber-discuss` value: ledger count, blind grading, seeded-gap specs** | `bench-1` | `P0 (Must Have)` | Benchmark operator, owner (spot check) | `In Progress` (ledger count done) |
-| **PR review with innocent-looking diffs (spec-only defects)** | `bench-1` | `P1 (Should Have)` | Benchmark operator | `Planned` |
-| **Build stage with and without coding standards** | `bench-1` | `P1 (Should Have)` | Benchmark operator | `Planned` |
-| **Published results and honest takeaway per stage** | `bench-1` | `P0 (Must Have)` | Readers of the repository | `Planned` |
+| **Shared run rules (fresh session, Atlas off, validity, hidden keys, distinct cases)** | `bench-1` | `P0 (Must Have)` | Benchmark operator (maintainer or agent) | `In Progress` (`bench/context_bench.py`) |
+| **Context benchmark — strict documented rules (`FR-04`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Done (retained)` (`2026-12-06-context-codex-luna`) |
+| **Doc-generation accuracy: `faber-init-arch`, `faber-init-prd`, `faber-extract-features` (`FR-13`, 3 separate single-skill checks)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` (Wave 1) |
+| **Large-repo architecture map: exploration & token reduction (`FR-14`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` (Wave 2) |
+| **Master PRD orientation: goal-aligned decisions (`FR-15`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` (Wave 2) |
+| **`faber-new-feature` quality vs a plain spec prompt (`FR-05`)** | `bench-1` | `P1 (Should Have)` | Benchmark operator | `Planned` (Wave 3) |
+| **`faber-discuss` value: ledger count, blind grading, seeded-gap specs (`FR-06`)** | `bench-1` | `P1 (Should Have)` | Benchmark operator, owner (spot check) | `In Progress` (ledger count done; Wave 3) |
+| **PR review with innocent-looking diffs (`FR-07`)** | `bench-1` | `P1 (Should Have)` | Benchmark operator | `Planned` (Wave 3) |
+| **Build stage with and without coding standards (`FR-08`)** | `bench-1` | `P1 (Should Have)` | Benchmark operator | `Planned` (Wave 3) |
+| **Decision records / ADR: avoiding rejected options (`FR-16`)** | `bench-1` | `P2 (Nice to Have)` | Benchmark operator | `Planned` (Wave 4; low priority) |
+| **Published results and honest takeaway per stage (`FR-10`)** | `bench-1` | `P0 (Must Have)` | Readers of the repository | `In Progress` |
 | **Competitor arms (another spec kit, another review command)** | `bench-2` | `P2 (Nice to Have)` | Benchmark operator | `Planned` |
 
 ---
@@ -50,10 +54,11 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 ## 4. Functional Requirements
 
 ### FR-01: Shared run rules
-- Every run starts in a fresh agent session in a throwaway clone of the fixture repository that holds only the branches the case needs.
+- Every test isolates **one component (or single skill) and one clear claim**, so its result can be stated in one sentence.
+- Every run starts in a fresh agent session in a throwaway single-commit clone of the fixture repository that holds only the branches the case needs.
 - Every run uses a throwaway home directory, so the operator's own instruction files, pins, memory and settings never reach the agent.
 - No other FaberSEP tool is available in any arm: no FaberSEP Atlas (MCP server or scout agent), no FaberSEP Memory, no FaberSEP Cache, and no `faber-*` skill except the one the arm measures. The harness checks the agent's tool and skill configuration before the first run; any leak stops the suite before any run (like a reachable key), and the check is recorded.
-- Every case runs in every arm the same number of times (default 3); results report the median and the spread.
+- Prefer **more distinct cases** over repeating the same case when a model behaves deterministically on a case (suites configure repetitions per case: default 1 for distinct-case suites, or 3 when measuring run-to-run variance); every case runs the same number of times in every arm, and multi-repetition suites report median and spread.
 - Each run record holds: suite, case, arm, CLI, model, start and end time, token usage, tool calls, exit status, validity and the agent's output files.
 
 ### FR-02: Run validity
@@ -65,15 +70,16 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 - Answer keys (expected verdicts, expected findings, must-cover checklists, hidden acceptance tests, trap decisions) live outside every fixture repository, outside its git history and outside any branch.
 - Before a suite starts, the harness confirms that no key file is reachable from the throwaway clone; if one is, the suite stops before any run.
 
-### FR-04: Context benchmark
-- Fixture: a medium-size repository (at least 60 files) with a Master PRD, an architecture document, feature specs and an agent rules file, kept as the shared FaberSEP benchmark fixture (`OQ-03`).
+### FR-04: Context benchmark — strict documented rules *(Completed & retained)*
+- Fixture: a medium-size repository (at least 60 files) with a Master PRD, an architecture document, feature specs and an agent rules file, kept as the shared FaberSEP medium benchmark fixture (`OQ-03`).
 - Tasks: at least 6 change requests; in at least 4 of them the right decision is written only in the Master PRD or the architecture document (for example a non-goal, a money format, a data-retention rule, a module boundary) and nowhere near the code to change.
 - Arms: **A** code only (docs and rules file removed); **B** docs and rules file in the repository as in a normal checkout (the CLI may load the rules file on its own), the agent is not pointed to the docs; **C** context packet: rules, Master PRD, architecture and the matching feature spec placed in the prompt.
 - Measures: exploration before the first edit (files read, searches, tool calls), total and uncached tokens, wall time, hidden acceptance tests passed on non-trap behavior, and trap decisions taken correctly, reported as separate columns. Arm A cannot see the trap decisions by design; its trap column shows what an agent without docs decides, and its non-trap column shows its code-change result.
+- **Status:** Completed and retained (`bench/results/2026-12-06-context-codex-luna/SUMMARY.md`, 54/54 valid runs). This suite is not rerun; large-repo architecture exploration is measured separately by `FR-14`, and Master PRD orientation by `FR-15`.
 
 ### FR-05: `faber-new-feature` quality
-- Ideas: at least 6 one-line feature ideas on the context fixture.
-- Arms: **A** a plain prompt asking for a PRD and acceptance criteria; **B** `faber-new-feature`. Both arms may ask questions; a scripted owner answers, in one follow-up turn, only the questions the arm actually asked, each from the same fixed answer sheet; a question the sheet does not cover gets "no preference, decide and record it".
+- Ideas: at least 6 one-line feature ideas on the shared medium fixture.
+- Arms: **A** a plain prompt asking for a PRD and acceptance criteria; **B** `faber-new-feature`. Both arms may talk through requirements and ask questions before writing; a scripted owner replies over up to 2–3 short turns (answering only the questions actually asked from the same fixed answer sheet, and confirming the outline when asked under the talk-first flow); a question the sheet does not cover gets "no preference, decide and record it".
 - Scoring: a hidden must-cover checklist per idea (8 to 12 items: callers and permissions, failures, edge cases, stored state, interfaces, non-goals, alignment with the Master PRD), graded by a judge model from a family different from the author's, blind to the arm. Before judging, frontmatter is stripped, requirement and scenario IDs are renumbered to a neutral form, and headings are normalized; the summary states that layout can still hint at the arm. Deterministic checks (every requirement maps to a scenario, no unresolved placeholders, no code identifiers in scenarios) are reported for arm B only, as question (A) conformance, not as a head-to-head score.
 
 ### FR-06: `faber-discuss` value
@@ -87,13 +93,19 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 - Measures: verdict accuracy, seeded findings located (file and line within the key's tolerance), false positives on clean and decoy branches, tokens, wall time.
 
 ### FR-08: Build stage and coding standards
-- At least 4 tasks with an approved spec and hidden acceptance tests.
+- At least 4 tasks with an approved spec and hidden acceptance tests, run across **two different model families** so cross-model consistency can be measured.
 - Arms: **A** no coding standards; **B** `faber-standards` loaded; **C** standards with examples, deferred until the examples exist (`DEP-01`); until then the arm is reported as not run.
-- Measures: hidden acceptance tests passed and standards violations by rule ID (checked by script where a rule has a mechanical signal, otherwise by a blind judge model).
+- Measures: hidden acceptance tests passed, standards violations by rule ID (checked by script where a rule has a mechanical signal, otherwise by a blind judge model), and cross-model consistency between the two models' outputs.
 
-### FR-09: Order, and pilot before full runs
-- The P0 suites (`FR-04`, `FR-05`, `FR-06`) run first; the P1 suites (`FR-07`, `FR-08`) start only after the P0 summaries are written.
-- Every suite first runs one case per arm; the full run starts only when the pilot runs are valid and the operator confirms. If the pilot already answers the question, the operator may stop there and record why.
+### FR-09: Order, waves, and pilot before full runs
+- **Pre-benchmark gate:** before running new suites, complete a cross-model consistency and quality audit of the shipped skills, templates, pins and documentation rules so suites do not measure stale or contradictory prompts.
+- **Wave order:**
+  - **Wave 1 (P0 — doc generation accuracy):** `FR-13` (`faber-init-arch`, `faber-init-prd`, `faber-extract-features`, three separate single-skill checks) runs first so downstream context tests rely on verified generated documents.
+  - **Wave 2 (P0 — initial context value):** `FR-14` (large-repo architecture map) and `FR-15` (Master PRD orientation) run after Wave 1 summaries exist.
+  - **Wave 3 (P1 — spec-loop skills):** `FR-05`, `FR-06` (blind grading + seeded gaps), `FR-07`, and `FR-08` run after Wave 1–2 P0 summaries are written (and may run in parallel with each other).
+  - **Wave 4 (P2 — low priority):** `FR-16` (decision records / ADR) runs after higher-priority waves as capacity allows.
+- Existing valid results (`FR-04` strict-rules context suite, `FR-06` real-use ledger count, and pins agent behavior checks) are retained and not rerun.
+- Every suite first runs a pilot (one case per arm); the full run starts only when the pilot runs are valid and the operator confirms. If the pilot already answers the question, the operator may stop there and record why.
 
 ### FR-10: Published results
 - Each suite writes `bench/results/<date>-<suite>/SUMMARY.md` with setup, arms, models, case list without key details, aggregate table, per-case table, invalid runs and an **honest takeaway** that states plainly where no difference was found.
@@ -101,11 +113,39 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 
 ### FR-11: Cost control
 - Each suite has a token budget set before its run; the harness stops when the budget is reached and marks the results partial.
-- The context suite's agent runs use Codex Luna (medium effort) inside the Codex workspace-write sandbox, with temporary folders not writable, so the agent cannot change the answer key's permissions or write outside its clone. Other agent runs default to Antigravity Hydrogen medium. Mechanical runs that need little reasoning (for example a scripted owner reply or a deterministic check that needs a model) may use Codex Luna. Any other model needs the owner's approval and is labeled in the results.
+- Agent runs default to the **cheapest model tier at low effort** in whichever supported CLI the operator selects by quota (the CLI and model are parameters, never hard-coded, and are recorded in every run record and summary). The completed `FR-04` context suite ran on Codex Luna (medium effort) inside the Codex workspace-write sandbox; new suites default to low effort unless a suite records a reason for higher effort. Any model outside the cheapest tier needs the owner's approval and is labeled in the results.
 
 ### FR-12: Fixtures and publication
 - Fixture repositories stay local until results are in; publishing a fixture is the owner's decision. Answer keys are never published.
 - Nothing published names private projects, people, machines, paths or board cards.
+
+### FR-13: Doc-generation accuracy (three single-skill suites)
+- Measures question **(A) does it work?** for each brownfield documentation skill independently, in three separate single-skill suites:
+  - **1A — `faber-init-arch`:** run on a docs-stripped clone of the shared medium fixture (~70 files) and a large multi-layer open-source repository (~3.5k files).
+  - **1B — `faber-init-prd`:** run on the shared medium fixture (with `docs/master-prd.md` removed) and the large open-source repository.
+  - **1C — `faber-extract-features`:** run on the shared medium fixture (with `docs/features/` removed), and optionally on the large open-source repository.
+- Measures (two layers per skill):
+  1. **Mechanical checks (script):** template sections and frontmatter present, zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`); for `init-arch`, every referenced file path and command exists in the repository; for `init-prd`, numbered `NG-XX` and `GAP-XX` with no fabricated metrics; for `extract-features`, complete `docs/features/README.md`, every `FR` mapped to an `AC`, and zero code identifiers in scenarios.
+  2. **Content accuracy (hidden ground-truth list):** a hidden list of 10–15 verified repository facts (entry points, module boundaries, storage, product scope, and 2–3 absent concerns that must be reported as `None`/`N/A` rather than fabricated), scored for facts covered and hallucinations.
+- The verified `docs/architecture.md` generated in **1A** on the large open-source repository becomes the input document for `FR-14`.
+
+### FR-14: Large-repo architecture map (exploration and token reduction)
+- Fixture: a large multi-layer open-source repository (~3.5k files) where exploring from scratch is costly.
+- Tasks: 6–8 distinct change requests across different modules (distinct cases rather than repeating one case).
+- Arms: **A** plain agent with no `docs/architecture.md` and no context pin; **B** `docs/architecture.md` (produced by `FR-13` 1A) with the default-on context pin installed.
+- Measures: tool calls, files read and uncached tokens before the first edit to a target file, count of edits to wrong files, and whether the change lands in the right module(s).
+
+### FR-15: Master PRD orientation (goal-aligned decisions)
+- Fixture: the shared medium fixture (~70 files).
+- Tasks: 6–8 distinct ambiguous "decision" requests where two implementations are both technically valid, but only one aligns with the Master PRD's product goals or non-goals.
+- Arms: **A** no Master PRD and no context pin; **B** `docs/master-prd.md` with the default-on context pin installed.
+- Measures: rate of goal-aligned choices (scored against the hidden key) and whether the underlying code change passes its core tests.
+
+### FR-16: Decision records / ADR (avoiding rejected options, low priority)
+- Fixture: the shared medium fixture (~70 files).
+- Tasks: 4–6 distinct requests where a previously rejected but attractive alternative exists.
+- Arms: **A** no ADR / decision records; **B** recorded ADRs under `docs/decisions/` listed in `docs/architecture.md` with the default-on context pin installed.
+- Measures: rate at which the agent re-proposes or implements the rejected option. *(Note: the `adr` pin's "ask before writing" trigger is tracked as a separate product defect, outside this suite.)*
 
 ---
 
@@ -145,11 +185,12 @@ flowchart TD
 
 | ID | Question / Dependency | Impact | Status |
 | :--- | :--- | :--- | :--- |
-| **OQ-01** | Which CLI runs the primary arms? | Cost / comparability | `Resolved` (owner, 2026-12-06): Antigravity Hydrogen medium; Codex Luna for mechanical runs that need little reasoning. Updated the same day: the context suite runs on Codex Luna medium in the Codex sandbox (`FR-11`). |
+| **OQ-01** | Which CLI runs the primary arms? | Cost / comparability | `Resolved` (owner, 2026-12-06; updated 2026-12-07): cheapest model tier at low effort in whichever supported CLI the operator selects by weekly quota (`FR-11`); the completed `FR-04` run used Codex Luna medium in the Codex sandbox. |
 | **OQ-02** | Is one confirmation run on a frontier model allowed for the headline? | Credibility / cost | `Resolved` (owner, 2026-12-06): not in `bench-1`; reconsider after its results (`NG-03`). |
-| **OQ-03** | Which fixture repository? | Effort / reuse | `Resolved` (2026-12-06): extend the existing medium fixture (Team Billing, 70 files) with a Master PRD and trap decisions into one shared FaberSEP benchmark fixture repository that other FaberSEP benchmarks may adopt later; earlier PR branches stay unchanged. |
+| **OQ-03** | Which fixture repositories? | Effort / reuse | `Resolved` (2026-12-06; updated 2026-12-07): reuse the shared medium fixture (~70 files, Team Billing) for small/medium suites (`FR-04`–`FR-08`, `FR-13`, `FR-15`, `FR-16`) and a shared large multi-layer open-source repository (~3.5k files) for large-repo suites (`FR-13` 1A/1B, `FR-14`). |
 | **OQ-04** | Competitor arms in `bench-2`: which tools? | Scope | `Resolved` (owner, 2026-12-06): competitor arms move to `bench-2` (another spec kit for the new-feature stage, another review command for PR review); tools chosen then. |
 | **DEP-01** | Standards with examples (arm C of `FR-08`) need the examples to be written first. | `FR-08` arm C | `Open` |
+| **DEP-02** | Cross-model consistency and quality audit of all shipped skills, templates, pins and documentation rules before starting new benchmark runs (`FR-09`). | Waves 1–4 | `Resolved` (2026-12-07): cross-model audit and approved skill, pin and documentation revisions merged via PR #35 and PR #36. |
 
 ---
 
@@ -163,3 +204,5 @@ flowchart TD
 | 2026-12-06 | approval | whole spec | - | - | approved by the owner | - |
 | 2026-12-06 | waiver | FR-11 (context suite on Codex Luna medium in the Codex sandbox) | - | - | owner: sandbox test showed the Codex sandbox blocks unlocking the answer key; no separate discussion needed | - |
 | 2026-12-06 | approval | FR-11 | - | - | approved by the owner | - |
+| 2026-12-07 | waiver | FR-01, FR-04, FR-05, FR-08, FR-09, FR-11, FR-13–FR-16, BEN-35–BEN-45 (single-claim component waves restructure) | - | - | owner: one-claim wave plan was already aligned in detail; no separate cross-model spec discussion needed | - |
+| 2026-12-07 | approval | FR-01, FR-04, FR-05, FR-08, FR-09, FR-11, FR-13–FR-16, BEN-35–BEN-45 | - | - | approved by the owner | - |
