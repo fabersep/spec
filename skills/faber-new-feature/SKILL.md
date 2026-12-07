@@ -64,7 +64,7 @@ When updating an existing feature spec instead of creating a new one (the same S
 ## Definition of Done
 
 - [ ] The feature was talked through in chat, the owner asked to write, and the short outline was confirmed before writing files.
-- [ ] For a new feature, `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` are created with `status: draft`; for a change to an existing spec, only changed items were edited, IDs and the Review & Approval Record were preserved, and a `verified` spec moved to `in_review`.
+- [ ] For a new feature, `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` are created with `status: draft`; for a change to an existing spec, only changed items were edited, IDs and the Review & Approval Record were preserved, and a `verified` spec moved to `in_review` on a behavior change.
 - [ ] `docs/features/README.md` is updated with the new feature.
 - [ ] Every `FR-XX` maps to at least one atomic `AC-XX` scenario.
 - [ ] Zero code identifiers in BDD scenarios, zero unresolved placeholders, and zero unbracketed template instruction prose or example rows (inline code spans for path/CLI/grammar notation are exempt).

@@ -36,11 +36,11 @@ last_updated: 2026-12-07
 | `AC-18` | `FR-04` | Codex Usage Ledger | Codex JSON events are normalized into the ledger's usage keys, reply text and status | `Verified` |
 | `AC-19` | `FR-04` | Codex Test Guard & Inference | `--test` allows only `gpt-6-luna` for Codex, and a `gpt-6-*` model selects Codex | `Verified` |
 | `AC-20` | `FR-04` | Hydrogen Test Models | `--test` with `agy` allows only the Gemini 4 Hydrogen test models | `Verified` |
-| `AC-21` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` Phase 2 proceeds directly without an outline pause when zero `OWNER` items remain | `Verified` (`test_skills_audit_behavior.test.mjs`) |
-| `AC-22` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` reviews a new spec without `decisions.md` as `whole spec` | `Verified` (`test_skills_audit_behavior.test.mjs`) |
-| `AC-23` | `FR-04` | Out-of-Repo Discuss Ledger | `faber-discuss` defaults its ledger to `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | `Verified` (`test_skills_audit_behavior.test.mjs`) |
-| `AC-24` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` stops with outline and owner questions when any `OWNER` item remains after Phase 1 | `Verified` (`test_skills_audit_behavior.test.mjs`) |
-| `AC-25` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` scopes an existing spec edit without `decisions.md` to changed items (or `whole spec` if unsure) | `Verified` (`test_skills_audit_behavior.test.mjs`) |
+| `AC-21` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` Phase 2 proceeds directly without an outline pause when zero `OWNER` items remain | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-22` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` reviews a new spec without `decisions.md` as `whole spec` | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-23` | `FR-04` | Out-of-Repo Discuss Ledger | `faber-discuss` defaults its ledger to `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-24` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` stops with outline and owner questions when any `OWNER` item remains after Phase 1 | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-25` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` scopes an existing spec edit without `decisions.md` to changed items (or `whole spec` if unsure) | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
 
 ---
 

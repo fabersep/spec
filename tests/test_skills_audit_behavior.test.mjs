@@ -40,7 +40,7 @@ test('F-2 (01 AC-11): all five writing skills check repo-local docs/templates/ b
     assert.ok(iLocal < iPlugin && iPlugin < iFallback, `${rel}: wrong template lookup order`);
     // Ensure later steps do not contradict Step 1/2 by pointing back to bare `templates/<name>.md`.
     const afterLookup = text.slice(iFallback + fallbackPath.length);
-    assert.doesNotMatch(afterLookup, /`templates\/(architecture|master-prd|feature-prd|feature-bdd)\.md`/, `${rel}: bare templates/ reference after lookup step`);
+    assert.doesNotMatch(afterLookup, /(?:^|[\s`])templates\/(architecture|master-prd|feature-prd|feature-bdd)\.md\b/m, `${rel}: bare templates/ reference after lookup step`);
   }
 });
 
