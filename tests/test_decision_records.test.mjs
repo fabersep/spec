@@ -56,11 +56,12 @@ test('DEC-09: the ADR template says when an ADR is warranted and when a feature 
   assert.ok(t.includes('A choice inside one feature goes into that feature PRD'));
 });
 
-test('DEC-11: the adr pin ships default-on from the ADR template', () => {
+test('DEC-11: the adr pin ships off by default from the ADR template', () => {
   const pin = PINS.find((p) => p.id === 'adr');
   assert.ok(pin);
   assert.equal(pin.source, 'templates/adr.pin.md');
-  assert.equal(pin.defaultOn, true);
+  // Off until its ask-first step passes the agent check (DEC-12, owner 2026-12-07).
+  assert.equal(pin.defaultOn, false);
   assert.ok(pinText(pin).length <= PIN_TEXT_LIMIT);
 });
 

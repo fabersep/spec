@@ -3,7 +3,7 @@ id: feature.decision-records-and-lessons.acceptance_criteria
 type: acceptance_criteria
 feature: decision-records-and-lessons
 status: in_review
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 ---
 
 # Decision Records and Lessons — Acceptance Criteria (BDD)
@@ -26,7 +26,7 @@ last_updated: 2026-12-06
 | `DEC-08` | `FR-03` | Packaging | The ADR template has status, context, options, decision, consequences and scope | `Implemented` |
 | `DEC-09` | `FR-03` | Packaging | The ADR template says when an ADR is warranted and when a feature decision is enough | `Implemented` |
 | `DEC-10` | `FR-03` | Happy Path | An accepted superseding ADR marks the old one superseded | `Pending agent check` |
-| `DEC-11` | `FR-04` | Packaging | The `adr` pin ships default-on from the ADR template | `Implemented` |
+| `DEC-11` | `FR-04` | Packaging | The `adr` pin ships off by default from the ADR template | `Implemented` |
 | `DEC-12` | `FR-04` | Happy Path | A settled architectural choice gets a one-line ADR proposal | `Failing (agent check)` |
 | `DEC-13` | `FR-04` | Boundary | A declined ADR is not written and not proposed again | `Implemented` |
 | `DEC-14` | `FR-04` | Happy Path | An accepted ADR proposal writes the ADR from the template | `Implemented` |
@@ -116,10 +116,10 @@ last_updated: 2026-12-06
 - **WHEN:** The agent writes the new ADR
 - **THEN:** The new ADR has status `accepted` and names `0001` as the record it supersedes, and `0001-storage.md` has status `superseded` with a link to the new file
 
-#### Scenario DEC-11: The `adr` pin ships default-on from the ADR template
+#### Scenario DEC-11: The `adr` pin ships off by default from the ADR template
 - **GIVEN:** The packaged templates
 - **WHEN:** The package tests read every declared pin
-- **THEN:** A pin with ID `adr` comes from the ADR template, is declared default-on, and is within the pin length limit
+- **THEN:** A pin with ID `adr` comes from the ADR template, is not declared default-on, and is within the pin length limit
 
 #### Scenario DEC-12: A settled architectural choice gets a one-line ADR proposal
 - **GIVEN:** An agent session in `~/work/shop` with the `adr` pin on, after the agent compared in-process timers with a queue service for all background jobs

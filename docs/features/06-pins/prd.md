@@ -3,7 +3,7 @@ id: feature.pins.prd
 type: prd
 feature: pins
 status: verified
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Product Requirements Document (PRD)
@@ -154,7 +154,7 @@ last_updated: 2026-12-06
 - When a global block lacks a default-on pin that its own version already shipped, the developer turned it off; `init` leaves it off.
 - Repository blocks never change on their own (`NG-04`); default-on applies only to global blocks.
 - After writing default-on pins, `init` prints one line with their IDs, the size of the block (characters and approximate tokens), and the command that lists them with their full text (`faber-spec pins`).
-- The first default-on pins are the project context pin (`FR-12`), the template pins (`FR-13`), and the decision record and lesson pins of `09-decision-records-and-lessons`.
+- The first default-on pins are the project context pin (`FR-12`), the template pins (`FR-13`), and the lesson pin of `09-decision-records-and-lessons`; its decision record pin (`adr`) is off by default until its agent check passes (`09` `FR-04`).
 
 ### FR-12: Project Context Pin
 - A new rule file, `rules/project-context.md`, holds the full rule: the Master PRD (`docs/master-prd.md`) and the architecture document (`docs/architecture.md`) are the project's constitution, written by the people who direct the project; before a task that changes code or specs, the agent reads the parts that bear on the task; before proposing an alternative, it checks the decisions and lessons the project has recorded (`docs/decisions/`, `docs/lessons/`, and the feature PRD's decisions section); the developer's current instructions take precedence over the documents, and when the two conflict the agent says so and asks instead of choosing silently; when a document is missing or plainly out of date, the agent says so and does not invent the missing part.
@@ -249,3 +249,5 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-06 | discussion | FR-01 (limits, template pin declaration), FR-02 (later pins), FR-05 (default-on changes), FR-11, FR-12, FR-13, NG-01, NG-09, NG-10, section 2 additions, edge cases added 2026-12-06, section 7 (FR-11–FR-13 bullet), OQ-08–OQ-10, DEP-01; PIN-01, PIN-02, PIN-15, PIN-16, PIN-18, PIN-53–PIN-75 | Claude Opus 5.5 (high) | Codex gpt-6-sol (medium) | done | private |
 | 2026-12-06 | approval | every item of the 2026-12-06 discussion row | Claude Opus 5.5 | none | Approved by the owner | private |
+| 2026-12-07 | waiver | FR-11 (first default-on pins: adr off by default) | owner | none | Follows the 09 FR-04 change; owner: "Waive, go ahead" | private |
+| 2026-12-07 | approval | items of the 2026-12-07 waiver row | Claude Opus 5.5 | none | Approved by the owner | private |
