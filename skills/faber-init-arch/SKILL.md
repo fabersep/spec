@@ -1,6 +1,6 @@
 ---
 name: faber-init-arch
-description: Reverse-engineer (brownfield) or draft (greenfield) a verified docs/architecture.md for the current repository using the FaberSEP architecture template and documentation rules. Use when initializing documentation for a project, refreshing stale architecture docs from code, or when the user runs faber-init-arch.
+description: Reverse-engineer (brownfield) or draft (greenfield) an evidence-grounded docs/architecture.md for the current repository using the FaberSEP architecture template and documentation rules. Use when initializing documentation for a project, refreshing stale architecture docs from code, or when the user runs faber-init-arch.
 ---
 
 # faber-init-arch — Project Architecture Synthesis
@@ -41,5 +41,5 @@ If no source code exists yet, do not use a fixed questionnaire or draft immediat
 - [ ] `docs/architecture.md` exists and follows `templates/architecture.md`.
 - [ ] Every file path, module name, command, and interface mentioned was verified in source (or explicitly marked as greenfield draft).
 - [ ] Cross-cutting concerns table is honestly populated (`Implemented`, `Partial`, `None`, or `N/A`).
-- [ ] Zero unresolved template placeholders (`<...>`, `{{...}}`, `[TODO]`).
+- [ ] Zero unresolved template placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`).
 - [ ] Summarize key architectural findings and any `GAP-XX` items for the user to review.

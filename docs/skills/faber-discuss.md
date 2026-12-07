@@ -1,9 +1,9 @@
 # `faber-discuss` — Cross-Model Design & Spec Review
 
-Run a structured, read-only second-opinion loop with an external reviewer CLI (`claude` or `agy`) before writing code. Your active agent (**author**) briefs the second model (**reviewer**), closes numbered findings (`F-1`, `F-2`, …) round by round against real files on disk, drafts the feature PRD and BDD, has the reviewer verify them in the same conversation, and hands you a concise summary with numbered yes/no owner questions (`OQ-n`).
+Run a structured, read-only second-opinion loop with an external reviewer CLI (`claude`, `agy`, or `codex`) before writing code. Your active agent (**author**) briefs the second model (**reviewer**), closes numbered findings (`F-1`, `F-2`, …) round by round against real files on disk, drafts the feature PRD and BDD, has the reviewer verify them in the same conversation, and hands you a concise summary with numbered yes/no owner questions (`OQ-n`).
 
 - **Invocation:** Runs **only** when you explicitly ask for `faber-discuss`, `discuss`, or `/faber-discuss` (never unprompted).
-- **Prerequisites:** Python 3 and a signed-in external reviewer CLI (`claude` or `agy`).
+- **Prerequisites:** Python 3 and a signed-in external reviewer CLI (`claude`, `agy`, or `codex`).
 
 ---
 

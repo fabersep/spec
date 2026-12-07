@@ -53,3 +53,10 @@ When the agent host cannot execute shell commands:
    - List each loaded pack with its covered path prefix(es) (for example, `mobile/`, `api/`, or `.`).
    - List active rule IDs grouped by category (plus any `N/A` categories, matched exceptions, and warnings).
    - Keep the active rule IDs in mind while implementing and cite exact rule IDs when explaining trade-offs or fixes.
+
+---
+
+## Definition of Done
+
+- [ ] Loaded `standards/universal.md` plus any matched stack/topic packs and `docs/architecture.md` exceptions (or stopped with the recovery message if missing).
+- [ ] Presented the active rule ID checklist grouped by category (with `N/A` reasons, exceptions, warnings, and `resolved manually (not verified)` label when resolved without shell).

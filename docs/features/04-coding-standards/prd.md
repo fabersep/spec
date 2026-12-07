@@ -97,7 +97,7 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
     3. During `uninstall`, managed blocks are removed **before** deleting `~/.faber/spec/`. If any managed block cannot be removed (for example, malformed markers or write error), `uninstall` keeps `~/.faber/spec/` intact, names the offending file to fix, and exits non-zero so no global file ever points to a deleted store.
 
 ### FR-03: On-Demand Delivery via `faber-standards` Skill & Workflow Handoff
-- `@fabersep/spec` must provide a `faber-standards` skill (following the `faber-` prefix rule) whose concise manifest description (~30–50 tokens) clearly matches the start of implementation tasks so Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor discover it with minimal idle token cost.
+- `@fabersep/spec` must provide a `faber-standards` skill (following the `faber-` prefix rule in `CONTRIBUTING.md`) whose concise manifest description (~30–50 tokens) clearly matches the start of implementation tasks so Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor discover it with minimal idle token cost.
 - `faber-new-feature` must include a closing handoff note reminding the developer/agent to run `faber-standards` before starting implementation (zero idle token cost).
 - **Three-Step Standards Lookup Order** (ensuring both staged and `--link` installs work across all 4 engines):
   1. Try `../../standards/` relative to the `SKILL.md` path that was read.

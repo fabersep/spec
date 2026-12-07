@@ -1,6 +1,6 @@
 # `faber-extract-features` — Brownfield Feature Extraction
 
-Scan an existing codebase to discover its discrete, user-facing or core domain capabilities and generate a verified `prd.md` and `acceptance_criteria.md` (BDD) for each, plus a master index at `docs/features/README.md`.
+Scan an existing codebase to discover its discrete, user-facing or core domain capabilities and generate an evidence-grounded `prd.md` and `acceptance_criteria.md` (BDD) (`status: draft`) for each, plus a master index at `docs/features/README.md`.
 
 - **Invocation:** Use when bringing an existing (brownfield) repository into FaberSEP's spec-driven standard.
 - **Prerequisites:** None. Works best after `faber-init-arch` and `faber-init-prd`, and uses [FaberSEP Atlas](https://github.com/fabersep/atlas) MCP (`map`, `hubs`) automatically if connected.

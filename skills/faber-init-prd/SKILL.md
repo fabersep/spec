@@ -34,5 +34,5 @@ Read these two files relative to this `SKILL.md` (or from `~/.faber/spec/` if in
 - [ ] `docs/master-prd.md` exists and follows `templates/master-prd.md`.
 - [ ] Personas, journeys, capabilities, and constraints accurately reflect the real product domain.
 - [ ] Non-goals (`NG-XX`) and gaps (`GAP-XX`) are explicit and numbered.
-- [ ] Zero hallucinated metrics/formulas and zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`).
+- [ ] Zero hallucinated metrics/formulas and zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`).
 - [ ] Present a concise key-point summary of the draft Master PRD so the owner can approve or adjust it quickly.

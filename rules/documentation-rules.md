@@ -104,6 +104,6 @@ Every feature PRD ends with a **Review & Approval Record** (see `templates/featu
 
 ---
 
-## 5. Plugin Skill Naming Convention
+## 5. Reserved
 
-- Every skill in `fabersep/spec` **must** use the `faber-` prefix (e.g. `faber-init-arch`, `faber-new-feature`, `faber-discuss`) to prevent naming collisions across global agent plugins.
+*(Package-internal skill naming rules live in `CONTRIBUTING.md`; `§5` is reserved so existing `§6` references remain stable.)*

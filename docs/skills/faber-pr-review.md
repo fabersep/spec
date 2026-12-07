@@ -5,7 +5,7 @@ Run an evidence-verified, five-axis review of a pull request, local branch, comm
 - **Invocation:** Runs **only** when you explicitly ask for `faber-pr-review` or `/faber-pr-review` (never unprompted).
 - **Prerequisites:**
   - `standalone` mode: Git only (no external CLI or extra account).
-  - `cross-model` mode: Python 3 and a signed-in external reviewer CLI (`claude` or `agy`).
+  - `cross-model` mode: Python 3 and a signed-in external reviewer CLI (`claude`, `agy`, or `codex`).
   - Remote PR targets (`#42` or URL): the matching Git host CLI (`gh`, `glab`, or `az`) installed and authenticated.
 
 ---
@@ -47,7 +47,7 @@ Review an explicit commit range:
 
 ### Level 2 — Cross-Model Review (Second Opinion)
 
-Send a secret-masked review packet to a read-only reviewer CLI from the opposite vendor (if you are in Claude Code, it defaults to `agy` / `gemini-4-neon-medium`; if you are in Antigravity, it defaults to `claude` / `opus`):
+Send a secret-masked review packet to a read-only reviewer CLI from the opposite vendor (if you are in Claude Code, it defaults to `agy` / `gemini-4-neon-medium`; if you are in Antigravity, it defaults to `claude` / `opus`; `codex` / `gpt-6-sol` is also supported when requested):
 
 - Natural language:
   > *"Run `faber-pr-review` on PR #42 using cross-model."*
@@ -106,7 +106,7 @@ Export a secret-redacted PR comment after a review finishes (never posted withou
 Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 
 - Natural language:
-  > *"Test `faber-pr-review` in cross-model mode with `--test`."* *(restricts `agy` to `gemini-4-hydrogen-low` and `claude` to `haiku`)*
+  > *"Test `faber-pr-review` in cross-model mode with `--test`."* *(restricts `agy` to `gemini-4-hydrogen-low`, `claude` to `haiku`, and `codex` to `gpt-6-luna`)*
 
 ---
 
@@ -118,9 +118,9 @@ Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 | `engine_mode` | `standalone` | `standalone`, `cross-model` | `standalone`: active agent only, zero external CLI calls. `cross-model`: invokes read-only external CLI via `discuss_round.py`. |
 | `action` | `review` | `review`, `fix` | `review`: strictly read-only. `fix`: patches only disk-verified technical `BLOCKER`/`MAJOR` findings in the working tree (refuses closed/merged PRs or lagging `HEAD`). |
 | `verify` | `on` (when `action=fix` edits files) | `on`, `off` | `on`: runs 1 short verification pass on the pure fix diff (hard cap: 2 passes total). `off`: stops after applying fixes and running confirmed checks. |
-| `output` | `full` | `full`, `compact` | `full`: the eight-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode. `MINOR`, `Existing Debt`, and prose stay in `summary.md`. |
+| `output` | `full` | `full`, `compact` | `full`: the nine-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, the Missing-Discussion Note (if any), uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode. `MINOR`, `Existing Debt`, and prose stay in `summary.md`. |
 | `confidence` | `80` | Integer `0–100` | Minimum post-verification confidence score for the primary actionable list. Low-confidence `BLOCKER` or `security` findings are **never** dropped — they move to **Unconfirmed (Manual Check)**. |
-| `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy` | Used only when `engine_mode=cross-model`. |
+| `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy`, `codex` | Used only when `engine_mode=cross-model` (`codex` when named or when a `gpt-6-*` model is chosen). |
 | `model` | `opus` (`claude`), `gemini-4-neon-medium` (`agy`) or `gpt-6-sol` (`codex`) | Any model accepted by the chosen CLI | Used only when `engine_mode=cross-model`. With `--test`, only `haiku` / `gemini-4-hydrogen-low` / `gpt-6-luna` are allowed. |
 | `budget` | `300000` | Positive integer (uncached tokens) | Used only when `engine_mode=cross-model`. Tracks uncached token usage against the cap. |
 | `ledger` | `~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Any filesystem path | Out-of-repo (`0700` permissions) by default, respecting `FABER_USER_HOME`. In-repo path is used only when explicitly requested. |
@@ -173,7 +173,7 @@ flowchart TD
    1. **Spec & BDD Alignment (`spec`)** — `FR-XX` / `AC-XX` coverage, governance/spec edits, scope creep.
    2. **Correctness, Edge Cases & Caller Impact (`correctness`)** — logic bugs, boundary/null states, concurrency, broken cross-file callers.
    3. **Security & Dependency Safety (`security`)** — secrets, PII, injection vectors, auth/authz, manifest/lockfile changes.
-   4. **Architecture & Repository Rules (`architecture`)** — adherence to base-commit repo rules and module boundaries.
+   4. **Architecture & Repository Rules (`architecture`)** — adherence to base-commit repo rules, accepted ADRs (`docs/decisions/`), and module boundaries.
    5. **Test Quality & Regression Risk (`tests`)** — real observable assertions vs tautological mocks, recent commit history on touched files.
 4. **Disk Verification, Confidence Rubric & Strict Verdict:**
    - Every candidate finding is verified against real files at the pinned review root. Hallucinated paths or misread symbols are dropped and logged in `rejected.md`.
@@ -233,7 +233,7 @@ Every run writes `result.json` next to `summary.md`, through `skills/faber-pr-re
 python3 ~/.faber/spec/skills/faber-pr-review/review_result.py check ~/.faber/reviews/<repo>/<run>/result.json
 ```
 
-The final terminal report (`output=full`) includes: **Initial PR Verdict** (plus **Post-Fix Working-Tree Status** in `fix` mode), **Actionable Findings**, **Unconfirmed (Manual Check)**, **Owner Questions (`OQ-n`)**, **Existing Debt**, **Uncovered/Truncated Files & Rule Conflicts**, **Checks Status**, and **Ledger Path** (plus model/token stats in `cross-model` mode).
+The final terminal report (`output=full`) includes: **Initial PR Verdict** (plus **Post-Fix Working-Tree Status** in `fix` mode), **Actionable Findings**, **Unconfirmed (Manual Check)**, **Owner Questions (`OQ-n`)**, **Missing-Discussion Note** (if any), **Existing Debt**, **Uncovered/Truncated Files & Rule Conflicts**, **Checks Status**, and **Ledger Path** (plus model/token stats in `cross-model` mode).
 
 ---
 
