@@ -29,7 +29,7 @@ last_updated: 2026-12-07
 Developers using Antigravity need a repeatable way to produce Master PRDs, architecture guides, and BDD feature specs without copying template directories into every repository or manually prompting the agent with long instructions.
 
 ### 2.2 Expected Outcome
-Installing `faber-spec` once makes four `faber-*` skills available across every repository, producing consistent, evidence-grounded `docs/` with zero template clutter in target repos and zero idle token overhead.
+Installing `faber-spec` once makes four `faber-*` skills available across every repository, producing consistent, evidence-grounded `docs/` with zero template clutter in target repos and zero full rulebook/template content injected into unrelated turns (only the short default-on pins block of `06-pins` `FR-11`, or zero pins with `--pins none`).
 
 ---
 
@@ -47,16 +47,21 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 - All bundled skills must be prefixed with `faber-` to prevent name collisions.
 
 ### FR-02: Zero Idle Token Overhead & Zero Target-Repo Pollution
-- Core documentation rules and templates must be loaded on demand when a `faber-*` skill runs, not injected into every unrelated turn.
+- Core documentation rules and templates must be loaded on demand when a `faber-*` skill runs, not injected as full rulebooks or templates into unrelated turns (the short conditional default-on pins block is governed by `06-pins` `FR-11`; `--pins none` keeps zero pins).
 - Running any `faber-*` skill must write only generated documentation under the target repository's `docs/` directory and never copy template or plugin files into the target repository.
+- When loading a document template, the writing skills (`faber-init-arch`, `faber-init-prd`, `faber-extract-features`, `faber-new-feature`, and `faber-discuss`) must check repo-local `docs/templates/<name>.md` first before falling back to relative plugin paths (`../../templates/<name>.md`) and `~/.faber/spec/templates/<name>.md` (preserving existing plugin and fallback paths).
+- The zero-unresolved-placeholders invariant in `rules/documentation-rules.md` forbids bracketed placeholder tokens (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), unbracketed template instruction prose, and template example rows (rows marked as examples in the template or matching template example text verbatim) in finished documents. Inline code spans that document path, CLI, or grammar notation (such as `<repo-slug>`, `<NN>`, `<name>`) are explicitly exempt.
 
 ### FR-03: Brownfield Architecture & Master PRD Synthesis
 - `faber-init-arch` must inspect the codebase (using Atlas MCP automatically when available, or direct file inspection otherwise) and write `docs/architecture.md` grounded in verified code reality.
 - `faber-init-prd` must synthesize `docs/master-prd.md` aligned with codebase reality and architecture, recording unknowns as `GAP-XX` rather than guessing.
+- Both `faber-init-arch` and `faber-init-prd` must separate creating a new document (`status: draft`) from refreshing an existing document: on refresh, update only the sections that changed and set `last_updated` to today; using the `rules/documentation-rules.md` §6 behavior-change test as the minor/substantive threshold, preserve the current `status` on minor wording or date fixes, move an already-`verified` or `stale` document to `in_review` on substantive refreshes whose meaning changes, keep `draft` or `in_review` as-is, and never reset an existing document back to `draft`. `rules/documentation-rules.md` §4 must state that owner approval (or merging the refresh pull request) returns an `in_review` `docs/architecture.md` or `docs/master-prd.md` to `verified`.
 
 ### FR-04: Feature Extraction & New Feature Specification
-- `faber-extract-features` must identify cohesive features in an existing codebase and generate `docs/features/README.md` plus `prd.md` and `acceptance_criteria.md` per feature.
-- `faber-new-feature` acts as a writer, not an explorer: it writes only after the feature has been talked through in plain chat and the owner explicitly asks to write the spec (otherwise it stops and returns to the conversation), confirms a concise outline (around 10 lines: FR titles, non-goals, flow, assumptions, open questions) before creating or editing files, and then generates `prd.md` and atomic `GIVEN / WHEN / THEN` `acceptance_criteria.md` with `FR-XX` to `AC-XX` traceability and zero internal code identifiers.
+- `faber-extract-features` must identify cohesive features in an existing codebase and generate `docs/features/README.md` plus `prd.md` and `acceptance_criteria.md` per feature, continuing sequential `<NN>` numbering from the higher of existing `docs/features/README.md` entries and existing feature folders without renumbering. When more than 6 **new** slices are discovered or slice boundaries are ambiguous, it must stop and present the proposed numbered feature list for owner confirmation before writing feature folders (unless the user explicitly requested full unattended extraction); with 6 or fewer clear new slices, or when full extraction was requested, it proceeds directly.
+- `faber-new-feature` acts as a writer, not an explorer: it writes only after the feature has been talked through in plain chat and the owner explicitly asks to write the spec (otherwise it stops and returns to the conversation), confirms a concise outline (around 10 lines: FR titles, non-goals, flow, assumptions, open questions) before creating or editing files, and then generates `prd.md` and atomic `GIVEN / WHEN / THEN` `acceptance_criteria.md` with `FR-XX` to `AC-XX` traceability and zero internal code identifiers. *(Exemption: `faber-discuss` Phase 2 is exempt from the outline hard stop when Phase 1 ends with zero `OWNER` items; see `02-cli-installer-and-cross-model-discuss` `FR-04`.)*
+- `faber-new-feature` must also support a "Change an existing spec" branch: the same talk-first and outline confirmation gates apply; edit only the changed items, preserve existing requirement/scenario IDs and the Review & Approval Record, mark removed items deprecated rather than silently deleting them (`rules/documentation-rules.md` §2.6), move a `verified` spec to `in_review` on behavior changes (keeping `draft` or `in_review` as-is), and hand off to `faber-discuss` (`phase=spec`) scoped to the changed items and what they touch (`rules/documentation-rules.md` §6).
+- Scenario Coverage Matrix statuses in `acceptance_criteria.md` must follow a closed status set (`Pending`, `Verified`, `Failed`, and `Deprecated` for retired scenarios) with explicit evidence rules across `faber-new-feature` and `faber-extract-features`: `Pending` is the default; `Verified` requires named evidence recorded in the matrix (`Evidence` column or inline in the status/scenario: a test name or recorded manual run — `faber-extract-features` may mark a scenario `Verified` only when it names the covering test, and for new features the implementation pull request sets it); `Failed` is used only when an observed run failed. Only rows a skill adds or changes use the closed set; untouched legacy rows keep their status.
 
 ---
 
@@ -79,7 +84,7 @@ flowchart TD
 | Condition | Expected System Response |
 | :--- | :--- |
 | **Atlas MCP not installed** | Skills fall back cleanly to direct repository inspection without error. |
-| **Target repo already has `docs/architecture.md` or `docs/features/`** | Skills update affected sections surgically and skip duplicating existing feature folders. |
+| **Target repo already has `docs/architecture.md`, `docs/master-prd.md`, or `docs/features/`** | `faber-init-arch` and `faber-init-prd` update only changed sections, preserve `status` on minor wording/date fixes, move `verified` to `in_review` on substantive refreshes (never `draft`); `faber-extract-features` skips duplicating existing feature folders and continues `<NN>` numbering. |
 | **Empty / greenfield repository** | `faber-init-arch` and `faber-init-prd` stop to talk through the design in plain chat first and confirm a short outline before drafting instead of using a fixed questionnaire or hallucinating a codebase. |
 
 ---
@@ -100,3 +105,5 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-07 | waiver | FR-04 (`faber-new-feature` talk-first entry gate and outline confirmation), greenfield edge case (`faber-init-arch`, `faber-init-prd`); AC-06, AC-07, AC-08, AC-09 | owner | none | Talk-first writer gate and outline confirmation; discussion waived by the owner | private |
 | 2026-12-07 | approval | FR-04 (`faber-new-feature` talk-first entry gate and outline confirmation), greenfield edge case (`faber-init-arch`, `faber-init-prd`); AC-06, AC-07, AC-08, AC-09 | Gemini 4 Neon (medium) | none | Approved by the owner | private |
+| 2026-12-07 | discussion | §2.2, FR-02 (repo-local `docs/templates/` precedence, wider placeholder invariant with grammar code-span exemption), FR-03 (existing-doc refresh status lifecycle), FR-04 (`faber-extract-features` >6 new slices stop & `<NN>` continuation, `faber-new-feature` existing-spec change branch, closed BDD matrix status rules with evidence, cross-reference to `faber-discuss` Phase 2 exemption), §6 existing-docs row; AC-10..AC-23 | Gemini 4 Neon (medium) | Claude Opus | done | private |
+| 2026-12-07 | approval | items of the 2026-12-07 discussion row | Gemini 4 Neon (medium) | none | Approved by the owner | private |

@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: verified
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -74,6 +74,9 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
   - **Models:** default `gpt-6-sol` with effort `medium`; `--test` allows only `gpt-6-luna` (effort `low`). A model name starting with `gpt-6` or `gpt-5` selects `codex` when `--cli` is omitted (`gpt-oss-*` stays with `agy`).
   - **Choosing the reviewer:** with no `--cli` and no model, the reviewer stays the opposite vendor of the author as today; Codex is used when the user names it (`cli=codex`) or names a Codex model. The skill docs list `codex` beside `agy` and `claude`.
 - **Test models (`agy`):** `--test` allows `gemini-4-hydrogen-low` and `gemini-4-hydrogen-medium` (Gemini 3.8 Flash is no longer offered).
+- **Phase 2 outline-gate exemption:** In `faber-discuss`, an **`OWNER` item** is any finding routed to `OWNER` or `STALEMATE` in `decisions.md` that requires an owner decision. When Phase 1 ends with zero `OWNER` items remaining, `faber-discuss` Phase 2 is explicitly exempt from the talk-first outline confirmation hard stop (`01-antigravity-spec-plugin` `FR-04`) and proceeds directly to writing and reviewing the spec (keeping the reviewer's prompt cache warm, with `decisions.md` acting as the confirmed outline). If one or more `OWNER` items remain after Phase 1, `faber-discuss` stops, presents the outline and owner questions, and resumes writing spec files only after the owner answers and says yes.
+- **Direct `phase=spec` handoff without `decisions.md`:** `faber-discuss` `phase=spec` must accept an existing feature spec path directly without requiring an earlier `decisions.md` (enabling handoff from `faber-new-feature`). Scope determination follows `rules/documentation-rules.md` §6 deterministically: a spec counts as **new** when it has no `approval` rows in its Review & Approval Record and is absent on the base branch (reviewed as `whole spec`); a **change to an existing spec** identifies changed items from the diff against the base branch or from the `faber-new-feature` handoff list (reviewed on the changed items and what they touch); when unsure, fall back to `whole spec`.
+- **Out-of-repo default ledger:** `faber-discuss`'s default ledger directory must live outside the repository under `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` (appending `-2`, `-3` on collision, outside `~/.faber/spec/` so it survives `init` and `uninstall`; in-repo paths are used only on explicit user request), preventing accidental commits of verbatim owner quotes in public repositories. The PRD Review & Approval Record records `private` for out-of-repo ledgers.
 
 ---
 
@@ -122,3 +125,5 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-06 | waiver | `FR-04` (Codex reviewer, Hydrogen test models), `NG-03`, §6 Codex rows, `OQ-02`, `AC-07`, `AC-16`..`AC-20` | Claude Opus 5.5 | none | Owner waived the cross-model discussion: a small extension of the reviewer list, wanted quickly, no risk seen in a read-only sandbox | private |
 | 2026-12-06 | approval | `FR-04`, `NG-03`, §6 Codex rows, `OQ-02`, `AC-07`, `AC-16`..`AC-20` | Claude Opus 5.5 | none | Approved by the owner | private |
+| 2026-12-07 | discussion | `FR-04` (Phase 2 outline-gate exemption, direct `phase=spec` handoff without `decisions.md`, out-of-repo default ledger); `AC-21`..`AC-25` | Gemini 4 Neon (medium) | Claude Opus | done | private |
+| 2026-12-07 | approval | items of the 2026-12-07 discussion row | Gemini 4 Neon (medium) | none | Approved by the owner | private |

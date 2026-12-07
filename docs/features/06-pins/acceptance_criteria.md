@@ -3,7 +3,7 @@ id: feature.pins.acceptance_criteria
 type: acceptance_criteria
 feature: pins
 status: verified
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Acceptance Criteria (BDD)
@@ -30,7 +30,7 @@ last_updated: 2026-12-06
 | `PIN-12` | `FR-04` | Happy Path | The list ends with the block size | `Implemented` |
 | `PIN-13` | `FR-04` | Happy Path | The list is available as JSON | `Implemented` |
 | `PIN-14` | `FR-04` | Boundary | Disagreeing tools show state per tool | `Implemented` |
-| `PIN-15` | `FR-05` | Happy Path | A first install turns only the default-on pins on | `Implemented` |
+| `PIN-15` | `FR-05` | Happy Path | A first install turns only the default-on pins on | `Verified` (`test_pins.test.mjs: PIN-15`) |
 | `PIN-16` | `FR-05` | Happy Path | A first install with no pins prints the pins hint | `Implemented` |
 | `PIN-17` | `FR-05` | Happy Path | Turning one pin on writes only that pin | `Implemented` |
 | `PIN-18` | `FR-05` | Happy Path | Turning all pins on writes every pin | `Implemented` |
@@ -91,6 +91,8 @@ last_updated: 2026-12-06
 | `PIN-74` | `FR-11` | Boundary | A tool installed for the first time gets the default-on pins even when another tool has none | `Implemented` |
 | `PIN-75` | `FR-12` | Happy Path | With the context pin on, the agent does not build a recorded rejected alternative | `Implemented` |
 | `PIN-73` | `FR-13` | Happy Path | With a template pin on, a document written without a skill follows the template | `Implemented` |
+| `PIN-76` | `FR-11` | Packaging | `docs` and `standards` are declared default-on with `pin-since: 0.8.0` while `new-feature`, `release` and `adr` stay off by default | `Verified` (`test_pins.test.mjs: PIN-76`) |
+| `PIN-77` | `FR-11` | Happy Path | Upgrading a `0.7.0` block to `0.8.0` adds `docs` and `standards` once and names them | `Verified` (`test_pins.test.mjs: PIN-77`) |
 
 ---
 
@@ -186,7 +188,7 @@ last_updated: 2026-12-06
 #### Scenario PIN-15: A first install turns only the default-on pins on
 - **GIVEN:** A machine without FaberSEP Spec and with Claude Code installed
 - **WHEN:** The developer runs `faber-spec init --yes`
-- **THEN:** All skills are installed and the pins block in `~/.claude/CLAUDE.md` holds every default-on pin and none of `new-feature`, `standards`, `docs` or `release`
+- **THEN:** All skills are installed and the pins block in `~/.claude/CLAUDE.md` holds every default-on pin and none of `new-feature`, `release` or `adr`
 
 #### Scenario PIN-16: A first install with no pins prints the pins hint
 - **GIVEN:** A machine without FaberSEP Spec and with Claude Code installed
@@ -214,7 +216,7 @@ last_updated: 2026-12-06
 - **THEN:** `~/.claude/CLAUDE.md` contains a pins block with exactly the `docs` and `release` pins
 
 #### Scenario PIN-21: Re-running init without a pin selection keeps the pins
-- **GIVEN:** FaberSEP Spec installed for Claude Code with the `standards` pin on
+- **GIVEN:** FaberSEP Spec `0.8.0` installed for Claude Code with a pins block written by `0.8.0` holding only the `standards` pin
 - **WHEN:** The developer runs `faber-spec init --yes` with no `--pins` option
 - **THEN:** The pins block still contains the `standards` pin and no other pin
 
@@ -492,3 +494,13 @@ last_updated: 2026-12-06
 - **GIVEN:** FaberSEP Spec `0.8.0` installed for Claude Code with no pins block after `faber-spec pins off all`, and Codex installed but not yet set up
 - **WHEN:** The developer runs `faber-spec init --yes --engine codex`
 - **THEN:** `~/.codex/AGENTS.md` has a pins block holding every default-on pin
+
+#### Scenario PIN-76: `docs` and `standards` are declared default-on with `pin-since: 0.8.0`
+- **GIVEN:** The packaged skills, rule files and templates
+- **WHEN:** The package tests read every declared pin
+- **THEN:** `docs` and `standards` are declared default-on with `pin-since: 0.8.0`, while `new-feature`, `release`, and `adr` are not default-on.
+
+#### Scenario PIN-77: Upgrading a `0.7.0` block to `0.8.0` adds `docs` and `standards` once
+- **GIVEN:** Claude Code with a global pins block written by `@fabersep/spec` `0.7.0` holding only the `release` pin
+- **WHEN:** The developer runs `faber-spec init --yes` with `@fabersep/spec` `0.8.0`
+- **THEN:** The global pins block keeps `release`, gains `docs` and `standards` (alongside the other `0.8.0` default-on pins), AND the output names `docs` and `standards` as added default-on pins.

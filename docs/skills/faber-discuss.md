@@ -77,9 +77,9 @@ After answering `OQ-n` owner questions or adjusting constraints, resume a previo
 | `rounds` | `5` | Positive integer | Hard round cap **per phase**. |
 | `budget` | `500000` | Positive integer (uncached tokens) | Total uncached token budget (`input + output`, including cache writes; cache reads logged separately). |
 | `phase1` | Half of `budget` | Positive integer | Uncached token cap for Phase 1; remainder goes to Phase 2. |
-| `phase` | `both` | `both`, `discuss`, `spec` | `discuss`: Phase 1 only. `spec`: Phase 2 only (requires prior `decisions.md`). `both`: Phase 1 then Phase 2. |
+| `phase` | `both` | `both`, `discuss`, `spec` | `discuss`: Phase 1 only. `spec`: Phase 2 only (uses prior `decisions.md` or runs directly on an existing spec path handed off from `faber-new-feature`). `both`: Phase 1 then Phase 2. |
 | `topic` | Short slug from current subject | Slug string | Used to name the ledger directory. |
-| `ledger` | `records/external-reviews/YYYY-MM-DD-<reviewer>-<topic>/` (if folder exists) else `docs/reviews/YYYY-MM-DD-<reviewer>-<topic>/` | Directory path | Appends `-2`, `-3` if the folder already exists. |
+| `ledger` | `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | Directory path | Out-of-repo default (outside `~/.faber/spec/`); appends `-2`, `-3` on collision; in-repo path only on explicit user request. |
 
 ### Resume Run (`/faber-discuss continue`)
 

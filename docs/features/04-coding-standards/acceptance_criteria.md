@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: verified
-last_updated: 2026-12-01
+last_updated: 2026-12-07
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -18,7 +18,7 @@ last_updated: 2026-12-01
 | :--- | :--- | :--- | :--- | :--- |
 | `AC-01` | `FR-01` | Happy Path | Universal standard is bounded (`<= 8 KB`, `35–50` rules), stack-agnostic, and uses stable rule IDs | `Passing` |
 | `AC-02` | `FR-01` | Happy Path | Published package and staged store contain `standards/universal.md` without modifying cwd or fixture repo | `Passing` |
-| `AC-03` | `FR-02` | Happy Path | Default installation adds zero always-on coding standards to global agent prompts | `Passing` |
+| `AC-03` | `FR-02` | Happy Path | Default installation writes zero coding-standard rulebooks to global prompts and zero `always_on` rule files | `Verified` (`test_coding_standards.test.mjs: AC-03`) |
 | `AC-04` | `FR-02` | Happy Path | `--standards-always-on` writes managed block to supported engines | `Deferred (v0.3.x)` |
 | `AC-05` | `FR-02` | Happy Path | Cursor selected with `--standards-always-on` prints a notice and exits `0` | `Deferred (v0.3.x)` |
 | `AC-06` | `FR-02` | Happy Path | `uninstall` removes managed blocks before deleting `~/.faber/spec/` and removes newly created empty files | `Deferred (v0.3.x)` |
@@ -50,6 +50,7 @@ last_updated: 2026-12-01
 | `AC-32` | `FR-02` | Error Handling | `uninstall` keeps `~/.faber/spec/` intact when a managed block cannot be removed | `Deferred (v0.3.x)` |
 | `AC-33` | `FR-03` | Error Handling | Missing standards across all three lookup paths produces clear recovery guidance without inventing rules | `Passing` |
 | `AC-34` | `FR-04` | Error Handling | Unknown rule IDs or malformed rows in `## Coding Standard Exceptions` emit warnings and are ignored | `Passing` |
+| `AC-35` | `FR-02` | Boundary | Running `init --yes --pins none` writes no pins block to any global rules file | `Verified` (`test_coding_standards.test.mjs: AC-35`) |
 
 ---
 
@@ -75,10 +76,15 @@ last_updated: 2026-12-01
 - **WHEN:** An automated check inspects the published npm package file list and runs `npx @fabersep/spec init --yes`
 - **THEN:** Both the published file list and `~/.faber/spec/standards/` include `standards/universal.md`, `faber-standards` is wired into the selected tools, AND zero files are created or modified inside the current working directory or the fixture repository.
 
-#### Scenario AC-03: Default install keeps auto-loading disabled
+#### Scenario AC-03: Default install keeps full coding-standard rulebooks on-demand
 - **GIVEN:** A clean machine with supported AI coding tools detected
-- **WHEN:** The developer runs `npx @fabersep/spec init --yes` without the always-on flag
-- **THEN:** Zero coding-standard content or managed blocks are written to any global rules file, plugin `rules/` still contains zero always-on rule files, AND `faber-standards` is available on demand with only its short skill description exposed at session start.
+- **WHEN:** The developer runs `npx @fabersep/spec init --yes`
+- **THEN:** Zero coding-standard rulebook content is written to any global rules file, plugin `rules/` still contains zero `always_on` rule files, AND `faber-standards` loads rulebooks only on demand.
+
+#### Scenario AC-35: Opting out of pins writes zero pins to global rules files
+- **GIVEN:** A clean machine with supported AI coding tools detected
+- **WHEN:** The developer runs `npx @fabersep/spec init --yes --pins none`
+- **THEN:** No pins block (including no `[standards]` pin line) is written to any global rules file.
 
 #### Scenario AC-04: Explicit always-on opt-in writes managed blocks to supported engines
 - **GIVEN:** A clean machine with Claude Code, Antigravity, and OpenAI Codex detected

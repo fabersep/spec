@@ -11,7 +11,7 @@ Generate or refresh `docs/architecture.md` in the active repository, grounded st
 
 Read these two files relative to this `SKILL.md` (or from `~/.faber/spec/` if installed as a standalone skill in Codex/Cursor) before inspecting or writing anything:
 1. `../../rules/documentation-rules.md` (fallback: `~/.faber/spec/rules/documentation-rules.md`)
-2. `../../templates/architecture.md` (fallback: `~/.faber/spec/templates/architecture.md`)
+2. Template lookup order: check repo-local `docs/templates/architecture.md` first; if absent, use `../../templates/architecture.md` (fallback: `~/.faber/spec/templates/architecture.md`)
 
 Follow every invariant in `documentation-rules.md` strictly.
 
@@ -32,8 +32,9 @@ If no source code exists yet, do not use a fixed questionnaire or draft immediat
 
 - Write directly to `<workspace>/docs/architecture.md` (create `docs/` if needed). Never copy template or rule files into the user's repository.
 - Match the structure of `templates/architecture.md`, adapting subsections to the actual project archetype (omit or mark `N/A` any inapplicable interface subsections).
-- Set frontmatter `last_updated` to today's date (`YYYY-MM-DD`) and `status: draft`.
-- If `docs/architecture.md` already exists, update only the sections that changed and report what was updated.
+- Set frontmatter `last_updated` to today's date (`YYYY-MM-DD`).
+- **New `docs/architecture.md`:** set `status: draft`.
+- **Refreshing an existing `docs/architecture.md`:** update only the sections that changed and report what was updated. Apply the `rules/documentation-rules.md` §6 behavior-change test: keep the current `status` on minor wording or date fixes; move `verified` or `stale` to `in_review` on substantive refreshes whose meaning changes; keep `draft` or `in_review` as-is; never reset an existing document back to `draft`.
 - **Decision Records:** when `docs/decisions/` has ADR files, keep the **Decision Records** list: one line per ADR in number order with its number, title and status, linking to the file. Add any ADR file missing from the list; never rewrite an ADR itself.
 
 ## Definition of Done
@@ -41,5 +42,5 @@ If no source code exists yet, do not use a fixed questionnaire or draft immediat
 - [ ] `docs/architecture.md` exists and follows `templates/architecture.md`.
 - [ ] Every file path, module name, command, and interface mentioned was verified in source (or explicitly marked as greenfield draft).
 - [ ] Cross-cutting concerns table is honestly populated (`Implemented`, `Partial`, `None`, or `N/A`).
-- [ ] Zero unresolved template placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`).
+- [ ] Zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), zero unbracketed template instruction prose, and zero template example rows (inline code spans for path/CLI/grammar notation are exempt).
 - [ ] Summarize key architectural findings and any `GAP-XX` items for the user to review.

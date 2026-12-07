@@ -20,8 +20,8 @@ Run a structured, read-only second-opinion loop with an external reviewer CLI (`
 
 Locate the plugin root relative to this `SKILL.md` (`../..`, or `~/.faber/spec/` when installed as a standalone skill in Codex/Cursor), and keep these paths ready for Phase 2 (`spec`):
 1. `../../rules/documentation-rules.md` (fallback: `~/.faber/spec/rules/documentation-rules.md`)
-2. `../../templates/feature-prd.md` (fallback: `~/.faber/spec/templates/feature-prd.md`)
-3. `../../templates/feature-bdd.md` (fallback: `~/.faber/spec/templates/feature-bdd.md`)
+2. Feature PRD template: check repo-local `docs/templates/feature-prd.md` first; if absent, use `../../templates/feature-prd.md` (fallback: `~/.faber/spec/templates/feature-prd.md`)
+3. Feature BDD template: check repo-local `docs/templates/feature-bdd.md` first; if absent, use `../../templates/feature-bdd.md` (fallback: `~/.faber/spec/templates/feature-bdd.md`)
 
 The helper scripts `discuss_round.py` and `discuss_log.py` live directly alongside this `SKILL.md` (and at `~/.faber/spec/skills/faber-discuss/`).
 
@@ -40,9 +40,9 @@ The user may give arguments in any order or as natural language (for example: `"
 | `rounds` | `5` per phase | Hard cap per phase |
 | `budget` | `500000` uncached tokens total | `input + output` (including cache write); cache reads logged separately |
 | `phase1` | Half of `budget` | Remaining budget goes to Phase 2 |
-| `phase` | `both` | `discuss` stops after Phase 1; `spec` skips Phase 1 (requires an earlier `decisions.md`) |
+| `phase` | `both` | `discuss` stops after Phase 1; `spec` skips Phase 1 (uses an earlier `decisions.md` **or** runs directly on an existing spec path handed off from `faber-new-feature`) |
 | `topic` | Short slug from current subject | Used for the ledger directory name |
-| `ledger` | `records/external-reviews/YYYY-MM-DD-<reviewer>-<topic>/` if `records/external-reviews/` exists, else `docs/reviews/YYYY-MM-DD-<reviewer>-<topic>/` | Append `-2`, `-3` if the folder already exists |
+| `ledger` | `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | Out-of-repo (outside `~/.faber/spec/` so it survives `init`/`uninstall`); append `-2`, `-3` on collision; in-repo path only on explicit user request |
 
 Create `<ledger>/README.md` first (arguments, start time, author and reviewer pair).
 
@@ -103,15 +103,19 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
 - Stop when `VERDICT: DONE` and zero `BLOCKER`/`MAJOR` findings remain `OPEN`, or at the round cap / Phase 1 budget.
 - **Stalemate:** Any finding still `OPEN` after the author's second `REJECT` becomes `STALEMATE` and moves to the owner list.
 - Write `<ledger>/decisions.md` (decision table of closed IDs, owner questions, stalemates).
-- If any `BLOCKER` sits in `OWNER` or `STALEMATE`, stop here, jump to **End**, and instruct the user to rerun with `phase=spec` after deciding.
+- **Phase 2 outline-gate exemption (`OWNER` items):** An **`OWNER` item** is any finding routed to `OWNER` or `STALEMATE` in `decisions.md` that requires an owner decision.
+  - If **any** `OWNER` item remains after Phase 1, stop here, jump to **End**, present the outline and owner questions, and write spec files only after the owner answers and says yes (via `phase=spec` or `continue`).
+  - If **zero** `OWNER` items remain after Phase 1, Phase 2 is explicitly exempt from `faber-new-feature`'s outline confirmation pause (keeping the reviewer's prompt cache warm, with `decisions.md` acting as the confirmed outline) and proceeds directly to Step 5.
 
 ---
 
 ## Step 5: Phase 2 — Spec Review (`spec`)
 
-1. For a **new** feature, write `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) and give the reviewer both files in full (scope `whole spec`). For a change to an **existing** spec, edit only the changed items, keep the Review & Approval Record and the status lifecycle (a `verified` spec with a behavior change moves to `in_review`), and scope the review to the changed items and what they touch. Follow `../../rules/documentation-rules.md`, `../../templates/feature-prd.md`, `../../templates/feature-bdd.md`, and any target-repo spec rules. Update `docs/features/README.md`.
+1. **Scope & spec preparation:**
+   - **Direct `phase=spec` handoff (no `decisions.md`):** `phase=spec` accepts an existing spec path directly without requiring `decisions.md`. Determine scope deterministically per `rules/documentation-rules.md` §6: a spec counts as **new** when it has no `approval` rows in its Review & Approval Record and is absent on the base branch (`whole spec`); a **change to an existing spec** identifies changed items from the diff against the base branch or from the `faber-new-feature` handoff list (scope: changed items and what they touch); when unsure, fall back to `whole spec`.
+   - **From Phase 1 (`both` or `spec` with `decisions.md`):** For a **new** feature, write `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) and give the reviewer both files in full (scope `whole spec`). For a change to an **existing** spec, edit only the changed items, keep the Review & Approval Record and the status lifecycle (a `verified` spec with a behavior change moves to `in_review`), and scope the review to the changed items and what they touch. Follow `../../rules/documentation-rules.md` and the template lookup order from Step 1 (`docs/templates/` first, then `../../templates/`, then `~/.faber/spec/templates/`), plus any target-repo spec rules. Update `docs/features/README.md`.
 2. Before each Phase 2 round, snapshot both files to `<ledger>/snapshots/p2-r<n>-prd.md` and `<ledger>/snapshots/p2-r<n>-acceptance_criteria.md`. The snapshots are what the reviewer reads in that round; never edit them afterwards.
-3. **Round 1 prompt** (continuing the same `--conversation` when warm): give exact paths to this round's PRD and BDD snapshots, the governance rules, and `<ledger>/decisions.md`; instruct `"Read the files from disk, not from your memory of the discussion"`; check:
+3. **Round 1 prompt** (continuing the same `--conversation` when warm): give exact paths to this round's PRD and BDD snapshots, the governance rules, and `<ledger>/decisions.md` (when present); instruct `"Read the files from disk, not from your memory of the discussion"`; check:
    - (a) **Traceability:** every Phase 1 decision is in the PRD, every `FR-XX` maps to `AC-XX` scenarios.
    - (b) **Testability:** atomic, observable `GIVEN / WHEN / THEN` with zero code identifiers or placeholders.
    - (c) **Consistency:** PRD, BDD, and project rules agree.
