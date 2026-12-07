@@ -21,9 +21,10 @@ last_updated: 2026-12-07
 | `AC-03` | `FR-02` | Lean Context | Plugin adds no always-on rules file when idle | `Verified` |
 | `AC-04` | `FR-03` | Brownfield Init | `faber-init-arch` and `faber-init-prd` produce grounded docs without Atlas MCP | `Verified` |
 | `AC-05` | `FR-04` | Feature Extraction | `faber-extract-features` generates feature index, PRDs, and traceable BDDs | `Verified` |
-| `AC-06` | `FR-04` | New Feature Flow | `faber-new-feature` stops and returns to plain chat when the feature has not been talked through and the owner has not said write | `Pending` |
+| `AC-06` | `FR-04` | New Feature Flow | `faber-new-feature` stops and returns to plain chat when the feature has not been talked through or the owner has not said write | `Pending` |
 | `AC-07` | `FR-04` | New Feature Flow | `faber-new-feature` shows a short outline and waits for explicit yes before writing spec files | `Pending` |
-| `AC-08` | `FR-03` | Greenfield Init | Greenfield `faber-init-prd` and `faber-init-arch` talk through the design first and confirm a short outline before writing | `Pending` |
+| `AC-08` | `FR-03` | Greenfield Init | Greenfield `faber-init-prd` and `faber-init-arch` stop and return to plain chat when the design has not been talked through | `Pending` |
+| `AC-09` | `FR-03` | Greenfield Init | Greenfield `faber-init-prd` and `faber-init-arch` confirm a short outline before writing files | `Pending` |
 
 ---
 
@@ -67,7 +68,7 @@ last_updated: 2026-12-07
 - **THEN:** `docs/features/README.md` is created listing each extracted feature AND every feature folder contains both `prd.md` and `acceptance_criteria.md` where every `FR-XX` maps to at least one `AC-XX` scenario written without internal code identifiers.
 
 #### Scenario AC-06: Greenfield feature entry gate returns to conversation
-- **GIVEN:** A developer invokes `faber-new-feature` with an untalked-through idea or design question and has not yet asked to write the spec
+- **GIVEN:** A developer invokes `faber-new-feature` with an untalked-through idea (even if they ask to write) or a design question, or before explicitly asking to write the spec
 - **WHEN:** The agent runs the entry gate
 - **THEN:** The agent stops without creating or editing spec files AND returns to normal conversation to answer questions and discuss the design freely with no fixed question count.
 
@@ -79,4 +80,9 @@ last_updated: 2026-12-07
 #### Scenario AC-08: Greenfield Master PRD and architecture talk-first gate
 - **GIVEN:** An empty repository with no source code or README yet, and the design has not yet been talked through in chat
 - **WHEN:** A developer invokes `faber-init-prd` or `faber-init-arch`
-- **THEN:** The agent stops and returns to plain chat to discuss the product or architecture freely without a fixed questionnaire, AND confirms a concise outline before writing `docs/master-prd.md` or `docs/architecture.md`.
+- **THEN:** The agent stops without creating or editing files AND returns to plain chat to discuss the product or architecture freely without a fixed questionnaire.
+
+#### Scenario AC-09: Greenfield Master PRD and architecture outline confirmation
+- **GIVEN:** An empty repository whose product or architecture design has been talked through in chat and the developer asks `faber-init-prd` or `faber-init-arch` to write the document
+- **WHEN:** The agent prepares to write `docs/master-prd.md` or `docs/architecture.md`
+- **THEN:** The agent stops before writing any file, presents a concise outline (around 10 lines), AND writes the document only after the developer says yes.
