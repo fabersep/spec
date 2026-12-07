@@ -44,10 +44,10 @@ Before creating or editing any files:
 ## How the Flow Works
 
 1. Runs the entry gate: verifies the feature was talked through in chat and you asked to write; otherwise stops and returns to normal conversation.
-2. Loads `rules/documentation-rules.md`, `templates/feature-prd.md`, `templates/feature-bdd.md`, and existing `docs/master-prd.md`, `docs/architecture.md`, and `docs/features/README.md` (to pick the next sequential `<NN>` number and avoid slug collisions).
+2. Loads `rules/documentation-rules.md`, checks repo-local `docs/templates/feature-prd.md` and `docs/templates/feature-bdd.md` first before falling back to plugin templates (`../../templates/` and `~/.faber/spec/templates/`), and reads existing `docs/master-prd.md`, `docs/architecture.md`, and `docs/features/README.md` (picking the next sequential `<NN>` number from the higher of `docs/features/README.md` and existing `docs/features/` folders).
 3. Presents a ~10-line outline and waits for your explicit yes.
-4. Generates `prd.md` and `acceptance_criteria.md` (`status: draft`) and updates `docs/features/README.md`.
-5. Presents a short key-point summary, says the next step is a `faber-discuss` review of the whole spec (or your waiver) before approval and code, and reminds you to run `faber-standards` at the start of implementation.
+4. For a new feature, generates `prd.md` and `acceptance_criteria.md` (`status: draft`, Scenario Coverage Matrix rows defaulting to `Pending` from the closed set `Pending`/`Verified`/`Failed`/`Deprecated`) and updates `docs/features/README.md`. For **changing an existing spec**, edits only the changed items, preserves IDs and the Review & Approval Record, marks removed items `Deprecated`, moves a `verified` spec to `in_review` on a behavior change, and hands off to `faber-discuss` (`phase=spec`) scoped to the changed items and what they touch.
+5. Presents a short key-point summary, says the next step is a `faber-discuss` review (`whole spec` for a new feature, or the changed items and what they touch for an existing spec — or your waiver) before approval and code, and reminds you to run `faber-standards` at the start of implementation.
 
 ---
 
@@ -65,4 +65,4 @@ docs/features/
 
 - Every `FR-XX` maps to at least one atomic `AC-XX` scenario in the Scenario Coverage Matrix.
 - Plain product/behavioral language only — zero internal variable, function, or class names in BDD scenarios.
-- Zero unresolved template placeholders (`<...>`, `{{...}}`, `[TODO]`).
+- Zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), zero unbracketed template instruction prose, and zero template example rows (inline code spans for path/CLI/grammar notation are exempt).

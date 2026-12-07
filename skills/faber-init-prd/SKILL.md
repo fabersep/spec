@@ -11,7 +11,7 @@ Generate or refresh `docs/master-prd.md` in the active repository, defining **WH
 
 Read these two files relative to this `SKILL.md` (or from `~/.faber/spec/` if installed as a standalone skill in Codex/Cursor) before writing anything:
 1. `../../rules/documentation-rules.md` (fallback: `~/.faber/spec/rules/documentation-rules.md`)
-2. `../../templates/master-prd.md` (fallback: `~/.faber/spec/templates/master-prd.md`)
+2. Template lookup order: check repo-local `docs/templates/master-prd.md` first; if absent, use `../../templates/master-prd.md` (fallback: `~/.faber/spec/templates/master-prd.md`)
 
 ## Step 2: Gather Ground Truth
 
@@ -23,16 +23,18 @@ Read these two files relative to this `SKILL.md` (or from `~/.faber/spec/` if in
 ## Step 3: Write `docs/master-prd.md`
 
 - Write directly to `<workspace>/docs/master-prd.md`. Never copy template or rule files into the user's repository.
-- Follow `templates/master-prd.md` strictly:
+- Follow the Master PRD template resolved in Step 1 strictly:
   - Keep it **product-centric ("WHAT & WHY")**, not a repetition of low-level code details from `docs/architecture.md`.
   - Tailor personas, journeys, constraints, and KPIs to the actual product archetype (CLI, library, MCP server, API, web/mobile app, plugin). Do not inject irrelevant mobile/monetization boilerplate into non-applicable projects.
   - Number all non-goals (`NG-01`, `NG-02`, ...) and context gaps (`GAP-01`, `GAP-02`, ...).
-  - Set frontmatter `last_updated` to today's date (`YYYY-MM-DD`) and `status: draft`.
+  - Set frontmatter `last_updated` to today's date (`YYYY-MM-DD`).
+  - **New `docs/master-prd.md`:** set `status: draft`.
+  - **Refreshing an existing `docs/master-prd.md`:** update only the sections that changed and report what was updated. Apply the `rules/documentation-rules.md` §6 behavior-change test: keep the current `status` on minor wording or date fixes; move `verified` or `stale` to `in_review` on substantive refreshes whose meaning changes; keep `draft` or `in_review` as-is; never reset an existing document back to `draft`.
 
 ## Definition of Done
 
-- [ ] `docs/master-prd.md` exists and follows `templates/master-prd.md`.
+- [ ] `docs/master-prd.md` exists and follows the Master PRD template resolved in Step 1.
 - [ ] Personas, journeys, capabilities, and constraints accurately reflect the real product domain.
 - [ ] Non-goals (`NG-XX`) and gaps (`GAP-XX`) are explicit and numbered.
-- [ ] Zero hallucinated metrics/formulas and zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`).
+- [ ] Zero hallucinated metrics/formulas, zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), zero unbracketed template instruction prose, and zero template example rows (inline code spans for path/CLI/grammar notation are exempt).
 - [ ] Present a concise key-point summary of the draft Master PRD so the owner can approve or adjust it quickly.

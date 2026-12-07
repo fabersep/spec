@@ -35,13 +35,13 @@ If no code or README exists yet, the skill stops to talk through the product vis
 
 ## How the Flow Works
 
-1. Loads `rules/documentation-rules.md` and `templates/master-prd.md`.
+1. Loads `rules/documentation-rules.md` and resolves the Master PRD template (`docs/templates/master-prd.md` first if present, else `../../templates/master-prd.md` / `~/.faber/spec/templates/master-prd.md`).
 2. Gathers ground truth from `docs/architecture.md` (recommends running `faber-init-arch` first if missing on a brownfield repo, or inspects the codebase directly if you prefer), `README.md`, `ROADMAP.md`, manifests, and `docs/features/`.
-3. Drafts `docs/master-prd.md` (`status: draft`) tailored to the real product archetype (CLI, library, MCP server, API, web/mobile app, plugin) — without injecting irrelevant boilerplate.
+3. Drafts or refreshes `docs/master-prd.md` (`status: draft` for new docs; on refresh, updates only changed sections, keeps `status` on minor wording/date fixes, moves `verified` or `stale` to `in_review` on substantive refreshes, and never resets to `draft`) tailored to the real product archetype (CLI, library, MCP server, API, web/mobile app, plugin) — without injecting irrelevant boilerplate.
 4. Numbers all non-goals (`NG-01`, `NG-02`, …) and context gaps (`GAP-01`, `GAP-02`, …) and presents a short key-point summary for quick approval.
 
 ---
 
 ## Outputs
 
-- **`docs/master-prd.md`** (`status: draft`, `last_updated: YYYY-MM-DD`) — product-centric "WHAT & WHY" document with zero hallucinated metrics/formulas and zero unresolved placeholders.
+- **`docs/master-prd.md`** (`status: draft` for new docs; lifecycle-preserving on refresh, `last_updated: YYYY-MM-DD`) — product-centric "WHAT & WHY" document with zero hallucinated metrics/formulas and zero unresolved placeholders.

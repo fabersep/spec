@@ -14,11 +14,13 @@ last_updated: YYYY-MM-DD
 
 ## 1. Scenario Coverage & Traceability Matrix
 
-| Scenario ID | Requirement | Group | Summary | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| `AC-01` | `FR-01` | Happy Path | [Core successful behavior] | `[Verified / Pending / Failed]` |
-| `AC-02` | `FR-01` | Edge Case | [Empty / boundary behavior] | `[Verified / Pending / Failed]` |
-| `AC-03` | `FR-02` | Error Handling | [Invalid input rejection] | `[Verified / Pending / Failed]` |
+> Status values (closed set for new or edited rows): `Pending` (default), `Verified` (only with named test or recorded manual-run evidence in the `Evidence` column), `Failed` (only after an observed failing run), `Deprecated` (retired scenario). Replace the example rows below with real scenarios.
+
+| Scenario ID | Requirement | Group | Summary | Status | Evidence |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `AC-01` | `FR-01` | Happy Path | [Core successful behavior] | `Pending` | `—` |
+| `AC-02` | `FR-01` | Edge Case | [Empty / boundary behavior] | `Pending` | `—` |
+| `AC-03` | `FR-02` | Error Handling | [Invalid input rejection] | `Pending` | `—` |
 
 ---
 

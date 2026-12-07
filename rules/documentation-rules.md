@@ -9,6 +9,8 @@ version: 0.7.0
 description: Core invariants for FaberSEP documents (architecture, master PRD, feature PRDs and acceptance criteria) and how they stay in sync with code.
 metadata:
   pin-id: docs
+  pin-default: on
+  pin-since: 0.8.0
   pin-condition: "When editing FaberSEP documents (docs/architecture.md, docs/master-prd.md, docs/features/):"
   pin-rule: "keep frontmatter and IDs stable, update last_updated, set verified only with the owner's approval; before code, behavior changes need a done discussion or owner waiver, then owner approval, in the PRD record."
 ---
@@ -51,8 +53,10 @@ Every project separates three distinct kinds of truth:
 4. **Atomic, Traceable Scenarios:**
    - Every BDD scenario (`AC-XX`) verifies **one** observable outcome.
    - Every functional requirement (`FR-XX`) in a feature PRD maps to at least one scenario in the Scenario Coverage Matrix.
+   - Scenario Coverage Matrix rows added or updated by a skill use the closed status set `Pending`, `Verified`, `Failed`, `Deprecated` (untouched legacy rows keep their status): `Pending` is the default; `Verified` requires named evidence recorded in the matrix (`Evidence` column or inline: test name or recorded manual run); `Failed` is used only after an observed failing run; `Deprecated` marks retired scenarios.
 5. **Zero Unresolved Placeholders:**
-   - Finished documents must never contain template placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`).
+   - Finished documents must never contain bracketed placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), unbracketed template instruction prose, or template example rows (rows marked as examples in the template or matching template example text verbatim).
+   - Inline code spans that document path, CLI, or grammar notation (such as `` `<repo-slug>` `` or `` `<NN>` ``) are exempt.
 6. **Surgical Updates & Stability:**
    - Keep frontmatter (`id`, `type`, `status`, `last_updated`) and section ordering stable.
    - Update only the sections affected by a change; mark deprecated capabilities explicitly instead of silently deleting history.
@@ -84,6 +88,7 @@ docs/
 - `verified` — Approved by the project owner and aligned with codebase reality.
 - A `verified` feature spec that receives a behavior change (§6) moves to `in_review`; the pull request that completes its implementation sets it back to `verified` in the same pull request, and the owner's merge of that pull request is the owner's approval of `verified` (no separate step).
 - `stale` — Code has diverged; refresh required.
+- For `docs/architecture.md` and `docs/master-prd.md`, a minor wording or date refresh (§6 test) keeps the existing `status`; a substantive refresh moves a `verified` or `stale` document to `in_review` (never back to `draft`), and owner approval (or merging the refresh pull request) returns `in_review` to `verified`.
 - `deprecated` — Replaced or retired (link to replacement).
 
 ---

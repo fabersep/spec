@@ -3,13 +3,15 @@ name: faber-standards
 description: Load compact universal and stack-specific coding standards (with stable Rule IDs and repo exceptions) before writing or modifying code. Use at the start of implementation tasks or when the user asks for coding standards.
 metadata:
   pin-id: standards
+  pin-default: on
+  pin-since: 0.8.0
   pin-condition: "If the faber-standards skill is available and the repository does not define its own coding standards:"
   pin-rule: "run faber-standards once per task before writing or changing non-trivial code."
 ---
 
 # faber-standards — On-Demand Coding Standards
 
-Load the universal engineering invariants, matching stack pack(s), requested topic pack(s), and repository-root exceptions before writing or modifying code. Zero idle tokens when not invoked.
+Load the universal engineering invariants, matching stack pack(s), requested topic pack(s), and repository-root exceptions before writing or modifying code. Full rulebooks load only on demand (never injected into unrelated chats).
 
 ## Step 1: Locate `standards/` (3-Step Lookup)
 

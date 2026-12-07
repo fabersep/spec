@@ -35,7 +35,7 @@ Existing ways to share coding standards with AI tools fail in two opposite ways:
 
 ### 2.2 Expected Outcome
 A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) and gains a compact, stack-agnostic universal engineering standard (`universal.md`) plus optional stack- and topic-specific packs under `~/.faber/spec/standards/`:
-- **Zero idle token tax by default:** Nothing is injected into non-coding chats unless the user explicitly opts in during `init`.
+- **Zero full rulebook content by default:** Full coding-standard rulebooks are never injected into non-coding chats; a default install loads only the short default-on pins block (`06-pins` `FR-11`), and `--pins none` keeps zero pins.
 - **Right rules for the right project:** Only the universal core and the active area's matching stack pack(s) load when needed, resolved deterministically from repository manifests.
 - **One shared rule vocabulary:** Every rule carries a globally unique, stable ID (for example, `DATA-01`, `ERR-01`, `SEC-01`, `NODE-01`) so coding agents, automated tests, and future PR review / MCP workflows reference the exact same rules.
 
@@ -69,9 +69,9 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 - `standards/universal.md` must contain zero framework-, ORM-, language-, or vendor-specific rules (verified by an automated denylist test plus human review).
 
 ### FR-02: Zero Auto-Loading by Default & Optional Per-Engine Always-On Opt-In
-> **Superseded by [`06-pins`](../06-pins/prd.md) (2026-12-02):** the always-on opt-in below was never built. Feature 06 generalizes it to pins (the `standards` pin) with the same file-handling guarantees; the `--standards-always-on` / `--no-standards-always-on` flags and the `faber-spec:standards` markers will not be built. The zero-idle default (first bullet) still holds.
+> **Superseded by [`06-pins`](../06-pins/prd.md) (2026-12-02; updated 2026-12-07):** the always-on opt-in below was never built. Feature 06 generalizes it to pins (the `standards` pin) with the same file-handling guarantees; the `--standards-always-on` / `--no-standards-always-on` flags and the `faber-spec:standards` markers will not be built. As of `v0.8` (`06-pins` `FR-11`), the short conditional `standards` pin ships default-on (turned off via `--pins none` or `faber-spec pins off standards`), while full coding-standard rulebooks remain strictly on-demand and plugin `rules/` continues to have zero `always_on` rule files.
 
-- By default, `npx @fabersep/spec init` must keep coding standards strictly on-demand (zero always-on global prompt injection, zero idle token cost). Plugin `rules/` continues to have zero `always_on` rule files.
+- By default, `npx @fabersep/spec init` must keep full coding-standard rulebooks strictly on-demand (zero rulebook content injected into global prompts; the short conditional `standards` pin is governed by `06-pins` `FR-11`, and `--pins none` keeps zero pins). Plugin `rules/` continues to have zero `always_on` rule files.
 - During `npx @fabersep/spec init`, the installer must offer an explicit opt-in (interactive toggle and non-interactive CLI flags `--standards-always-on` / `--no-standards-always-on`) for users who want a concise coding-time trigger active in every session.
 - **Per-Engine Global Target Table:**
   | Engine | Global Rules Target | Always-On Support |
@@ -162,7 +162,7 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 ```mermaid
 flowchart TD
     A["Developer runs npx @fabersep/spec init"] --> B{"Always-on opt-in?"}
-    B -->|No (Default)| C["Stage ~/.faber/spec/standards/<br/>+ lazy faber-standards skill"]
+    B -->|Default (06-pins FR-11)| C["Stage ~/.faber/spec/standards/<br/>+ lazy faber-standards skill (+ short standards pin)"]
     B -->|Yes (--standards-always-on)| D["Stage standards + write managed block<br/>in supported engine global files"]
     C --> E["Developer starts coding task<br/>(or follows faber-new-feature handoff)"]
     D --> E
@@ -222,3 +222,14 @@ When Feature 04 is implemented, the following repository docs and tests must be 
 | **OQ-05** | Always-on opt-in stickiness across `init` re-runs (`v0.3.x`) | Sticky per engine; `--no-standards-always-on` disables explicitly | `Resolved` |
 | **OQ-06** | Zero-dependency resolver utility (`skills/faber-standards/resolve.mjs`) | Included in `v0.3.0` (`P0`, zero runtime dependencies, reused by tests, future MCP, and PR review) | `Resolved` |
 | **DEP-01** | Downstream consumers: future `faber-pr-review` (planned Feature 03) and future `@fabersep/spec mcp` (`standards_get`) | Both consume `~/.faber/spec/standards/`, `detect:` alternatives, stable Rule IDs, and `## Coding Standard Exceptions` (non-blocking for Feature 04) | `Dependency` |
+
+---
+
+## 9. Review & Approval Record
+
+> One row per event, appended at the end, never rewritten. **Kind:** `discussion`, `waiver` or `approval`. **Scope:** the requirement and scenario IDs covered, an ID-less item by section and first words, or `whole spec`. **Outcome** of a discussion: `done`, `cap`, `budget`, `stalemate`, `stopped` or `error` (only `done` qualifies); a waiver holds the owner's reason, an approval the approver. **Ledger:** a publishable reference, or `private`. Rules: `rules/documentation-rules.md` §6.
+
+| Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-07 | discussion | §2.2, `FR-02` note and first bullet, §5 flowchart (`standards` default-on pin alignment with `06-pins` `FR-11`); `AC-03`, `AC-35` | Gemini 4 Neon (medium) | Claude Opus | done | private |
+| 2026-12-07 | approval | items of the 2026-12-07 discussion row | Gemini 4 Neon (medium) | none | Approved by the owner | private |

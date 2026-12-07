@@ -37,7 +37,7 @@ If no source code exists yet, the skill stops to talk through the runtime, arche
 
 ## How the Flow Works
 
-1. Loads `rules/documentation-rules.md` and `templates/architecture.md`.
+1. Loads `rules/documentation-rules.md` and resolves the architecture template (`docs/templates/architecture.md` first if present, else `../../templates/architecture.md` / `~/.faber/spec/templates/architecture.md`).
 2. **Brownfield mode:**
    - Calls Atlas MCP (`map` zoom 0/1, `hubs`) when connected, then verifies manifests (`package.json`, `pyproject.toml`, `pubspec.yaml`, `Cargo.toml`, etc.), entry points, CLI/API/MCP definitions, config files, and test setup directly on disk.
    - Traces 1–3 core execution flows from real entry points to outputs or storage.
@@ -49,4 +49,4 @@ If no source code exists yet, the skill stops to talk through the runtime, arche
 
 ## Outputs
 
-- **`docs/architecture.md`** (`status: draft`, `last_updated: YYYY-MM-DD`) — modules, data flow, verified entry points, cross-cutting concerns (`Implemented`, `Partial`, `None`, or `N/A`), and numbered `GAP-XX` items.
+- **`docs/architecture.md`** (`status: draft` for new docs; on refresh, preserves `status` for minor wording/date fixes and moves `verified` or `stale` to `in_review` for substantive refreshes — never resets to `draft`; `last_updated: YYYY-MM-DD`) — modules, data flow, verified entry points, cross-cutting concerns (`Implemented`, `Partial`, `None`, or `N/A`), and numbered `GAP-XX` items.

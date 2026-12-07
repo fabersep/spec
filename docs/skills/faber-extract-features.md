@@ -36,11 +36,11 @@ If you want to review the proposed feature slices before files are created:
 
 ## How the Flow Works
 
-1. Loads `rules/documentation-rules.md`, `templates/feature-prd.md`, and `templates/feature-bdd.md`.
+1. Loads `rules/documentation-rules.md` and resolves the feature PRD and BDD templates (`docs/templates/` first if present, else `../../templates/` / `~/.faber/spec/templates/`).
 2. Reads existing `docs/master-prd.md`, `docs/architecture.md`, `README.md`, and any existing `docs/features/` folders (never duplicates already-documented features).
 3. Maps the codebase (via Atlas MCP `map` / `hubs` when available, or by inspecting source entry points and test suites) and groups capabilities into **3–10 cohesive feature slices** (ignoring trivial helper utilities or pure internal plumbing).
-4. If the list is large (> 6 features) or ambiguous, confirms the numbered list with you first (unless you asked for full extraction directly).
-5. Generates `<NN>-<slug>/prd.md` and `acceptance_criteria.md` for each feature, grounding every `FR-XX` in verified implemented behavior (marking planned/missing items explicitly as `Planned`), and updates `docs/features/README.md`.
+4. Continues `<NN>` numbering from the higher of `docs/features/README.md` entries and existing `docs/features/` folders without renumbering. If more than **6 new** slices are discovered or slice boundaries are ambiguous (and you did not explicitly ask for full unattended extraction), stops before writing feature folders to confirm the proposed numbered list with you first; otherwise proceeds directly.
+5. Generates `<NN>-<slug>/prd.md` and `acceptance_criteria.md` for each feature, grounding every `FR-XX` in verified implemented behavior (marking planned/missing items explicitly as `Planned`), using the closed Scenario Coverage Matrix status set (`Pending` default, `Verified` only with a named covering test, `Failed` only on observed failure, `Deprecated`), and updates `docs/features/README.md`.
 
 ---
 

@@ -162,7 +162,8 @@ test('PIN-05: the four first pins ship with their IDs and sources, and stay off 
       ['docs', 'rules/documentation-rules.md'],
       ['release', 'rules/release-rules.md'],
     ]) assert.ok(pinned.some(([id, src]) => id === pair[0] && src === pair[1]), pair[0]);
-    for (const id of ['new-feature', 'standards', 'docs', 'release']) assert.ok(!pinById(id).defaultOn, id);
+    for (const id of ['new-feature', 'release']) assert.ok(!pinById(id).defaultOn, id);
+    for (const id of ['standards', 'docs']) assert.ok(pinById(id).defaultOn, id);
   }));
 
 test('PIN-06: skills that only matter while they run ship without a pin', () =>
@@ -267,7 +268,7 @@ test('PIN-15: a first install turns only the default-on pins on', () =>
     install(home, ['claude-code'], null);
     assert.ok(fs.existsSync(path.join(home, '.claude', 'skills', 'faber-spec', 'skills', 'faber-standards')));
     assert.deepEqual(pinIdsIn(claudeMd(home)), DEFAULTS);
-    for (const id of ['new-feature', 'standards', 'docs', 'release']) assert.ok(!pinIdsIn(claudeMd(home)).includes(id));
+    for (const id of ['new-feature', 'release', 'adr']) assert.ok(!pinIdsIn(claudeMd(home)).includes(id));
   }));
 
 test('PIN-57: a first install names the default-on pins and the block size', () =>
@@ -290,11 +291,11 @@ test('PIN-58: a first install with no pins writes no block', () =>
 test('PIN-59: an upgrade adds a newly shipped default-on pin once', () =>
   withHome((home) => {
     install(home, ['claude-code']);
-    cli(home, ['pins', 'on', 'docs']);
+    cli(home, ['pins', 'on', 'release']);
     setBlockVersion(claudeMd(home), OLD);
     const res = cli(home, ['init', '--yes']);
     assert.equal(res.code, 0, res.out);
-    assert.deepEqual(pinIdsIn(claudeMd(home)), ['docs', ...DEFAULTS].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
+    assert.deepEqual(pinIdsIn(claudeMd(home)), [...new Set(['release', ...DEFAULTS])].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
     assert.match(res.out, /add new default-on pin for claude-code: context .*faber-spec pins off context/);
   }));
 
@@ -392,12 +393,12 @@ test('PIN-21: re-running init without a pin selection keeps the pins', () =>
 test('PIN-22: a newly added tool gets the pins already on', () =>
   withHome((home) => {
     install(home, ['claude-code']);
-    cli(home, ['pins', 'on', 'docs']);
+    cli(home, ['pins', 'on', 'release']);
     fs.mkdirSync(path.join(home, '.codex'));
     const res = cli(home, ['init', '--yes', '--engine', 'claude-code,codex']);
     assert.equal(res.code, 0, res.out);
-    assert.deepEqual(pinIdsIn(codexMd(home)), [...DEFAULTS, 'docs'].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
-    assert.match(res.out, /add pins for codex .*: docs/);
+    assert.deepEqual(pinIdsIn(codexMd(home)), [...new Set([...DEFAULTS, 'release'])].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
+    assert.match(res.out, /add pins for codex .*: release/);
   }));
 
 test('PIN-23: an unknown pin ID is rejected', () =>
@@ -436,7 +437,8 @@ test('PIN-53: the init pins step is a short checklist with a link to the guide',
   assert.match(PINS_DOCS_URL, /^https:\/\/github\.com\/fabersep\/spec\/blob\/main\/docs\/guide\.md#pins-always-on-rules$/);
   assert.ok(fs.readFileSync(path.join(PACKAGE_ROOT, 'docs', 'guide.md'), 'utf8').includes('\n## Pins (always-on rules)\n'));
   assert.deepEqual(prompt.items.map((i) => i.label), ALL_IDS);
-  assert.equal(prompt.items.find((i) => i.label === 'docs').hint, '(documentation-rules)');
+  assert.equal(prompt.items.find((i) => i.label === 'docs').hint, '(documentation-rules, default-on)');
+  assert.equal(prompt.items.find((i) => i.label === 'release').hint, '(release-rules)');
   assert.equal(prompt.items.find((i) => i.label === 'context').hint, '(project-context, default-on)');
   assert.equal(prompt.items.find((i) => i.label === 'template-feature-prd').hint, '(feature-prd, default-on)');
   for (const p of PINS) assert.ok(!shown.includes(p.rule) && !shown.includes(p.condition), p.id);
@@ -623,7 +625,7 @@ test('PIN-42: init refreshes an older heading when no pin text changed', () =>
     const b = blockOf(claudeMd(home));
     assert.equal(b[1], `FaberSEP pinned rules (@fabersep/spec ${BLOCK_VERSION})`);
     // A block from an older version also gains the default-on pins shipped since (FR-11).
-    assert.deepEqual(pinIdsIn(claudeMd(home)), [...DEFAULTS, 'docs'].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
+    assert.deepEqual(pinIdsIn(claudeMd(home)), [...new Set([...DEFAULTS, 'docs'])].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
     assert.doesNotMatch(res.out, /update pin text/);
   }));
 
@@ -632,7 +634,7 @@ test('PIN-43: a pin removed by an upgrade is removed from global blocks', () =>
     install(home, ['claude-code']);
     fs.writeFileSync(claudeMd(home), block({ version: OLD, lines: ['- [retired] When x: do y.', pinLine(pinById('docs'))] }) + '\n');
     const res = cli(home, ['init', '--yes']);
-    assert.deepEqual(pinIdsIn(claudeMd(home)), [...DEFAULTS, 'docs'].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
+    assert.deepEqual(pinIdsIn(claudeMd(home)), [...new Set([...DEFAULTS, 'docs'])].sort((a, b) => ALL_IDS.indexOf(a) - ALL_IDS.indexOf(b)));
     assert.match(res.out, /remove pins no longer shipped from .*: retired/);
   }));
 
@@ -823,6 +825,7 @@ test('PIN-71: a package test measures the default-on block size', () => {
   for (const n of stated('README.md', /(\d+) tokens(?:\*\*)? (?:per session )?for the default-on pins/g)) assert.equal(n, size.tokens, 'README');
   for (const n of stated('docs/guide.md', /cost \*\*(\d+) tokens\*\* per session together/g)) assert.equal(n, size.tokens, 'guide');
   for (const n of stated('docs/master-prd.md', /\*\*KPI-03\*\*.*?(\d+) tokens per session for the default-on pins/g)) assert.equal(n, size.tokens, 'KPI-03');
+  for (const n of stated('docs/why-faber-spec.md', /\*\*(\d+) tokens\*\* per session for the default-on pins/g)) assert.equal(n, size.tokens, 'why-faber-spec');
 });
 
 test('PIN-60 (unreleased build): a block written by this build has offered every shipped default-on pin', () => {
@@ -838,6 +841,38 @@ test('PIN-70 (linked install): an older staged store left behind does not bring 
     const res = cli(home, ['init', '--link', '--yes', '--engine', 'claude-code']);
     assert.equal(res.code, 0, res.out);
     assert.equal(blockOf(claudeMd(home)), null);
+  }));
+
+test('PIN-76: docs and standards are declared default-on with pin-since 0.8.0 while new-feature, release, and adr stay off', () => {
+  for (const id of ['docs', 'standards']) {
+    const p = pinById(id);
+    assert.ok(p && p.defaultOn, `${id} should be default-on`);
+    assert.equal(p.since, '0.8.0', `${id} pin-since`);
+  }
+  for (const id of ['new-feature', 'release', 'adr']) {
+    const p = pinById(id);
+    assert.ok(p && !p.defaultOn, `${id} should stay off by default`);
+  }
+});
+
+test('PIN-77: upgrading a 0.7.0 block holding only release adds docs and standards once and names them', () =>
+  withHome((home) => {
+    install(home, ['claude-code']);
+    fs.writeFileSync(claudeMd(home), block({ version: '0.7.0', lines: [pinLine(pinById('release'))] }) + '\n');
+    const res = cli(home, ['init', '--yes']);
+    assert.equal(res.code, 0, res.out);
+    const ids = pinIdsIn(claudeMd(home));
+    assert.ok(ids.includes('release'), 'keeps release');
+    assert.ok(ids.includes('docs'), 'adds docs');
+    assert.ok(ids.includes('standards'), 'adds standards');
+    assert.match(res.out, /add new default-on pin for claude-code: docs/);
+    assert.match(res.out, /add new default-on pin for claude-code: standards/);
+    // Turning docs off after the 0.8.0 upgrade must stick on a subsequent init --yes (added once).
+    assert.equal(cli(home, ['pins', 'off', 'docs']).code, 0);
+    const res2 = cli(home, ['init', '--yes']);
+    assert.equal(res2.code, 0, res2.out);
+    assert.ok(!pinIdsIn(claudeMd(home)).includes('docs'), 'docs stays off on re-init');
+    assert.doesNotMatch(res2.out, /add new default-on pin for claude-code: docs/);
   }));
 
 test('PIN-69 (mixed tools): a staged tool gains new default-on pins even when another tool is linked', () =>

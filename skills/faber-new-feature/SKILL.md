@@ -15,19 +15,19 @@ Turn a talked-through feature design into an owner-ready `prd.md` and `acceptanc
 
 - **Check whether the feature has been talked through in plain chat AND the owner explicitly asked to write the spec.**
 - **If not** (for example, the user shared a rough idea, asked a design question, or has not yet said to write the spec): **stop here and return to normal conversation.** Answer any question directly and discuss trade-offs, callers, boundaries, edge cases, and open choices freely — with no fixed question count and no rush to write files. Do not create or edit any spec files until the feature is talked through, the owner says to write, **and** the owner confirms the Step 3 outline.
-- **Never** bypass the conversation by stating assumptions and proceeding on your own.
+- **Never** bypass the conversation by stating assumptions and proceeding on your own. *(Exemption: `faber-discuss` Phase 2 is exempt from the Step 3 outline pause when Phase 1 ends with zero `OWNER` items; see `faber-discuss` Step 4–5.)*
 
 ## Step 2: Load Rules, Templates, and Project Context
 
 Once the feature has been talked through and the owner says to write, read these files relative to this `SKILL.md` (or from `~/.faber/spec/` if installed as a standalone skill in Codex/Cursor) first:
 1. `../../rules/documentation-rules.md` (fallback: `~/.faber/spec/rules/documentation-rules.md`)
-2. `../../templates/feature-prd.md` (fallback: `~/.faber/spec/templates/feature-prd.md`)
-3. `../../templates/feature-bdd.md` (fallback: `~/.faber/spec/templates/feature-bdd.md`)
+2. Feature PRD template: check repo-local `docs/templates/feature-prd.md` first; if absent, use `../../templates/feature-prd.md` (fallback: `~/.faber/spec/templates/feature-prd.md`)
+3. Feature BDD template: check repo-local `docs/templates/feature-bdd.md` first; if absent, use `../../templates/feature-bdd.md` (fallback: `~/.faber/spec/templates/feature-bdd.md`)
 
 Read if present in the active repository:
 - `docs/master-prd.md` (align terminology, personas, and non-goals)
 - `docs/architecture.md` (respect real system boundaries and constraints)
-- `docs/features/README.md` (determine the next sequential feature number `<NN>` and avoid slug collisions)
+- `docs/features/README.md` and existing `docs/features/` folders (determine the next sequential feature number `<NN>` from the higher of `docs/features/README.md` entries and existing `docs/features/` folders, avoiding slug collisions)
 
 ## Step 3: Confirm the Outline Before Writing (Hard Stop)
 
@@ -44,21 +44,30 @@ Read if present in the active repository:
 
 Only after the owner has confirmed the Step 3 outline in a subsequent reply:
 
-1. Create `docs/features/<NN>-<slug>/prd.md` following `templates/feature-prd.md` (`status: draft`, `last_updated: YYYY-MM-DD`).
-2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following `templates/feature-bdd.md` (`status: draft`, `last_updated: YYYY-MM-DD`):
+1. Create `docs/features/<NN>-<slug>/prd.md` following the feature PRD template resolved in Step 2 (`status: draft`, `last_updated: YYYY-MM-DD`).
+2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following the feature BDD template resolved in Step 2 (`status: draft`, `last_updated: YYYY-MM-DD`):
    - Cover happy path, boundary/edge cases, and error handling with atomic `GIVEN / WHEN / THEN` scenarios (`AC-01`, ...).
-   - Map every `FR-XX` to one or more `AC-XX` rows in the Scenario Coverage Matrix.
+   - Map every `FR-XX` to one or more `AC-XX` rows in the Scenario Coverage Matrix using the closed status set (`Pending`, `Verified`, `Failed`, `Deprecated`): default new scenarios to `Pending`; `Verified` requires named test/run evidence (set in the implementation pull request); `Failed` is used only after an observed failing run.
    - Use plain product/behavioral language — never internal variable or function names.
 3. Fill the PRD's **Decisions & Rejected Alternatives** section: one row for each choice the owner settled between real alternatives during the conversation (the decision, the rejected option, a one-sentence reason). Follow the section's guidance in the template; write `None` when no such choice was made. Do not add a row for every answer.
 4. Update `docs/features/README.md` (create it if it does not exist) with the new feature row.
 
+### Change an Existing Spec
+
+When updating an existing feature spec instead of creating a new one (the same Step 1 talk-first gate and Step 3 outline confirmation hard stop apply):
+1. Edit **only** the changed items in `prd.md` and `acceptance_criteria.md` and set `last_updated` to today (`YYYY-MM-DD`).
+2. Preserve all existing `FR-XX` / `AC-XX` IDs and the existing **Review & Approval Record**; mark removed requirements or scenarios as `Deprecated` rather than silently deleting them (`rules/documentation-rules.md` §2.6).
+3. On a behavior change (§6), move a `verified` spec to `in_review` (keep `draft` or `in_review` as-is; never reset to `draft`).
+4. Use the closed status set (`Pending`, `Verified`, `Failed`, `Deprecated`) for any rows you add or change; leave untouched legacy rows as-is.
+5. Hand off to `faber-discuss` (`phase=spec`) scoped to the changed items and what they touch (`rules/documentation-rules.md` §6).
+
 ## Definition of Done
 
 - [ ] The feature was talked through in chat, the owner asked to write, and the short outline was confirmed before writing files.
-- [ ] `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` are created with `status: draft`.
+- [ ] For a new feature, `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` are created with `status: draft`; for a change to an existing spec, only changed items were edited, IDs and the Review & Approval Record were preserved, and a `verified` spec moved to `in_review` on a behavior change.
 - [ ] `docs/features/README.md` is updated with the new feature.
 - [ ] Every `FR-XX` maps to at least one atomic `AC-XX` scenario.
-- [ ] Zero code identifiers in BDD scenarios and zero unresolved placeholders.
+- [ ] Zero code identifiers in BDD scenarios, zero unresolved placeholders, and zero unbracketed template instruction prose or example rows (inline code spans for path/CLI/grammar notation are exempt).
 - [ ] Present a short key-point summary of the spec so the owner can approve it before implementation starts.
-- [ ] **Discussion next:** tell the owner that the next step is a discussion of the whole spec with a reviewer model (`faber-discuss`), or the owner's waiver, and that approval and code come after it; the pull request that completes the implementation sets the spec to `verified`, so the owner's merge approves it (`rules/documentation-rules.md` §4, §6).
+- [ ] **Discussion next:** tell the owner that the next step is a discussion of the whole spec with a reviewer model (`faber-discuss`, `phase=spec` — or of the changed items and what they touch for an existing spec), or the owner's waiver, and that approval and code come after it; the pull request that completes the implementation sets the spec to `verified`, so the owner's merge approves it (`rules/documentation-rules.md` §4, §6).
 - [ ] **Next step handoff:** Remind the developer/agent to invoke `faber-standards` before starting implementation so the universal and matching stack coding standards load on demand.

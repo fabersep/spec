@@ -1,6 +1,6 @@
 # FaberSEP Spec — Skill Reference
 
-Each skill in `@fabersep/spec` loads on demand (zero idle tokens in chats that do not invoke it). Pick a skill below for invocation examples (from simplest to advanced), full parameter tables, step-by-step workflows, and output details.
+Each skill body and full rulebook in `@fabersep/spec` loads only on demand (between calls, only enabled pins are loaded; `--pins none` keeps zero idle tokens). Pick a skill below for invocation examples (from simplest to advanced), full parameter tables, step-by-step workflows, and output details.
 
 | Skill | Purpose | Typical Stage | Reference |
 | :--- | :--- | :--- | :--- |

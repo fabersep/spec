@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: verified
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -36,6 +36,11 @@ last_updated: 2026-12-06
 | `AC-18` | `FR-04` | Codex Usage Ledger | Codex JSON events are normalized into the ledger's usage keys, reply text and status | `Verified` |
 | `AC-19` | `FR-04` | Codex Test Guard & Inference | `--test` allows only `gpt-6-luna` for Codex, and a `gpt-6-*` model selects Codex | `Verified` |
 | `AC-20` | `FR-04` | Hydrogen Test Models | `--test` with `agy` allows only the Gemini 4 Hydrogen test models | `Verified` |
+| `AC-21` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` Phase 2 proceeds directly without an outline pause when zero `OWNER` items remain | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-22` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` reviews a new spec without `decisions.md` as `whole spec` | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-23` | `FR-04` | Out-of-Repo Discuss Ledger | `faber-discuss` defaults its ledger to `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-24` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` stops with outline and owner questions when any `OWNER` item remains after Phase 1 | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-25` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` scopes an existing spec edit without `decisions.md` to changed items (or `whole spec` if unsure) | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
 
 ---
 
@@ -156,3 +161,28 @@ last_updated: 2026-12-06
 - **GIVEN:** A developer testing with `--test --cli agy`
 - **WHEN:** No model is given, or `gemini-4-neon-medium` is requested
 - **THEN:** The default is `gemini-4-hydrogen-low` AND the Neon model is rejected with the list `gemini-4-hydrogen-low`, `gemini-4-hydrogen-medium`.
+
+#### Scenario AC-21: `faber-discuss` Phase 2 proceeds directly when zero `OWNER` items remain
+- **GIVEN:** A `faber-discuss` run finishing Phase 1 (`decisions.md` written) with zero `OWNER` or `STALEMATE` items remaining
+- **WHEN:** The run transitions to Phase 2 (`spec`)
+- **THEN:** It proceeds directly to writing and reviewing the spec without pausing for a separate outline confirmation, keeping the reviewer's prompt cache warm.
+
+#### Scenario AC-24: `faber-discuss` stops with outline and questions when any `OWNER` item remains
+- **GIVEN:** A `faber-discuss` run finishing Phase 1 with one or more `OWNER` or `STALEMATE` items remaining in `decisions.md`
+- **WHEN:** Phase 1 completes
+- **THEN:** The skill stops before writing spec files, presents the outline and owner questions, AND writes spec files only after the owner answers and says yes.
+
+#### Scenario AC-22: Direct `faber-discuss` `phase=spec` handoff on a new spec without `decisions.md`
+- **GIVEN:** A new feature spec written by `faber-new-feature` with no `approval` rows, absent on the base branch, and no prior `decisions.md`
+- **WHEN:** The developer invokes `faber-discuss` with `phase=spec` pointing at that spec
+- **THEN:** `faber-discuss` runs Phase 2 directly without requiring `decisions.md` AND scopes the review as `whole spec`.
+
+#### Scenario AC-25: Direct `faber-discuss` `phase=spec` handoff on an existing spec edit without `decisions.md`
+- **GIVEN:** An existing feature spec modified against the base branch (or listed in a `faber-new-feature` handoff) with no prior `decisions.md`
+- **WHEN:** The developer invokes `faber-discuss` with `phase=spec` pointing at that spec
+- **THEN:** `faber-discuss` runs Phase 2 directly scoped to the changed items and what they touch (or falls back to `whole spec` if the changed items cannot be determined).
+
+#### Scenario AC-23: Out-of-repo default ledger for `faber-discuss`
+- **GIVEN:** A developer running `faber-discuss` without specifying a custom `ledger` path
+- **WHEN:** The skill resolves the default ledger location
+- **THEN:** It writes the ledger under `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` (appending `-2`, `-3` on collision), outside both the repository and `~/.faber/spec/`, AND records `private` in the PRD's Review & Approval Record.

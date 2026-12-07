@@ -11,8 +11,8 @@ Discover discrete, user-facing or core domain features in an existing codebase a
 
 Read these files relative to this `SKILL.md` (or from `~/.faber/spec/` if installed as a standalone skill in Codex/Cursor) first:
 1. `../../rules/documentation-rules.md` (fallback: `~/.faber/spec/rules/documentation-rules.md`)
-2. `../../templates/feature-prd.md` (fallback: `~/.faber/spec/templates/feature-prd.md`)
-3. `../../templates/feature-bdd.md` (fallback: `~/.faber/spec/templates/feature-bdd.md`)
+2. Feature PRD template: check repo-local `docs/templates/feature-prd.md` first; if absent, use `../../templates/feature-prd.md` (fallback: `~/.faber/spec/templates/feature-prd.md`)
+3. Feature BDD template: check repo-local `docs/templates/feature-bdd.md` first; if absent, use `../../templates/feature-bdd.md` (fallback: `~/.faber/spec/templates/feature-bdd.md`)
 
 ## Step 2: Discover Features from Codebase Reality
 
@@ -23,24 +23,24 @@ Read these files relative to this `SKILL.md` (or from `~/.faber/spec/` if instal
 3. **Group into 3–10 cohesive feature slices:**
    - Each feature must represent a meaningful capability (e.g., `01-ast-scanning`, `02-dependency-graph-queries`, `03-mcp-server`, `04-code-health`), not trivial helper utilities.
    - Ignore pure internal plumbing unless it is a standalone user-facing capability.
-4. **Confirm scope when helpful:** If the feature list is large (> 6 features) or ambiguous, show the proposed numbered feature list first or proceed directly when the user asked for full extraction.
+4. **Numbering and confirmation stop:** Continue sequential `<NN>` numbering from the higher of existing `docs/features/README.md` entries and existing `docs/features/` folders without renumbering existing folders. If more than **6 new** slices are discovered or slice boundaries are ambiguous (and the user did not explicitly ask for full unattended extraction), **stop before writing feature folders** and present the proposed numbered feature list for owner confirmation. With 6 or fewer clearly bounded new slices, or when full unattended extraction was explicitly requested, proceed directly.
 
 ## Step 3: Generate Feature Specs
 
 For each feature `<NN>-<slug>` (e.g., `01-core-scan`):
-1. Create `docs/features/<NN>-<slug>/prd.md` following `templates/feature-prd.md` (`status: draft`, `last_updated: YYYY-MM-DD`):
+1. Create `docs/features/<NN>-<slug>/prd.md` following the feature PRD template resolved in Step 1 (`status: draft`, `last_updated: YYYY-MM-DD`):
    - Ground every `FR-XX` strictly in verified implemented behavior (mark planned/missing items explicitly as `Planned`, never as `Implemented`).
    - Do not put internal code identifiers in functional requirements.
-2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following `templates/feature-bdd.md` (`status: draft`, `last_updated: YYYY-MM-DD`):
+2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following the feature BDD template resolved in Step 1 (`status: draft`, `last_updated: YYYY-MM-DD`):
    - Write atomic `GIVEN / WHEN / THEN` scenarios (`AC-01`, `AC-02`, ...) covering happy path, edge cases, and error handling evidence-grounded against the codebase and tests.
-   - Map every `AC-XX` back to its `FR-XX` in the Scenario Coverage Matrix.
+   - Map every `AC-XX` back to its `FR-XX` in the Scenario Coverage Matrix using the closed status set (`Pending`, `Verified`, `Failed`, `Deprecated`): default to `Pending`; set `Verified` **only** when you can name the covering test (recorded in the matrix `Evidence` column or inline); set `Failed` only after an observed failing run.
    - Zero internal variable/function/class names in scenarios.
 3. Create or update `docs/features/README.md` with a summary table linking every feature folder, its status, and a one-line description.
 
 ## Definition of Done
 
 - [ ] `docs/features/README.md` lists all extracted features with links and statuses.
-- [ ] Every feature folder contains both `prd.md` and `acceptance_criteria.md` following the templates.
+- [ ] Every feature folder contains both `prd.md` and `acceptance_criteria.md` following the templates resolved in Step 1.
 - [ ] Every `FR-XX` is covered by at least one `AC-XX` scenario.
-- [ ] Zero invented features, zero code identifiers in BDD scenarios, zero unresolved placeholders.
+- [ ] Zero invented features, zero code identifiers in BDD scenarios, zero unresolved placeholders, and zero unbracketed template instruction prose or example rows.
 - [ ] Report a concise summary of extracted features and any detected gaps to the user.

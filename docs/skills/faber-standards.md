@@ -1,6 +1,6 @@
 # `faber-standards` — On-Demand Coding Standards
 
-Load a compact, stack-aware engineering checklist with stable Rule IDs right before writing or modifying code — with **zero idle tokens** in chats that do not invoke it.
+Load a compact, stack-aware engineering checklist with stable Rule IDs right before writing or modifying code — full rulebooks load only on demand (never injected into chats that do not invoke it).
 
 - **Invocation:** Call at the start of an implementation task or whenever you want to verify coding standards for specific paths.
 - **Prerequisites:** Node.js 20+ for the bundled zero-dependency resolver (`resolve.mjs`). In no-shell environments, the skill falls back to manual resolution and labels the output `resolved manually (not verified)`.

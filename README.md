@@ -30,7 +30,7 @@ FaberSEP Spec solves this without a server, an account, or repo boilerplate: **c
 | | Plain `AGENTS.md` / generic skill packs | Heavy spec frameworks | **FaberSEP Spec** |
 | :--- | :--- | :--- | :--- |
 | **Repo footprint** | Copy-pasted files that drift per repo | Dozens of template/config files in your repo | **Zero boilerplate** — installed once in `~/.faber/spec/`; only the `docs/` you ask for |
-| **Idle token cost** | Paid on every chat | Often heavy always-on prompts | **562 tokens** per session for the default-on pins (project context and templates); **0** with `--pins none` |
+| **Idle token cost** | Paid on every chat | Often heavy always-on prompts | **688 tokens** per session for the default-on pins (docs, standards, project context, templates, lesson); **0** with `--pins none` |
 | **AI tools** | Usually one tool | Often single-tool or custom wrapper | **Claude Code, Antigravity, Codex, Cursor** — same `docs/` & skills |
 | **Second-model review** | None | Rarely built in | **Read-only cross-model loops** (`faber-discuss`, `faber-pr-review`, `faber-pr-review-and-fix`) |
 | **PR review trust boundary** | Diff-only; prone to false positives | Usually no PR review | **Reads rules & specs from base commit**, verifies every finding on disk, redacts secrets |
@@ -88,7 +88,7 @@ We evaluated `faber-pr-review` against a plain PR review prompt across 18 fresh 
 
 **Honest takeaway:** On a tiny 6-file repo where everything fits in one prompt, a plain prompt already catches every seeded defect in ~20 s, so this benchmark does **not** show better detection. What `faber-pr-review` adds here is **repeatable discipline**: rules read from the base commit, secret redaction, a machine-readable `result.json`, and (in `cross-model` mode) product questions (`OQ-n`) that single-model passes did not raise, at ~2.2–2.7× primary-agent tokens. Larger repositories and the fix loop of `faber-pr-review-and-fix` are the next cases we will measure. Use it on meaningful PRs; skip it for trivial one-line fixes.
 
-**Deterministic footprint (0 LLM calls):** **562 tokens** per session for the default-on pins on default install (**0** with `--pins none`) · **0 boilerplate files** added to target repositories.
+**Deterministic footprint (0 LLM calls):** **688 tokens** per session for the default-on pins on default install (**0** with `--pins none`) · **0 boilerplate files** added to target repositories.
 
 ---
 
@@ -136,7 +136,7 @@ See the full [faber-pr-review reference](docs/skills/faber-pr-review.md) and [fa
 
 ## On-demand coding standards (`faber-standards`)
 
-Load a compact, stack-aware engineering checklist right before you start coding — **zero idle tokens** in everyday chats. `faber-standards` loads 40 universal invariants (`DATA-*`, `ERR-*`, `SEC-*`, `ARCH-*`, `CODE-*`, `API-*`, `TEST-*`), automatically detects matching stack pack(s) from your repo manifests (including per-directory resolution in monorepos), and honors any scoped exceptions recorded under `## Coding Standard Exceptions` in your repo's `docs/architecture.md`.
+Load a compact, stack-aware engineering checklist right before you start coding — full rulebooks load only on demand (never injected into everyday chats). `faber-standards` loads 40 universal invariants (`DATA-*`, `ERR-*`, `SEC-*`, `ARCH-*`, `CODE-*`, `API-*`, `TEST-*`), automatically detects matching stack pack(s) from your repo manifests (including per-directory resolution in monorepos), and honors any scoped exceptions recorded under `## Coding Standard Exceptions` in your repo's `docs/architecture.md`.
 
 **Try it in your AI tool:**
 
@@ -148,7 +148,7 @@ Working in a monorepo or want an optional topic pack? Pass paths or a topic in p
 
 ## Pins: rules that hold in every session
 
-Some rules matter even when no skill is running. Think of a new team member: before the first task, they hear what the product is for and how it is built. The default-on **`context`** pin does that for your agent: it names your Master PRD and architecture document as the project's constitution, so the agent reads the parts that bear on its task and checks recorded decisions and lessons before proposing an alternative. The default-on **template pins** make every FaberSEP document follow its template, with or without a skill, and the **`lesson`** pin proposes a lesson after a non-obvious fix (written only when you agree); the **`adr`** pin, which does the same for architecture decisions, is off by default for now. Together the default-on pins cost **562 tokens** per session; each says where it applies, so it stays quiet in other repositories. Other pins (*"build from an approved spec"*, *"load the coding standards first"*, *"write release-friendly commit titles"*) start off; turn on the ones you want.
+Some rules matter even when no skill is running. Think of a new team member: before the first task, they hear what the product is for and how it is built. The default-on **`context`** pin does that for your agent: it names your Master PRD and architecture document as the project's constitution, so the agent reads the parts that bear on its task and checks recorded decisions and lessons before proposing an alternative. The default-on **`docs`** and **`standards`** pins keep FaberSEP document frontmatter/gates and on-demand coding standards active across sessions, the default-on **template pins** make every FaberSEP document follow its template with or without a skill, and the **`lesson`** pin proposes a lesson after a non-obvious fix (written only when you agree); the **`adr`** pin, which does the same for architecture decisions, is off by default for now. Together the default-on pins cost **688 tokens** per session; each says where it applies, so it stays quiet in other repositories. Other pins (*"build from an approved spec"*, *"write release-friendly commit titles"*) start off; turn on the ones you want.
 
 ```bash
 faber-spec pins            # see each skill, its pin text and the size it adds
@@ -209,7 +209,7 @@ Click any skill for its full reference (examples from simple to advanced, parame
 ## Why teams use it
 
 - **Works across your AI tools.** Claude Code, Antigravity, OpenAI Codex, and Cursor — switch tools anytime and the same `docs/` specs apply.
-- **Small idle token cost.** Skills load only when you call them; between calls the agent sees only the pins that are on (562 tokens for the default-on pins), keeping everyday chats fast and cheap.
+- **Small idle token cost.** Skills load only when you call them; between calls the agent sees only the pins that are on (688 tokens for the default-on pins), keeping everyday chats fast and cheap.
 - **Evidence first.** Every skill reads real files on disk before writing; anything unconfirmed becomes an explicit open question instead of a guess.
 - **Clean repositories.** Installed once globally (`~/.faber/spec/`); nothing enters your repo except the `docs/` files you ask for (PR review ledgers live outside your repo in `~/.faber/reviews/`).
 - **Free and open source** (Apache-2.0). No account, no server, zero runtime dependencies.

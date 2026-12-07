@@ -199,7 +199,7 @@ test('AC-02: package.json files and staged store include standards/universal.md 
   }
 });
 
-test('AC-03: default init writes zero always-on coding standards to global rules files and rules/ has no always_on', () => {
+test('AC-03: default init writes zero coding-standard rulebook content to global rules files and rules/ has no always_on', () => {
   const home = makeTempDir('faber-ac03-home-');
   try {
     fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
@@ -211,17 +211,39 @@ test('AC-03: default init writes zero always-on coding standards to global rules
       encoding: 'utf8',
     });
 
-    // A default install writes only the default-on pins block (06 FR-11); no coding standards.
+    // A default install writes only the short default-on pins block (06 FR-11); never full rulebooks.
     for (const rel of [['.claude', 'CLAUDE.md'], ['.gemini', 'GEMINI.md'], ['.codex', 'AGENTS.md']]) {
       const file = path.join(home, ...rel);
       const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
       assert.doesNotMatch(text, /\b(DATA|ERR|SEC|ARCH|CODE|API|TEST)-\d\d\b/, rel.join('/'));
-      assert.doesNotMatch(text, /\[standards\]/, rel.join('/'));
     }
 
     for (const file of fs.readdirSync(path.join(PACKAGE_ROOT, 'rules')).filter((f) => f.endsWith('.md'))) {
       const content = fs.readFileSync(path.join(PACKAGE_ROOT, 'rules', file), 'utf8');
       assert.doesNotMatch(content, /^trigger:\s*always_on/m);
+    }
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('AC-35: init --yes --pins none writes no pins block (including no [standards] pin) to global rules files', () => {
+  const home = makeTempDir('faber-ac35-home-');
+  try {
+    fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+    fs.mkdirSync(path.join(home, '.gemini'), { recursive: true });
+    fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
+
+    execFileSync(process.execPath, [CLI, 'init', '--yes', '--pins', 'none'], {
+      env: { ...process.env, FABER_USER_HOME: home, NO_COLOR: '1' },
+      encoding: 'utf8',
+    });
+
+    for (const rel of [['.claude', 'CLAUDE.md'], ['.gemini', 'GEMINI.md'], ['.codex', 'AGENTS.md']]) {
+      const file = path.join(home, ...rel);
+      const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      assert.doesNotMatch(text, /faber-spec:pins:start/, rel.join('/'));
+      assert.doesNotMatch(text, /\[standards\]/, rel.join('/'));
     }
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
