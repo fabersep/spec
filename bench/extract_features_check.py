@@ -23,6 +23,9 @@ LINK = re.compile(r"\[[^\]\n]+\]\(([^\s)]+)\)")
 TOKEN = re.compile(r"(?<![\w$])[A-Za-z_$][\w$]*(?![\w$])")
 PLACEHOLDER = re.compile(r"<[A-Za-z_][\w /-]*>|\{\{[^{}\n]+\}\}|\[(?:TODO|TBD)\]", re.I)
 HTML_TAGS = {"<details>", "<summary>", "<kbd>", "<sub>", "<sup>"}
+TEMPLATE_FILES = {"prd": "feature-prd.md", "acceptance_criteria": "feature-bdd.md"}
+# Columns whose template cells hold an example value a writer could keep by mistake (BEN-60, BEN-61).
+EXAMPLE_VALUE_COLUMNS = {"target release"}
 
 
 def read_document(path: Path) -> str:
@@ -115,6 +118,47 @@ def document_shape(document: str, template: str, slug: str, kind: str) -> dict:
     }
 
 
+def resolve_templates(features: Path, template_dir: Path | None) -> dict[str, str]:
+    """Use the fixture's own docs/templates first, then the template set the skill was given (BEN-58)."""
+    local = features.parent / "templates"
+    chosen = {}
+    for kind, filename in TEMPLATE_FILES.items():
+        path = local / filename
+        if not path.is_file() or path.is_symlink():
+            path = (template_dir or TEMPLATES) / filename
+        chosen[kind] = path.read_text(encoding="utf-8")
+    return chosen
+
+
+def example_values(template: str) -> set[str]:
+    """Literal values in the template's example-value columns; placeholders are not values."""
+    values = set()
+    for block in re.findall(r"(?:^[ \t]*\|[^\n]+(?:\n|$))+", FENCES.sub("", COMMENTS.sub("", template)), re.M):
+        rows = table_rows(block)
+        header = [cell.lower() for cell in rows[0]]
+        for column, name in enumerate(header):
+            if name not in EXAMPLE_VALUE_COLUMNS:
+                continue
+            for row in rows[2:]:
+                value = row[column] if column < len(row) else ""
+                if value and not PLACEHOLDER.search(value) and not value.startswith("["):
+                    values.add(value)
+    return values
+
+
+def copied_example_values(document: str, template: str, evidence: set[str]) -> list[str]:
+    """Template example values found in the same columns of the document without fixture evidence."""
+    examples = example_values(template) - evidence
+    found = []
+    for block in re.findall(r"(?:^[ \t]*\|[^\n]+(?:\n|$))+", FENCES.sub("", document), re.M):
+        rows = table_rows(block)
+        header = [cell.lower() for cell in rows[0]]
+        for column, name in enumerate(header):
+            if name in EXAMPLE_VALUE_COLUMNS:
+                found += [row[column] for row in rows[2:] if column < len(row) and row[column] in examples]
+    return sorted(set(found))
+
+
 def find_placeholders(document: str, template: str) -> list[str]:
     # Angle-bracket parameters inside literal API paths or CLI commands are notation.
     visible = re.sub(
@@ -172,10 +216,22 @@ def scenario_coverage(prd: str, bdd: str, identifiers: set[str]) -> dict:
     }
 
 
-def score(features: Path, identifiers: set[str]) -> dict:
-    templates = {kind: (TEMPLATES / filename).read_text(encoding="utf-8") for kind, filename in (
-        ("prd", "feature-prd.md"), ("acceptance_criteria", "feature-bdd.md")
-    )}
+def score(
+    features: Path,
+    identifiers: set[str],
+    template_dir: Path | None = None,
+    evidence: set[str] | None = None,
+    baseline: Path | None = None,
+) -> dict:
+    """Score generated feature docs.
+
+    template_dir: the template set the skill was given (default: this repository's templates).
+    evidence: template example values the fixture repository supports, so they may appear.
+    baseline: the docs/features directory before the run; a document that existed there is an
+    update and is checked against its own previous headings, not the template (BEN-59).
+    """
+    templates = resolve_templates(features, template_dir)
+    evidence = evidence or set()
     entries = list(features.iterdir()) if features.is_dir() and not features.is_symlink() else []
     folders = {
         path.name: path for path in entries
@@ -187,16 +243,17 @@ def score(features: Path, identifiers: set[str]) -> dict:
         slug = FEATURE.fullmatch(name)[2]
         prd = read_document(path / "prd.md")
         bdd = read_document(path / "acceptance_criteria.md")
-        results[name] = {
-            **scenario_coverage(prd, bdd, identifiers),
-            "documents": {
-                kind: {
-                    **document_shape(document, templates[kind], slug, kind),
-                    "placeholders": find_placeholders(document, templates[kind]),
-                }
-                for kind, document in (("prd", prd), ("acceptance_criteria", bdd))
-            },
-        }
+        documents = {}
+        for kind, document in (("prd", prd), ("acceptance_criteria", bdd)):
+            previous = read_document(baseline / name / f"{kind}.md") if baseline else ""
+            shape_source = previous if previous.strip() else templates[kind]
+            documents[kind] = {
+                **document_shape(document, shape_source, slug, kind),
+                "headings_checked_against": "previous" if previous.strip() else "template",
+                "placeholders": find_placeholders(document, templates[kind]),
+                "copied_example_values": copied_example_values(document, templates[kind], evidence),
+            }
+        results[name] = {**scenario_coverage(prd, bdd, identifiers), "documents": documents}
     return {
         "index": {
             **index_coverage(index, set(folders)),
@@ -212,11 +269,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("features", type=Path, help="Generated docs/features directory")
     parser.add_argument("--identifiers", type=Path, required=True, help="Case-sensitive internal source symbols, one per line")
+    parser.add_argument("--template-dir", type=Path, help="Template set the skill was given (default: this repository's templates)")
+    parser.add_argument("--evidence-value", action="append", default=[], help="Template example value the fixture supports; repeatable")
+    parser.add_argument("--baseline", type=Path, help="docs/features before the run; existing documents keep their own headings")
     args = parser.parse_args()
     identifiers = set(args.identifiers.read_text(encoding="utf-8").split())
     if not identifiers or any(not TOKEN.fullmatch(symbol) for symbol in identifiers):
         parser.error("--identifiers must provide nonempty, whitespace-separated source identifiers")
-    print(json.dumps(score(args.features, identifiers), indent=2))
+    print(json.dumps(score(args.features, identifiers, args.template_dir, set(args.evidence_value), args.baseline), indent=2))
 
 
 if __name__ == "__main__":

@@ -73,10 +73,10 @@ last_updated: 2026-12-08
 | `BEN-55` | `FR-17` | Happy Path | The comprehension summary applies the fixed success rule per fixture | `Pending` |
 | `BEN-56` | `FR-17` | Edge Case | An answer that matches the key without a supporting citation counts as unsupported | `Pending` |
 | `BEN-57` | `FR-13` | Error Handling | Key facts or their section mapping changed after the run started invalidate the scoring | `Pending` |
-| `BEN-58` | `FR-13` | Happy Path | A new document's headings are checked against a repository-local template when one exists | `Pending` |
-| `BEN-59` | `FR-13` | Edge Case | An updated document's headings are checked against its previous structure | `Pending` |
-| `BEN-60` | `FR-13` | Edge Case | A template example value with fixture evidence passes the check | `Pending` |
-| `BEN-61` | `FR-13` | Error Handling | A template example value without fixture evidence fails the check | `Pending` |
+| `BEN-58` | `FR-13` | Happy Path | A new document's headings are checked against a repository-local template when one exists | `Verified` (`tests/test_extract_features_check.py`) |
+| `BEN-59` | `FR-13` | Edge Case | An updated document's headings are checked against its previous structure | `Verified` (`tests/test_extract_features_check.py`) |
+| `BEN-60` | `FR-13` | Edge Case | A template example value with fixture evidence passes the check | `Verified` (`tests/test_extract_features_check.py`) |
+| `BEN-61` | `FR-13` | Error Handling | A template example value without fixture evidence fails the check | `Verified` (`tests/test_extract_features_check.py`) |
 | `BEN-62` | `FR-13` | Edge Case | A command the checker cannot verify statically is reported as unchecked, not passing | `Pending` |
 | `BEN-63` | `FR-13` | Error Handling | An absent concern in scope that the document does not mention counts as a miss | `Pending` |
 | `BEN-64` | `FR-17` | Edge Case | 9 fully covered architecture facts miss the R2 target and 10 meet it | `Pending` |

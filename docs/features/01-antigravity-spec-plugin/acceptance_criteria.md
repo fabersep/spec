@@ -39,11 +39,11 @@ last_updated: 2026-12-08
 | `AC-21` | `FR-02` | Placeholder Rule | A generated document contains no template example rows or unbracketed template instruction prose | `Pending` |
 | `AC-22` | `FR-04` | Feature Extraction | `faber-extract-features` stops to confirm slices when discovered boundaries are ambiguous | `Pending` |
 | `AC-23` | `FR-04` | Feature Extraction | `faber-extract-features` proceeds directly without stopping when ≤6 clear new slices are found or full extraction was explicitly requested | `Pending` |
-| `AC-24` | `FR-05` | Absent Concerns | Documentation rules define `None` (with where checked), `N/A` (with reason) and `GAP-XX` (unverified) as the one notation for absent concerns | `Pending` |
+| `AC-24` | `FR-05` | Absent Concerns | Documentation rules define `None` (with where checked), `N/A` (with reason) and `GAP-XX` (unverified) as the one notation for absent concerns | `Verified` (`tests/test_wave1_doc_fixes.test.mjs`) |
 | `AC-25` | `FR-05` | Absent Concerns | A concern relevant to the project but absent from the code is marked `None` with where it was checked in the generated document | `Pending` |
 | `AC-26` | `FR-05` | Absent Concerns | The Master PRD template has a Checked Concerns table | `Pending` |
-| `AC-27` | `FR-02` | Placeholder Rule | The feature PRD template shows the target release as a placeholder, not a literal version | `Pending` |
-| `AC-28` | `FR-02` | Placeholder Rule | The benchmark document checker flags a template example value the fixture repository does not support | `Pending` |
+| `AC-27` | `FR-02` | Placeholder Rule | The feature PRD template shows the target release as a placeholder, not a literal version | `Verified` (`tests/test_wave1_doc_fixes.test.mjs`) |
+| `AC-28` | `FR-02` | Placeholder Rule | The benchmark document checker flags a template example value the fixture repository does not support | `Verified` (`tests/test_extract_features_check.py`) |
 | `AC-29` | `FR-04` | Feature Extraction | `faber-extract-features` writes `Shipped` when a shipped capability has no release evidence, never the current package version | `Pending` |
 | `AC-30` | `FR-04` | BDD Template | A newly written `acceptance_criteria.md` contains every heading of the chosen BDD template in its order and numbering | `Pending` |
 | `AC-31` | `FR-04` | Matrix Status Rules | A scenario whose named test asserts only part of its `THEN` outcomes stays `Pending` with `partial: <test>` | `Pending` |
@@ -55,14 +55,14 @@ last_updated: 2026-12-08
 | `AC-37` | `FR-05` | Absent Concerns | A concern whose absence cannot be confirmed is recorded as `GAP-XX`, not `None` | `Pending` |
 | `AC-38` | `FR-05` | Absent Concerns | A greenfield draft does not mark a capability `None` because no code exists | `Pending` |
 | `AC-39` | `FR-06` | Multi-Component Architecture | A shared library is described under module boundaries, not listed as a component | `Pending` |
-| `AC-40` | `FR-04` | BDD Template | The shipped feature BDD template has no writer-guidance section | `Pending` |
+| `AC-40` | `FR-04` | BDD Template | The shipped feature BDD template has no writer-guidance section | `Verified` (`tests/test_extract_features_check.py`) |
 | `AC-41` | `FR-04` | Feature Extraction | `faber-extract-features` writes the version the repository ties to a shipped capability | `Pending` |
 | `AC-42` | `FR-04` | Feature Extraction | `faber-extract-features` writes `—` when it cannot tell whether a capability shipped | `Pending` |
 | `AC-43` | `FR-04` | Matrix Status Rules | Evidence whose setup or action does not match the scenario leaves it `Pending` | `Pending` |
 | `AC-44` | `FR-04` | Matrix Status Rules | After a split, each resulting scenario's status is reassessed against its own evidence | `Pending` |
 | `AC-45` | `FR-05` | Absent Concerns | A Master PRD generated from code lists a concern implied by a dependency in its Checked Concerns table | `Pending` |
 | `AC-46` | `FR-06` | Multi-Component Architecture | A component without a test command is marked `None` with where it was checked | `Pending` |
-| `AC-47` | `FR-05` | Absent Concerns | The feature PRD template has a Checked Concerns table | `Pending` |
+| `AC-47` | `FR-05` | Absent Concerns | The feature PRD template has a Checked Concerns table | `Verified` (`tests/test_wave1_doc_fixes.test.mjs`) |
 | `AC-48` | `FR-05` | Absent Concerns | No delivery status column in the PRD templates lists `None` as a value | `Pending` |
 | `AC-49` | `FR-04` | Matrix Status Rules | A manual-run record with a failed `THEN` outcome gives `Failed`, not `Verified` | `Pending` |
 
