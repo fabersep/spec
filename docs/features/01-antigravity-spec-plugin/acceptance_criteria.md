@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-07
+last_updated: 2026-12-08
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -39,6 +39,18 @@ last_updated: 2026-12-07
 | `AC-21` | `FR-02` | Placeholder Rule | A generated document contains no template example rows or unbracketed template instruction prose | `Pending` |
 | `AC-22` | `FR-04` | Feature Extraction | `faber-extract-features` stops to confirm slices when discovered boundaries are ambiguous | `Pending` |
 | `AC-23` | `FR-04` | Feature Extraction | `faber-extract-features` proceeds directly without stopping when ≤6 clear new slices are found or full extraction was explicitly requested | `Pending` |
+| `AC-24` | `FR-05` | Absent Concerns | Documentation rules define `None` (with where checked), `N/A` (with reason) and `GAP-XX` (unverified) as the one notation for absent concerns | `Pending` |
+| `AC-25` | `FR-05` | Absent Concerns | A concern relevant to the project but absent from the code is marked `None` with where it was checked in the generated document | `Pending` |
+| `AC-26` | `FR-05` | Absent Concerns | The Master PRD and feature PRD templates each have a status column that accepts `None` | `Pending` |
+| `AC-27` | `FR-02` | Placeholder Rule | The feature PRD template shows the target release as a placeholder, not a literal version | `Pending` |
+| `AC-28` | `FR-02` | Placeholder Rule | The benchmark document checker flags a template example value copied verbatim into a finished document | `Pending` |
+| `AC-29` | `FR-04` | Feature Extraction | `faber-extract-features` writes `Shipped`, the manifest version or `—` as the Target Release of an already-shipped capability | `Pending` |
+| `AC-30` | `FR-04` | BDD Template | A newly written `acceptance_criteria.md` contains every feature BDD template heading in the template's order and numbering | `Pending` |
+| `AC-31` | `FR-04` | Matrix Status Rules | A scenario whose named test asserts only part of its `THEN` outcomes stays `Pending` with `partial: <test>` | `Pending` |
+| `AC-32` | `FR-04` | Matrix Status Rules | `faber-extract-features` and `faber-new-feature` split a scenario with more than one outcome before finishing | `Pending` |
+| `AC-33` | `FR-06` | Multi-Component Architecture | `faber-init-arch` lists every separately runnable component before writing | `Pending` |
+| `AC-34` | `FR-06` | Multi-Component Architecture | The generated architecture document covers entry point, start, storage, build and test command and one flow for each listed component | `Pending` |
+| `AC-35` | `FR-06` | Multi-Component Architecture | The generated "Build, Run & Test" section names only commands that exist in the repository | `Pending` |
 
 ---
 
@@ -170,3 +182,67 @@ last_updated: 2026-12-07
 - **GIVEN:** A repository with 4 clearly bounded new capabilities (or a user request explicitly asking for full unattended extraction)
 - **WHEN:** The developer runs `faber-extract-features`
 - **THEN:** The agent generates the feature folders directly without stopping for slice confirmation, continuing `<NN>` from the higher of `docs/features/README.md` and existing folders.
+
+### Group C: Absent Concerns, Template Values and Scenario Quality
+
+#### Scenario AC-24: One notation for absent concerns
+- **GIVEN:** The shipped `rules/documentation-rules.md`
+- **WHEN:** The rule for concerns the code does not show is inspected
+- **THEN:** It defines `None` as relevant but not present with where it was checked, `N/A` as not applicable with a one-line reason, and `GAP-XX` as not verifiable, and no other notation for the same case.
+
+#### Scenario AC-25: Absent concern marked `None` in a generated document
+- **GIVEN:** A repository with no caching of any kind, where caching is relevant to the project
+- **WHEN:** The developer runs `faber-init-arch`
+- **THEN:** The caching row of the generated cross-cutting concerns table reads `None` and names where it was checked.
+
+#### Scenario AC-26: PRD templates give absent concerns a fixed place
+- **GIVEN:** The shipped Master PRD and feature PRD templates
+- **WHEN:** Their Capability Overview and Capability Scope Matrix are inspected
+- **THEN:** Each table has a status column whose allowed values include `None`.
+
+#### Scenario AC-27: Target release is a placeholder in the feature PRD template
+- **GIVEN:** The shipped feature PRD template
+- **WHEN:** Its Capability Scope Matrix is inspected
+- **THEN:** The Target Release cells hold a bracketed placeholder and no literal version number.
+
+#### Scenario AC-28: Checker flags copied template example values
+- **GIVEN:** A generated feature PRD that contains a value copied verbatim from the template's example rows
+- **WHEN:** The benchmark document checker runs on it
+- **THEN:** The checker reports a failure naming the copied value.
+
+#### Scenario AC-29: Target release of an already-shipped capability
+- **GIVEN:** A repository with a capability that is already in use and whose introducing release is not recorded anywhere in the repository
+- **WHEN:** The developer runs `faber-extract-features`
+- **THEN:** The capability's Target Release reads `Shipped`, the manifest version, or `—`, and never a version the repository does not contain.
+
+#### Scenario AC-30: New BDD documents follow the template numbering
+- **GIVEN:** The shipped feature BDD template without a writer-guidance section
+- **WHEN:** `faber-extract-features` or `faber-new-feature` writes a new `acceptance_criteria.md`
+- **THEN:** The document contains every template heading with the template's numbering.
+
+#### Scenario AC-31: Partial test coverage keeps a scenario `Pending`
+- **GIVEN:** A scenario with two `THEN` outcomes and an existing test that asserts only one of them
+- **WHEN:** `faber-extract-features` sets the scenario's status
+- **THEN:** The status is `Pending` with the note `partial:` followed by the test name.
+
+#### Scenario AC-32: Multi-outcome scenarios are split before finishing
+- **GIVEN:** A draft `acceptance_criteria.md` in which one scenario describes two independent outcomes
+- **WHEN:** `faber-extract-features` or `faber-new-feature` runs its post-write self-check
+- **THEN:** The finished document holds two scenarios, each with one `WHEN` and one `THEN` outcome, both mapped to the same requirement.
+
+### Group D: Multi-Component Architecture
+
+#### Scenario AC-33: Components listed first
+- **GIVEN:** A repository with a server, a web client, a mobile app and a machine-learning service
+- **WHEN:** The developer runs `faber-init-arch`
+- **THEN:** The agent lists all four components before writing any section of the architecture document.
+
+#### Scenario AC-34: Every component covered
+- **GIVEN:** A repository with four separately runnable components
+- **WHEN:** `faber-init-arch` finishes
+- **THEN:** The architecture document states for each component its entry point, how it starts, its storage, its build and test command, and at least one flow.
+
+#### Scenario AC-35: Build, Run & Test commands exist
+- **GIVEN:** A generated architecture document with a "Build, Run & Test" section
+- **WHEN:** Every command in that section is checked against the repository
+- **THEN:** Each command exists in the repository's scripts, manifests or build files.

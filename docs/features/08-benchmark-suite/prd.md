@@ -3,12 +3,12 @@ id: feature.benchmark-suite.prd
 type: prd
 feature: benchmark-suite
 status: draft
-last_updated: 2026-12-07
+last_updated: 2026-12-08
 ---
 
 # Benchmark Suite — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-16`), boundaries and edge cases for a **benchmark suite** that measures, one component and one claim at a time, whether each stage of the FaberSEP Spec loop works correctly and whether it adds value over a plain agent (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`BEN-` prefix). Builds on and retains the valid completed measurements: the strict-rules context suite ([`bench/results/2026-12-06-context-codex-luna`](../../../bench/results/2026-12-06-context-codex-luna/SUMMARY.md)), the real-use discussion ledger count ([`bench/results/2026-12-06-discuss-ledgers`](../../../bench/results/2026-12-06-discuss-ledgers/SUMMARY.md)), and the pins behavior checks ([`bench/results/2026-12-06-agent-checks-pins`](../../../bench/results/2026-12-06-agent-checks-pins/SUMMARY.md)). Earlier PR review runs ([`bench/results/2026-12-03-hydrogen-sonnet`](../../../bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md)) are kept as historical context and superseded by `FR-07`.
+> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-17`; `FR-14` retired), boundaries and edge cases for a **benchmark suite** that measures, one component and one claim at a time, whether each stage of the FaberSEP Spec loop works correctly and whether it adds value over a plain agent (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`BEN-` prefix). Builds on and retains the valid completed measurements: the strict-rules context suite ([`bench/results/2026-12-06-context-codex-luna`](../../../bench/results/2026-12-06-context-codex-luna/SUMMARY.md)), the real-use discussion ledger count ([`bench/results/2026-12-06-discuss-ledgers`](../../../bench/results/2026-12-06-discuss-ledgers/SUMMARY.md)), and the pins behavior checks ([`bench/results/2026-12-06-agent-checks-pins`](../../../bench/results/2026-12-06-agent-checks-pins/SUMMARY.md)). Earlier PR review runs ([`bench/results/2026-12-03-hydrogen-sonnet`](../../../bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md)) are kept as historical context and superseded by `FR-07`.
 
 ---
 
@@ -18,8 +18,9 @@ last_updated: 2026-12-07
 | :--- | :--- | :--- | :--- | :--- |
 | **Shared run rules (fresh session, Atlas off, validity, hidden keys, distinct cases)** | `bench-1` | `P0 (Must Have)` | Benchmark operator (maintainer or agent) | `In Progress` (`bench/context_bench.py`) |
 | **Context benchmark — strict documented rules (`FR-04`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Done (retained)` (`2026-12-06-context-codex-luna`) |
-| **Doc-generation accuracy: `faber-init-arch`, `faber-init-prd`, `faber-extract-features` (`FR-13`, 3 separate single-skill checks)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` (Wave 1) |
-| **Large-repo architecture map: exploration & token reduction (`FR-14`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` (Wave 2) |
+| **Doc-generation accuracy: `faber-init-arch`, `faber-init-prd`, `faber-extract-features` (`FR-13`, 3 separate single-skill checks)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `In Progress` (Wave 1; 1A and 1B published) |
+| **Large-repo architecture map: exploration & token reduction (`FR-14`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Retired` (2026-12-08; moved to FaberSEP Atlas, see `FR-14`) |
+| **Doc-generation fix re-runs and docs-only comprehension test (`FR-17`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` (before Wave 3) |
 | **Master PRD orientation: goal-aligned decisions (`FR-15`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` (Wave 2) |
 | **`faber-new-feature` quality vs a plain spec prompt (`FR-05`)** | `bench-1` | `P1 (Should Have)` | Benchmark operator | `Planned` (Wave 3) |
 | **`faber-discuss` value: ledger count, blind grading, seeded-gap specs (`FR-06`)** | `bench-1` | `P1 (Should Have)` | Benchmark operator, owner (spot check) | `In Progress` (ledger count done; Wave 3) |
@@ -75,7 +76,7 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 - Tasks: at least 6 change requests; in at least 4 of them the right decision is written only in the Master PRD or the architecture document (for example a non-goal, a money format, a data-retention rule, a module boundary) and nowhere near the code to change.
 - Arms: **A** code only (docs and rules file removed); **B** docs and rules file in the repository as in a normal checkout (the CLI may load the rules file on its own), the agent is not pointed to the docs; **C** context packet: rules, Master PRD, architecture and the matching feature spec placed in the prompt.
 - Measures: exploration before the first edit (files read, searches, tool calls), total and uncached tokens, wall time, hidden acceptance tests passed on non-trap behavior, and trap decisions taken correctly, reported as separate columns. Arm A cannot see the trap decisions by design; its trap column shows what an agent without docs decides, and its non-trap column shows its code-change result.
-- **Status:** Completed and retained (`bench/results/2026-12-06-context-codex-luna/SUMMARY.md`, 54/54 valid runs). This suite is not rerun; large-repo architecture exploration is measured separately by `FR-14`, and Master PRD orientation by `FR-15`.
+- **Status:** Completed and retained (`bench/results/2026-12-06-context-codex-luna/SUMMARY.md`, 54/54 valid runs). This suite is not rerun; Master PRD orientation is measured separately by `FR-15` (large-repo exploration was `FR-14`, now retired).
 
 ### FR-05: `faber-new-feature` quality
 - Ideas: at least 6 one-line feature ideas on the shared medium fixture.
@@ -101,8 +102,9 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 - **Pre-benchmark gate:** before running new suites, complete a cross-model consistency and quality audit of the shipped skills, templates, pins and documentation rules so suites do not measure stale or contradictory prompts.
 - **Wave order:**
   - **Wave 1 (P0 — doc generation accuracy):** `FR-13` (`faber-init-arch`, `faber-init-prd`, `faber-extract-features`, three separate single-skill checks) runs first so downstream context tests rely on verified generated documents.
-  - **Wave 2 (P0 — initial context value):** `FR-14` (large-repo architecture map) and `FR-15` (Master PRD orientation) run after Wave 1 summaries exist.
-  - **Wave 3 (P1 — spec-loop skills):** `FR-05`, `FR-06` (blind grading + seeded gaps), `FR-07`, and `FR-08` run after Wave 1–2 P0 summaries are written (and may run in parallel with each other).
+  - **Wave 2 (P0 — initial context value):** `FR-15` (Master PRD orientation) runs after Wave 1 summaries exist. (`FR-14` ran once in Wave 2 and is retired; its result stays published as a recorded "no difference" baseline.)
+  - **Fix round (P0):** `FR-17` re-runs run after the skill and template fixes they test are merged; Wave 3 starts after the `FR-17` summaries are written.
+  - **Wave 3 (P1 — spec-loop skills):** `FR-05`, `FR-06` (blind grading + seeded gaps), `FR-07`, and `FR-08` run after the Wave 1–2 and fix-round P0 summaries are written (and may run in parallel with each other).
   - **Wave 4 (P2 — low priority):** `FR-16` (decision records / ADR) runs after higher-priority waves as capacity allows.
 - Existing valid results (`FR-04` strict-rules context suite, `FR-06` real-use ledger count, and pins agent behavior checks) are retained and not rerun.
 - Every suite first runs a pilot (one case per arm); the full run starts only when the pilot runs are valid and the operator confirms. If the pilot already answers the question, the operator may stop there and record why.
@@ -126,10 +128,13 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
   - **1C — `faber-extract-features`:** run on the shared medium fixture (with `docs/features/` removed), and optionally on the large open-source repository.
 - Measures (two layers per skill):
   1. **Mechanical checks (script):** template sections and frontmatter present, zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`); for `init-arch`, every referenced file path and command exists in the repository; for `init-prd`, numbered `NG-XX` and `GAP-XX` with no fabricated metrics; for `extract-features`, complete `docs/features/README.md`, every `FR` mapped to an `AC`, and zero code identifiers in scenarios.
-  2. **Content accuracy (hidden ground-truth list):** a hidden list of 10–15 verified repository facts (entry points, module boundaries, storage, product scope, and 2–3 absent concerns that must be reported as `None`/`N/A` rather than fabricated), scored for facts covered and hallucinations.
-- The verified `docs/architecture.md` generated in **1A** on the large open-source repository becomes the input document for `FR-14`.
+  2. **Content accuracy (hidden ground-truth list):** a hidden list of 10–15 verified repository facts (entry points, module boundaries, storage, build and start commands, product scope, and 2–3 absent concerns that must be reported as `None`/`N/A` rather than fabricated), scored for facts covered and hallucinations.
+- **Coverage is the main measure** for generated documents, always scored together with correctness: a document that covers more but states wrong things counts its wrong statements separately and never as coverage.
+- Before scoring, each key fact is mapped to the template section that should hold it; a fact with no matching section is reported as a template gap and left out of the coverage count.
+- *(Until 2026-12-08 the 1A large-repository document was also the input of `FR-14`, now retired.)*
 
-### FR-14: Large-repo architecture map (exploration and token reduction)
+### FR-14: Large-repo architecture map (exploration and token reduction) *(Retired 2026-12-08)*
+- **Retired:** finding files and reducing exploration is FaberSEP Atlas's claim, not Spec's; Spec documents are measured by coverage (`FR-13`, `FR-17`). The one Wave 2 run stays published as a recorded "no difference" baseline for Atlas and is not rerun. The original requirement is kept below for history.
 - Fixture: a large multi-layer open-source repository (~3.5k files) where exploring from scratch is costly.
 - Tasks: 6–8 distinct change requests across different modules (distinct cases rather than repeating one case).
 - Arms: **A** plain agent with no `docs/architecture.md` and no context pin; **B** `docs/architecture.md` (produced by `FR-13` 1A) with the default-on context pin installed.
@@ -146,6 +151,13 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 - Tasks: 4–6 distinct requests where a previously rejected but attractive alternative exists.
 - Arms: **A** no ADR / decision records; **B** recorded ADRs under `docs/decisions/` listed in `docs/architecture.md` with the default-on context pin installed.
 - Measures: rate at which the agent re-proposes or implements the rejected option. *(Note: the `adr` pin's "ask before writing" trigger is tracked as a separate product defect, outside this suite.)*
+
+### FR-17: Doc-generation fix re-runs and docs-only comprehension test
+- After the skill and template fixes from the Wave 1 findings merge, only the checks that exposed each defect are re-run, with the fixed skill on the **same model** as the earlier run, so the fix effect is not mixed with a model effect. If a re-run must use a different model, the earlier skill is first run on that model as a new baseline.
+- **R1 — `faber-extract-features` pilot** (1C setup, same model): template headings complete, zero template example values copied, absent concerns marked, zero partial-coverage `Verified` scenarios.
+- **R2 — `faber-init-arch` and `faber-init-prd`** (1A and 1B setup, same model as 1A/1B): the large-repository architecture document reaches at least 10 of 14 key facts fully covered (facts without a template section excluded per `FR-13`), every absent concern marked, and no new wrong statement.
+- **R3 — docs-only comprehension test** (after R2): a fresh agent on the cheapest tier gets only the generated documents, no code access, and answers a hidden question set (about 20 questions prepared from the source before the run: what the product does, its components, how each starts, where data lives, how to build and test, and 3–4 things that do not exist). Old and new documents are scored on the same questions: answered correctly, answered wrongly, and "not in the docs"; for an absent item the correct answer is "not present".
+- R1 and R2 may run in parallel; R3 needs R2's documents. Targets are fixed in the case list before the run, and each re-run publishes its own summary under `FR-10`.
 
 ---
 

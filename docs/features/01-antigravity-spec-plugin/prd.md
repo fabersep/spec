@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.prd
 type: prd
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-07
+last_updated: 2026-12-08
 ---
 
 # Antigravity Spec Plugin — Product Requirements Document (PRD)
@@ -20,6 +20,8 @@ last_updated: 2026-12-07
 | **Project-Agnostic Core Templates & Rules** | `v0.1.0` | `P0 (Must Have)` | Coding Agent / Developer | `Implemented` |
 | **Brownfield Docs Skills (`faber-init-arch`, `faber-init-prd`, `faber-extract-features`)** | `v0.1.0` | `P0 (Must Have)` | Maintainer of existing repo | `Implemented` |
 | **Greenfield Feature Skill (`faber-new-feature`)** | `v0.1.0` | `P0 (Must Have)` | Developer adding a feature | `Implemented` |
+| **Absent-concern notation and fixed template places (`FR-05`)** | `v0.9` | `P0 (Must Have)` | Coding Agent / Reader of generated docs | `Planned` |
+| **Multi-component architecture coverage (`FR-06`)** | `v0.9` | `P0 (Must Have)` | Maintainer of a multi-component repo | `Planned` |
 
 ---
 
@@ -51,6 +53,7 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 - Running any `faber-*` skill must write only generated documentation under the target repository's `docs/` directory and never copy template or plugin files into the target repository.
 - When loading a document template, the writing skills (`faber-init-arch`, `faber-init-prd`, `faber-extract-features`, `faber-new-feature`, and `faber-discuss`) must check repo-local `docs/templates/<name>.md` first before falling back to relative plugin paths (`../../templates/<name>.md`) and `~/.faber/spec/templates/<name>.md` (preserving existing plugin and fallback paths).
 - The zero-unresolved-placeholders invariant in `rules/documentation-rules.md` forbids bracketed placeholder tokens (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), unbracketed template instruction prose, and template example rows (rows marked as examples in the template or matching template example text verbatim) in finished documents. Inline code spans that document path, CLI, or grammar notation (such as `<repo-slug>`, `<NN>`, `<name>`) are explicitly exempt.
+- Templates show every example value as a bracketed placeholder (for example a feature PRD's target release is `<release>`), never as a literal value a writer could keep. A finished document must not contain a template example value copied verbatim, and the benchmark document checker flags such values.
 
 ### FR-03: Brownfield Architecture & Master PRD Synthesis
 - `faber-init-arch` must inspect the codebase (using Atlas MCP automatically when available, or direct file inspection otherwise) and write `docs/architecture.md` grounded in verified code reality.
@@ -61,7 +64,21 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 - `faber-extract-features` must identify cohesive features in an existing codebase and generate `docs/features/README.md` plus `prd.md` and `acceptance_criteria.md` per feature, continuing sequential `<NN>` numbering from the higher of existing `docs/features/README.md` entries and existing feature folders without renumbering. When more than 6 **new** slices are discovered or slice boundaries are ambiguous, it must stop and present the proposed numbered feature list for owner confirmation before writing feature folders (unless the user explicitly requested full unattended extraction); with 6 or fewer clear new slices, or when full extraction was requested, it proceeds directly.
 - `faber-new-feature` acts as a writer, not an explorer: it writes only after the feature has been talked through in plain chat and the owner explicitly asks to write the spec (otherwise it stops and returns to the conversation), confirms a concise outline (around 10 lines: FR titles, non-goals, flow, assumptions, open questions) before creating or editing files, and then generates `prd.md` and atomic `GIVEN / WHEN / THEN` `acceptance_criteria.md` with `FR-XX` to `AC-XX` traceability and zero internal code identifiers. *(Exemption: `faber-discuss` Phase 2 is exempt from the outline hard stop when Phase 1 ends with zero `OWNER` items; see `02-cli-installer-and-cross-model-discuss` `FR-04`.)*
 - `faber-new-feature` must also support a "Change an existing spec" branch: the same talk-first and outline confirmation gates apply; edit only the changed items, preserve existing requirement/scenario IDs and the Review & Approval Record, mark removed items deprecated rather than silently deleting them (`rules/documentation-rules.md` §2.6), move a `verified` spec to `in_review` on behavior changes (keeping `draft` or `in_review` as-is), and hand off to `faber-discuss` (`phase=spec`) scoped to the changed items and what they touch (`rules/documentation-rules.md` §6).
-- Scenario Coverage Matrix statuses in `acceptance_criteria.md` must follow a closed status set (`Pending`, `Verified`, `Failed`, and `Deprecated` for retired scenarios) with explicit evidence rules across `faber-new-feature` and `faber-extract-features`: `Pending` is the default; `Verified` requires named evidence recorded in the matrix (`Evidence` column or inline in the status/scenario: a test name or recorded manual run — `faber-extract-features` may mark a scenario `Verified` only when it names the covering test, and for new features the implementation pull request sets it); `Failed` is used only when an observed run failed. Only rows a skill adds or changes use the closed set; untouched legacy rows keep their status.
+- Scenario Coverage Matrix statuses in `acceptance_criteria.md` must follow a closed status set (`Pending`, `Verified`, `Failed`, and `Deprecated` for retired scenarios) with explicit evidence rules across `faber-new-feature` and `faber-extract-features`: `Pending` is the default; `Verified` requires named evidence recorded in the matrix (`Evidence` column or inline in the status/scenario: a test name or recorded manual run — `faber-extract-features` may mark a scenario `Verified` only when it names the covering test, and for new features the implementation pull request sets it); `Failed` is used only when an observed run failed. Only rows a skill adds or changes use the closed set; untouched legacy rows keep their status. `Verified` additionally requires that the named test asserts every `THEN` outcome of the scenario; a test that covers only part of it leaves the scenario `Pending` with the note `partial: <test>`.
+- After writing `acceptance_criteria.md`, `faber-extract-features` and `faber-new-feature` run a self-check: every scenario has one `WHEN` and one `THEN` outcome, and a scenario with more is split before the skill finishes.
+- For a capability that already ships, `faber-extract-features` writes the Target Release as `Shipped`, or the version from the package manifest, or `—` when neither is known; it never invents a release.
+- The feature BDD template contains no writer-guidance section: the authoring rules live only in `rules/documentation-rules.md` §2 (items 3–4), and the template's sections are numbered without it. Existing feature documents keep their current section numbering; only newly written documents follow the new numbering.
+
+### FR-05: One notation for absent concerns
+- `rules/documentation-rules.md` defines one notation for a concern the documentation must cover but the code does not show: `None` means the concern is relevant to this project but not present in the code, followed by where it was checked; `N/A` means it does not apply to this project archetype, followed by a one-line reason; `GAP-XX` means it could not be verified. Earlier conflicting wording (`UNKNOWN`, `N/A` only) is replaced by this rule.
+- `faber-init-arch`, `faber-init-prd` and `faber-extract-features` restate this rule in their own steps and apply it to every concern they were asked to cover, instead of leaving an absent concern unmentioned or only in prose.
+- Each document template has a fixed place for the mark: the architecture template's cross-cutting concerns table (status column), a status column in the Master PRD Capability Overview, and the feature PRD Capability Scope Matrix (status `None` allowed).
+
+### FR-06: Multi-component architecture coverage
+- `faber-init-arch` first lists every separately runnable component of the repository (for example server, web client, mobile app, background worker, machine-learning service), then covers each one: its entry point, how it starts, its storage, its build and test command, and at least one traced flow.
+- The architecture template has a "Build, Run & Test" section with the verified commands to install, build, start and test each component; every command in it must exist in the repository.
+- For a large repository, `faber-init-arch` may write one file per component under `docs/architecture/` with a short index in `docs/architecture.md`, as the canonical layout in `rules/documentation-rules.md` §3 already allows.
+- The skill works in explicit stages (list components, cover each, write, then self-check against a short checklist) so that an average model can follow it.
 
 ---
 
