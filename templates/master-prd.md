@@ -80,6 +80,14 @@ High-level map of the product's major capabilities. Detailed requirements live i
 | **<Capability 1>** | `[Implemented / In Progress / Planned]` | `docs/features/01-.../prd.md` | [One-line summary] |
 | **<Capability 2>** | `[Implemented / In Progress / Planned]` | `docs/features/02-.../prd.md` | [One-line summary] |
 
+### Checked Concerns
+
+> Product concerns the documents should cover that the code does not show (`rules/documentation-rules.md` §2, item 1): `None` (relevant, not present; say where you checked), `N/A` (does not apply; one-line reason) or `GAP-XX` (not enough evidence). Check the concerns implied by the product's scope, interfaces and dependencies. Required when the document is written from code; in a greenfield draft, excluded capabilities are non-goals instead.
+
+| Concern | Mark | Evidence or Reason |
+| :--- | :--- | :--- |
+| [Concern] | `[None / N/A / GAP-XX]` | [Where checked, or why it does not apply] |
+
 ---
 
 ## 6. Constraints & Operating Boundaries

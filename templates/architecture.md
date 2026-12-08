@@ -21,6 +21,14 @@ flowchart TD
     Core --> Storage["Local Files / Cache / Database / External APIs"]
 ```
 
+### Runtime Components
+
+> One row per component that is deployed or operated on its own (server, web client, mobile app, worker, service). Shared libraries belong in Module Boundaries; helper scripts are not components.
+
+| Component | Kind | Entry Point | How It Starts | Storage |
+| :--- | :--- | :--- | :--- | :--- |
+| [Component] | [Server / Web client / Mobile app / Worker / Service] | `<path>` | [Command or host that starts it] | [Database, files, cache, or `None` with where checked] |
+
 ---
 
 ## 2. Module Boundaries
@@ -35,7 +43,7 @@ flowchart TD
 
 ## 3. Core Data & Execution Flows
 
-Trace the 1–3 most important end-to-end execution paths through the codebase (using exact module/file names verified from source).
+Trace at least one end-to-end flow per runtime component, plus the most important flows that cross components (using exact module/file names verified from source).
 
 ### Flow 1: <Primary Pipeline / Request Flow>
 ```mermaid
@@ -64,7 +72,19 @@ Document the external surfaces that users or other tools rely on (keep only the 
 
 ---
 
-## 5. Cross-Cutting Concerns
+## 5. Build, Run & Test
+
+> Verified commands only. One row per component and operation; give the directory the command runs in and the file that defines it. A command shared by several components is written once and referenced. A component without such a command: `None` (say where you checked) or `N/A` (one-line reason).
+
+| Component | Operation | Command | Working Directory | Defined In |
+| :--- | :--- | :--- | :--- | :--- |
+| [Component] | [Install / Build / Start / Test] | `<command>` | `<directory>` | `<file>` |
+
+---
+
+## 6. Cross-Cutting Concerns
+
+> Status for an absent concern (`rules/documentation-rules.md` §2, item 1): `None` with the places checked in the Location column, `N/A` with a one-line reason, or `GAP-XX` when the evidence is not enough.
 
 | Concern | Status | Implementation / Approach | Location |
 | :--- | :--- | :--- | :--- |
@@ -77,7 +97,7 @@ Document the external surfaces that users or other tools rely on (keep only the 
 
 ---
 
-## 6. Architectural Invariants & Anti-Patterns
+## 7. Architectural Invariants & Anti-Patterns
 
 ### Invariants (Must Hold)
 - [e.g., Zero network calls during local scan; strict TypeScript compilation; schema compatibility.]
@@ -106,7 +126,7 @@ Document the external surfaces that users or other tools rely on (keep only the 
 
 ---
 
-## 7. Technical Debt & Open Architectural Questions
+## 8. Technical Debt & Open Architectural Questions
 
 - **GAP-01:** [Known architectural debt, missing coverage, or unresolved scaling question]
 

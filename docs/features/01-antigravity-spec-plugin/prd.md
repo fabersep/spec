@@ -20,8 +20,8 @@ last_updated: 2026-12-08
 | **Project-Agnostic Core Templates & Rules** | `v0.1.0` | `P0 (Must Have)` | Coding Agent / Developer | `Implemented` |
 | **Brownfield Docs Skills (`faber-init-arch`, `faber-init-prd`, `faber-extract-features`)** | `v0.1.0` | `P0 (Must Have)` | Maintainer of existing repo | `Implemented` |
 | **Greenfield Feature Skill (`faber-new-feature`)** | `v0.1.0` | `P0 (Must Have)` | Developer adding a feature | `Implemented` |
-| **Absent-concern notation and fixed template places (`FR-05`)** | `v0.9` | `P0 (Must Have)` | Coding Agent / Reader of generated docs | `In Progress` |
-| **Multi-component architecture coverage (`FR-06`)** | `v0.9` | `P0 (Must Have)` | Maintainer of a multi-component repo | `Planned` |
+| **Absent-concern notation and fixed template places (`FR-05`)** | `v0.9` | `P0 (Must Have)` | Coding Agent / Reader of generated docs | `Implemented` |
+| **Multi-component architecture coverage (`FR-06`)** | `v0.9` | `P0 (Must Have)` | Maintainer of a multi-component repo | `Implemented` |
 
 ---
 

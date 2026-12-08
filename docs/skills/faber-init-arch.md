@@ -40,8 +40,8 @@ If no source code exists yet, the skill stops to talk through the runtime, arche
 1. Loads `rules/documentation-rules.md` and resolves the architecture template (`docs/templates/architecture.md` first if present, else `../../templates/architecture.md` / `~/.faber/spec/templates/architecture.md`).
 2. **Brownfield mode:**
    - Calls Atlas MCP (`map` zoom 0/1, `hubs`) when connected, then verifies manifests (`package.json`, `pyproject.toml`, `pubspec.yaml`, `Cargo.toml`, etc.), entry points, CLI/API/MCP definitions, config files, and test setup directly on disk.
-   - Traces 1–3 core execution flows from real entry points to outputs or storage.
-   - Records absent concerns honestly as `None` or `N/A` and logs unverified ambiguities under `GAP-XX`.
+   - Lists every runtime component first (server, web client, mobile app, worker, service; shared libraries are module boundaries), then covers each one: entry point, how it starts, storage, install/build/start/test commands with working directory and defining file, and at least one traced flow.
+   - Marks absent concerns with one notation: `None` (with the places checked), `N/A` (with a reason) or `GAP-XX` (not enough evidence).
 3. **Greenfield mode:** Stops to talk through the design in plain chat first, confirms a concise outline, then drafts `docs/architecture.md` (`status: draft`) and logs open decisions under `GAP-XX`.
 4. Writes `<workspace>/docs/architecture.md` (never copies templates or rule files into your repo) and summarizes key findings plus any `GAP-XX` items.
 
@@ -49,4 +49,4 @@ If no source code exists yet, the skill stops to talk through the runtime, arche
 
 ## Outputs
 
-- **`docs/architecture.md`** (`status: draft` for new docs; on refresh, preserves `status` for minor wording/date fixes and moves `verified` or `stale` to `in_review` for substantive refreshes — never resets to `draft`; `last_updated: YYYY-MM-DD`) — modules, data flow, verified entry points, cross-cutting concerns (`Implemented`, `Partial`, `None`, or `N/A`), and numbered `GAP-XX` items.
+- **`docs/architecture.md`** (`status: draft` for new docs; on refresh, preserves `status` for minor wording/date fixes and moves `verified` or `stale` to `in_review` for substantive refreshes — never resets to `draft`; `last_updated: YYYY-MM-DD`) — runtime components, modules, flows per component, a verified **Build, Run & Test** table, cross-cutting concerns (`Implemented`, `Partial`, `None`, `N/A` or `GAP-XX`), and numbered `GAP-XX` items.
