@@ -105,7 +105,7 @@ def check_key_history(fixture: Path, key_path: Path) -> None:
         raise PreflightError(f"answer key appears in fixture history: {key_path.name}")
 
 
-def prepare_clone(fixture: Path, repo: Path) -> None:
+def prepare_clone(fixture: Path, repo: Path, *, architecture: bytes | None = None) -> str:
     repo.mkdir()
     excludes = [f":(exclude,glob)**/{name}" for name in sorted(INSTRUCTIONS | CONFIG_FILES)]
     excludes += [f":(exclude,glob)**/{name}/**" for name in sorted(CONFIG_DIRS)]
@@ -121,8 +121,17 @@ def prepare_clone(fixture: Path, repo: Path) -> None:
         raise PreflightError("the source Master PRD is still present")
     git(repo, "init", "-q", "-b", "main", "--template=")
     git(repo, "add", "-f", "-A")
+    common_tree = git(repo, "write-tree").strip()
+    if architecture is not None:
+        path = repo / "docs/architecture.md"
+        if os.path.lexists(path):
+            raise PreflightError("fixture already contains an architecture document")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(architecture)
+        git(repo, "add", "-f", "--", "docs/architecture.md")
     git(repo, "-c", "user.name=Benchmark", "-c", "user.email=benchmark@example.invalid",
         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qm", "Fixture snapshot")
+    return common_tree
 
 
 def configure_home(home: Path, args: argparse.Namespace) -> None:
