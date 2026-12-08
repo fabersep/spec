@@ -157,6 +157,8 @@ faber-spec pins on all     # or pick: faber-spec pins on docs release
 
 Details: [Pins in the user guide](docs/guide.md#pins-always-on-rules).
 
+In six paired billing tasks, the Master PRD with the context pin raised goal alignment from 3/6 to 5/6, while core-test passes fell from 6/6 to 5/6. [Benchmark summary](bench/results/2026-12-08-2b-master-prd-orientation/SUMMARY.md)
+
 ---
 
 ## Get started (about 2 minutes)
