@@ -49,7 +49,8 @@ Only after the owner has confirmed the Step 3 outline in a subsequent reply:
    - Cover happy path, boundary/edge cases, and error handling with atomic `GIVEN / WHEN / THEN` scenarios (`AC-01`, ...).
    - Map every `FR-XX` to one or more `AC-XX` rows in the Scenario Coverage Matrix using the closed status set (`Pending`, `Verified`, `Failed`, `Deprecated`): default new scenarios to `Pending`; `Verified` requires named test/run evidence (set in the implementation pull request); `Failed` is used only after an observed failing run.
    - Use plain product/behavioral language — never internal variable or function names.
-3. Fill the PRD's **Decisions & Rejected Alternatives** section: one row for each choice the owner settled between real alternatives during the conversation (the decision, the rejected option, a one-sentence reason). Follow the section's guidance in the template; write `None` when no such choice was made. Do not add a row for every answer.
+   - **Self-check after writing:** every scenario verifies one independently observable outcome (one `WHEN`, one `THEN` outcome); split any scenario with more, then recheck each resulting scenario's `FR-XX` link and status.
+3. Fill the PRD's **Checked Concerns** table with concerns the owner explicitly placed out of reach or could not settle (`N/A` with reason, `GAP-XX`), or write `None` for the whole table; the absence of code is never evidence here, and excluded capabilities belong in non-goals. Fill the **Decisions & Rejected Alternatives** section: one row for each choice the owner settled between real alternatives during the conversation (the decision, the rejected option, a one-sentence reason). Follow the section's guidance in the template; write `None` when no such choice was made. Do not add a row for every answer.
 4. Update `docs/features/README.md` (create it if it does not exist) with the new feature row.
 
 ### Change an Existing Spec

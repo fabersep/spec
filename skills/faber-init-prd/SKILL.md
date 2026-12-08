@@ -27,6 +27,7 @@ Read these two files relative to this `SKILL.md` (or from `~/.faber/spec/` if in
   - Keep it **product-centric ("WHAT & WHY")**, not a repetition of low-level code details from `docs/architecture.md`.
   - Tailor personas, journeys, constraints, and KPIs to the actual product archetype (CLI, library, MCP server, API, web/mobile app, plugin). Do not inject irrelevant mobile/monetization boilerplate into non-applicable projects.
   - Number all non-goals (`NG-01`, `NG-02`, ...) and context gaps (`GAP-01`, `GAP-02`, ...).
+  - **Checked Concerns:** for a document written from code, fill the Checked Concerns table using the one notation of `rules/documentation-rules.md` §2 item 1 — `None` with where you checked, `N/A` with a one-line reason, `GAP-XX` when the evidence is not enough. Check the concerns implied by the product's scope, interfaces and dependencies (for example refunds when there is a payment provider, account deletion when there are user accounts). Never put `None` in the Capability Overview's status column. In greenfield mode the absence of code is not evidence: excluded capabilities go to non-goals.
   - Set frontmatter `last_updated` to today's date (`YYYY-MM-DD`).
   - **New `docs/master-prd.md`:** set `status: draft`.
   - **Refreshing an existing `docs/master-prd.md`:** update only the sections that changed and report what was updated. Apply the `rules/documentation-rules.md` §6 behavior-change test: keep the current `status` on minor wording or date fixes; move `verified` or `stale` to `in_review` on substantive refreshes whose meaning changes; keep `draft` or `in_review` as-is; never reset an existing document back to `draft`.
@@ -36,5 +37,6 @@ Read these two files relative to this `SKILL.md` (or from `~/.faber/spec/` if in
 - [ ] `docs/master-prd.md` exists and follows the Master PRD template resolved in Step 1.
 - [ ] Personas, journeys, capabilities, and constraints accurately reflect the real product domain.
 - [ ] Non-goals (`NG-XX`) and gaps (`GAP-XX`) are explicit and numbered.
+- [ ] Checked Concerns lists every absent concern in scope with its mark and evidence or reason (brownfield).
 - [ ] Zero hallucinated metrics/formulas, zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), zero unbracketed template instruction prose, and zero template example rows (inline code spans for path/CLI/grammar notation are exempt).
 - [ ] Present a concise key-point summary of the draft Master PRD so the owner can approve or adjust it quickly.

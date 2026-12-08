@@ -31,16 +31,20 @@ For each feature `<NN>-<slug>` (e.g., `01-core-scan`):
 1. Create `docs/features/<NN>-<slug>/prd.md` following the feature PRD template resolved in Step 1 (`status: draft`, `last_updated: YYYY-MM-DD`):
    - Ground every `FR-XX` strictly in verified implemented behavior (mark planned/missing items explicitly as `Planned`, never as `Implemented`).
    - Do not put internal code identifiers in functional requirements.
+   - **Target Release** of each capability, in this order: the version the repository ties to it (a tag, changelog entry or manifest history); else `Shipped` when the repository shows it is shipped; else `—`. The current package version alone is not evidence; never keep the template's example value.
+   - **Checked Concerns:** list the concerns this feature should cover that the code does not show, using the one notation of `rules/documentation-rules.md` §2 item 1: `None` with where you checked, `N/A` with a one-line reason, `GAP-XX` when the evidence is not enough. Check the concerns implied by the feature's scope, interfaces and dependencies; do not leave an absent concern unmentioned or only in prose.
 2. Create `docs/features/<NN>-<slug>/acceptance_criteria.md` following the feature BDD template resolved in Step 1 (`status: draft`, `last_updated: YYYY-MM-DD`):
    - Write atomic `GIVEN / WHEN / THEN` scenarios (`AC-01`, `AC-02`, ...) covering happy path, edge cases, and error handling evidence-grounded against the codebase and tests.
-   - Map every `AC-XX` back to its `FR-XX` in the Scenario Coverage Matrix using the closed status set (`Pending`, `Verified`, `Failed`, `Deprecated`): default to `Pending`; set `Verified` **only** when you can name the covering test (recorded in the matrix `Evidence` column or inline); set `Failed` only after an observed failing run.
+   - Map every `AC-XX` back to its `FR-XX` in the Scenario Coverage Matrix using the closed status set (`Pending`, `Verified`, `Failed`, `Deprecated`): default to `Pending`; set `Verified` **only** when you can name the covering test (recorded in the matrix `Evidence` column or inline) **and** reading it shows that its setup and action match the `GIVEN` and `WHEN` and its assertions cover every `THEN` outcome; if it covers only part, keep `Pending` with `partial: <test>`; set `Failed` only after an observed failing run.
    - Zero internal variable/function/class names in scenarios.
-3. Create or update `docs/features/README.md` with a summary table linking every feature folder, its status, and a one-line description.
+3. **Self-check each `acceptance_criteria.md` after writing it:** every scenario verifies one independently observable outcome (one `WHEN`, one `THEN` outcome); split any scenario with more, then recheck each resulting scenario's `FR-XX` link and status evidence. Confirm the document has every heading of the template resolved in Step 1, in its numbering.
+4. Create or update `docs/features/README.md` with a summary table linking every feature folder, its status, and a one-line description.
 
 ## Definition of Done
 
 - [ ] `docs/features/README.md` lists all extracted features with links and statuses.
 - [ ] Every feature folder contains both `prd.md` and `acceptance_criteria.md` following the templates resolved in Step 1.
-- [ ] Every `FR-XX` is covered by at least one `AC-XX` scenario.
+- [ ] Every `FR-XX` is covered by at least one `AC-XX` scenario; every scenario has one outcome; every `Verified` row's evidence covers the whole scenario.
+- [ ] Every PRD has a Target Release from evidence (`Shipped` or `—` otherwise) and a Checked Concerns table.
 - [ ] Zero invented features, zero code identifiers in BDD scenarios, zero unresolved placeholders, and zero unbracketed template instruction prose or example rows.
 - [ ] Report a concise summary of extracted features and any detected gaps to the user.

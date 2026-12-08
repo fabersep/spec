@@ -38,7 +38,7 @@ If no code or README exists yet, the skill stops to talk through the product vis
 1. Loads `rules/documentation-rules.md` and resolves the Master PRD template (`docs/templates/master-prd.md` first if present, else `../../templates/master-prd.md` / `~/.faber/spec/templates/master-prd.md`).
 2. Gathers ground truth from `docs/architecture.md` (recommends running `faber-init-arch` first if missing on a brownfield repo, or inspects the codebase directly if you prefer), `README.md`, `ROADMAP.md`, manifests, and `docs/features/`.
 3. Drafts or refreshes `docs/master-prd.md` (`status: draft` for new docs; on refresh, updates only changed sections, keeps `status` on minor wording/date fixes, moves `verified` or `stale` to `in_review` on substantive refreshes, and never resets to `draft`) tailored to the real product archetype (CLI, library, MCP server, API, web/mobile app, plugin) — without injecting irrelevant boilerplate.
-4. Numbers all non-goals (`NG-01`, `NG-02`, …) and context gaps (`GAP-01`, `GAP-02`, …) and presents a short key-point summary for quick approval.
+4. Numbers all non-goals (`NG-01`, `NG-02`, …) and context gaps (`GAP-01`, `GAP-02`, …), fills the **Checked Concerns** table for absent concerns (`None` with where checked, `N/A` with a reason, `GAP-XX`), and presents a short key-point summary for quick approval.
 
 ---
 

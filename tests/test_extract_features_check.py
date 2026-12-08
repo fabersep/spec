@@ -1,12 +1,15 @@
 """BEN-38 checks must fail on missing links, traceability, and leaked identifiers."""
 
 from pathlib import Path
+import re
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
-from extract_features_check import document_shape, find_placeholders, index_coverage, scenario_coverage, score
+from extract_features_check import (
+    copied_example_values, document_shape, example_values, find_placeholders, index_coverage, scenario_coverage, score,
+)
 
 
 class ExtractFeaturesCheckTests(unittest.TestCase):
@@ -109,3 +112,93 @@ class ExtractFeaturesCheckTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+OLD_PRD_TEMPLATE = """## 1. Capability Scope Matrix
+
+| Capability | Target Release | Priority | Primary User / Caller | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **<Core Capability>** | `v0.1` | `P0 (Must Have)` | [Persona / Caller] | `[Implemented / Planned]` |
+"""
+
+GENERATED_PRD = """## 1. Capability Scope Matrix
+
+| Capability | Target Release | Priority | Primary User / Caller | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Billing** | `v0.1` | `P0 (Must Have)` | Admin | `Implemented` |
+"""
+
+
+def write_feature(features: Path, name: str, prd: str, bdd: str) -> None:
+    folder = features / name
+    folder.mkdir(parents=True)
+    (folder / "prd.md").write_text(prd, encoding="utf-8")
+    (folder / "acceptance_criteria.md").write_text(bdd, encoding="utf-8")
+
+
+class WaveOneFixCheckTests(unittest.TestCase):
+    def test_ben61_example_value_without_evidence_is_reported(self):
+        self.assertEqual(example_values(OLD_PRD_TEMPLATE), {"v0.1"})
+        self.assertEqual(copied_example_values(GENERATED_PRD, OLD_PRD_TEMPLATE, set()), ["v0.1"])
+
+    def test_ben60_example_value_with_fixture_evidence_passes(self):
+        self.assertEqual(copied_example_values(GENERATED_PRD, OLD_PRD_TEMPLATE, {"v0.1"}), [])
+
+    def test_ben60_evidence_applies_only_to_its_own_feature(self):
+        with TemporaryDirectory() as directory:
+            templates = Path(directory) / "templates"
+            templates.mkdir()
+            (templates / "feature-prd.md").write_text(OLD_PRD_TEMPLATE, encoding="utf-8")
+            (templates / "feature-bdd.md").write_text("", encoding="utf-8")
+            features = Path(directory) / "docs" / "features"
+            write_feature(features, "01-billing", GENERATED_PRD, "")
+            write_feature(features, "02-search", GENERATED_PRD, "")
+            result = score(features, set(), templates, {"billing": {"v0.1"}})
+        copied = {name: feature["documents"]["prd"]["copied_example_values"]
+                  for name, feature in result["features"].items()}
+        self.assertEqual(copied, {"01-billing": [], "02-search": ["v0.1"]})
+
+    def test_symlinked_template_directory_outside_the_fixture_is_ignored(self):
+        with TemporaryDirectory() as directory:
+            outside = Path(directory) / "outside"
+            outside.mkdir()
+            (outside / "feature-bdd.md").write_text("## 1. Outside Heading\n", encoding="utf-8")
+            docs = Path(directory) / "fixture" / "docs"
+            docs.mkdir(parents=True)
+            (docs / "templates").symlink_to(outside, target_is_directory=True)
+            write_feature(docs / "features", "01-billing", "", "## 1. Outside Heading\n")
+            result = score(docs / "features", set())
+        shape = result["features"]["01-billing"]["documents"]["acceptance_criteria"]
+        self.assertNotEqual(shape["missing_sections"], [])
+
+    def test_ac27_shipped_template_has_no_literal_release_value(self):
+        template = (Path(__file__).resolve().parents[1] / "templates" / "feature-prd.md").read_text(encoding="utf-8")
+        self.assertEqual(example_values(template), set())
+
+    def test_ben58_repository_local_template_is_used_for_new_documents(self):
+        with TemporaryDirectory() as directory:
+            docs = Path(directory) / "docs"
+            (docs / "templates").mkdir(parents=True)
+            (docs / "templates" / "feature-bdd.md").write_text("## 1. Local Matrix\n## 2. Local Scenarios\n", encoding="utf-8")
+            write_feature(docs / "features", "01-billing", "", "## 1. Local Matrix\n## 2. Local Scenarios\n")
+            result = score(docs / "features", set())
+        shape = result["features"]["01-billing"]["documents"]["acceptance_criteria"]
+        self.assertEqual(shape["missing_sections"], [])
+        self.assertTrue(shape["sections_in_order"])
+
+    def test_ben59_updated_document_is_checked_against_its_previous_structure(self):
+        legacy = "## 1. Scenario Coverage & Traceability Matrix\n## 2. BDD Authoring Rules\n## 3. Detailed BDD Scenarios\n"
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            write_feature(root / "before", "01-billing", "", legacy)
+            write_feature(root / "docs" / "features", "01-billing", "", legacy)
+            result = score(root / "docs" / "features", set(), baseline=root / "before")
+        shape = result["features"]["01-billing"]["documents"]["acceptance_criteria"]
+        self.assertEqual(shape["headings_checked_against"], "previous")
+        self.assertEqual(shape["missing_sections"], [])
+
+    def test_ac40_shipped_bdd_template_has_no_guidance_section_and_no_gaps(self):
+        template = (Path(__file__).resolve().parents[1] / "templates" / "feature-bdd.md").read_text(encoding="utf-8")
+        headings = re.findall(r"^## (\d+)\. (.+)$", template, re.M)
+        self.assertNotIn("BDD Authoring Rules", [title for _, title in headings])
+        self.assertEqual([int(number) for number, _ in headings], list(range(1, len(headings) + 1)))

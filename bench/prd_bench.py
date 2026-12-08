@@ -15,6 +15,7 @@ import signal
 import subprocess
 import tempfile
 
+from doc_scoring import key_fingerprint
 from context_bench import (
     AGENT_CONFIG_DIRS, LockedKey, PreflightError,
     classify, cli_env, make_home, parse_codex_events, processes_in,
@@ -86,7 +87,20 @@ def mechanical(document: str, template: str) -> dict:
         "gaps": numbered_items(bodies.get("9", "").split("\n## ", 1)[0], "GAP"),
         "placeholders": placeholders,
         "metric_review_candidates": metric_lines,
+        "checked_concerns": checked_concerns(headings),
     }
+
+
+def checked_concerns(document: str) -> dict:
+    """The Checked Concerns table exists and every None or N/A row names where it was checked or why (BEN-39)."""
+    match = re.search(r"^### Checked Concerns[ \t]*\n(.*?)(?=^#{2,3} |\Z)", document, re.M | re.S)
+    if not match:
+        return {"present": False, "rows": 0, "unsupported_markers": []}
+    lines = [line for line in match[1].splitlines() if line.lstrip().startswith("|")][2:]
+    rows = [[cell.strip().strip("`").strip() for cell in line.strip().strip("|").split("|")] for line in lines]
+    unsupported = [row[0] for row in rows if len(row) >= 3 and row[1] in {"None", "N/A"}
+                   and row[2] in {"", "—", "-", "None", "N/A"}]
+    return {"present": True, "rows": len(rows), "unsupported_markers": unsupported}
 
 
 def check_key_history(fixture: Path, key_path: Path) -> None:
@@ -185,6 +199,7 @@ def run_attempt(args: argparse.Namespace, directory: Path, identity: dict, promp
             command = [args.cli, "exec", "--json", "--ephemeral", "--ignore-rules",
                        "-m", args.model, "-c", f"model_reasoning_effort={args.effort}", "-C", str(repo), prompt]
             started = datetime.now(timezone.utc)
+            key_sha256 = key_fingerprint(args.key)
             try:
                 proc = subprocess.run(command, cwd=repo, env=cli_env(home, args.cli), stdin=subprocess.DEVNULL,
                                       text=True, capture_output=True, timeout=args.timeout)
@@ -219,7 +234,7 @@ def run_attempt(args: argparse.Namespace, directory: Path, identity: dict, promp
             "validity": validity, "invalid_reason": reason, "leftover_pids": leftover, "output_files": [],
             "tokens_unknown": not any('"turn.completed"' in line for line in lines),
             "working_tree": git(repo, "status", "--porcelain", "--untracked-files=all").splitlines(),
-            "mechanical": None, "output_missing": document is None,
+            "mechanical": None, "output_missing": document is None, "key_sha256": key_sha256,
         }
         if document is not None:
             artifact = directory / PRD.name

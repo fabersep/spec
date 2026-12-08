@@ -16,6 +16,7 @@ import signal
 import subprocess
 import tempfile
 
+from doc_scoring import key_fingerprint
 from context_bench import (
     CODEX_SANDBOX, LockedKey, PreflightError, agent_command, classify, cli_env,
     make_home, parse_codex_events, prepare_clone, processes_in,
@@ -112,8 +113,9 @@ def local_file(root: Path, path: Path) -> bool:
     return path.resolve().is_relative_to(root) and path.is_file()
 
 
-def command_line_verified(command: str, repo: Path) -> bool | None:
-    """Statically check a standalone command or a shell chain. Never execute the line."""
+def command_line_verified(command: str, repo: Path, workdir: str = "") -> bool | None:
+    """Statically check a standalone command or a shell chain from its documented working
+    directory (default: the repository root). Never execute the line."""
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>()")
     lexer.whitespace_split = True
     try:
@@ -126,6 +128,12 @@ def command_line_verified(command: str, repo: Path) -> bool | None:
         return None
 
     root = cwd = repo.resolve()
+    if workdir and workdir.strip("./"):
+        cwd = (root / workdir).resolve()
+        if not cwd.is_relative_to(root):
+            return None
+        if not cwd.is_dir():
+            return False
     unchecked = False
     start = 0
     for index, token in enumerate([*tokens, ";"]):
@@ -150,6 +158,103 @@ def command_line_verified(command: str, repo: Path) -> bool | None:
     return None if unchecked else True
 
 
+OPERATION_SCRIPTS = {"install": (), "build": ("build",), "start": ("start", "dev", "serve"), "test": ("test",)}
+# Files that can define a component's commands but that operation_defined does not read.
+OTHER_DEFINERS = (*COMPOSE_FILES, "Dockerfile", "pyproject.toml", "setup.py", "setup.cfg", "tox.ini",
+                  "Cargo.toml", "go.mod", "pubspec.yaml", "build.gradle", "build.gradle.kts", "pom.xml",
+                  "justfile", "Justfile", "Taskfile.yml", "Taskfile.yaml", "deno.json", "mix.exs", "Gemfile")
+EMPTY_CELLS = {"", "—", "-", "–"}
+ABSENCE = re.compile(r"^(None|N/A)\b[\s:;,.()—-]*(.*)$", re.I)
+
+
+def operation_defined(operation: str, root: Path, cwd: Path) -> bool:
+    """Whether the working directory defines a command for this operation (package scripts or make targets)."""
+    names = OPERATION_SCRIPTS.get(operation.lower().strip())
+    if names is None:
+        return False
+    manifest = cwd / "package.json"
+    if local_file(root, manifest):
+        if not names:
+            return True
+        try:
+            scripts = json.loads(manifest.read_text()).get("scripts", {})
+        except ValueError:
+            scripts = {}
+        if any(name in scripts for name in names):
+            return True
+    for makefile in (cwd / "Makefile", cwd / "makefile", cwd / "GNUmakefile"):
+        if local_file(root, makefile) and any(
+            re.search(rf"^{name}\s*:", makefile.read_text(), re.M) for name in names
+        ):
+            return True
+    return False
+
+
+def section_table(doc: str, title: str) -> list[list[str]]:
+    """Body rows of the first table under a level-2 heading whose title contains `title`."""
+    match = re.search(rf"^## [^\n]*{re.escape(title)}[^\n]*\n(.*?)(?=^## |\Z)", doc, re.M | re.S)
+    if not match:
+        return []
+    lines = [line for line in match[1].splitlines() if line.lstrip().startswith("|")]
+    return [[cell.strip().strip("`").strip() for cell in line.strip().strip("|").split("|")] for line in lines[2:]]
+
+
+def build_run_test(doc: str, repo: Path) -> dict:
+    """Score the Build, Run & Test table row by row (BEN-54, BEN-62, BEN-68, BEN-69, BEN-72).
+
+    Each row (component, operation, command, working directory, defining file) gets one result:
+    verified, failing, unchecked (no static check; never counted as passing) or supported absence
+    (`None` with the places checked, or `N/A` with a reason, for an operation the directory does not define).
+    """
+    root = repo.resolve()
+    rows = []
+    for cells in section_table(doc, "Build, Run & Test"):
+        if len(cells) < 5:
+            continue
+        component, operation, command, workdir, defined_in = cells[:5]
+        cwd = (root / workdir.strip("`")).resolve() if workdir and workdir.strip("`./") else root
+        absence = ABSENCE.match(command)
+        if absence:
+            evidence = " ".join(part for part in (absence[2], defined_in) if part and part not in EMPTY_CELLS)
+            if not cwd.is_relative_to(root):
+                result = "unchecked"
+            elif not cwd.is_dir() or not evidence or operation_defined(operation, root, cwd):
+                result = "failing"
+            elif operation.lower().strip() not in OPERATION_SCRIPTS or any(
+                    local_file(root, cwd / name) for name in OTHER_DEFINERS):
+                # The directory may define the operation in a way this check cannot read.
+                result = "unchecked"
+            else:
+                result = "supported_absence"
+        else:
+            verified = command_line_verified(command, repo, workdir.strip("`"))
+            if verified is not False and (defined_in.strip("`") in EMPTY_CELLS
+                                          or not path_exists(repo, defined_in.strip("`"))):
+                verified = False
+            result = {True: "verified", False: "failing", None: "unchecked"}[verified]
+        rows.append({"component": component, "operation": operation, "command": command,
+                     "working_directory": workdir, "defined_in": defined_in, "result": result})
+    counts = {name: sum(row["result"] == name for row in rows)
+              for name in ("verified", "failing", "unchecked", "supported_absence")}
+    return {"rows": rows, **counts}
+
+
+def concern_markers(doc: str) -> dict:
+    """Cross-cutting concerns marked None or N/A must carry the places checked or a reason (BEN-39)."""
+    unsupported = []
+    rows = section_table(doc, "Cross-Cutting Concerns")
+    for cells in rows:
+        if len(cells) < 4:
+            continue
+        concern, status, approach, location = cells[:4]
+        mark = status.strip("`[] ").split()[0] if status.strip("`[] ") else ""
+        if mark.lower() == "none" and location in {"", "—", "-", "None", "N/A"}:
+            unsupported.append(concern.strip("* "))
+        if mark.lower() == "n/a" and approach in {"", "—", "-", "N/A"}:
+            unsupported.append(concern.strip("* "))
+    return {"rows": len(rows), "unsupported_markers": unsupported}
+
+
 def unresolved_placeholders(document: str) -> list[str]:
     rendered = re.sub(r"<!--.*?-->", "", document, flags=re.S)
     rendered = re.sub(r"<br\s*/?>", "", rendered, flags=re.I)
@@ -170,9 +275,18 @@ def path_exists(repo: Path, reference: str) -> bool:
     return path.is_relative_to(repo) and path.exists()
 
 
+def without_build_run_test_rows(doc: str) -> str:
+    """The document without the Build, Run & Test table rows, which build_run_test scores per working directory."""
+    return re.sub(
+        r"(^## [^\n]*Build, Run & Test[^\n]*\n)(.*?)(?=^## |\Z)",
+        lambda match: match[1] + "".join(line for line in match[2].splitlines(True) if not line.lstrip().startswith("|")),
+        doc, flags=re.M | re.S,
+    )
+
+
 def mechanical(repo: Path, template: str) -> dict:
     doc = (repo / ARCH).read_text()
-    sections = re.findall(r"^## ([1-7]\. .+)$", template, re.M)
+    sections = re.findall(r"^## (\d+\. .+)$", template, re.M)
     missing_sections = [heading for heading in sections if not re.search(rf"^## {re.escape(heading)}\s*$", doc, re.M)]
     header = re.match(r"\A---\n(.+?)\n---\n", doc, re.S)
     invalid_fields = [key for key, pattern in FRONTMATTER.items()
@@ -184,8 +298,9 @@ def mechanical(repo: Path, template: str) -> dict:
             invalid_fields.append("last_updated")
     inline = set(INLINE.findall(doc))
     links = set(re.findall(r"\]\(([^\s)]+)\)", doc))
-    commands = {entry for entry in inline if entry.split() and entry.split()[0] in COMMAND_TOOLS}
-    for block in re.findall(r"^```(?:sh|shell|bash|zsh)\s*\n(.*?)^```", doc, re.M | re.S):
+    root_level = without_build_run_test_rows(doc)
+    commands = {entry for entry in INLINE.findall(root_level) if entry.split() and entry.split()[0] in COMMAND_TOOLS}
+    for block in re.findall(r"^```(?:sh|shell|bash|zsh)\s*\n(.*?)^```", root_level, re.M | re.S):
         commands.update(line.strip().removeprefix("$ ") for line in block.splitlines()
                         if line.strip() and not line.lstrip().startswith("#"))
     tracked = git(repo, "ls-files", "-z").rstrip("\0").split("\0")
@@ -218,6 +333,8 @@ def mechanical(repo: Path, template: str) -> dict:
         "commands_total": len(commands) - len(unchecked),
         "unverified_commands": unverified_commands,
         "unchecked_commands": unchecked,
+        "build_run_test": build_run_test(doc, repo),
+        "concern_markers": concern_markers(doc),
     }
 
 
@@ -256,6 +373,7 @@ def run_attempt(args: argparse.Namespace, directory: Path, key: Path, key_root: 
         with LockedKey(key_root):
             preflight(repo, home, key, key_root)
             started = datetime.now(timezone.utc)
+            key_sha256 = key_fingerprint(key)
             command = agent_command(args.cli, args, prompt, repo, home)
             command[2:2] = ["--ephemeral", "--ignore-rules", "-c", "approval_policy=never"]
             try:
@@ -284,7 +402,8 @@ def run_attempt(args: argparse.Namespace, directory: Path, key: Path, key_root: 
             "home": str(home), "model": args.model, "effort": args.effort,
             "started_at": started.isoformat(), "ended_at": ended.isoformat(),
             "wall_seconds": (ended - started).total_seconds(), "exit_code": exit_code,
-            "validity": validity, "invalid_reason": reason, "leftover_pids": leftover, **metrics,
+            "validity": validity, "invalid_reason": reason, "leftover_pids": leftover,
+            "key_sha256": key_sha256, **metrics,
         }
         if (repo / ARCH).is_file():
             output = directory / ARCH.name
