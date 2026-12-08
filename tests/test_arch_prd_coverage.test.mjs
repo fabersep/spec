@@ -14,11 +14,26 @@ test('AC-26: Master PRD template has a Checked Concerns table', () => {
   assert.match(template, /\| Concern \| Mark \| Evidence or Reason \|/);
 });
 
-test('AC-48: Master PRD Capability Overview status never lists None', () => {
-  const rows = read('templates/master-prd.md').split('\n').filter((line) => line.includes('[Implemented'));
-  assert.ok(rows.length > 0);
-  for (const row of rows) assert.doesNotMatch(row, /None/);
-});
+// Delivery status columns: the Status column of every capability table in the PRD templates.
+const deliveryStatusCells = (text) => {
+  const cells = [];
+  const tables = text.match(/(?:^\|[^\n]*\n?)+/gm) ?? [];
+  for (const table of tables) {
+    const rows = table.trim().split('\n').map((line) => line.trim().replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim()));
+    const status = rows[0].indexOf('Status');
+    if (status < 0 || rows[0][0] !== 'Capability') continue;
+    for (const row of rows.slice(2)) cells.push(row[status]);
+  }
+  return cells;
+};
+
+for (const template of ['templates/master-prd.md', 'templates/feature-prd.md']) {
+  test(`AC-48: no delivery status column in ${template} lists None`, () => {
+    const cells = deliveryStatusCells(read(template));
+    assert.ok(cells.length > 0, 'template has a capability status column');
+    for (const cell of cells) assert.doesNotMatch(cell, /None/);
+  });
+}
 
 test('FR-06: architecture template has Runtime Components and Build, Run & Test with working directory and defining file', () => {
   const template = read('templates/architecture.md');

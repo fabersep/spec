@@ -144,6 +144,33 @@ class WaveOneFixCheckTests(unittest.TestCase):
     def test_ben60_example_value_with_fixture_evidence_passes(self):
         self.assertEqual(copied_example_values(GENERATED_PRD, OLD_PRD_TEMPLATE, {"v0.1"}), [])
 
+    def test_ben60_evidence_applies_only_to_its_own_feature(self):
+        with TemporaryDirectory() as directory:
+            templates = Path(directory) / "templates"
+            templates.mkdir()
+            (templates / "feature-prd.md").write_text(OLD_PRD_TEMPLATE, encoding="utf-8")
+            (templates / "feature-bdd.md").write_text("", encoding="utf-8")
+            features = Path(directory) / "docs" / "features"
+            write_feature(features, "01-billing", GENERATED_PRD, "")
+            write_feature(features, "02-search", GENERATED_PRD, "")
+            result = score(features, set(), templates, {"billing": {"v0.1"}})
+        copied = {name: feature["documents"]["prd"]["copied_example_values"]
+                  for name, feature in result["features"].items()}
+        self.assertEqual(copied, {"01-billing": [], "02-search": ["v0.1"]})
+
+    def test_symlinked_template_directory_outside_the_fixture_is_ignored(self):
+        with TemporaryDirectory() as directory:
+            outside = Path(directory) / "outside"
+            outside.mkdir()
+            (outside / "feature-bdd.md").write_text("## 1. Outside Heading\n", encoding="utf-8")
+            docs = Path(directory) / "fixture" / "docs"
+            docs.mkdir(parents=True)
+            (docs / "templates").symlink_to(outside, target_is_directory=True)
+            write_feature(docs / "features", "01-billing", "", "## 1. Outside Heading\n")
+            result = score(docs / "features", set())
+        shape = result["features"]["01-billing"]["documents"]["acceptance_criteria"]
+        self.assertNotEqual(shape["missing_sections"], [])
+
     def test_ac27_shipped_template_has_no_literal_release_value(self):
         template = (Path(__file__).resolve().parents[1] / "templates" / "feature-prd.md").read_text(encoding="utf-8")
         self.assertEqual(example_values(template), set())

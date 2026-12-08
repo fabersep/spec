@@ -10,7 +10,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
 import arch_bench  # noqa: E402
 import prd_bench  # noqa: E402
-from doc_scoring import absence_scores, compare_to_baseline, fact_verdict, key_fingerprint, key_unchanged  # noqa: E402
+from doc_scoring import (  # noqa: E402
+    absence_scores, compare_to_baseline, fact_verdict, key_change, key_fingerprint, key_unchanged,
+)
 
 
 def repo_with_components(root: Path) -> Path:
@@ -81,6 +83,33 @@ class BuildRunTestTests(unittest.TestCase):
         doc = architecture(["| server | Test | `npm test` | `server` | `server/jest.config.js` |"])
         self.assertEqual(result_of(doc, self.repo, "server", "Test"), "failing")
 
+    def test_empty_defining_file_fails(self):
+        for cell in ("", "—", "-"):
+            doc = architecture([f"| server | Test | `npm test` | `server` | {cell} |"])
+            self.assertEqual(result_of(doc, self.repo, "server", "Test"), "failing", cell)
+
+    def test_absence_for_missing_working_directory_fails(self):
+        doc = architecture(["| worker | Test | `None` checked worker/package.json | `worker` | — |"])
+        self.assertEqual(result_of(doc, self.repo, "worker", "Test"), "failing")
+
+    def test_absence_outside_the_repository_is_unchecked(self):
+        doc = architecture(["| other | Test | `None` checked ../other | `../other` | — |"])
+        self.assertEqual(result_of(doc, self.repo, "other", "Test"), "unchecked")
+
+    def test_absence_with_an_unread_command_definer_is_unchecked(self):
+        (self.repo / "ml" / "compose.yaml").write_text("services: {}\n")
+        doc = architecture(["| ml | Start | `N/A` started only by the server | `ml` | — |"])
+        self.assertEqual(result_of(doc, self.repo, "ml", "Start"), "unchecked")
+
+    def test_root_level_scan_skips_build_run_test_rows(self):
+        doc = architecture(["| server | Test | `npm test` | `server` | `server/package.json` |"])
+        doc += "\nRun `npm run lint` from the root.\n"
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "architecture.md").write_text(doc)
+        result = arch_bench.mechanical(self.repo, "")
+        self.assertEqual(result["unverified_commands"], ["npm run lint"])
+        self.assertEqual(result["build_run_test"]["verified"], 1)
+
     def test_ben39_concern_marker_without_evidence_is_reported(self):
         markers = arch_bench.concern_markers(architecture([]))
         self.assertEqual(markers["unsupported_markers"], ["Logging"])
@@ -103,6 +132,11 @@ class AbsenceAndFactTests(unittest.TestCase):
     def test_marker_without_evidence_fails(self):
         self.assertEqual(absence_scores("| Refunds | `None` |\n", self.ABSENT)["items"]["A01"], "no-evidence")
 
+    def test_none_needs_a_checked_place_not_just_words(self):
+        items = absence_scores("| Refunds | `None` | not checked |\n| SSO | None | searched `auth/` |\n", self.ABSENT)["items"]
+        self.assertEqual(items["A01"], "no-evidence")
+        self.assertEqual(items["A03"], "pass")
+
     def test_ben63_omitted_absent_concern_is_a_miss(self):
         self.assertEqual(absence_scores("Nothing here.\n", self.ABSENT)["items"]["A03"], "miss")
 
@@ -111,7 +145,7 @@ class AbsenceAndFactTests(unittest.TestCase):
     ]
 
     def test_ben46_template_gap_fact_is_not_a_miss(self):
-        verdict = fact_verdict({"F01": "full"}, self.FACTS)
+        verdict = fact_verdict({"F01": "full", "F14": "missing"}, self.FACTS)
         self.assertEqual(verdict["template_gaps"], ["F14"])
         self.assertEqual(verdict["mapped"], 13)
         self.assertEqual(verdict["missing"], 0)
@@ -134,6 +168,11 @@ class AbsenceAndFactTests(unittest.TestCase):
         self.assertFalse(verdicts["medium"]["meets"])
         self.assertTrue(verdicts["large"]["meets"])
 
+    def test_missing_fixture_is_an_error_not_skipped(self):
+        with self.assertRaises(ValueError):
+            compare_to_baseline({"large": {"full": 12, "wrong": 0}},
+                                {"medium": {"full": 8, "wrong": 0}, "large": {"full": 9, "wrong": 0}})
+
     def test_ben57_key_changed_after_run_start_invalidates_scoring(self):
         with tempfile.TemporaryDirectory() as directory:
             key = Path(directory) / "key.json"
@@ -143,6 +182,29 @@ class AbsenceAndFactTests(unittest.TestCase):
             key.write_text('{"facts": [1]}')
             self.assertFalse(key_unchanged(record, key))
             self.assertFalse(key_unchanged({}, key))
+
+    def test_ben57_key_changed_between_attempts_invalidates_scoring(self):
+        with tempfile.TemporaryDirectory() as directory:
+            key = Path(directory) / "key.json"
+            key.write_text('{"facts": []}')
+            first = {"started_at": "2026-12-08T10:00:00+00:00", "key_sha256": key_fingerprint(key)}
+            self.assertIsNone(key_change([first], key))
+            key.write_text('{"facts": [1]}')
+            second = {"started_at": "2026-12-08T11:00:00+00:00", "key_sha256": key_fingerprint(key)}
+            self.assertIn("between attempts", key_change([second, first], key))
+            self.assertIn("changed", key_change([first], key))
+            self.assertEqual(key_change([], key), "no run record given")
+
+    def test_scoring_cli_requires_a_run_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            doc, key = Path(directory) / "doc.md", Path(directory) / "key.json"
+            doc.write_text("x\n")
+            key.write_text('{"facts": []}')
+            script = Path(__file__).resolve().parents[1] / "bench" / "doc_scoring.py"
+            proc = subprocess.run([sys.executable, str(script), str(doc), "--key", str(key)],
+                                  capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("--record", proc.stderr)
 
 
 class MasterPrdCheckedConcernsTests(unittest.TestCase):

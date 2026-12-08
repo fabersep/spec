@@ -129,3 +129,5 @@ flowchart TD
 | 2026-12-07 | approval | items of the 2026-12-07 discussion row | Gemini 4 Neon (medium) | none | Approved by the owner | private |
 | 2026-12-08 | discussion | FR-02 (template example values), FR-04 (release precedence, BDD template without guidance, full-coverage `Verified`, post-write scenario self-check), FR-05, FR-06, scope matrix rows; AC-24..AC-49 | claude-opus-5-5 | codex gpt-6.2-sol (medium) | budget | private |
 | 2026-12-08 | approval | items of the 2026-12-08 discussion row | claude-opus-5-5 | none | Approved by the owner | private |
+| 2026-12-08 | waiver | items of the 2026-12-08 discussion row (FR-02, FR-04, FR-05, FR-06, scope matrix rows; AC-24..AC-49) | owner | none | Discussion ended on budget; the owner waives further discussion for the whole discussed scope after the cross-model pull request review | private |
+| 2026-12-08 | approval | items of the 2026-12-08 discussion and waiver rows | claude-opus-5-5 | none | Approved by the owner | private |

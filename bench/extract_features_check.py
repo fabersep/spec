@@ -121,10 +121,12 @@ def document_shape(document: str, template: str, slug: str, kind: str) -> dict:
 def resolve_templates(features: Path, template_dir: Path | None) -> dict[str, str]:
     """Use the fixture's own docs/templates first, then the template set the skill was given (BEN-58)."""
     local = features.parent / "templates"
+    fixture = features.parent.parent.resolve()
     chosen = {}
     for kind, filename in TEMPLATE_FILES.items():
         path = local / filename
-        if not path.is_file() or path.is_symlink():
+        # A symlinked file or directory must not pull a template from outside the fixture (F-8).
+        if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(fixture):
             path = (template_dir or TEMPLATES) / filename
         chosen[kind] = path.read_text(encoding="utf-8")
     return chosen
@@ -220,18 +222,19 @@ def score(
     features: Path,
     identifiers: set[str],
     template_dir: Path | None = None,
-    evidence: set[str] | None = None,
+    evidence: dict[str, set[str]] | None = None,
     baseline: Path | None = None,
 ) -> dict:
     """Score generated feature docs.
 
     template_dir: the template set the skill was given (default: this repository's templates).
-    evidence: template example values the fixture repository supports, so they may appear.
+    evidence: template example values the fixture supports, per feature slug (BEN-60): a value is
+        accepted only in the feature whose slug it is given for.
     baseline: the docs/features directory before the run; a document that existed there is an
     update and is checked against its own previous headings, not the template (BEN-59).
     """
     templates = resolve_templates(features, template_dir)
-    evidence = evidence or set()
+    evidence = evidence or {}
     entries = list(features.iterdir()) if features.is_dir() and not features.is_symlink() else []
     folders = {
         path.name: path for path in entries
@@ -251,7 +254,7 @@ def score(
                 **document_shape(document, shape_source, slug, kind),
                 "headings_checked_against": "previous" if previous.strip() else "template",
                 "placeholders": find_placeholders(document, templates[kind]),
-                "copied_example_values": copied_example_values(document, templates[kind], evidence),
+                "copied_example_values": copied_example_values(document, templates[kind], evidence.get(slug, set())),
             }
         results[name] = {**scenario_coverage(prd, bdd, identifiers), "documents": documents}
     return {
@@ -270,13 +273,20 @@ def main() -> None:
     parser.add_argument("features", type=Path, help="Generated docs/features directory")
     parser.add_argument("--identifiers", type=Path, required=True, help="Case-sensitive internal source symbols, one per line")
     parser.add_argument("--template-dir", type=Path, help="Template set the skill was given (default: this repository's templates)")
-    parser.add_argument("--evidence-value", action="append", default=[], help="Template example value the fixture supports; repeatable")
+    parser.add_argument("--evidence-value", action="append", default=[], metavar="SLUG=VALUE",
+                        help="Template example value the fixture supports for one feature slug; repeatable")
     parser.add_argument("--baseline", type=Path, help="docs/features before the run; existing documents keep their own headings")
     args = parser.parse_args()
     identifiers = set(args.identifiers.read_text(encoding="utf-8").split())
     if not identifiers or any(not TOKEN.fullmatch(symbol) for symbol in identifiers):
         parser.error("--identifiers must provide nonempty, whitespace-separated source identifiers")
-    print(json.dumps(score(args.features, identifiers, args.template_dir, set(args.evidence_value), args.baseline), indent=2))
+    evidence: dict[str, set[str]] = {}
+    for entry in args.evidence_value:
+        slug, separator, value = entry.partition("=")
+        if not separator or not slug or not value:
+            parser.error("--evidence-value must be SLUG=VALUE")
+        evidence.setdefault(slug, set()).add(value)
+    print(json.dumps(score(args.features, identifiers, args.template_dir, evidence, args.baseline), indent=2))
 
 
 if __name__ == "__main__":

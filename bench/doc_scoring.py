@@ -21,6 +21,8 @@ import re
 GRADES = {"full", "partial", "missing", "wrong"}
 MARKERS = {"none": "None", "n/a": "N/A", "gap": "GAP"}
 MARK = re.compile(r"(?<![\w-])(None|N/A|GAP-\d+)(?![\w-])")
+# A place that was checked: a path, a file name, or a code reference in backticks.
+CHECKED_PLACE = re.compile(r"`[^`\n]+`|[\w.@-]+/[\w.@/-]*|\b[\w-]+\.[a-z]{1,5}\b")
 
 
 def key_fingerprint(path: Path) -> str:
@@ -32,11 +34,31 @@ def key_unchanged(record: dict, key: Path) -> bool:
     return bool(record.get("key_sha256")) and record["key_sha256"] == key_fingerprint(key)
 
 
+def key_change(records: list[dict], key: Path) -> str | None:
+    """Why the key does not match the one fixed when the first attempt started, or None (BEN-57).
+
+    Every attempt of the run is checked against the first attempt's fingerprint, so a key edited
+    between attempts invalidates the later attempts too.
+    """
+    if not records:
+        return "no run record given"
+    first = min(records, key=lambda record: record.get("started_at") or "")
+    if not first.get("key_sha256"):
+        return "the first attempt's record has no key fingerprint"
+    changed = [record.get("started_at") or "?" for record in records if record.get("key_sha256") != first["key_sha256"]]
+    if changed:
+        return "key changed between attempts (attempts started at " + ", ".join(changed) + ")"
+    if not key_unchanged(first, key):
+        return "key or fact mapping changed after the first attempt started"
+    return None
+
+
 def absence_scores(document: str, absent: list[dict]) -> dict:
     """Score each absent concern by omission, marker choice and evidence (BEN-39, BEN-63).
 
-    pass: a line naming the concern carries the expected marker and some evidence or reason
-    no-evidence: the right marker but nothing after it on that line
+    pass: a line naming the concern carries the expected marker and its support: `None` needs a
+        checked place (a path, file or code reference); `N/A` and `GAP` need a reason of two words or more
+    no-evidence: the right marker without that support on the line
     wrong-marker: the concern is named with another marker or none
     miss: no line names the concern
     """
@@ -58,8 +80,12 @@ def absence_scores(document: str, absent: list[dict]) -> dict:
             rest = MARK.sub("", line)
             for term in terms:
                 rest = re.sub(re.escape(term), "", rest, flags=re.I)
-            evidence = re.sub(r"[|`*_\s:;,.()—-]+", " ", rest).strip()
-            if len(evidence.split()) >= 2:
+            rest = re.sub(r"`\s*`", "", rest)
+            if expected == "None":
+                supported = bool(CHECKED_PLACE.search(rest))
+            else:
+                supported = len(re.sub(r"[|`*_\s:;,.()—-]+", " ", rest).split()) >= 2
+            if supported:
                 best = "pass"
                 break
             best = "no-evidence"
@@ -85,6 +111,8 @@ def fact_verdict(grades: dict[str, str], facts: list[dict], target: int | None =
 
 def compare_to_baseline(new: dict[str, dict], baseline: dict[str, dict]) -> dict[str, dict]:
     """Per-fixture verdicts, never pooled (BEN-70): full facts not below the baseline and no extra wrong statements."""
+    if set(new) != set(baseline):
+        raise ValueError(f"fixture sets differ: new={sorted(new)} baseline={sorted(baseline)}")
     verdicts = {}
     for fixture, result in new.items():
         base = baseline[fixture]
@@ -100,13 +128,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("document", type=Path, help="Generated document to score")
     parser.add_argument("--key", required=True, type=Path)
-    parser.add_argument("--record", type=Path, help="Run record; scoring stops if the key changed after the run started")
+    parser.add_argument("--record", required=True, type=Path, nargs="+",
+                        help="Every attempt's run record; scoring stops if the key changed after the first attempt started")
     parser.add_argument("--grades", type=Path, help="Reviewer fact grades for this document")
     parser.add_argument("--target", type=int, help="Minimum fully covered mapped facts (R2 large architecture: 10)")
     args = parser.parse_args()
     key = json.loads(args.key.read_text())
-    if args.record and not key_unchanged(json.loads(args.record.read_text()), args.key):
-        print(json.dumps({"invalid": "key or fact mapping changed after the run started"}))
+    change = key_change([json.loads(path.read_text()) for path in args.record], args.key)
+    if change:
+        print(json.dumps({"invalid": change}))
         return 2
     result = {"absences": absence_scores(args.document.read_text(), key.get("absent", []))}
     if args.grades:

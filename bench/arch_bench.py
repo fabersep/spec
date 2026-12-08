@@ -159,6 +159,11 @@ def command_line_verified(command: str, repo: Path, workdir: str = "") -> bool |
 
 
 OPERATION_SCRIPTS = {"install": (), "build": ("build",), "start": ("start", "dev", "serve"), "test": ("test",)}
+# Files that can define a component's commands but that operation_defined does not read.
+OTHER_DEFINERS = (*COMPOSE_FILES, "Dockerfile", "pyproject.toml", "setup.py", "setup.cfg", "tox.ini",
+                  "Cargo.toml", "go.mod", "pubspec.yaml", "build.gradle", "build.gradle.kts", "pom.xml",
+                  "justfile", "Justfile", "Taskfile.yml", "Taskfile.yaml", "deno.json", "mix.exs", "Gemfile")
+EMPTY_CELLS = {"", "—", "-", "–"}
 ABSENCE = re.compile(r"^(None|N/A)\b[\s:;,.()—-]*(.*)$", re.I)
 
 
@@ -210,12 +215,21 @@ def build_run_test(doc: str, repo: Path) -> dict:
         cwd = (root / workdir.strip("`")).resolve() if workdir and workdir.strip("`./") else root
         absence = ABSENCE.match(command)
         if absence:
-            evidence = " ".join(part for part in (absence[2], defined_in) if part and part not in {"—", "-"})
-            defined = cwd.is_relative_to(root) and cwd.is_dir() and operation_defined(operation, root, cwd)
-            result = "supported_absence" if evidence and not defined else "failing"
+            evidence = " ".join(part for part in (absence[2], defined_in) if part and part not in EMPTY_CELLS)
+            if not cwd.is_relative_to(root):
+                result = "unchecked"
+            elif not cwd.is_dir() or not evidence or operation_defined(operation, root, cwd):
+                result = "failing"
+            elif operation.lower().strip() not in OPERATION_SCRIPTS or any(
+                    local_file(root, cwd / name) for name in OTHER_DEFINERS):
+                # The directory may define the operation in a way this check cannot read.
+                result = "unchecked"
+            else:
+                result = "supported_absence"
         else:
             verified = command_line_verified(command, repo, workdir.strip("`"))
-            if verified is not False and defined_in and defined_in not in {"—", "-"} and not path_exists(repo, defined_in):
+            if verified is not False and (defined_in.strip("`") in EMPTY_CELLS
+                                          or not path_exists(repo, defined_in.strip("`"))):
                 verified = False
             result = {True: "verified", False: "failing", None: "unchecked"}[verified]
         rows.append({"component": component, "operation": operation, "command": command,
@@ -261,6 +275,15 @@ def path_exists(repo: Path, reference: str) -> bool:
     return path.is_relative_to(repo) and path.exists()
 
 
+def without_build_run_test_rows(doc: str) -> str:
+    """The document without the Build, Run & Test table rows, which build_run_test scores per working directory."""
+    return re.sub(
+        r"(^## [^\n]*Build, Run & Test[^\n]*\n)(.*?)(?=^## |\Z)",
+        lambda match: match[1] + "".join(line for line in match[2].splitlines(True) if not line.lstrip().startswith("|")),
+        doc, flags=re.M | re.S,
+    )
+
+
 def mechanical(repo: Path, template: str) -> dict:
     doc = (repo / ARCH).read_text()
     sections = re.findall(r"^## (\d+\. .+)$", template, re.M)
@@ -275,8 +298,9 @@ def mechanical(repo: Path, template: str) -> dict:
             invalid_fields.append("last_updated")
     inline = set(INLINE.findall(doc))
     links = set(re.findall(r"\]\(([^\s)]+)\)", doc))
-    commands = {entry for entry in inline if entry.split() and entry.split()[0] in COMMAND_TOOLS}
-    for block in re.findall(r"^```(?:sh|shell|bash|zsh)\s*\n(.*?)^```", doc, re.M | re.S):
+    root_level = without_build_run_test_rows(doc)
+    commands = {entry for entry in INLINE.findall(root_level) if entry.split() and entry.split()[0] in COMMAND_TOOLS}
+    for block in re.findall(r"^```(?:sh|shell|bash|zsh)\s*\n(.*?)^```", root_level, re.M | re.S):
         commands.update(line.strip().removeprefix("$ ") for line in block.splitlines()
                         if line.strip() and not line.lstrip().startswith("#"))
     tracked = git(repo, "ls-files", "-z").rstrip("\0").split("\0")

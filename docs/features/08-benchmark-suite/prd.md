@@ -102,7 +102,7 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 - **Pre-benchmark gate:** before running new suites, complete a cross-model consistency and quality audit of the shipped skills, templates, pins and documentation rules so suites do not measure stale or contradictory prompts.
 - **Wave order:**
   - **Wave 1 (P0 — doc generation accuracy):** `FR-13` (`faber-init-arch`, `faber-init-prd`, `faber-extract-features`, three separate single-skill checks) runs first so downstream context tests rely on verified generated documents.
-  - **Wave 2 (P0 — initial context value):** `FR-15` (Master PRD orientation) runs after Wave 1 summaries exist. (`FR-14` ran once in Wave 2 and is retired; its result stays published as a recorded "no difference" baseline.)
+  - **Wave 2 (P0 — initial context value):** `FR-15` (Master PRD orientation) runs after Wave 1 summaries exist. (`FR-14` ran once in Wave 2 and is retired; its result stays published as measured in [`bench/results/2026-12-08-2a-large-repo-arch`](../../../bench/results/2026-12-08-2a-large-repo-arch/SUMMARY.md).)
   - **Fix round (P0):** `FR-17` re-runs run after the skill and template fixes they test are merged; Wave 3 starts after the `FR-17` summaries are written.
   - **Wave 3 (P1 — spec-loop skills):** `FR-05`, `FR-06` (blind grading + seeded gaps), `FR-07`, and `FR-08` run after the Wave 1–2 and fix-round P0 summaries are written (and may run in parallel with each other).
   - **Wave 4 (P2 — low priority):** `FR-16` (decision records / ADR) runs after higher-priority waves as capacity allows.
@@ -135,7 +135,7 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 - *(Until 2026-12-08 the 1A large-repository document was also the input of `FR-14`, now retired.)*
 
 ### FR-14: Large-repo architecture map (exploration and token reduction) *(Retired 2026-12-08)*
-- **Retired:** finding files and reducing exploration is FaberSEP Atlas's claim, not Spec's; Spec documents are measured by coverage (`FR-13`, `FR-17`). The one Wave 2 run stays published as a recorded "no difference" baseline for Atlas and is not rerun. The original requirement is kept below for history.
+- **Retired:** finding files and reducing exploration is FaberSEP Atlas's claim, not Spec's; Spec documents are measured by coverage (`FR-13`, `FR-17`). The one Wave 2 run stays published as measured ([`bench/results/2026-12-08-2a-large-repo-arch`](../../../bench/results/2026-12-08-2a-large-repo-arch/SUMMARY.md): no consistent reduction in exploration before the first edit, lower whole-run tokens in four of five paired cases with an edit) and is not rerun. The original requirement is kept below for history.
 - Fixture: a large multi-layer open-source repository (~3.5k files) where exploring from scratch is costly.
 - Tasks: 6–8 distinct change requests across different modules (distinct cases rather than repeating one case).
 - Arms: **A** plain agent with no `docs/architecture.md` and no context pin; **B** `docs/architecture.md` (produced by `FR-13` 1A) with the default-on context pin installed.
@@ -230,3 +230,5 @@ flowchart TD
 | 2026-12-08 | discussion | Scope matrix, FR-01 (docs-only workspace exception), FR-04 status note, FR-09 waves, FR-13 (checks, absent-concern scoring, coverage-first, fixed fact mapping), FR-14 (retired), FR-17; BEN-39, BEN-40, BEN-41, BEN-46..BEN-72 | claude-opus-5-5 | codex gpt-6.2-sol (medium) | budget | private |
 | 2026-12-08 | waiver | FR-17 (replacement baseline uses the earlier skill, templates and rules on the same fixture revision), FR-13 (`N/A` command entry must show inapplicability); BEN-49, BEN-69, BEN-72 | - | - | owner: two fixes made after the last affordable review round; no further discussion needed | - |
 | 2026-12-08 | approval | items of the 2026-12-08 discussion and waiver rows | - | - | approved by the owner | - |
+| 2026-12-08 | waiver | items of the 2026-12-08 discussion row (scope matrix, FR-01, FR-04, FR-09, FR-13, FR-14, FR-17; BEN-39, BEN-40, BEN-41, BEN-46..BEN-72) | - | - | owner: discussion ended on budget; further discussion waived for the whole discussed scope after the cross-model pull request review | - |
+| 2026-12-08 | approval | items of the 2026-12-08 discussion and both waiver rows | - | - | approved by the owner | - |
