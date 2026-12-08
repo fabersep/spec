@@ -14,7 +14,7 @@ last_updated: YYYY-MM-DD
 
 ## 1. Scenario Coverage & Traceability Matrix
 
-> Status values (closed set for new or edited rows): `Pending` (default), `Verified` (only with named test or recorded manual-run evidence in the `Evidence` column), `Failed` (only after an observed failing run), `Deprecated` (retired scenario). Replace the example rows below with real scenarios.
+> Status values (closed set for new or edited rows): `Pending` (default), `Verified` (only with named test or recorded manual-run evidence in the `Evidence` column that covers the `GIVEN`, `WHEN` and every `THEN` outcome; otherwise `Pending` with `partial: <test>`), `Failed` (only after an observed failing run), `Deprecated` (retired scenario). Replace the example rows below with real scenarios.
 
 | Scenario ID | Requirement | Group | Summary | Status | Evidence |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -24,15 +24,7 @@ last_updated: YYYY-MM-DD
 
 ---
 
-## 2. BDD Authoring Rules
-
-1. **Behavior Over Implementation:** Describe observable user, CLI, API, or agent outcomes — never internal variable names, private functions, or class internals.
-2. **Atomic Scenarios:** Each scenario verifies **one** concrete outcome. Split multi-step workflows into separate scenarios.
-3. **Observable Assertions:** Replace vague assertions (*"works properly"*) with concrete results (*"exits with status 0 and outputs a valid JSON report containing..."*).
-
----
-
-## 3. Detailed BDD Scenarios
+## 2. Detailed BDD Scenarios
 
 ### Group A: Core Behavior (Happy Path)
 

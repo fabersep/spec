@@ -43,19 +43,25 @@ Every project separates three distinct kinds of truth:
 
 1. **Evidence First (Zero Hallucination):**
    - Never guess APIs, CLI flags, routes, formulas, dependencies, or configurations that you have not verified in the codebase or from the user.
-   - Record missing or unverified information explicitly as `GAP-XX` or `UNKNOWN: <reason>`.
+   - Record missing or unverified information explicitly as `GAP-XX`.
+   - **Absent concerns** (one notation for every document): a concern the document must cover but the code does not show is marked
+     - `None` — relevant to this project but not present in the code, followed by the parts of the repository that were checked;
+     - `N/A` — does not apply to this project archetype, followed by a one-line reason;
+     - `GAP-XX` — the evidence was not enough to decide.
+   - The concerns to check are the template's fixed concern rows plus the concerns directly implied by the documented scope, interfaces or dependencies. Write the mark in the template's fixed place for it (the architecture concerns table, or the Checked Concerns table of a PRD), never in a delivery status column. In a greenfield draft the absence of code is never evidence: excluded capabilities are non-goals or decisions.
 2. **Project-Type Agnostic:**
    - Adapt every template to the actual project archetype (CLI tool, library, MCP server, API service, web app, mobile app, plugin).
-   - Never force irrelevant sections (e.g., mobile monetization or UI screens on a headless CLI). Mark non-applicable sections `N/A` with a one-line reason or omit clearly marked optional blocks.
+   - Never force irrelevant sections (e.g., mobile monetization or UI screens on a headless CLI). Mark non-applicable sections `N/A` with a one-line reason (item 1) or omit clearly marked optional blocks.
 3. **No Code Identifiers in PRDs & BDDs:**
    - PRDs and BDD scenarios describe observable user/developer/system behavior, not internal class names, variable names, or private function signatures.
    - Public interfaces (such as CLI commands, HTTP endpoints, or MCP tool names) may be referenced as user-facing touchpoints.
 4. **Atomic, Traceable Scenarios:**
-   - Every BDD scenario (`AC-XX`) verifies **one** observable outcome.
+   - Every BDD scenario (`AC-XX`) verifies **one** independently observable outcome; after writing, split any scenario with more, then recheck each resulting scenario's requirement link and evidence.
    - Every functional requirement (`FR-XX`) in a feature PRD maps to at least one scenario in the Scenario Coverage Matrix.
-   - Scenario Coverage Matrix rows added or updated by a skill use the closed status set `Pending`, `Verified`, `Failed`, `Deprecated` (untouched legacy rows keep their status): `Pending` is the default; `Verified` requires named evidence recorded in the matrix (`Evidence` column or inline: test name or recorded manual run); `Failed` is used only after an observed failing run; `Deprecated` marks retired scenarios.
+   - Scenario Coverage Matrix rows added or updated by a skill use the closed status set `Pending`, `Verified`, `Failed`, `Deprecated` (untouched legacy rows keep their status): `Pending` is the default; `Verified` requires named evidence recorded in the matrix (`Evidence` column or inline: test name or recorded manual run) that covers the whole scenario: the test's setup and action match the `GIVEN` and `WHEN` and its assertions cover every `THEN` outcome, or the manual-run record shows the `GIVEN` state, the `WHEN` action and every `THEN` outcome passing; partial or unclear evidence leaves the row `Pending` with the note `partial: <test>`; `Failed` is used only after an observed failing run; `Deprecated` marks retired scenarios.
 5. **Zero Unresolved Placeholders:**
    - Finished documents must never contain bracketed placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), unbracketed template instruction prose, or template example rows (rows marked as examples in the template or matching template example text verbatim).
+   - Template example values (such as a release number in an example row) are never kept unless the repository gives evidence for that exact value.
    - Inline code spans that document path, CLI, or grammar notation (such as `` `<repo-slug>` `` or `` `<NN>` ``) are exempt.
 6. **Surgical Updates & Stability:**
    - Keep frontmatter (`id`, `type`, `status`, `last_updated`) and section ordering stable.

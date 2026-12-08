@@ -16,8 +16,16 @@ last_updated: YYYY-MM-DD
 
 | Capability | Target Release | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **<Core Capability>** | `v0.1` | `P0 (Must Have)` | [Persona / Caller] | `[Implemented / In Progress / Planned]` |
-| **<Secondary Capability>** | `v0.1` | `P1 (Should Have)` | [Persona / Caller] | `[Implemented / In Progress / Planned]` |
+| **<Core Capability>** | `<release>` | `P0 (Must Have)` | [Persona / Caller] | `[Implemented / In Progress / Planned]` |
+| **<Secondary Capability>** | `<release>` | `P1 (Should Have)` | [Persona / Caller] | `[Implemented / In Progress / Planned]` |
+
+### Checked Concerns
+
+> Concerns this feature should cover that the code does not show (`rules/documentation-rules.md` §2, item 1): `None` (relevant, not present; say where you checked), `N/A` (does not apply; one-line reason) or `GAP-XX` (not enough evidence). Required when the document is written from code; write `None` for the whole table when nothing is absent.
+
+| Concern | Mark | Evidence or Reason |
+| :--- | :--- | :--- |
+| [Concern] | `[None / N/A / GAP-XX]` | [Where checked, or why it does not apply] |
 
 ---
 
