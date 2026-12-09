@@ -64,6 +64,8 @@ The IDs refer to the frozen checklist for each column. The absence checker repor
 | A02 | wrong-marker → pass | miss → miss | miss → wrong-marker | miss → miss |
 | A03 | wrong-marker → wrong-marker | miss → miss | miss → miss | miss → miss |
 
+Adjudicated note (frozen mechanical grades above retained for verdicts): in Architecture, medium, `A03` is recorded in the Cross-Cutting Concerns table with a `None` marker and checked source paths under wording outside the frozen search terms (adjudicated: `3/3` absences passed vs mechanical `2/3`; overall verdict remains `Miss` due to fact coverage). No other case changes under adjudication.
+
 ### Architecture Build, Run & Test
 
 The updated template added the Build, Run & Test section. These are static checks of the documented working directory, command and defining file. Unchecked rows receive no verified credit. A failing result can come from a cell the checker could not resolve as a path, including the literal working directory “Repository root” in the medium guide. The large guide grouped PostgreSQL and Valkey in shared rows.
