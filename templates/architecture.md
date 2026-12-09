@@ -23,11 +23,11 @@ flowchart TD
 
 ### Runtime Components
 
-> One row per component that is deployed or operated on its own (server, web client, mobile app, worker, service). Shared libraries belong in Module Boundaries; helper scripts are not components.
+> One row per independently deployed or operated component. Check startup modes and coordination (flags, locks, child processes and worker types). With more than four components, this guide can serve as a concise index: link each component name to its own file under `docs/architecture/`, retaining the overview, shared tables and cross-component flows here. Put component-specific startup, storage and flow details in the linked files.
 
-| Component | Kind | Entry Point | How It Starts | Storage |
-| :--- | :--- | :--- | :--- | :--- |
-| [Component] | [Server / Web client / Mobile app / Worker / Service] | `<path>` | [Command or host that starts it] | [Database, files, cache, or `None` with where checked] |
+| Component | Kind | Entry Point | How It Starts | Storage | Stack |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [Component] | [Server / Web client / Mobile app / Worker / Service] | `<path>` | [Command or host, startup modes and coordination] | [Database, files, cache, or `None` with where checked] | [Framework, ORM or driver, state management or dependency injection as applicable] |
 
 ---
 
@@ -74,11 +74,11 @@ Document the external surfaces that users or other tools rely on (keep only the 
 
 ## 5. Build, Run & Test
 
-> Verified commands only. One row per component and operation; give the directory the command runs in and the file that defines it. A command shared by several components is written once and referenced. A component without such a command: `None` (say where you checked) or `N/A` (one-line reason).
+> Verified commands only. Use one component and operation per row. Record the underlying runner or build tool, the repository-relative working directory (`.` for the repository root), and the file that defines the command. For a shared command, use `see <Component>/<Operation>` in the Command cell, using the target row's exact component and operation names. Leave the working directory, defining file and tool empty on the referencing row. If no command applies, use `None` (say where you checked) or `N/A` (one-line reason).
 
-| Component | Operation | Command | Working Directory | Defined In |
-| :--- | :--- | :--- | :--- | :--- |
-| [Component] | [Install / Build / Start / Test] | `<command>` | `<directory>` | `<file>` |
+| Component | Operation | Command | Working Directory | Defined In | Tool |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [Component] | [Install / Build / Start / Test] | `<command>` | `<directory>` | `<file>` | [Underlying runner or build tool] |
 
 ---
 
@@ -94,6 +94,20 @@ Document the external surfaces that users or other tools rely on (keep only the 
 | **Security & Privacy** | `[Implemented / Partial / None / N/A]` | [Strategy] | `<path>` |
 | **Logging & Diagnostics** | `[Implemented / Partial / None / N/A]` | [Strategy] | `<path>` |
 | **Testing & Quality Gates** | `[Implemented / Partial / None / N/A]` | [Test runner, golden tests, CI] | `<path>` |
+
+### Infrastructure Checklist
+
+> Check every category against source and configuration. Name what was checked in each absent row so a reader can cite that row as evidence.
+
+| Concern | Status | Implementation / Approach | Location |
+| :--- | :--- | :--- | :--- |
+| **Persistence** | [Status] | [Database or durable state] | `<path>` |
+| **Blob / Object Storage** | [Status] | [Media and other binary objects] | `<path>` |
+| **Broker / Queue** | [Status] | [Message delivery or background jobs] | `<path>` |
+| **Scheduler** | [Status] | [Scheduled jobs] | `<path>` |
+| **Payments** | [Status] | [Payment collection and processing] | `<path>` |
+| **Identity** | [Status] | [Authentication and identity provider] | `<path>` |
+| **Telemetry** | [Status] | [Metrics, tracing or analytics] | `<path>` |
 
 ---
 

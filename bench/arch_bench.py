@@ -127,13 +127,12 @@ def command_line_verified(command: str, repo: Path, workdir: str = "") -> bool |
     if any(set(token) <= set(";&|<>()") and token not in {"&&", ";"} for token in tokens):
         return None
 
-    root = cwd = repo.resolve()
-    if workdir and workdir.strip("./"):
-        cwd = (root / workdir).resolve()
-        if not cwd.is_relative_to(root):
-            return None
-        if not cwd.is_dir():
-            return False
+    root = repo.resolve()
+    cwd = working_directory(root, workdir)
+    if cwd is None:
+        return None
+    if not cwd.is_dir():
+        return False
     unchecked = False
     start = 0
     for index, token in enumerate([*tokens, ";"]):
@@ -165,6 +164,17 @@ OTHER_DEFINERS = (*COMPOSE_FILES, "Dockerfile", "pyproject.toml", "setup.py", "s
                   "justfile", "Justfile", "Taskfile.yml", "Taskfile.yaml", "deno.json", "mix.exs", "Gemfile")
 EMPTY_CELLS = {"", "—", "-", "–"}
 ABSENCE = re.compile(r"^(None|N/A)\b[\s:;,.()—-]*(.*)$", re.I)
+SHARED_COMMAND = re.compile(r"see\s+([^/]+)\s*/\s*([^/]+)", re.I)
+
+
+def working_directory(root: Path, workdir: str) -> Path | None:
+    workdir = workdir.strip("` ").strip()
+    if workdir.casefold() == "repository root":
+        workdir = "."
+    if Path(workdir).is_absolute():
+        return None
+    cwd = (root / workdir).resolve()
+    return cwd if cwd.is_relative_to(root) else None
 
 
 def operation_defined(operation: str, root: Path, cwd: Path) -> bool:
@@ -190,12 +200,14 @@ def operation_defined(operation: str, root: Path, cwd: Path) -> bool:
     return False
 
 
-def section_table(doc: str, title: str) -> list[list[str]]:
-    """Body rows of the first table under a level-2 heading whose title contains `title`."""
-    match = re.search(rf"^## [^\n]*{re.escape(title)}[^\n]*\n(.*?)(?=^## |\Z)", doc, re.M | re.S)
-    if not match:
+def section_table(doc: str, title: str, level: int = 2) -> list[list[str]]:
+    """Body rows of the first table under the given heading."""
+    match = re.search(rf"^{'#' * level} [^\n]*{re.escape(title)}[^\n]*\n(.*?)(?=^#{{1,{level}}} |\Z)",
+                      doc, re.M | re.S)
+    table = re.search(r"(?:^[ \t]*\|[^\n]*\n?)+", match[1], re.M) if match else None
+    if not table:
         return []
-    lines = [line for line in match[1].splitlines() if line.lstrip().startswith("|")]
+    lines = table[0].splitlines()
     return [[cell.strip().strip("`").strip() for cell in line.strip().strip("|").split("|")] for line in lines[2:]]
 
 
@@ -208,15 +220,28 @@ def build_run_test(doc: str, repo: Path) -> dict:
     """
     root = repo.resolve()
     rows = []
+    by_operation = {}
     for cells in section_table(doc, "Build, Run & Test"):
         if len(cells) < 5:
             continue
         component, operation, command, workdir, defined_in = cells[:5]
-        cwd = (root / workdir.strip("`")).resolve() if workdir and workdir.strip("`./") else root
+        row = {"component": component, "operation": operation, "command": command,
+               "working_directory": workdir, "defined_in": defined_in}
+        if len(cells) >= 6:
+            row["tool"] = cells[5]
+        rows.append(row)
+        by_operation.setdefault((component, operation.casefold()), []).append(row)
+
+    for row in rows:
+        command, workdir, defined_in = (row[field] for field in ("command", "working_directory", "defined_in"))
+        operation = row["operation"]
+        if SHARED_COMMAND.fullmatch(command):
+            continue
+        cwd = working_directory(root, workdir)
         absence = ABSENCE.match(command)
         if absence:
             evidence = " ".join(part for part in (absence[2], defined_in) if part and part not in EMPTY_CELLS)
-            if not cwd.is_relative_to(root):
+            if cwd is None:
                 result = "unchecked"
             elif not cwd.is_dir() or not evidence or operation_defined(operation, root, cwd):
                 result = "failing"
@@ -232,8 +257,21 @@ def build_run_test(doc: str, repo: Path) -> dict:
                                           or not path_exists(repo, defined_in.strip("`"))):
                 verified = False
             result = {True: "verified", False: "failing", None: "unchecked"}[verified]
-        rows.append({"component": component, "operation": operation, "command": command,
-                     "working_directory": workdir, "defined_in": defined_in, "result": result})
+        row["result"] = result
+    for row in rows:
+        target = row
+        visited = set()
+        while reference := SHARED_COMMAND.fullmatch(target["command"]):
+            key = (reference[1].strip(), reference[2].strip().casefold())
+            named_rows = by_operation.get(key, [])
+            if len(named_rows) != 1 or key in visited:
+                target = {"result": "failing"}
+                break
+            visited.add(key)
+            target = named_rows[0]
+        # A reference needs a command; an absence belongs to its own component.
+        result = target["result"]
+        row["result"] = "failing" if target is not row and result == "supported_absence" else result
     counts = {name: sum(row["result"] == name for row in rows)
               for name in ("verified", "failing", "unchecked", "supported_absence")}
     return {"rows": rows, **counts}
@@ -242,7 +280,7 @@ def build_run_test(doc: str, repo: Path) -> dict:
 def concern_markers(doc: str) -> dict:
     """Cross-cutting concerns marked None or N/A must carry the places checked or a reason (BEN-39)."""
     unsupported = []
-    rows = section_table(doc, "Cross-Cutting Concerns")
+    rows = section_table(doc, "Cross-Cutting Concerns") + section_table(doc, "Infrastructure Checklist", level=3)
     for cells in rows:
         if len(cells) < 4:
             continue
@@ -275,6 +313,26 @@ def path_exists(repo: Path, reference: str) -> bool:
     return path.is_relative_to(repo) and path.exists()
 
 
+def markdown_links(document: str) -> set[str]:
+    return set(re.findall(r"\]\(([^\s)]+)\)", document))
+
+
+def component_documents(index: Path, document: str) -> dict[Path, str]:
+    """Read only component files linked by the canonical guide."""
+    component_dir = (index.parent / "architecture").resolve()
+    if component_dir.parent != index.parent.resolve():
+        return {}
+    documents = {}
+    for link in sorted(markdown_links(document)):
+        relative = Path(link.split("#", 1)[0])
+        if relative.parent != Path("architecture") or relative.suffix != ".md":
+            continue
+        source = index.parent / relative
+        if source.is_file() and not source.is_symlink():
+            documents[relative] = source.read_text()
+    return documents
+
+
 def without_build_run_test_rows(doc: str) -> str:
     """The document without the Build, Run & Test table rows, which build_run_test scores per working directory."""
     return re.sub(
@@ -286,6 +344,7 @@ def without_build_run_test_rows(doc: str) -> str:
 
 def mechanical(repo: Path, template: str) -> dict:
     doc = (repo / ARCH).read_text()
+    details = component_documents(repo / ARCH, doc)
     sections = re.findall(r"^## (\d+\. .+)$", template, re.M)
     missing_sections = [heading for heading in sections if not re.search(rf"^## {re.escape(heading)}\s*$", doc, re.M)]
     header = re.match(r"\A---\n(.+?)\n---\n", doc, re.S)
@@ -296,13 +355,17 @@ def mechanical(repo: Path, template: str) -> dict:
             date.fromisoformat(re.search(r"^last_updated:[ \t]*(\d{4}-\d{2}-\d{2})", header[1], re.M)[1])
         except ValueError:
             invalid_fields.append("last_updated")
-    inline = set(INLINE.findall(doc))
-    links = set(re.findall(r"\]\(([^\s)]+)\)", doc))
-    root_level = without_build_run_test_rows(doc)
-    commands = {entry for entry in INLINE.findall(root_level) if entry.split() and entry.split()[0] in COMMAND_TOOLS}
-    for block in re.findall(r"^```(?:sh|shell|bash|zsh)\s*\n(.*?)^```", root_level, re.M | re.S):
-        commands.update(line.strip().removeprefix("$ ") for line in block.splitlines()
-                        if line.strip() and not line.lstrip().startswith("#"))
+    documents = {ARCH: doc, **{ARCH.parent / path: text for path, text in details.items()}}
+    inline = {entry for text in documents.values() for entry in INLINE.findall(text)}
+    command_sources = [without_build_run_test_rows(text) if source == ARCH else text for source, text in documents.items()]
+    commands = {
+        entry for text in command_sources for entry in INLINE.findall(text)
+        if entry.split() and entry.split()[0] in COMMAND_TOOLS
+    }
+    for text in command_sources:
+        for block in re.findall(r"^```(?:sh|shell|bash|zsh)\s*\n(.*?)^```", text, re.M | re.S):
+            commands.update(line.strip().removeprefix("$ ") for line in block.splitlines()
+                            if line.strip() and not line.lstrip().startswith("#"))
     tracked = git(repo, "ls-files", "-z").rstrip("\0").split("\0")
     file_names = {Path(path).name for path in tracked}
     suffixes = {Path(path).suffix for path in tracked}
@@ -311,11 +374,10 @@ def mechanical(repo: Path, template: str) -> dict:
         and entry not in {"N/A", "n/a"} and not entry.startswith("@")
         and ("/" in entry or entry in file_names or Path(entry).suffix in suffixes)
     }
-    for link in links:
-        if link.startswith(("#", "/", "https://", "http://", "mailto:")):
-            continue
-        path = link.split("#", 1)[0]
-        references.add(str(ARCH.parent / path))
+    for source, text in documents.items():
+        for link in markdown_links(text):
+            if not link.startswith(("#", "/", "https://", "http://", "mailto:")):
+                references.add(str(source.parent / link.split("#", 1)[0]))
     unverified = sorted(path for path in references if not path_exists(repo, path) and path not in file_names)
     command_scores = {command: command_line_verified(command, repo) for command in commands}
     unchecked = sorted(command for command, score in command_scores.items() if score is None)
@@ -325,7 +387,7 @@ def mechanical(repo: Path, template: str) -> dict:
         "sections_total": len(sections), "missing_sections": missing_sections,
         "frontmatter_found": len(FRONTMATTER) - len(invalid_fields),
         "frontmatter_total": len(FRONTMATTER), "invalid_frontmatter": invalid_fields,
-        "placeholders": unresolved_placeholders(doc),
+        "placeholders": [token for text in documents.values() for token in unresolved_placeholders(text)],
         "paths_verified": len(references) - len(unverified),
         "paths_total": len(references),
         "unverified_paths": unverified,
@@ -407,8 +469,14 @@ def run_attempt(args: argparse.Namespace, directory: Path, key: Path, key_root: 
         }
         if (repo / ARCH).is_file():
             output = directory / ARCH.name
-            output.write_text((repo / ARCH).read_text())
+            document = (repo / ARCH).read_text()
+            output.write_text(document)
             record["output_files"] = [str(output)]
+            for path, text in component_documents(repo / ARCH, document).items():
+                component = directory / path
+                component.parent.mkdir(exist_ok=True)
+                component.write_text(text)
+                record["output_files"].append(str(component))
             record["mechanical"] = mechanical(repo, template)
         else:
             record["output_files"] = []

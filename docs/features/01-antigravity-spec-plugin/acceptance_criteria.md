@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-08
+last_updated: 2026-12-09
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -49,8 +49,8 @@ last_updated: 2026-12-08
 | `AC-31` | `FR-04` | Matrix Status Rules | A scenario whose named test asserts only part of its `THEN` outcomes stays `Pending` with `partial: <test>` | `Pending` |
 | `AC-32` | `FR-04` | Matrix Status Rules | `faber-extract-features` and `faber-new-feature` split a scenario with more than one outcome before finishing | `Pending` |
 | `AC-33` | `FR-06` | Multi-Component Architecture | `faber-init-arch` lists every separately runnable component before writing | `Pending` |
-| `AC-34` | `FR-06` | Multi-Component Architecture | For each listed component, each required item (entry point, start, storage, build and test command, one flow) is stated | `Pending` |
-| `AC-35` | `FR-06` | Multi-Component Architecture | Every command in the generated "Build, Run & Test" section names its working directory and defining file | `Pending` |
+| `AC-34` | `FR-06` | Multi-Component Architecture | For each listed component, each required item (entry point, startup modes and coordination, stack, storage, commands and one flow) is stated | `Pending` |
+| `AC-35` | `FR-06` | Multi-Component Architecture | Build, Run & Test rows identify their tool and repository-relative working directory or reference a shared row | `Pending` |
 | `AC-36` | `FR-04` | BDD Template | An updated older `acceptance_criteria.md` keeps its own section numbering | `Pending` |
 | `AC-37` | `FR-05` | Absent Concerns | A concern whose absence cannot be confirmed is recorded as `GAP-XX`, not `None` | `Pending` |
 | `AC-38` | `FR-05` | Absent Concerns | A greenfield draft does not mark a capability `None` because no code exists | `Pending` |
@@ -65,6 +65,10 @@ last_updated: 2026-12-08
 | `AC-47` | `FR-05` | Absent Concerns | The feature PRD template has a Checked Concerns table | `Verified` (`tests/test_wave1_doc_fixes.test.mjs`) |
 | `AC-48` | `FR-05` | Absent Concerns | No delivery status column in the PRD templates lists `None` as a value | `Verified` (`tests/test_arch_prd_coverage.test.mjs`) |
 | `AC-49` | `FR-04` | Matrix Status Rules | A manual-run record with a failed `THEN` outcome gives `Failed`, not `Verified` | `Pending` |
+| `AC-50` | `FR-06` | Multi-Component Architecture | Large architecture can link component files | `Pending` |
+| `AC-51` | `FR-05` | Absent Concerns | Architecture checklist covers infrastructure | `Pending` |
+| `AC-52` | `FR-05` | Absent Concerns | Documented limitation becomes a non-goal | `Pending` |
+| `AC-53` | `FR-04` | Feature Extraction | Verified evidence identifies a test without line numbers | `Pending` |
 
 ---
 
@@ -314,12 +318,12 @@ last_updated: 2026-12-08
 #### Scenario AC-34: Every component covered
 - **GIVEN:** A repository with four separately runnable components
 - **WHEN:** `faber-init-arch` finishes
-- **THEN:** For every pair of a listed component and a required item (entry point, how it starts, storage, build and test command, one traced flow), the architecture document states that item for that component.
+- **THEN:** For every pair of a listed component and a required item (entry point, startup modes and coordination, stack, storage, commands and one traced flow), the architecture document states that item for that component.
 
 #### Scenario AC-35: Build, Run & Test commands exist
 - **GIVEN:** A generated architecture document with a "Build, Run & Test" section
 - **WHEN:** The section is inspected
-- **THEN:** Every command names the working directory it runs in and the repository file that defines it.
+- **THEN:** Each row names one component and operation. It records the command, underlying tool, repository-relative working directory (`.` for root) and defining file, or references a shared command as `see <Component>/<Operation>`.
 
 #### Scenario AC-39: Shared libraries are not components
 - **GIVEN:** A repository with a server, a web client and a shared library used by both
@@ -330,3 +334,23 @@ last_updated: 2026-12-08
 - **GIVEN:** A repository where one component has no test command anywhere
 - **WHEN:** `faber-init-arch` writes the "Build, Run & Test" section
 - **THEN:** That component's test entry reads `None` with where it was checked.
+
+#### Scenario AC-50: Large architecture can link component files
+- **GIVEN:** a repository with five runtime components
+- **WHEN:** the skill chooses a split guide
+- **THEN:** the canonical guide retains the overview and shared tables and links each component file under `docs/architecture/`.
+
+#### Scenario AC-51: Architecture checklist covers infrastructure
+- **GIVEN:** the shipped architecture template
+- **WHEN:** the infrastructure checklist is read
+- **THEN:** it includes persistence, blob/object storage, broker/queue, scheduler, payments, identity and telemetry.
+
+#### Scenario AC-52: Documented limitation becomes a non-goal
+- **GIVEN:** a brownfield repository whose README or FAQ explicitly excludes a capability
+- **WHEN:** the skill writes the Master PRD
+- **THEN:** it records the confirmed limitation in a numbered Non-Goal marked `None` with evidence.
+
+#### Scenario AC-53: Verified evidence identifies a test without line numbers
+- **GIVEN:** a scenario with a test that covers its setup, action and outcome
+- **WHEN:** the extraction skill verifies it
+- **THEN:** it records the test file and exact test name in the Evidence cell after checking a quoted assertion for each outcome. The shipped evidence omits quotes and line numbers.

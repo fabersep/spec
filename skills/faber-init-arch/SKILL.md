@@ -24,12 +24,13 @@ Determine whether the repository already has source code (brownfield) or is empt
 2. **Direct inspection (fallback or verification):** Read the repository root listing, package/dependency manifest (`package.json`, `pyproject.toml`, `pubspec.yaml`, `Cargo.toml`, etc.), entry points, CLI/API/MCP definitions, config files, and test setup.
 3. **List the runtime components first:** before writing anything, list every component that is deployed or operated on its own (for example server, web client, mobile app, background worker, machine-learning service). Look at workspace/monorepo manifests, top-level app folders, container and compose files, and CI jobs. Shared libraries are module boundaries, not components; helper scripts are not components.
 4. **Cover each component** (one at a time, writing down evidence as you go):
-   - entry point and how it starts;
+   - entry point, how it starts, and startup modes and coordination (flags, locks, child processes and worker types);
+   - stack (framework, ORM or driver, state management or dependency injection where applicable);
    - storage it reads or writes;
-   - install, build, start and test commands, each with the directory it runs in and the file that defines it (`package.json` scripts, `Makefile`, `pyproject.toml`, compose or CI files); a missing command is `None` (say where you checked) or `N/A` (one-line reason);
+   - install, build, start and test commands, each with the underlying runner or build tool, repository-relative working directory (`.` for root), and defining file (`package.json`, `Makefile`, `pyproject.toml`, compose or CI files). Use one component and operation per row, referencing a shared command as `see <Component>/<Operation>`. A missing command is `None` (say where you checked) or `N/A` (one-line reason);
    - at least one traced end-to-end flow.
    Then trace the most important flows that cross components. Verify every file path, exported symbol, CLI flag, command or tool name directly in source.
-5. **Absent concerns:** use the one notation of `rules/documentation-rules.md` §2 item 1 for every row of the template's concerns table and every concern implied by the components' interfaces and dependencies: `None` with the places checked, `N/A` with a one-line reason, `GAP-XX` when the evidence is not enough (for example a concern that may live in an external service you cannot inspect). Never leave an absent concern unmentioned or only in prose.
+5. **Absent concerns:** check every row of the template's cross-cutting concerns and infrastructure checklist, as well as concerns implied by the components' interfaces and dependencies. Use the one notation of `rules/documentation-rules.md` §2 item 1: `None` with the places checked, `N/A` with a one-line reason, or `GAP-XX` when the evidence is not enough. Make each absence and its support explicit in the same row so it can be cited directly.
 6. **Never guess:** Do not invent infrastructure, layers, or patterns that are not in the codebase.
 
 ### Greenfield (New / Empty Project)
@@ -42,15 +43,15 @@ If no source code exists yet, do not use a fixed questionnaire or draft immediat
 - Set frontmatter `last_updated` to today's date (`YYYY-MM-DD`).
 - **New `docs/architecture.md`:** set `status: draft`.
 - **Refreshing an existing `docs/architecture.md`:** update only the sections that changed and report what was updated. Apply the `rules/documentation-rules.md` §6 behavior-change test: keep the current `status` on minor wording or date fixes; move `verified` or `stale` to `in_review` on substantive refreshes whose meaning changes; keep `draft` or `in_review` as-is; never reset an existing document back to `draft`.
-- Fill **Runtime Components** and **Build, Run & Test** from Step 2 for every listed component; keep everything in one `docs/architecture.md`.
+- Fill **Runtime Components** (including **Stack**) and **Build, Run & Test** (including **Tool**) from Step 2 for every listed component. For more than four components, the guide may be a concise index with one linked Markdown file per component under `docs/architecture/`. Keep the overview, shared tables and cross-component flows in `docs/architecture.md`; summarize and link to component-specific startup, storage and flow details.
 - **Decision Records:** when `docs/decisions/` has ADR files, keep the **Decision Records** list: one line per ADR in number order with its number, title and status, linking to the file. Add any ADR file missing from the list; never rewrite an ADR itself.
 
 ## Definition of Done
 
 - [ ] `docs/architecture.md` exists and follows the architecture template resolved in Step 1.
 - [ ] Every file path, module name, command, and interface mentioned was verified in source (or explicitly marked as greenfield draft).
-- [ ] **Self-check against the component list:** every runtime component has a Runtime Components row, its entry point, start, storage, install/build/start/test commands (or `None`/`N/A`) and at least one flow.
-- [ ] Every Build, Run & Test command names its working directory and the file that defines it.
+- [ ] **Self-check against the component list:** every runtime component has a Runtime Components row, its entry point, stack, startup modes and coordination, storage, install/build/start/test commands (or `None`/`N/A`) and at least one flow.
+- [ ] Every Build, Run & Test command names its tool, working directory and defining file or references the row that does.
 - [ ] Cross-cutting concerns table is honestly populated (`Implemented`, `Partial`, `None` with places checked, `N/A` with reason, or `GAP-XX`).
 - [ ] Zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`, `[TBD]`), zero unbracketed template instruction prose, and zero template example rows (inline code spans for path/CLI/grammar notation are exempt).
 - [ ] Summarize key architectural findings and any `GAP-XX` items for the user to review.
