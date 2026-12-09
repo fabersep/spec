@@ -366,7 +366,8 @@ def unwrap_shell(command: str) -> str:
     return words[0] if len(words) == 1 else match.group(1)
 
 
-def parse_codex_events(lines: list[str], repo_root: str = "", watched: list[str] | None = None) -> dict:
+def parse_codex_events(lines: list[str], repo_root: str = "", watched: list[str] | None = None,
+                       *, reply_limit: int | None = 4000) -> dict:
     """Metrics from `codex exec --json` events, in the same shape as parse_events."""
     tool_calls = files_read = searches = sandbox_denials = 0
     reads_before_edit = searches_before_edit = calls_before_edit = 0
@@ -434,7 +435,7 @@ def parse_codex_events(lines: list[str], repo_root: str = "", watched: list[str]
             searches_before_edit += kind == "search"
     return {
         "status": status if status != "ERROR" else "ERROR " + error,
-        "reply": reply[-4000:],
+        "reply": reply if reply_limit is None else reply[-reply_limit:],
         "tool_calls": tool_calls,
         "tool_names": tool_names,
         "files_read": files_read,
@@ -463,7 +464,8 @@ def agent_command(cli: str, args: argparse.Namespace, prompt: str, repo: Path, h
             "--dangerously-skip-permissions", "--disable-slash-commands", "--print-timeout", f"{args.timeout}s"]
 
 
-def parse_events(lines: list[str], repo_root: str = "", watched: list[str] | None = None) -> dict:
+def parse_events(lines: list[str], repo_root: str = "", watched: list[str] | None = None,
+                       *, reply_limit: int | None = 4000) -> dict:
     """Metrics from agy stream-json events (FR-04 measures)."""
     files_read = searches = tool_calls = 0
     tool_names: dict[str, int] = {}
@@ -507,9 +509,10 @@ def parse_events(lines: list[str], repo_root: str = "", watched: list[str] | Non
             reads_before_edit += kind == "read"
             searches_before_edit += kind == "search"
     usage = result.get("usage") or {}
+    reply = result.get("response") or ""
     return {
         "status": result.get("status", "NO_RESULT"),
-        "reply": (result.get("response") or "")[-4000:],
+        "reply": reply if reply_limit is None else reply[-reply_limit:],
         "tool_calls": tool_calls,
         "tool_names": tool_names,
         "files_read": files_read,
