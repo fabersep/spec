@@ -97,7 +97,7 @@ Document the external surfaces that users or other tools rely on (keep only the 
 
 ### Infrastructure Checklist
 
-> Check every category against source and configuration. Name what was checked in each absent row so a reader can cite that row as evidence. Use this checklist as the source for R2 architecture absence categories.
+> Check every category against source and configuration. Name what was checked in each absent row so a reader can cite that row as evidence.
 
 | Concern | Status | Implementation / Approach | Location |
 | :--- | :--- | :--- | :--- |
