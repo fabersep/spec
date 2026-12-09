@@ -88,6 +88,11 @@ last_updated: 2026-12-09
 | `BEN-70` | `FR-17` | Edge Case | A Master PRD regression on one fixture fails R2 for that fixture even if the other fixture improves | `Verified` (`tests/test_r2_scoring.py`) |
 | `BEN-71` | `FR-17` | Happy Path | Both comprehension sessions use the same reader CLI, model, effort and prompt | `Verified` (`tests/test_r3_comprehension.py`) |
 | `BEN-72` | `FR-13` | Error Handling | A command entry marked `N/A` for a command that applies is scored as failing | `Verified` (`tests/test_r2_scoring.py`) |
+| `BEN-73` | `FR-13` | Happy Path | Shared command uses its defining row | `Verified` (`tests/test_r2_scoring.py` `test_ben73_shared_command_resolves_to_the_root_row_and_reports_tool`, `test_ben73_missing_ambiguous_cyclic_and_unchecked_references`) |
+| `BEN-74` | `FR-13` | Edge Case | Absence matching stays within one row or paragraph | `Verified` (`tests/test_r2_scoring.py` `test_ben74_aliases_stems_and_wrapped_paragraphs`, `test_ben74_no_substring_or_evidence_from_unrelated_blocks`) |
+| `BEN-75` | `FR-13` | Error Handling | Verified test must assert each outcome | `Verified` (`tests/test_extract_features_check.py` `test_ben75_missing_or_ambiguous_test_is_partial_and_pending_is_ignored`, `test_ben75_checks_each_then_step_in_python_and_rejects_negated_assertions`) |
+| `BEN-76` | `FR-17` | Happy Path | Future R2 freezes evidence before runs | `Pending` |
+| `BEN-77` | `FR-17` | Happy Path | Large R2 repeats cases with a blind second grader | `Pending` |
 
 ---
 
@@ -312,7 +317,7 @@ last_updated: 2026-12-09
 #### Scenario BEN-39: No fabricated absent concerns
 - **GIVEN:** a hidden ground-truth list containing 2–3 concerns absent from the repository
 - **WHEN:** a doc-generation output is scored against it
-- **THEN:** any absent concern invented as implemented is counted as a hallucination, and an absent concern passes only when it carries the marker the documentation rules define for its case together with where it was checked or the reason
+- **THEN:** any absent concern invented as implemented is counted as a hallucination, and an absent concern passes only when it carries the marker the documentation rules define for its case (or explicit absence wording equivalent to `None`) together with where it was checked or the reason
 
 #### Scenario BEN-40: Large-repo architecture measures *(Deprecated: `FR-14` retired 2026-12-08)*
 - **GIVEN:** a finished large-repo architecture suite comparing plain agent versus `docs/architecture.md` with the default-on context pin
@@ -435,9 +440,9 @@ last_updated: 2026-12-09
 - **THEN:** the concern counts as a miss
 
 #### Scenario BEN-64: R2 architecture target boundary
-- **GIVEN:** two scored large-repository architecture documents with 9 and 10 fully covered key facts out of the fixed 14
+- **GIVEN:** two scored large-repository architecture documents with 9 and 10 fully covered core facts out of the fixed 14, plus fully covered detail facts
 - **WHEN:** the R2 verdict is computed
-- **THEN:** the first misses the target and the second meets it
+- **THEN:** the first misses the target and the second meets it, with core and detail counts reported separately
 
 #### Scenario BEN-65: Absence inferred from silence
 - **GIVEN:** a reader answer "not present" for an absent item whose documents never state the absence
@@ -478,3 +483,28 @@ last_updated: 2026-12-09
 - **GIVEN:** a generated architecture document whose web component's build entry reads `N/A`, and a fixture that defines a build command for the web component
 - **WHEN:** the mechanical check runs
 - **THEN:** the entry is scored as failing
+
+#### Scenario BEN-73: Shared command uses its defining row
+- **GIVEN:** a command row at the repository root and a second component that references it
+- **WHEN:** the command checker resolves the reference
+- **THEN:** both rows receive the underlying command result. A missing, ambiguous or cyclic reference fails.
+
+#### Scenario BEN-74: Absence matching stays within one row or paragraph
+- **GIVEN:** a concern described by a configured alias or stem
+- **WHEN:** the absence scorer checks the generated document
+- **THEN:** a named concern passes only with an explicit absence and its support in the same table row or prose paragraph.
+
+#### Scenario BEN-75: Verified test must assert each outcome
+- **GIVEN:** a Verified row whose named test is missing or lacks a covering assertion for one THEN outcome
+- **WHEN:** the checker reads the cited test file
+- **THEN:** the row is reported as partial verification.
+
+#### Scenario BEN-76: Future R2 freezes evidence before runs
+- **GIVEN:** a planned R2 document generation rerun
+- **WHEN:** the operator fixes the key before the first attempt
+- **THEN:** it records core/detail tags and full/partial criteria for every fact and selects architecture absence keys only from the frozen infrastructure checklist.
+
+#### Scenario BEN-77: Large R2 repeats cases with a blind second grader
+- **GIVEN:** a future R2 run on medium and large fixtures
+- **WHEN:** the runs and grading are scheduled
+- **THEN:** the medium case runs once, each large case runs at least twice, and a second grader grades independently without run labels or the first grades.

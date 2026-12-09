@@ -110,8 +110,93 @@ class ExtractFeaturesCheckTests(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
+class VerifiedEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.repo = Path(scratch.name) / "fixture"
+        self.repo.mkdir()
+        self.features = self.repo / "docs/features"
+        (self.repo / "tests").mkdir()
+
+    def score_evidence(self, evidence, outcome="status is 201 AND invoice is paid", status="`Verified`"):
+        bdd = f"""| Scenario ID | Requirement | Group | Summary | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| `AC-01` | `FR-01` | Happy Path | Invoice update | {status} | {evidence} |
+
+#### Scenario AC-01: Invoice update
+- **GIVEN:** An open invoice
+- **WHEN:** The caller pays
+- **THEN:** {outcome}
+"""
+        write_feature(self.features, "01-invoice", "### FR-01: Invoice update\n", bdd)
+        return score(self.features, set())["features"]["01-invoice"]
+
+    def test_ben75_named_javascript_test_can_prove_each_outcome(self):
+        (self.repo / "tests/invoice.test.ts").write_text("""
+            test('pays the invoice', async () => {
+                assert.equal(response.status, 201);
+                expect(invoice.status).toEqual("paid");
+            });
+        """)
+        for conjunction in ("AND", "and", "\n- **AND:**"):
+            with self.subTest(conjunction=conjunction):
+                result = self.score_evidence("`tests/invoice.test.ts` `pays the invoice`",
+                                             f"status is 201 {conjunction} invoice is paid")
+                self.assertEqual(result["verified_evidence_checked"], 1)
+                self.assertEqual(result["partial_verified"], [])
+
+    def test_ben75_does_not_credit_test_title_comment_message_or_sibling_assertion(self):
+        (self.repo / "tests/invoice.test.ts").write_text("""
+            test('invoice is paid', () => {
+                // assert.equal(invoice.status, "paid");
+                assert.equal(response.status, 201, "invoice is paid");
+                const statement = 'assert.equal(invoice.status, "paid");';
+            });
+            test('other test', () => { assert.equal(invoice.status, "paid"); });
+        """)
+        result = self.score_evidence("`tests/invoice.test.ts` `invoice is paid`")
+        self.assertEqual(result["partial_verified"], [
+            {"scenario": "AC-01", "reason": "unmatched-then", "outcomes": ["invoice is paid"]},
+        ])
+
+    def test_ben75_missing_or_ambiguous_test_is_partial_and_pending_is_ignored(self):
+        (self.repo / "tests/invoice.test.ts").write_text("""
+            it('pay', () => assert.equal(status, 201));
+            it('pay', () => assert.equal(status, 201));
+        """)
+        for name, reason in (("pay later", "test-not-found"), ("pay", "test-name-ambiguous")):
+            result = self.score_evidence(f"`tests/invoice.test.ts` `{name}`")
+            self.assertEqual(result["partial_verified"], [{"scenario": "AC-01", "reason": reason}])
+        result = self.score_evidence("`tests/invoice.test.ts` `pay`", status="`Pending`")
+        self.assertEqual(result["verified_evidence_checked"], 0)
+
+    def test_ben75_checks_each_then_step_in_python_and_rejects_negated_assertions(self):
+        (self.repo / "tests/test_invoice.py").write_text("""
+class InvoiceTests:
+    def test_pays(self):
+        self.assertEqual(response.status, 201)
+        assert invoice.status != "paid"
+""")
+        result = self.score_evidence("`tests/test_invoice.py` `InvoiceTests.test_pays`",
+                                     "status is 201\n- **THEN:** invoice is paid")
+        self.assertEqual(result["partial_verified"], [
+            {"scenario": "AC-01", "reason": "unmatched-then", "outcomes": ["invoice is paid"]},
+        ])
+
+    def test_ben75_rejects_line_numbers_missing_names_and_paths_outside_fixture(self):
+        outside = self.repo.parent / "test_outside.py"
+        outside.write_text("def test_outside():\n    assert status == 201\n")
+        (self.repo / "tests/test_invoice.py").symlink_to(outside)
+        for evidence, reason in (
+            ("`tests/test_invoice.py`", "missing-test-evidence"),
+            ("`tests/test_invoice.py:1` `test_outside`", "test-file-not-found"),
+            ("`tests/test_invoice.py` `test_outside`", "test-file-not-found"),
+            ("`../test_outside.py` `test_outside`", "test-file-not-found"),
+        ):
+            with self.subTest(evidence=evidence):
+                result = self.score_evidence(evidence)
+                self.assertEqual(result["partial_verified"], [{"scenario": "AC-01", "reason": reason}])
 
 
 OLD_PRD_TEMPLATE = """## 1. Capability Scope Matrix
@@ -131,7 +216,7 @@ GENERATED_PRD = """## 1. Capability Scope Matrix
 
 def write_feature(features: Path, name: str, prd: str, bdd: str) -> None:
     folder = features / name
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
     (folder / "prd.md").write_text(prd, encoding="utf-8")
     (folder / "acceptance_criteria.md").write_text(bdd, encoding="utf-8")
 
@@ -202,3 +287,7 @@ class WaveOneFixCheckTests(unittest.TestCase):
         headings = re.findall(r"^## (\d+)\. (.+)$", template, re.M)
         self.assertNotIn("BDD Authoring Rules", [title for _, title in headings])
         self.assertEqual([int(number) for number, _ in headings], list(range(1, len(headings) + 1)))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -57,6 +57,38 @@ class BuildRunTestTests(unittest.TestCase):
         self.assertEqual(result_of(doc, self.repo, "server", "Test"), "verified")
         self.assertEqual(result_of(doc, self.repo, "web", "Test"), "failing")
 
+    def test_ben73_shared_command_resolves_to_the_root_row_and_reports_tool(self):
+        (self.repo / "package.json").write_text('{"scripts":{"test":"node --test"}}')
+        for root in (".", "./", "repository root"):
+            with self.subTest(root=root):
+                doc = architecture([
+                    "| Web | Test | `see Test Runner/Test` | — | — | — |",
+                    f"| Test Runner | Test | `npm test` | `{root}` | `package.json` | Node test runner |",
+                ])
+                result = arch_bench.build_run_test(doc, self.repo)
+                self.assertEqual(result["verified"], 2)
+                self.assertEqual(result["rows"][1]["tool"], "Node test runner")
+
+    def test_ben73_missing_ambiguous_cyclic_and_unchecked_references(self):
+        doc = architecture([
+            "| web | Test | `see api/Test` | — | — |",
+            "| api | Test | `see web/Test` | — | — |",
+            "| web | Build | `see missing/Build` | — | — |",
+            "| web | Start | `see server/Start` | — | — |",
+            "| server | Start | `node $ENTRY` | server | server/package.json |",
+            "| api | Start | `see server/Start` | — | — |",
+        ])
+        result = arch_bench.build_run_test(doc, self.repo)
+        self.assertEqual((result["failing"], result["unchecked"]), (3, 3))
+        doc = doc.replace("| api | Start | `see server/Start` | — | — |",
+                          "| server | Start | `node $OTHER` | server | server/package.json |")
+        self.assertEqual(result_of(doc, self.repo, "web", "Start"), "failing")
+
+    def test_ben73_parent_directory_is_not_the_repository_root(self):
+        (self.repo / "package.json").write_text('{"scripts":{"test":"node --test"}}')
+        doc = architecture(["| web | Test | `npm test` | `../` | `package.json` |"])
+        self.assertEqual(result_of(doc, self.repo, "web", "Test"), "unchecked")
+
     def test_ben62_unverifiable_command_is_unchecked_not_passing(self):
         doc = architecture(["| server | Start | `node $ENTRY` | `server` | `server/package.json` |"])
         scored = arch_bench.build_run_test(doc, self.repo)
@@ -114,6 +146,24 @@ class BuildRunTestTests(unittest.TestCase):
         markers = arch_bench.concern_markers(architecture([]))
         self.assertEqual(markers["unsupported_markers"], ["Logging"])
 
+    def test_ac50_mechanical_checks_linked_component_documents(self):
+        docs = self.repo / "docs"
+        details = docs / "architecture"
+        details.mkdir(parents=True)
+        (docs / "architecture.md").write_text(architecture([]) + "\n[Server](architecture/server.md)\n")
+        (details / "server.md").write_text("See [manifest](../../server/package.json) and `missing/start.ts`.\n<TODO>\n")
+        (details / "unused.md").write_text("`irrelevant/unused.ts`")
+        result = arch_bench.mechanical(self.repo, "")
+        self.assertEqual(result["unverified_paths"], ["missing/start.ts"])
+        self.assertEqual(result["placeholders"], ["<TODO>"])
+
+    def test_ac51_checks_infrastructure_table_separately(self):
+        doc = architecture([]) + (
+            "\n### Infrastructure Checklist\n\n| Concern | Status | Approach | Location |\n"
+            "| --- | --- | --- | --- |\n| Payments | None | — | — |\n"
+        )
+        self.assertEqual(arch_bench.concern_markers(doc), {"rows": 4, "unsupported_markers": ["Logging", "Payments"]})
+
 
 class AbsenceAndFactTests(unittest.TestCase):
     ABSENT = [
@@ -140,6 +190,31 @@ class AbsenceAndFactTests(unittest.TestCase):
     def test_ben63_omitted_absent_concern_is_a_miss(self):
         self.assertEqual(absence_scores("Nothing here.\n", self.ABSENT)["items"]["A03"], "miss")
 
+    def test_ben74_aliases_stems_and_wrapped_paragraphs(self):
+        key = [{"id": "A01", "terms": ["payments"], "aliases": ["billing collection"],
+                "stems": ["monetiz"], "marker": "None"}]
+        for document in (
+            "| Billing collection | None | Checked `src/billing.ts` |",
+            "| Payments | Not supported | Checked `src/billing.ts` |",
+            "No monetization is implemented. Reviewed the\n`src/billing.ts` module.",
+            "- **NG-01 (Payments):** `None`. Checked `README.md` and billing/.",
+        ):
+            with self.subTest(document=document):
+                self.assertEqual(absence_scores(document, key)["items"]["A01"], "pass")
+
+    def test_ben74_no_substring_or_evidence_from_unrelated_blocks(self):
+        for document, result in (
+            ("| SSOon | None | checked `auth/` |", "miss"),
+            ("| Auth | None | SSO in `auth/` |", "miss"),
+            ("No SSO.\n\nSee `auth/` for more.", "no-evidence"),
+            ("| SSO | None | — |\n| Password reset | None | `auth/` |", "no-evidence"),
+            ("SSO is described in `auth/`.", "wrong-marker"),
+            ("No SSO configuration is required. See `auth/`.", "wrong-marker"),
+            ("<!-- | SSO | None | `auth/` | -->", "miss"),
+        ):
+            with self.subTest(document=document):
+                self.assertEqual(absence_scores(document, self.ABSENT)["items"]["A03"], result)
+
     FACTS = [{"id": f"F{i:02d}", "text": "fact", "section": "Runtime Components"} for i in range(1, 14)] + [
         {"id": "F14", "text": "fact without a section", "section": None}
     ]
@@ -155,6 +230,27 @@ class AbsenceAndFactTests(unittest.TestCase):
         ten = {f"F{i:02d}": "full" for i in range(1, 11)}
         self.assertFalse(fact_verdict(nine, self.FACTS, 10)["meets_target"])
         self.assertTrue(fact_verdict(ten, self.FACTS, 10)["meets_target"])
+
+    def test_ben64_detail_facts_are_reported_and_cannot_satisfy_the_core_target(self):
+        rubric = {"full": "States the verified implementation", "partial": "Names the component"}
+        facts = [
+            {"id": f"F{i:02d}", "section": "Runtime", "tier": "core" if i <= 14 else "detail", "rubric": rubric}
+            for i in range(1, 18)
+        ]
+        nine = {f"F{i:02d}": "full" for i in [*range(1, 10), 15, 16, 17]}
+        verdict = fact_verdict(nine, facts, 10)
+        self.assertFalse(verdict["meets_target"])
+        self.assertEqual((verdict["full"], verdict["breakdown"]["core"]["full"],
+                          verdict["breakdown"]["detail"]["full"]), (12, 9, 3))
+        self.assertTrue(fact_verdict({**nine, "F10": "full"}, facts, 10)["meets_target"])
+
+    def test_ben76_tagged_facts_require_distinct_full_and_partial_criteria(self):
+        fact = {"id": "F01", "section": "Runtime", "tier": "core"}
+        for rubric in (None, {"full": "States the entry point"}, {"full": "Names the ORM", "partial": "Names the ORM"}):
+            with self.subTest(rubric=rubric), self.assertRaisesRegex(ValueError, "distinct full and partial"):
+                fact_verdict({}, [{**fact, "rubric": rubric}])
+        with self.assertRaisesRegex(ValueError, "invalid fact tier"):
+            fact_verdict({}, [{**fact, "tier": "optional"}])
 
     def test_ben47_wrong_statement_counted_apart_from_full(self):
         verdict = fact_verdict({"F01": "wrong", "F02": "full"}, self.FACTS)

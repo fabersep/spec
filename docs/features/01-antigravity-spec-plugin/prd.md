@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.prd
 type: prd
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-08
+last_updated: 2026-12-09
 ---
 
 # Antigravity Spec Plugin — Product Requirements Document (PRD)
@@ -69,6 +69,8 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 - For every extracted capability, `faber-extract-features` writes as Target Release, in this order: the version the repository ties to that capability (a tag, changelog entry or manifest history), else `Shipped` when the repository shows it is shipped, else `—`; the current package version alone is not evidence, and it never invents a release.
 - The feature BDD template contains no writer-guidance section: the authoring rules live only in `rules/documentation-rules.md` §2 (items 3–4), and the template's sections are numbered without it. A newly written document follows the template the skill chose (a repository-local template first); an updated document keeps its own existing structure and numbering.
 
+- For extracted scenarios, cite the repository-relative test file and exact test name as separate code spans in the matrix Evidence cell, with no line numbers. Before setting `Verified`, quote a covering assertion for every `THEN` outcome as a working check; keep those quotes out of the shipped document. Default to `Pending` when any outcome cannot be matched.
+
 ### FR-05: One notation for absent concerns
 - `rules/documentation-rules.md` defines one notation for a concern the documentation must cover but the code does not show: `None` means the concern is relevant to this project but not present in the code, followed by the parts of the repository that were checked; `N/A` means it does not apply to this project archetype, followed by a one-line reason; `GAP-XX` means the evidence was not enough to decide. Earlier conflicting wording (`UNKNOWN`, `N/A` only) is replaced by this rule.
 - The concerns to check are the template's fixed concern rows plus the concerns directly implied by the documented scope, interfaces or dependencies; the skill does not invent a list beyond those.
@@ -76,12 +78,15 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 - `faber-init-arch`, `faber-init-prd` and `faber-extract-features` restate this rule in their own steps and apply it to every concern in scope, instead of leaving an absent concern unmentioned or only in prose.
 - Each document template has a fixed place for the mark, separate from delivery status: the architecture template's cross-cutting concerns table, and a short "Checked Concerns" table (concern, mark, evidence or reason) under the scope section of the Master PRD and the feature PRD templates. The table is required when the document is generated from code; `faber-new-feature` may write it as `None`. Delivery status columns never take `None`.
 
+- In brownfield Master PRDs, record explicit README or FAQ limitations as numbered Non-Goals marked `None`, with the source and where any related implementation was checked. Keep future plans and unclear limitations distinct from confirmed absences.
+- The architecture template includes a fixed infrastructure checklist covering persistence, blob/object storage, brokers/queues, scheduling, payments, identity and telemetry. Each applicable absence is stated explicitly with checked locations or the reason.
+
 ### FR-06: Multi-component architecture coverage
 - `faber-init-arch` first lists every component that is deployed or operated on its own (for example a server, web client, mobile app, background worker or machine-learning service); shared libraries appear under module boundaries, and helper scripts are not components.
-- It then covers each component: its entry point, how it starts, its storage, its build and test command, and at least one traced flow.
-- The architecture template has a "Build, Run & Test" section with the verified commands to install, build, start and test each component. Each command records its working directory and the file that defines it; a command shared by several components is written once and referenced; a component without such a command is marked `None` (with where it was checked) or `N/A` (`FR-05`).
+- It then covers each component: its entry point, how it starts, its stack (framework, ORM or driver, and state management or dependency injection where relevant), storage, commands and at least one traced flow. Verify startup modes and coordination such as flags, locks, child processes and worker types against source.
+- The architecture template has a "Build, Run & Test" section with the verified commands to install, build, start and test each component. Each command records its underlying tool, repository-relative working directory (`.` for the root), and defining file. Each row names one component and operation. An operation that shares another row’s command uses `see <Component>/<Operation>` in its Command cell; a component without such a command is marked `None` (with where it was checked) or `N/A` (`FR-05`).
 - The skill works in explicit stages (list components, cover each, write, then self-check against a short checklist) so that an average model can follow it.
-- The architecture stays one `docs/architecture.md` in this release; splitting it into one file per component is a later improvement.
+- The canonical guide remains `docs/architecture.md`. With more than four runtime components, it may be a concise index with one linked file per component under `docs/architecture/`. Keep runtime and command tables and cross-component flows in the index; component files can hold startup, storage and flow details.
 
 ---
 
@@ -131,3 +136,5 @@ flowchart TD
 | 2026-12-08 | approval | items of the 2026-12-08 discussion row | claude-opus-5-5 | none | Approved by the owner | private |
 | 2026-12-08 | waiver | items of the 2026-12-08 discussion row (FR-02, FR-04, FR-05, FR-06, scope matrix rows; AC-24..AC-49) | owner | none | Discussion ended on budget; the owner waives further discussion for the whole discussed scope after the cross-model pull request review | private |
 | 2026-12-08 | approval | items of the 2026-12-08 discussion and waiver rows | claude-opus-5-5 | none | Approved by the owner | private |
+| 2026-12-09 | discussion | FR-04–FR-06; AC-34, AC-35, AC-50–AC-53 | Gemini 4 Neon (medium) | Claude Opus (medium) | done | private |
+| 2026-12-09 | approval | items of the 2026-12-09 discussion row | - | - | approved by the owner | - |
