@@ -246,6 +246,89 @@ class ComprehensionTests(unittest.TestCase):
             self.mock_readers(probe=fail)
         self.assertFalse(self.args.out.exists())
 
+    def test_semantic_correctness_reworded_answer_and_not_in_docs_precedence(self):
+        item = self.items[0]
+        sections = {"architecture.md": {"Runtime"}}
+        reworded = row("Q0", "Uses HTTP transport", section="Runtime")
+        self.assertEqual(bench.score_answer(item, reworded, sections, True, correct=True), "correct")
+        self.assertEqual(bench.score_answer(item, reworded, sections, False, correct=True), "unsupported")
+        self.assertEqual(bench.score_answer(item, reworded, sections, True, correct=False), "wrong")
+        not_found = row("Q0", "not in the docs", None)
+        self.assertEqual(bench.score_answer(item, not_found, sections, True, correct=True), "not_in_docs")
+
+    def test_blind_pass1_sheet_hides_arm_citation_document_and_headings(self):
+        self.mock_readers()
+        base = self.args.out.parent
+        prep_args = argparse.Namespace(**vars(self.args), sheet=base / "pass1.json", map=base / "map.json", seed=42)
+        sheet, mapping = bench.prepare_grading_suite(prep_args)
+        raw_sheet = (base / "pass1.json").read_text(encoding="utf-8")
+        self.assertEqual(len(sheet["items"]), len(mapping["entries"]))
+        # Two "not in the docs" answers in old arm are excluded from Pass 1.
+        self.assertEqual(len(sheet["items"]), 10)
+        for item in sheet["items"]:
+            self.assertEqual(set(item), {"label", "question", "expected", "absent", "answer", "correct"})
+            self.assertNotIn("citation", item)
+            self.assertNotIn("arm", item)
+            self.assertIsNone(item["correct"])
+        for forbidden in ("old", "new", "citation", "architecture.md", "Runtime", "Concerns"):
+            self.assertNotIn(forbidden, raw_sheet)
+
+    def test_two_pass_blind_scoring_and_fact_absence_breakdown(self):
+        answers = copy.deepcopy(self.answers)
+        answers["new"]["Q0"]["answer"] = "The service uses HTTP."
+        self.mock_readers(answer_payloads=answers)
+        base = self.args.out.parent
+        sheet_path = base / "pass1.json"
+        map_path = base / "map.json"
+        support_path = base / "support.json"
+        bench.prepare_grading_suite(argparse.Namespace(**vars(self.args), sheet=sheet_path, map=map_path, seed=7))
+        sheet = bench.read_json(sheet_path)
+        for item in sheet["items"]:
+            item["correct"] = item["answer"] != "Redis"
+        bench.write_json(sheet_path, sheet)
+        bench.write_json(support_path, self.grades)
+        score_args = argparse.Namespace(
+            **{k: v for k, v in vars(self.args).items() if k != "grades"},
+            grades=None, pass1=sheet_path, map=map_path, support=support_path,
+        )
+        summary = bench.score_suite(score_args)
+        self.assertEqual(summary["grading"], {"correctness_blind": True, "support_blind": False})
+        self.assertEqual(summary["counts"]["new"]["correct"], 6)
+        self.assertEqual(summary["breakdown"]["facts"]["new"]["correct"], 5)
+        self.assertEqual(summary["breakdown"]["absences"]["new"]["correct"], 1)
+        self.assertEqual(summary["breakdown"]["absences"]["old"]["unsupported"], 1)
+        self.assertEqual(summary["verdict"], "pass")
+
+    def test_blind_scoring_fails_closed_on_missing_or_mismatched_map(self):
+        self.mock_readers()
+        base = self.args.out.parent
+        sheet_path = base / "pass1.json"
+        map_path = base / "map.json"
+        support_path = base / "support.json"
+        bench.prepare_grading_suite(argparse.Namespace(**vars(self.args), sheet=sheet_path, map=map_path, seed=1))
+        bench.write_json(support_path, self.grades)
+        score_args = argparse.Namespace(
+            **{k: v for k, v in vars(self.args).items() if k != "grades"},
+            grades=None, pass1=sheet_path, map=map_path, support=support_path,
+        )
+        # Incomplete pass1 sheet (correct is None) fails closed.
+        with self.assertRaisesRegex(ValueError, "pass1 sheet incomplete"):
+            bench.score_suite(score_args)
+        # Fill pass1, then corrupt mapping key hash.
+        sheet = bench.read_json(sheet_path)
+        for item in sheet["items"]:
+            item["correct"] = True
+        bench.write_json(sheet_path, sheet)
+        bad_map = bench.read_json(map_path)
+        bad_map["key_sha256"] = "0" * 64
+        bench.write_json(map_path, bad_map)
+        with self.assertRaisesRegex(ValueError, "grading map invalid: key_sha256 mismatch"):
+            bench.score_suite(score_args)
+        # Missing map file fails closed.
+        map_path.unlink()
+        with self.assertRaisesRegex(ValueError, "missing required grading file"):
+            bench.score_suite(score_args)
+
 
 class DummyProcess:
     pid = 0

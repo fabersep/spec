@@ -2,20 +2,26 @@
 """Feature 08 FR-17 R3 docs-only comprehension benchmark, one fixture per output directory.
 
 Use `run --fixture DIR --docs-old DIR --docs-new DIR --questions FILE --key FILE
---out DIR [--cli codex|agy --model MODEL --effort EFFORT]`, then `score` with the
-same input paths and `--grades FILE`. The reader sandbox requires macOS.
+--out DIR [--cli codex|agy --model MODEL --effort EFFORT]`, then `prepare-grading`
+to generate a blinded Pass 1 sheet and private arm mapping, then `score` with the
+same input paths and either `--pass1 FILE --map FILE --support FILE` (two-pass
+blinded grading) or `--grades FILE`. The reader sandbox requires macOS.
 
 Both document sets contain UTF-8 Markdown. The public questions JSON has
 {"questions": [{"id": "Q01", "text": "..."}]}. The private key uses the same
 ordered IDs and texts, with "expected" (a string) and "absent" (a boolean) per
 item. Use the exact expected answer "not present" for an absent concern.
-Answers are compared ignoring case, spacing, and final sentence punctuation.
 
-After reading each arm's answers, make a private grades JSON of the form
-{"old": {"Q01": true}, "new": {"Q01": false}}. Set true only if the exact
-cited section supports the answer. For an absent concern, require an explicit
-statement for that concern ("None", "N/A", or equivalent prose). Missing
-grades never confer support. Neither the key nor grades go to readers.
+Two-pass blinded grading (recommended):
+1. `prepare-grading` writes a shuffled Pass 1 sheet (`--sheet`) with opaque random
+   labels and ONLY question, expected answer, absent flag, and reader answer — no
+   arm names, citations, document names, or section headings — plus a private
+   mapping file (`--map`). Fill `"correct": true|false` for each item in Pass 1.
+2. In Pass 2 (non-blind, disclosed in the summary), create a private support JSON
+   `{"old": {"Q01": true}, "new": {"Q01": false}}` checking citation support only
+   for Pass-1-correct answers. For an absent concern, require an explicit statement
+   for that concern ("None", "N/A", or equivalent prose). Missing support grades
+   never confer support. Neither the key nor grading files go to readers.
 """
 
 from __future__ import annotations
@@ -25,6 +31,7 @@ import fcntl
 import hashlib
 import json
 import os
+import random
 import re
 import shutil
 import signal
@@ -345,11 +352,19 @@ def section_names(contents: bytes) -> set[str]:
     return headings
 
 
-def score_answer(item: dict, answer: dict, sections: dict[str, set[str]], supported: bool) -> str:
+def score_answer(
+    item: dict,
+    answer: dict,
+    sections: dict[str, set[str]],
+    supported: bool,
+    *,
+    correct: bool | None = None,
+) -> str:
     text = normalize(answer["answer"])
     if text == "not in the docs":
         return "not_in_docs"
-    if text != normalize(item["expected"]):
+    is_correct = (text == normalize(item["expected"])) if correct is None else correct
+    if not is_correct:
         return "wrong"
     cite = answer["citation"]
     if cite and cite["section"] in sections.get(cite["document"], ()) and supported:
@@ -357,29 +372,57 @@ def score_answer(item: dict, answer: dict, sections: dict[str, set[str]], suppor
     return "unsupported"
 
 
+def unpack_grade(entry) -> tuple[bool | None, bool]:
+    if entry is None:
+        return None, False
+    if type(entry) is bool:
+        return None, entry
+    if isinstance(entry, dict) and set(entry) <= {"correct", "supported"}:
+        correct = entry.get("correct")
+        supported = entry.get("supported", False)
+        if (correct is None or type(correct) is bool) and type(supported) is bool:
+            return correct, supported
+    raise ValueError("each grade must be a boolean or {'correct': bool, 'supported': bool}")
+
+
+def _outcome_counts(rows: list[dict]) -> dict[str, dict[str, int]]:
+    counts = {}
+    for arm in ARMS:
+        totals = Counter(row[arm] for row in rows)
+        counts[arm] = {outcome: totals[outcome] for outcome in OUTCOMES}
+    return counts
+
+
 def summarize(items: list[dict], documents: dict[str, dict[str, bytes]], answers: dict,
               grades: dict) -> dict:
     sections = {arm: {name: section_names(body) for name, body in documents[arm].items()} for arm in ARMS}
-    paired = [
-        {"id": item["id"], "absent": item["absent"], **{
-            arm: score_answer(item, answers[arm][item["id"]], sections[arm], grades[arm].get(item["id"], False))
-            for arm in ARMS
-        }}
-        for item in items
-    ]
-    counts = {}
-    for arm in ARMS:
-        totals = Counter(row[arm] for row in paired)
-        counts[arm] = {outcome: totals[outcome] for outcome in OUTCOMES}
+    paired = []
+    for item in items:
+        row = {"id": item["id"], "absent": item["absent"]}
+        for arm in ARMS:
+            correct, supported = unpack_grade(grades[arm].get(item["id"]))
+            row[arm] = score_answer(item, answers[arm][item["id"]], sections[arm], supported, correct=correct)
+        paired.append(row)
+    counts = _outcome_counts(paired)
+    breakdown = {
+        "facts": _outcome_counts([row for row in paired if not row["absent"]]),
+        "absences": _outcome_counts([row for row in paired if row["absent"]]),
+    }
     checks = {
         "at_least_three_more_correct": counts["new"]["correct"] - counts["old"]["correct"] >= 3,
         "at_most_one_wrong": counts["new"]["wrong"] <= 1,
         "every_absent_item_correct": all(row["new"] == "correct" for row in paired if row["absent"]),
     }
-    return {"counts": counts, "paired": paired, "checks": checks, "verdict": "pass" if all(checks.values()) else "fail"}
+    return {
+        "counts": counts,
+        "breakdown": breakdown,
+        "paired": paired,
+        "checks": checks,
+        "verdict": "pass" if all(checks.values()) else "fail",
+    }
 
 
-def score_suite(args: argparse.Namespace) -> dict:
+def _load_validated_runs(args: argparse.Namespace) -> tuple[dict[str, dict[str, bytes]], list[dict], str, dict, dict]:
     documents, questions, items, key_sha = load_inputs(args)
     ids = {item["id"] for item in items}
     attempts = [read_json(path) for arm in ARMS for path in sorted(args.out.glob(f"{arm}-[123].json"))]
@@ -399,16 +442,158 @@ def score_suite(args: argparse.Namespace) -> dict:
     settings = ("cli", "model", "effort", "prompt")
     if any(records["old"][field] != records["new"][field] for field in settings):
         raise ValueError("scoring invalid: reader settings differ between arms")
-    if args.grades.is_relative_to(args.out):
-        raise ValueError("private grades must be outside the output directory")
-    grades = read_json(args.grades)
-    if not isinstance(grades, dict) or set(grades) != set(ARMS) or any(
-        not isinstance(arm, dict) or arm.keys() - ids or any(type(value) is not bool for value in arm.values())
-        for arm in grades.values()
+    return documents, items, key_sha, records, answers
+
+
+def prepare_grading_sheet(
+    items: list[dict],
+    answers: dict[str, dict[str, dict]],
+    key_sha: str,
+    *,
+    seed: int | None = None,
+) -> tuple[dict, dict]:
+    """Build a Pass 1 blind correctness sheet (no arm, citation, doc, or section) and private map."""
+    raw = []
+    for item in items:
+        qid = item["id"]
+        for arm in ARMS:
+            ans_text = answers[arm][qid]["answer"]
+            if normalize(ans_text) == "not in the docs":
+                continue
+            raw.append((arm, qid, item, ans_text))
+    rng = random.Random(seed)
+    rng.shuffle(raw)
+    sheet_items = []
+    mapping = {}
+    width = max(2, len(str(len(raw))))
+    for idx, (arm, qid, item, ans_text) in enumerate(raw, 1):
+        label = f"G{idx:0{width}d}"
+        sheet_items.append({
+            "label": label,
+            "question": item["text"],
+            "expected": item["expected"],
+            "absent": item["absent"],
+            "answer": ans_text,
+            "correct": None,
+        })
+        mapping[label] = {"arm": arm, "id": qid}
+    return {"items": sheet_items}, {"key_sha256": key_sha, "entries": mapping}
+
+
+def prepare_grading_suite(args: argparse.Namespace) -> tuple[dict, dict]:
+    _documents, items, key_sha, _records, answers = _load_validated_runs(args)
+    for private_path in (args.sheet, args.map):
+        if private_path.is_relative_to(args.out):
+            raise ValueError("private grading files must be outside the output directory")
+    sheet, mapping = prepare_grading_sheet(items, answers, key_sha, seed=getattr(args, "seed", None))
+    write_json(args.sheet, sheet)
+    write_json(args.map, mapping)
+    return sheet, mapping
+
+
+def resolve_blind_grades(
+    items: list[dict],
+    answers: dict[str, dict[str, dict]],
+    key_sha: str,
+    pass1_payload: dict,
+    map_payload: dict,
+    support_payload: dict,
+) -> dict[str, dict[str, dict[str, bool]]]:
+    """Fail-closed combination of Pass 1 blind correctness sheet, private arm map, and Pass 2 support."""
+    ids = {item["id"] for item in items}
+    if not isinstance(map_payload, dict) or set(map_payload) != {"key_sha256", "entries"}:
+        raise ValueError("grading map invalid: expected key_sha256 and entries")
+    if map_payload["key_sha256"] != key_sha:
+        raise ValueError("grading map invalid: key_sha256 mismatch")
+    entries = map_payload["entries"]
+    if not isinstance(entries, dict):
+        raise ValueError("grading map invalid: entries must be an object")
+    expected_pairs = {
+        (arm, item["id"])
+        for item in items
+        for arm in ARMS
+        if normalize(answers[arm][item["id"]]["answer"]) != "not in the docs"
+    }
+    seen_pairs = set()
+    for label, target in entries.items():
+        if not isinstance(label, str) or not isinstance(target, dict) or set(target) != {"arm", "id"}:
+            raise ValueError("grading map invalid: malformed entry")
+        pair = (target["arm"], target["id"])
+        if target["arm"] not in ARMS or target["id"] not in ids or pair in seen_pairs:
+            raise ValueError("grading map invalid: duplicate or unknown arm/question pair")
+        seen_pairs.add(pair)
+    if seen_pairs != expected_pairs:
+        raise ValueError("grading map invalid: entries do not match non-empty reader answers")
+    sheet_items = pass1_payload.get("items") if isinstance(pass1_payload, dict) else None
+    if not isinstance(sheet_items, list) or set(pass1_payload) != {"items"}:
+        raise ValueError("pass1 sheet invalid: expected items list")
+    if not isinstance(support_payload, dict) or set(support_payload) != set(ARMS) or any(
+        not isinstance(arm_map, dict) or arm_map.keys() - ids or any(type(v) is not bool for v in arm_map.values())
+        for arm_map in support_payload.values()
     ):
-        raise ValueError("grades must map old and new to question IDs with boolean support grades")
+        raise ValueError("support grades must map old and new to question IDs with boolean support grades")
+    grades: dict[str, dict[str, dict[str, bool]]] = {arm: {} for arm in ARMS}
+    seen_labels = set()
+    for row in sheet_items:
+        if not isinstance(row, dict) or "label" not in row or "correct" not in row:
+            raise ValueError("pass1 sheet invalid: each item needs label and correct")
+        label = row["label"]
+        if label not in entries or label in seen_labels:
+            raise ValueError(f"pass1 sheet invalid: unknown or duplicate label {label}")
+        if type(row["correct"]) is not bool:
+            raise ValueError(f"pass1 sheet incomplete: label {label} requires boolean correct")
+        seen_labels.add(label)
+        arm = entries[label]["arm"]
+        qid = entries[label]["id"]
+        # Pass 2 support is checked only for Pass-1-correct answers.
+        supported = bool(support_payload[arm].get(qid, False)) if row["correct"] else False
+        grades[arm][qid] = {"correct": row["correct"], "supported": supported}
+    if seen_labels != set(entries):
+        raise ValueError("pass1 sheet incomplete: missing mapped labels")
+    return grades
+
+
+def score_suite(args: argparse.Namespace) -> dict:
+    documents, items, key_sha, records, answers = _load_validated_runs(args)
+    ids = {item["id"] for item in items}
+    settings = ("cli", "model", "effort", "prompt")
+    pass1_path = getattr(args, "pass1", None)
+    map_path = getattr(args, "map", None)
+    support_path = getattr(args, "support", None)
+    grades_path = getattr(args, "grades", None)
+    if pass1_path or map_path or support_path:
+        if grades_path or not (pass1_path and map_path and support_path):
+            raise ValueError("two-pass scoring requires --pass1, --map, and --support together (without --grades)")
+        for private_path in (pass1_path, map_path, support_path):
+            if private_path.is_relative_to(args.out):
+                raise ValueError("private grading files must be outside the output directory")
+            if not private_path.is_file():
+                raise ValueError(f"missing required grading file: {private_path}")
+        grades = resolve_blind_grades(
+            items, answers, key_sha,
+            read_json(pass1_path), read_json(map_path), read_json(support_path),
+        )
+        grading_meta = {"correctness_blind": True, "support_blind": False}
+    elif grades_path:
+        if grades_path.is_relative_to(args.out):
+            raise ValueError("private grades must be outside the output directory")
+        grades = read_json(grades_path)
+        if not isinstance(grades, dict) or set(grades) != set(ARMS) or any(
+            not isinstance(arm, dict) or arm.keys() - ids for arm in grades.values()
+        ):
+            raise ValueError("grades must map old and new to question IDs")
+        for arm in grades.values():
+            for value in arm.values():
+                unpack_grade(value)
+        grading_meta = {"correctness_blind": False, "support_blind": False}
+    else:
+        raise ValueError("scoring requires either --pass1/--map/--support or --grades")
     summary = summarize(items, documents, answers, grades)
-    summary.update(fixture=args.fixture.name, reader={field: records["old"][field] for field in settings})
+    summary.update(
+        fixture=args.fixture.name,
+        reader={field: records["old"][field] for field in settings},
+        grading=grading_meta,
+    )
     write_json(args.out / "summary.json", summary)
     return summary
 
@@ -417,15 +602,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="action", required=True)
     run = commands.add_parser("run", help="preflight and run both readers")
-    score = commands.add_parser("score", help="score the saved answers using private citation grades")
-    for command in (run, score):
+    prep = commands.add_parser("prepare-grading", help="emit a Pass 1 blind grading sheet and private arm map")
+    score = commands.add_parser("score", help="score the saved answers using private grades")
+    for command in (run, prep, score):
         for option in ("fixture", "docs-old", "docs-new", "questions", "key", "out"):
             command.add_argument("--" + option, required=True, type=lambda path: Path(path).resolve())
     run.add_argument("--cli", choices=sorted(DEFAULT_MODELS), default="codex")
     run.add_argument("--model")
     run.add_argument("--effort", choices=("minimal", "low", "medium", "high", "xhigh"))
     run.add_argument("--timeout", type=int, default=300)
-    score.add_argument("--grades", required=True, type=lambda path: Path(path).resolve())
+    prep.add_argument("--sheet", required=True, type=lambda path: Path(path).resolve())
+    prep.add_argument("--map", required=True, type=lambda path: Path(path).resolve())
+    prep.add_argument("--seed", type=int)
+    score.add_argument("--grades", type=lambda path: Path(path).resolve())
+    score.add_argument("--pass1", type=lambda path: Path(path).resolve())
+    score.add_argument("--map", type=lambda path: Path(path).resolve())
+    score.add_argument("--support", type=lambda path: Path(path).resolve())
     args = parser.parse_args(argv)
     try:
         if args.action == "run":
@@ -437,6 +629,9 @@ def main(argv: list[str] | None = None) -> int:
                                       or not args.model.endswith("-" + args.effort)):
                 raise ValueError("agy model must end in the requested effort, for example gemini-4-hydrogen-medium")
             run_suite(args)
+        elif args.action == "prepare-grading":
+            sheet, _mapping = prepare_grading_suite(args)
+            print(f"prepared {len(sheet['items'])} blind items ({args.sheet})")
         else:
             summary = score_suite(args)
             print(f"{summary['fixture']}: {summary['verdict']} ({args.out / 'summary.json'})")
