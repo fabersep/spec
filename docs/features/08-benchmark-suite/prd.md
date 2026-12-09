@@ -236,5 +236,5 @@ flowchart TD
 | 2026-12-08 | approval | items of the 2026-12-08 discussion and waiver rows | - | - | approved by the owner | - |
 | 2026-12-08 | waiver | items of the 2026-12-08 discussion row (scope matrix, FR-01, FR-04, FR-09, FR-13, FR-14, FR-17; BEN-39, BEN-40, BEN-41, BEN-46..BEN-72) | - | - | owner: discussion ended on budget; further discussion waived for the whole discussed scope after the cross-model pull request review | - |
 | 2026-12-08 | approval | items of the 2026-12-08 discussion and both waiver rows | - | - | approved by the owner | - |
-| 2026-12-09 | discussion | FR-13, FR-17; BEN-39, BEN-54, BEN-64, BEN-73–BEN-77 | Gemini 4 Neon (medium) | Claude Opus (medium) | done | private |
+| 2026-12-09 | discussion | FR-13, FR-17; BEN-39, BEN-64, BEN-73–BEN-77 | Gemini 4 Neon (medium) | Claude Opus (medium) | done | private |
 | 2026-12-09 | approval | items of the 2026-12-09 discussion row | - | - | approved by the owner | - |

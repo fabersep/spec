@@ -357,11 +357,15 @@ def mechanical(repo: Path, template: str) -> dict:
             invalid_fields.append("last_updated")
     documents = {ARCH: doc, **{ARCH.parent / path: text for path, text in details.items()}}
     inline = {entry for text in documents.values() for entry in INLINE.findall(text)}
-    root_level = without_build_run_test_rows(doc)
-    commands = {entry for entry in INLINE.findall(root_level) if entry.split() and entry.split()[0] in COMMAND_TOOLS}
-    for block in re.findall(r"^```(?:sh|shell|bash|zsh)\s*\n(.*?)^```", root_level, re.M | re.S):
-        commands.update(line.strip().removeprefix("$ ") for line in block.splitlines()
-                        if line.strip() and not line.lstrip().startswith("#"))
+    command_sources = [without_build_run_test_rows(text) if source == ARCH else text for source, text in documents.items()]
+    commands = {
+        entry for text in command_sources for entry in INLINE.findall(text)
+        if entry.split() and entry.split()[0] in COMMAND_TOOLS
+    }
+    for text in command_sources:
+        for block in re.findall(r"^```(?:sh|shell|bash|zsh)\s*\n(.*?)^```", text, re.M | re.S):
+            commands.update(line.strip().removeprefix("$ ") for line in block.splitlines()
+                            if line.strip() and not line.lstrip().startswith("#"))
     tracked = git(repo, "ls-files", "-z").rstrip("\0").split("\0")
     file_names = {Path(path).name for path in tracked}
     suffixes = {Path(path).suffix for path in tracked}

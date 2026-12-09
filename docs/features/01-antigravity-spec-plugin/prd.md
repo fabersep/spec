@@ -68,7 +68,6 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 - After writing `acceptance_criteria.md`, `faber-extract-features` and `faber-new-feature` run a self-check: every scenario verifies one independently observable outcome, and a scenario with more is split before the skill finishes; after a split, each new scenario's requirement link and evidence are checked again.
 - For every extracted capability, `faber-extract-features` writes as Target Release, in this order: the version the repository ties to that capability (a tag, changelog entry or manifest history), else `Shipped` when the repository shows it is shipped, else `—`; the current package version alone is not evidence, and it never invents a release.
 - The feature BDD template contains no writer-guidance section: the authoring rules live only in `rules/documentation-rules.md` §2 (items 3–4), and the template's sections are numbered without it. A newly written document follows the template the skill chose (a repository-local template first); an updated document keeps its own existing structure and numbering.
-
 - For extracted scenarios, cite the repository-relative test file and exact test name as separate code spans in the matrix Evidence cell, with no line numbers. Before setting `Verified`, quote a covering assertion for every `THEN` outcome as a working check; keep those quotes out of the shipped document. Default to `Pending` when any outcome cannot be matched.
 
 ### FR-05: One notation for absent concerns
@@ -77,7 +76,6 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 - In a greenfield draft there is no code, so the absence of code is never evidence: absent capabilities there are design choices and go to non-goals or decisions.
 - `faber-init-arch`, `faber-init-prd` and `faber-extract-features` restate this rule in their own steps and apply it to every concern in scope, instead of leaving an absent concern unmentioned or only in prose.
 - Each document template has a fixed place for the mark, separate from delivery status: the architecture template's cross-cutting concerns table, and a short "Checked Concerns" table (concern, mark, evidence or reason) under the scope section of the Master PRD and the feature PRD templates. The table is required when the document is generated from code; `faber-new-feature` may write it as `None`. Delivery status columns never take `None`.
-
 - In brownfield Master PRDs, record explicit README or FAQ limitations as numbered Non-Goals marked `None`, with the source and where any related implementation was checked. Keep future plans and unclear limitations distinct from confirmed absences.
 - The architecture template includes a fixed infrastructure checklist covering persistence, blob/object storage, brokers/queues, scheduling, payments, identity and telemetry. Each applicable absence is stated explicitly with checked locations or the reason.
 
@@ -137,4 +135,4 @@ flowchart TD
 | 2026-12-08 | waiver | items of the 2026-12-08 discussion row (FR-02, FR-04, FR-05, FR-06, scope matrix rows; AC-24..AC-49) | owner | none | Discussion ended on budget; the owner waives further discussion for the whole discussed scope after the cross-model pull request review | private |
 | 2026-12-08 | approval | items of the 2026-12-08 discussion and waiver rows | claude-opus-5-5 | none | Approved by the owner | private |
 | 2026-12-09 | discussion | FR-04–FR-06; AC-34, AC-35, AC-50–AC-53 | Gemini 4 Neon (medium) | Claude Opus (medium) | done | private |
-| 2026-12-09 | approval | items of the 2026-12-09 discussion row | - | - | approved by the owner | - |
+| 2026-12-09 | approval | items of the 2026-12-09 discussion row | Gemini 4 Neon (medium) | none | Approved by the owner | private |

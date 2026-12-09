@@ -29,6 +29,7 @@ TEMPLATE_FILES = {"prd": "feature-prd.md", "acceptance_criteria": "feature-bdd.m
 # Columns whose template cells hold an example value a writer could keep by mistake (BEN-60, BEN-61).
 EXAMPLE_VALUE_COLUMNS = {"target release"}
 JS_SUFFIXES = {".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"}
+MAX_TEST_FILE_BYTES = 1_048_576
 JS_TOKEN = re.compile(
     r"//[^\n]*|/\*.*?\*/|(?P<string>\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)"
     r"|(?P<token>[\w$]+|=>|!==?|[^\s])", re.S
@@ -330,14 +331,17 @@ def verified_evidence(repo: Path, row: list[str], outcomes: list[str], cached_fi
         return {"reason": "test-file-not-found"}
     if source not in cached_files:
         try:
-            text = source.read_text(encoding="utf-8")
-            if source.suffix == ".py":
-                cached_files[source] = python_test_assertions(text)
-            elif source.suffix in JS_SUFFIXES:
-                cached_files[source] = js_test_assertions(text)
-            else:
+            if source.stat().st_size > MAX_TEST_FILE_BYTES:
                 cached_files[source] = {}
-        except (OSError, UnicodeError, SyntaxError):
+            else:
+                text = source.read_text(encoding="utf-8")
+                if source.suffix == ".py":
+                    cached_files[source] = python_test_assertions(text)
+                elif source.suffix in JS_SUFFIXES:
+                    cached_files[source] = js_test_assertions(text)
+                else:
+                    cached_files[source] = {}
+        except (OSError, UnicodeError, SyntaxError, ValueError, RecursionError, MemoryError):
             cached_files[source] = {}
     matches = cached_files[source].get(name, [])
     if len(matches) != 1:

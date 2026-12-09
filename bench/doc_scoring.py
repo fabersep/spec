@@ -24,7 +24,8 @@ import re
 
 GRADES = {"full", "partial", "missing", "wrong"}
 MARKERS = {"none": "None", "n/a": "N/A", "gap": "GAP"}
-MARK = re.compile(r"(?<![\w-])(None|N/A|GAP-\d+)(?![\w-])", re.I)
+MARK = re.compile(r"(?<![\w-])(None|N/A|GAP-\d+)(?![\w-])")
+MARK_ROW = re.compile(r"(?<![\w-])(None|N/A|GAP-\d+)(?![\w-])", re.I)
 PLAIN_ABSENCE = (
     r"\b(?:no\s+{concern}(?=\s*(?:[.,;:()]|$)|\s+(?:in this (?:project|repository)|(?:is|are) "
     r"(?:implemented|supported|present))\b)|{concern}\s+(?:(?:is|are)\s+)?"
@@ -92,10 +93,12 @@ def concern_pattern(item: dict) -> re.Pattern:
         words = re.findall(r"\w+", term)
         if words:
             words = list(map(re.escape, words))
-            if words[-1].endswith("y"):
+            if re.search(r"[^aeiou]y$", words[-1], re.I):
                 words[-1] = words[-1][:-1] + "(?:y|ies)"
-            elif not words[-1].endswith("s"):
+            elif not words[-1].lower().endswith("s"):
                 words[-1] += "(?:es|s)?"
+            elif len(words[-1]) > 2 and not words[-1].lower().endswith(("ss", "us", "is")):
+                words[-1] += "?"
             patterns.append(r"[\W_]+".join(words))
     patterns.extend(re.escape(stem) + r"\w*" for stem in item.get("stems", []) if stem.strip())
     if not patterns:
@@ -125,12 +128,13 @@ def absence_scores(document: str, absent: list[dict]) -> dict:
             if best == "miss":
                 best = "wrong-marker"
             mark_source = evidence.split("|", 1)[0] if is_row else evidence
-            found = {MARKERS.get(mark.lower(), "GAP") for mark in MARK.findall(mark_source)}
+            mark_re = MARK_ROW if is_row else MARK
+            found = {MARKERS.get(mark.lower(), "GAP") for mark in mark_re.findall(mark_source)}
             wording = re.sub(r"[`*_]", "", mark_source).strip()
             explicit_none = ABSENT_STATUS.match(wording) if is_row else plain_absence.search(wording)
             if expected not in found and not (not found and expected == "None" and explicit_none):
                 continue
-            rest = MARK.sub("", concern.sub("", evidence))
+            rest = mark_re.sub("", concern.sub("", evidence))
             rest = re.sub(r"`\s*`", "", rest)
             if expected == "None":
                 supported = bool(CHECKED_PLACE.search(rest))

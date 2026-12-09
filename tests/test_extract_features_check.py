@@ -288,6 +288,16 @@ class WaveOneFixCheckTests(unittest.TestCase):
         self.assertNotIn("BDD Authoring Rules", [title for _, title in headings])
         self.assertEqual([int(number) for number, _ in headings], list(range(1, len(headings) + 1)))
 
+    def test_oversized_cited_test_file_is_skipped_safely(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            big = root / "tests" / "big.test.js"
+            big.parent.mkdir(parents=True)
+            big.write_text("/* " + ("a" * 1_048_600), encoding="utf-8")
+            row = ["AC-01", "FR-01", "title", "x", "`Verified`", "`tests/big.test.js`, `huge`"]
+            from extract_features_check import verified_evidence
+            self.assertEqual(verified_evidence(root, row, ["returns 200"], {}), {"reason": "test-not-found"})
+
 
 if __name__ == "__main__":
     unittest.main()

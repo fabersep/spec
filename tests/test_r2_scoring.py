@@ -313,6 +313,21 @@ class MasterPrdCheckedConcernsTests(unittest.TestCase):
     def test_missing_table_is_reported(self):
         self.assertFalse(prd_bench.checked_concerns("## 5. Capability Overview\n")["present"])
 
+    def test_absence_plurals_and_case_sensitive_prose_markers(self):
+        absent = [
+            {"id": "A01", "terms": ["gateway"], "marker": "None"},
+            {"id": "A02", "terms": ["payments"], "marker": "None"},
+            {"id": "A03", "terms": ["sso"], "marker": "None"},
+        ]
+        doc = (
+            "| Concern | Status | Evidence |\n| :--- | :--- | :--- |\n"
+            "| API Gateways | none | checked `src/routes.ts` |\n"
+            "| Payment | `None` | checked `src/billing.ts` |\n\n"
+            "SSO is planned; none of the providers in `src/auth.ts` are configured yet.\n"
+        )
+        scored = absence_scores(doc, absent)
+        self.assertEqual(scored["items"], {"A01": "pass", "A02": "pass", "A03": "wrong-marker"})
+
 
 if __name__ == "__main__":
     unittest.main()
