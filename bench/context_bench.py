@@ -64,7 +64,7 @@ WRITE_COMMAND_RE = re.compile(
     r"|write_text\(|write_bytes\(|writeFileSync\(|open\([^)]*['\"][wa]\+?['\"]"
 )
 BACKGROUND_TOOLS = {"schedule", "manage_task", "define_subagent", "invoke_subagent", "browser_subagent", "send_command_input", "run_workflow"}
-QUOTA_RE = re.compile(r"quota|RESOURCE_EXHAUSTED|rate limit|usage limit|hit your limit|\b429\b", re.I)
+QUOTA_RE = re.compile(r"quota|RESOURCE_EXHAUSTED|\brate[ -]limit(?!ing)|usage limit|hit your limit|\b429\b", re.I)
 SANDBOX_NOISE_RE = re.compile(r"xcrun_db|DARWIN_USER_TEMP_DIR|DVTFilePathFSEvents|xcodebuild\[", re.I)
 ENV_ALLOWLIST = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "LOGNAME", "SHELL", "TMPDIR")
 PATH_TOKEN_RE = re.compile(r"(?<![\w$])(~|/)[^\s'\"`;|&<>()]*")
@@ -591,7 +591,9 @@ def processes_in(path: Path) -> list[int]:
 
 def classify(metrics: dict, stderr: str, timed_out: bool, leftover: list[int] | None = None) -> tuple[str, str]:
     """Return (validity, reason): valid | invalid | quota (FR-02)."""
-    if QUOTA_RE.search(stderr) or QUOTA_RE.search(metrics.get("status", "")):
+    # A run that finished successfully is never a quota stop, even when its stderr echoes
+    # document text such as "rate limiting" (for example in a failed patch dump).
+    if metrics.get("status") != "SUCCESS" and (QUOTA_RE.search(stderr) or QUOTA_RE.search(metrics.get("status", ""))):
         return "quota", "quota-or-rate-limit"
     if timed_out:
         return "invalid", "timeout"

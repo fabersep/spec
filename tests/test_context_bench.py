@@ -135,6 +135,15 @@ class EventTests(unittest.TestCase):
         m = cb.parse_events([result(status="ERROR")])
         self.assertEqual(cb.classify(m, "RESOURCE_EXHAUSTED: quota", False)[0], "quota")
 
+    def test_finished_run_echoing_rate_limiting_text_is_not_quota(self):
+        m = cb.parse_events([result()])
+        stderr = "ERROR apply_patch verification failed: | ARC-56 | no CORS, security headers, or rate limiting configuration |"
+        self.assertEqual(cb.classify(m, stderr, False), ("valid", ""))
+
+    def test_failed_run_with_rate_limit_error_is_quota(self):
+        m = cb.parse_events([result(status="ERROR")])
+        self.assertEqual(cb.classify(m, "stream error: rate limit reached", False)[0], "quota")
+
     def test_missing_result_is_invalid(self):
         m = cb.parse_events([step("read_file")])
         self.assertEqual(cb.classify(m, "", False), ("invalid", "status-no_result"))
