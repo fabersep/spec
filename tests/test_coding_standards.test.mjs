@@ -361,6 +361,31 @@ test('AC-18: normative Coding Standard Exceptions table in repo-root docs/archit
   }
 });
 
+test('AC-18: the architecture template preserves the resolver-visible Coding Standard Exceptions heading', () => {
+  const repo = makeTempDir('faber-template-exceptions-');
+  try {
+    const template = fs.readFileSync(path.join(PACKAGE_ROOT, 'templates', 'architecture.md'), 'utf8');
+    assert.match(template, /^## 12\.[^\n]*\n[\s\S]*?\[See Coding Standard Exceptions\]\(#coding-standard-exceptions\)\.\n\n## Coding Standard Exceptions\n[\s\S]*?^## Further Concerns$/m);
+    const placeholder = '| [Rule ID] | [Scope glob] | [Reason for the exception] |';
+    assert.ok(template.includes(placeholder));
+    writeFile(
+      path.join(repo, 'docs', 'architecture.md'),
+      template.replace(placeholder, '| `DATA-03` | `scripts/**` | Backfills run in batches. |'),
+    );
+    const res = resolveStandards({
+      root: repo,
+      targets: ['scripts/backfill.mjs', 'src/main.mjs'],
+      standardsRoot: STANDARDS_DIR,
+    });
+    assert.deepEqual(res.exceptions.map(({ id, matched_paths }) => [id, matched_paths]), [
+      ['DATA-03', ['scripts/backfill.mjs']],
+    ]);
+    assert.deepEqual(res.warnings, []);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test('AC-19: every shipped standard file passes frontmatter, rule-ID regex/width, grammar, version, and global uniqueness validation', () => {
   const pkgVersion = getPackageVersion();
   const catalog = loadStandardsCatalog(STANDARDS_DIR);
