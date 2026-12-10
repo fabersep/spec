@@ -1,6 +1,9 @@
+import io
 import json
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -59,44 +62,28 @@ class TestDiscussRound(unittest.TestCase):
         self.assertIn("--disallowedTools", claude_cmd)
         self.assertIn("plan", claude_cmd)
 
-    def test_round_usage_handles_agy_cumulative_vs_claude_per_turn(self) -> None:
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as tmp:
-            ledger = Path(tmp)
-            (ledger / "p1-r1-reply.json").write_text(
-                json.dumps(
-                    {
-                        "cli": "agy",
-                        "conversation_id": "c1",
-                        "usage": {"input_tokens": 100, "output_tokens": 20, "cache_read_tokens": 50, "total_tokens": 120},
+    def test_agy_cumulative_and_claude_per_query_usage(self) -> None:
+        agy = {"input_tokens": 100, "output_tokens": 20, "cache_read_tokens": 50, "total_tokens": 120}
+        claude = {"input_tokens": 100, "output_tokens": 20, "cache_read_input_tokens": 50}
+        for cli, first, second, expected in (
+            ("agy", agy, {**agy, "input_tokens": 140, "cache_read_tokens": 200, "total_tokens": 160}, (40, 150, 40)),
+            ("claude", claude, {**claude, "input_tokens": 140, "cache_read_input_tokens": 200}, (140, 200, 160)),
+        ):
+            with self.subTest(cli=cli), tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+                ledger = Path(tmp)
+                for index, usage in enumerate((first, second), 1):
+                    tag = f"p1-r{index}"
+                    (ledger / f"{tag}-prompt.md").write_text("Review")
+                    payload = {
+                        "conversation_id": "example", "session_id": "example", "status": "SUCCESS",
+                        "usage": usage, "response": "VERDICT: DONE", "result": "VERDICT: DONE",
                     }
-                )
-            )
-            (ledger / "p1-r2-reply.json").write_text(
-                json.dumps(
-                    {
-                        "cli": "agy",
-                        "conversation_id": "c1",
-                        "usage": {"input_tokens": 140, "output_tokens": 35, "cache_read_tokens": 200, "total_tokens": 175},
-                    }
-                )
-            )
-            (ledger / "p2-r1-reply.json").write_text(
-                json.dumps(
-                    {
-                        "cli": "claude",
-                        "conversation_id": "s1",
-                        "usage_cumulative": False,
-                        "usage": {"input_tokens": 80, "output_tokens": 15, "cache_read_tokens": 10, "total_tokens": 95},
-                    }
-                )
-            )
-            usage = dict(discuss_round.round_usage(ledger))
-            self.assertEqual(usage["p1-r1"]["total_tokens"], 120)
-            self.assertEqual(usage["p1-r2"]["total_tokens"], 55)
-            self.assertEqual(usage["p1-r2"]["cache_read_tokens"], 150)
-            self.assertEqual(usage["p2-r1"]["total_tokens"], 95)
+                    result = mock.Mock(stdout=json.dumps(payload), stderr="")
+                    resume = ["--conversation", "example"] if index > 1 else []
+                    with mock.patch.object(discuss_round.subprocess, "run", return_value=result):
+                        self.assertEqual(discuss_round.main([tmp, tag, "--cli", cli, "--test", *resume]), 0)
+                usage = json.loads((ledger / "rounds.jsonl").read_text().splitlines()[-1])["usage"]
+                self.assertEqual((usage["input_tokens"], usage["cache_read_tokens"], usage["total_tokens"]), expected)
 
     def test_parse_and_extract_custom_verdicts(self) -> None:
         self.assertEqual(discuss_round.parse_verdicts(None), ("CONTINUE", "DONE"))
@@ -115,8 +102,6 @@ class TestDiscussRound(unittest.TestCase):
         )
 
     def test_main_cwd_and_clean_approve_with_zero_findings(self) -> None:
-        import tempfile
-
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             ledger = root / "ledger"
@@ -163,8 +148,6 @@ class TestDiscussRound(unittest.TestCase):
             self.assertEqual(row["model"], "haiku")
 
     def test_main_rejects_missing_cwd_without_running_cli(self) -> None:
-        import tempfile
-
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp) / "ledger"
             ledger.mkdir()
@@ -178,8 +161,6 @@ class TestDiscussRound(unittest.TestCase):
             run_mock.assert_not_called()
 
     def test_main_missing_cli_returns_exit_code_2(self) -> None:
-        import tempfile
-
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp) / "ledger"
             ledger.mkdir()
@@ -194,8 +175,6 @@ class TestDiscussRound(unittest.TestCase):
 
     def test_main_resolves_relative_add_dir_when_cwd_is_set(self) -> None:
         import os
-        import tempfile
-
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             caller_dir = root / "caller"
@@ -248,8 +227,6 @@ class TestDiscussRound(unittest.TestCase):
 
 class TestDiscussLog(unittest.TestCase):
     def test_parse_findings_and_stats(self) -> None:
-        import tempfile
-
         text = "F-1 [BLOCKER] [OPEN]: Missing guard.\nF-2 [MINOR] [CLOSED]: Typo.\nOQ-1: Decide price.\nVERDICT: CONTINUE\n"
         parsed = discuss_log.parse_findings(text)
         self.assertEqual(len(parsed), 2)
@@ -349,6 +326,80 @@ class TestCodexReviewer(unittest.TestCase):
         self.assertEqual(reply["usage"], {"input_tokens": 400, "output_tokens": 50, "thinking_tokens": 20,
                                           "cache_read_tokens": 600, "total_tokens": 450})
         self.assertFalse(reply["usage_cumulative"])
+
+    def run_round(self, ledger: Path, tag: str, counters: tuple[int, int, int, int], conversation: str = "") -> str:
+        (ledger / f"{tag}-prompt.md").write_text("Review")
+        keys = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
+        events = "\n".join(
+            json.dumps({"type": "turn.completed", "usage": dict(zip(keys, counters))})
+            if '"turn.completed"' in line else line
+            for line in self.EVENTS.splitlines()
+        )
+        done = mock.Mock(stdout=events, stderr="")
+        output = io.StringIO()
+        resume = ["--conversation", conversation] if conversation else []
+        with mock.patch.object(discuss_round.subprocess, "run", return_value=done), redirect_stdout(output):
+            code = discuss_round.main([str(ledger), tag, "--cli", "codex", "--test", *resume])
+        self.assertEqual(code, 5 if conversation and conversation != "th-1" else 0)
+        return output.getvalue()
+
+    def test_resume_uses_per_round_deltas_in_reports_and_budget(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            self.run_round(ledger, "p1-r1", (1000, 600, 50, 20))
+            self.run_round(ledger, "p1-r2", (1900, 1300, 80, 31), "th-1")
+            with mock.patch.object(discuss_round, "_minutes_since_last", return_value=10):
+                output = self.run_round(ledger, "p2-r1", (2750, 2000, 105, 44), "th-1")
+            rows = [json.loads(line) for line in (ledger / "rounds.jsonl").read_text().splitlines()]
+            self.assertEqual([row["usage"] for row in rows], [
+                {"input_tokens": 400, "output_tokens": 50, "thinking_tokens": 20,
+                 "cache_read_tokens": 600, "total_tokens": 450},
+                {"input_tokens": 200, "output_tokens": 30, "thinking_tokens": 11,
+                 "cache_read_tokens": 700, "total_tokens": 230},
+                {"input_tokens": 150, "output_tokens": 25, "thinking_tokens": 13,
+                 "cache_read_tokens": 700, "total_tokens": 175},
+            ])
+            self.assertEqual(sum(row["usage_reported"]["total_tokens"] for row in rows), 1985)
+            self.assertEqual(rows[-1]["raw_provider"], {
+                "usage": {"input_tokens": 2750, "cached_input_tokens": 2000,
+                          "output_tokens": 105, "reasoning_output_tokens": 44},
+                "usage_cumulative": True,
+            })
+            self.assertIn("tokens this round: uncached 175", output)
+            self.assertIn("totals so far: p1 680, p2 175", output)
+            self.assertIn("gap since the last round: 10 min\n", output)
+            self.assertEqual(discuss_log.budget_check(ledger, 1030), (True, 855, 175))
+            self.assertEqual(discuss_log.budget_check(ledger, 1029), (False, 855, 175))
+            self.assertIn("| **Total** | | | | 750 | 2000 | 105 | 855 |", discuss_log.stats(ledger))
+
+    def test_resume_from_old_ledger_flags_fallback_and_records_next_baseline(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            log = ledger / "rounds.jsonl"
+            log.write_text(json.dumps({"tag": "p1-r1", "cli": "codex", "conversation_id": "th-1",
+                                       "usage": {"total_tokens": 450}}) + "\n")
+            output = self.run_round(ledger, "p1-r2", (1900, 1300, 80, 31), "th-1")
+            self.run_round(ledger, "p1-r3", (2750, 2000, 105, 44), "th-1")
+            _, fallback, resumed = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertEqual(fallback["usage"]["total_tokens"], 680)
+            self.assertIn("baseline", fallback["usage_fallback"])
+            self.assertIn("usage fallback: using reported tokens", output)
+            self.assertIn("p1-r2 used reported tokens", discuss_log.stats(ledger))
+            self.assertEqual(resumed["usage"]["total_tokens"], 175)
+
+    def test_unexpected_conversation_uses_fresh_usage(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            self.run_round(ledger, "p1-r1", (1000, 600, 50, 20))
+            output = self.run_round(ledger, "p1-r2", (1200, 600, 60, 25), "other-thread")
+            self.assertIn("NEW CONVERSATION", output)
+            self.assertIn("tokens this round: uncached 660", output)
+
+    def test_last_completion_supplies_cumulative_usage(self) -> None:
+        event = {"type": "turn.completed", "usage": {"input_tokens": 2000, "output_tokens": 75}}
+        raw = discuss_round.parse_codex_events(self.EVENTS + json.dumps(event))
+        self.assertEqual(raw["turns"], 2)
+        self.assertEqual(raw["usage"], event["usage"])
 
     def test_ac18_errors_stop(self) -> None:
         events = json.dumps({"type": "thread.started", "thread_id": "th-2"}) + "\n" + json.dumps(

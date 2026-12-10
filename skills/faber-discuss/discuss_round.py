@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from discuss_log import parse_findings, redact_text  # noqa: E402
+from discuss_log import _append, _jsonl, parse_findings, redact_text  # noqa: E402
 
 AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
 CLAUDE_READONLY_TOOLS = "Read,Glob,Grep"
@@ -42,7 +42,7 @@ CHEAPEST_TEST_MODELS = {
     "claude": ("haiku",),
     "codex": ("gpt-6-luna",),
 }
-WARM_MINUTES = 7
+AGY_WARM_MINUTES = 7
 DEFAULT_VERDICTS = ("CONTINUE", "DONE")
 USAGE_KEYS = ("input_tokens", "output_tokens", "thinking_tokens", "cache_read_tokens", "total_tokens")
 STOP_WORDS = re.compile(
@@ -204,8 +204,8 @@ def parse_codex_events(stdout: str) -> dict:
             payload["message"] = event["item"].get("text", "") or ""
         elif kind == "turn.completed":
             payload["turns"] += 1
-            for key, value in (event.get("usage") or {}).items():
-                payload["usage"][key] = payload["usage"].get(key, 0) + int(value or 0)
+            if event.get("usage"):
+                payload["usage"] = event["usage"]
         elif kind == "turn.failed":
             payload["errors"].append(str((event.get("error") or {}).get("message", "turn failed")))
         elif kind == "error":
@@ -213,14 +213,26 @@ def parse_codex_events(stdout: str) -> dict:
     return payload
 
 
+def _agy_usage(raw: dict) -> dict[str, int]:
+    return {key: int(raw.get(key) or 0) for key in USAGE_KEYS}
+
+
+def _codex_usage(raw: dict) -> dict[str, int]:
+    cached = int(raw.get("cached_input_tokens") or 0)
+    inp = max(int(raw.get("input_tokens") or 0) - cached, 0)
+    out = int(raw.get("output_tokens") or 0)
+    return {
+        "input_tokens": inp,
+        "output_tokens": out,
+        "thinking_tokens": int(raw.get("reasoning_output_tokens") or 0),
+        "cache_read_tokens": cached,
+        "total_tokens": inp + out,
+    }
+
+
 def normalize_reply(cli: str, raw: dict, stderr: str) -> dict:
     """Normalize agy, claude and codex payloads into a common ledger schema."""
     if cli == "codex":
-        usage = raw.get("usage") or {}
-        cached = int(usage.get("cached_input_tokens") or 0)
-        inp = max(int(usage.get("input_tokens") or 0) - cached, 0)
-        out = int(usage.get("output_tokens") or 0)
-        think = int(usage.get("reasoning_output_tokens") or 0)
         ok = bool(raw.get("thread_id")) and bool(raw.get("message")) and not raw.get("errors")
         reply = {
             "cli": "codex",
@@ -228,15 +240,9 @@ def normalize_reply(cli: str, raw: dict, stderr: str) -> dict:
             "conversation_id": raw.get("thread_id", ""),
             "response": raw.get("message", ""),
             "num_turns": raw.get("turns", 0),
-            "usage": {
-                "input_tokens": inp,
-                "output_tokens": out,
-                "thinking_tokens": think,
-                "cache_read_tokens": cached,
-                "total_tokens": inp + out,
-            },
+            "usage": _codex_usage(raw.get("usage") or {}),
             "usage_cumulative": False,
-            "raw_provider": {k: v for k, v in raw.items() if k != "message"},
+            "raw_provider": {**{k: v for k, v in raw.items() if k != "message"}, "usage_cumulative": True},
         }
         if raw.get("errors"):
             reply["error"] = " | ".join(raw["errors"])[:1000]
@@ -246,6 +252,12 @@ def normalize_reply(cli: str, raw: dict, stderr: str) -> dict:
     if cli == "agy":
         reply = dict(raw)
         reply["cli"] = "agy"
+        reply["usage"] = _agy_usage(raw.get("usage") or {})
+        reply["usage_cumulative"] = False
+        reply["raw_provider"] = {
+            "usage": raw.get("usage") or {},
+            "usage_cumulative": raw.get("usage_cumulative", True),
+        }
         if stderr.strip():
             reply["stderr"] = stderr[-4000:]
         return reply
@@ -290,39 +302,34 @@ def _parse_stdout(stdout: str, stderr: str) -> dict:
         return {"status": "ERROR", "is_error": True, "response": "", "raw": stdout[-4000:], "stderr": stderr[-4000:]}
 
 
-def _round_order(path: Path) -> tuple[int, int]:
-    phase, rnd = path.name.split("-")[:2]
-    return int(phase[1:]), int(rnd[1:])
+def _account_usage(reply: dict, rounds: list[dict], conversation: str) -> None:
+    """Keep provider totals and use the prior observation of this session for the round cost."""
+    raw = reply.get("raw_provider") or {}
+    reported = reply["usage"]
+    reply["usage_reported"] = reported
+    if not (conversation and conversation == reply.get("conversation_id") and raw.get("usage_cumulative")):
+        return
+    cli = reply["cli"]
+    previous = next(
+        (row for row in reversed(rounds) if row.get("cli") == cli and row.get("conversation_id") == conversation),
+        {},
+    )
+    baseline = previous.get("raw_provider") or {}
+    if not raw.get("usage") or not baseline.get("usage_cumulative") or not baseline.get("usage"):
+        reply["usage_fallback"] = "missing cumulative usage for this round or its baseline"
+        return
+    prior = (_codex_usage if cli == "codex" else _agy_usage)(baseline["usage"])
+    if any(reported[key] < prior[key] for key in USAGE_KEYS):
+        reply["usage_fallback"] = "cumulative counters decreased"
+        return
+    reply["usage"] = {key: reported[key] - prior[key] for key in USAGE_KEYS}
 
 
-def round_usage(ledger: Path) -> list[tuple[str, dict[str, int]]]:
-    """Per-round token usage, handling agy's cumulative conversation totals vs per-turn claude totals."""
-    out: list[tuple[str, dict[str, int]]] = []
-    last: dict[str, dict[str, int]] = {}
-    for path in sorted(ledger.glob("p*-r*-reply.json"), key=_round_order):
-        reply = json.loads(path.read_text())
-        usage = {k: int(reply.get("usage", {}).get(k, 0) or 0) for k in USAGE_KEYS}
-        is_cumulative = reply.get("usage_cumulative", reply.get("cli", "agy") == "agy")
-        conv = reply.get("conversation_id", "")
-        if is_cumulative:
-            prev = last.get(conv) if conv else None
-            if prev and all(usage[k] >= prev[k] for k in USAGE_KEYS):
-                delta = {k: usage[k] - prev[k] for k in USAGE_KEYS}
-            else:
-                delta = usage
-            if conv:
-                last[conv] = usage
-        else:
-            delta = usage
-        out.append((path.name.split("-reply")[0], delta))
-    return out
-
-
-def _totals(ledger: Path) -> dict[str, int]:
+def _totals(rounds: list[dict]) -> dict[str, int]:
     totals: dict[str, int] = {}
-    for name, usage in round_usage(ledger):
-        phase = name.split("-")[0]
-        totals[phase] = totals.get(phase, 0) + usage["total_tokens"]
+    for row in rounds:
+        phase = row["tag"].split("-")[0]
+        totals[phase] = totals.get(phase, 0) + row.get("usage", {}).get("total_tokens", 0)
     return totals
 
 
@@ -353,7 +360,6 @@ def _log_round(
     cwd: str = "",
 ) -> None:
     text = reply.get("response", "")
-    usage = dict(round_usage(ledger)).get(tag, {}) if reply else {}
     verdict = extract_verdicts(text, verdicts)
     row = {
         "tag": tag,
@@ -368,8 +374,8 @@ def _log_round(
         "status": reply.get("status", "TIMEOUT" if code == 3 else ""),
         "exit_code": code,
         "num_turns": reply.get("num_turns"),
-        "usage": usage,
-        "usage_reported": reply.get("usage", {}),
+        "usage": reply.get("usage", {}),
+        "usage_reported": reply.get("usage_reported", {}),
         "prompt_chars": prompt_chars,
         "reply_chars": len(text),
         "verdict": verdict[-1] if verdict else "",
@@ -380,30 +386,35 @@ def _log_round(
     }
     if cwd:
         row["cwd"] = cwd
-    with (ledger / "rounds.jsonl").open("a") as handle:
-        handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    raw = reply.get("raw_provider") or {}
+    if raw.get("usage_cumulative"):
+        row["raw_provider"] = {"usage": raw["usage"], "usage_cumulative": True}
+    if "usage_fallback" in reply:
+        row["usage_fallback"] = reply["usage_fallback"]
+    _append(ledger / "rounds.jsonl", row)
 
 
 def _report(
-    ledger: Path,
+    rounds: list[dict],
+    tag: str,
     reply: dict,
     text: str,
     stderr: str,
     verdicts: tuple[str, ...] = DEFAULT_VERDICTS,
 ) -> int:
-    rounds = round_usage(ledger)
-    usage = rounds[-1][1] if rounds else {}
+    usage = reply["usage"]
     print(f"cli: {reply.get('cli', 'agy')}  status: {reply.get('status')}  conversation_id: {reply.get('conversation_id', '')}")
     print(
         f"tokens this round: uncached {usage.get('total_tokens', 0)}, input {usage.get('input_tokens', 0)}, "
         f"cache read {usage.get('cache_read_tokens', 0)}, turns {reply.get('num_turns', 0)}"
     )
     if reply.get("gap_minutes") is not None:
-        cold = " (cache likely cold: history may be re-read)" if reply["gap_minutes"] > WARM_MINUTES else ""
+        cold = " (agy cache likely cold)" if reply["cli"] == "agy" and reply["gap_minutes"] > AGY_WARM_MINUTES else ""
         print(f"gap since the last round: {reply['gap_minutes']} min{cold}")
-    history = int(reply.get("usage", {}).get("input_tokens", 0) or 0)
-    print(f"next round: send within {WARM_MINUTES} min to keep the prompt cache; cold input is about {history}")
-    print("totals so far: " + ", ".join(f"{phase} {total}" for phase, total in _totals(ledger).items()))
+    if reply.get("usage_fallback"):
+        print(f"usage fallback: using reported tokens ({reply['usage_fallback']})")
+    totals = _totals([*rounds, {"tag": tag, "usage": usage}])
+    print("totals so far: " + ", ".join(f"{phase} {total}" for phase, total in totals.items()))
     if reply.get("status") != "SUCCESS":
         found = stderr + reply.get("raw", "") + str(reply.get("error", "")) + text
         print(f"ERROR: {(reply.get('error') or reply.get('raw') or stderr or text)[:600]}")
@@ -495,6 +506,8 @@ def main(argv: list[str] | None = None) -> int:
 
     raw = parse_codex_events(done.stdout) if cli == "codex" else _parse_stdout(done.stdout, done.stderr)
     reply = normalize_reply(cli, raw, done.stderr)
+    rounds = _jsonl(ledger / "rounds.jsonl")
+    _account_usage(reply, rounds, args.conversation)
     reply["finished_at"] = time.time()
     if args.conversation:
         gap = _minutes_since_last(ledger, args.conversation, started)
@@ -507,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
     text = reply["response"]
     (ledger / f"{args.tag}-reply.md").write_text(text)
 
-    code = _report(ledger, reply, text, done.stderr, verdicts=verdicts)
+    code = _report(rounds, args.tag, reply, text, done.stderr, verdicts=verdicts)
     if code == 0 and args.conversation and reply.get("conversation_id") != args.conversation:
         print(f"NEW CONVERSATION: asked to resume {args.conversation}, reviewer answered in {reply.get('conversation_id')}")
         code = 5
