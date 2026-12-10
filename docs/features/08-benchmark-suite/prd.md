@@ -291,3 +291,4 @@ flowchart TD
 | 2026-12-09 | discussion | FR-13, FR-17; BEN-39, BEN-64, BEN-73–BEN-77 | Gemini 4 Neon (medium) | Claude Opus (medium) | done | private |
 | 2026-12-09 | approval | items of the 2026-12-09 discussion row | - | - | approved by the owner | - |
 | 2026-12-10 | discussion | §1 scope matrix rows (FR-18, FR-19), NG-03, FR-09 (R4 round), FR-18, FR-19, §6 new edge-case rows, OQ-05–OQ-07; BEN-78–BEN-121 | claude-opus-5-5 (high) | codex gpt-6.2-sol (medium) | done | private |
+| 2026-12-10 | approval | items of the 2026-12-10 discussion row (§1 scope matrix rows (FR-18, FR-19), NG-03, FR-09 (R4 round), FR-18, FR-19, §6 new edge-case rows, OQ-05–OQ-07; BEN-78–BEN-121) | - | - | approved by the owner ("Yes, approved", 2026-12-10) | - |
