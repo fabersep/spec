@@ -15,10 +15,14 @@ import signal
 import subprocess
 import tempfile
 
-from doc_scoring import key_fingerprint
+from codex_usage import LIVE_FLAGS, run_live
+from codex_usage_probe import probe_live_usage
+from doc_bench_settings import (
+    MAX_ATTEMPTS, add_run_options, doc_validity, frozen_fingerprint, resolve_setting, run_identity, save_record,
+)
 from context_bench import (
     AGENT_CONFIG_DIRS, LockedKey, PreflightError,
-    classify, cli_env, make_home, parse_codex_events, processes_in,
+    cli_env, make_home, parse_codex_events, processes_in,
     restore_key_lock, tool_leaks,
 )
 
@@ -194,20 +198,18 @@ def run_attempt(args: argparse.Namespace, directory: Path, identity: dict, promp
         home = make_home(root, Path.home(), args.cli)
         configure_home(home, args)
         prepare_clone(args.fixture, repo)
+        key_sha256 = frozen_fingerprint(args.key, required=args.setting != "direct")
+        if key_sha256 != args.frozen_key_sha256:
+            raise PreflightError("answer key changed before the attempt")
         with LockedKey(args.key.parent):
             preflight(repo, home, args)
-            command = [args.cli, "exec", "--json", "--ephemeral", "--ignore-rules",
+            probe_live_usage(args.cli)
+            command = [args.cli, "exec", "--json", *LIVE_FLAGS, "--ignore-rules",
                        "-m", args.model, "-c", f"model_reasoning_effort={args.effort}", "-C", str(repo), prompt]
             started = datetime.now(timezone.utc)
-            key_sha256 = key_fingerprint(args.key)
-            try:
-                proc = subprocess.run(command, cwd=repo, env=cli_env(home, args.cli), stdin=subprocess.DEVNULL,
-                                      text=True, capture_output=True, timeout=args.timeout)
-                stdout, stderr, exit_code = proc.stdout, proc.stderr, proc.returncode
-            except subprocess.TimeoutExpired as exc:
-                stdout = (exc.stdout or b"").decode(errors="replace")
-                stderr = (exc.stderr or b"").decode(errors="replace")
-                exit_code = None
+            stdout, stderr, exit_code, ceiling, usage = run_live(
+                command, repo, cli_env(home, args.cli), args.timeout, args.ceiling,
+            )
             ended = datetime.now(timezone.utc)
             leftover = processes_in(root)
             for pid in leftover:
@@ -224,15 +226,13 @@ def run_attempt(args: argparse.Namespace, directory: Path, identity: dict, promp
         lines = stdout.splitlines()
         watched = [str(Path.home()), str(args.key.parent.parent), str(args.fixture)]
         metrics = parse_codex_events(lines, str(repo), watched)
-        validity, reason = classify(metrics, stderr, exit_code is None, leftover)
-        if validity == "valid" and exit_code != 0:
-            validity, reason = "invalid", "nonzero-exit"
+        metrics.update(usage)
+        validity, reason = doc_validity(metrics, stderr, exit_code, leftover, ceiling, document is not None)
         record = {
             **identity, **metrics, "home": str(home), "preflight": "passed",
             "started_at": started.isoformat(), "ended_at": ended.isoformat(),
             "wall_seconds": (ended - started).total_seconds(), "exit_code": exit_code,
             "validity": validity, "invalid_reason": reason, "leftover_pids": leftover, "output_files": [],
-            "tokens_unknown": not any('"turn.completed"' in line for line in lines),
             "working_tree": git(repo, "status", "--porcelain", "--untracked-files=all").splitlines(),
             "mechanical": None, "output_missing": document is None, "key_sha256": key_sha256,
         }
@@ -247,8 +247,8 @@ def run_case(args: argparse.Namespace, identity: dict, prompt: str, template: st
     case_dir = args.out / args.case
     case_dir.mkdir(mode=0o700, exist_ok=True)
     records = [json.loads(path.read_text()) for path in args.out.glob("*/attempt-*/record.json")]
-    shared = {key: value for key, value in identity.items() if key in {"suite", "arm", "cli", "model", "effort", "prompt_sha256"}}
-    if any(any(record.get(key) != value for key, value in shared.items()) for record in records):
+    shared = {key: value for key, value in identity.items() if key in {"suite", "arm", "cli", "setting", "model", "effort", "prompt_sha256"}}
+    if any(any(record.get(key, "direct" if key == "setting" else None) != value for key, value in shared.items()) for record in records):
         raise PreflightError("stored records use a different run configuration")
     if any(record["token_budget"] != args.budget for record in records):
         raise PreflightError("stored records use a different suite budget")
@@ -259,15 +259,15 @@ def run_case(args: argparse.Namespace, identity: dict, prompt: str, template: st
                                         for record in records):
         raise PreflightError("a valid medium pilot is required")
     used = sum(record["total_tokens"] for record in records)
-    if any(record.get("tokens_unknown") and record["validity"] != "quota" for record in records):
+    if any(record.get("tokens_unknown") and record["validity"] not in {"quota", "ceiling"} for record in records):
         print("Previous attempt had no usage event. Results are partial.")
         return 4
-    if any(record["validity"] == "valid" for record in selected):
-        print("Valid run already recorded.")
+    if any(record["validity"] in {"valid", "ceiling"} for record in selected):
+        print("Finished repetition already recorded.")
         return 0
     invalid = sum(record["validity"] == "invalid" for record in selected)
     index = max((int(path.name.split("-")[1]) for path in case_dir.glob("attempt-*")), default=0)
-    while used < args.budget and invalid < 3:
+    while used < args.budget and invalid < MAX_ATTEMPTS:
         index += 1
         directory = case_dir / f"attempt-{index}"
         directory.mkdir(mode=0o700)
@@ -278,19 +278,17 @@ def run_case(args: argparse.Namespace, identity: dict, prompt: str, template: st
             raise
         used += record["total_tokens"]
         record.update(token_budget=args.budget, tokens_used=used, budget_reached=used >= args.budget)
-        pending = directory / "record.tmp"
-        pending.write_text(json.dumps(record, indent=2) + "\n")
-        pending.replace(directory / "record.json")
+        save_record(directory / "record.json", record)
         validity = record["validity"]
         print(f"Attempt {index}: {validity} ({used}/{args.budget} uncached tokens, {record['invalid_reason'] or 'completed'})",
               flush=True)
         if validity == "quota":
             print("Paused on quota or rate limit. Rerun the same command to resume.")
             return 5
-        if record.get("tokens_unknown"):
+        if record.get("tokens_unknown") and validity != "ceiling":
             print("Attempt ended without a usage event. Results are partial.")
             return 4
-        if validity == "valid":
+        if validity in {"valid", "ceiling"}:
             return 0
         if used >= args.budget:
             break
@@ -311,14 +309,23 @@ def main() -> int:
     parser.add_argument("--case", choices=("medium", "large"), required=True)
     parser.add_argument("--confirm-pilot", action="store_true", help="Operator approved proceeding after a valid pilot.")
     parser.add_argument("--cli", choices=("codex",), required=True)
-    parser.add_argument("--model", required=True)
-    parser.add_argument("--effort", default="low")
-    parser.add_argument("--budget", required=True, type=int, help="Cumulative uncached input and output token ceiling.")
-    parser.add_argument("--timeout", type=int, default=420)
+    add_run_options(parser)
+    parser.add_argument("--budget", type=int, help="Total uncached token budget for the suite.")
     args = parser.parse_args()
-    if args.budget <= 0 or args.timeout <= 0:
-        parser.error("budget and timeout must be positive")
-    if args.case == "large" and not args.confirm_pilot:
+    resolve_setting(parser, args)
+    if args.budget is None:
+        args.budget = MAX_ATTEMPTS * args.ceiling
+    if min(args.budget, args.ceiling, args.timeout) <= 0:
+        parser.error("budget, ceiling and timeout must be positive")
+    if args.dry_run:
+        print(json.dumps({**run_identity(args), "case": args.case, "ceiling": args.ceiling,
+                          "budget": args.budget}, indent=2))
+        return 0
+    return benchmark(args, parser)
+
+
+def benchmark(args: argparse.Namespace, parser: argparse.ArgumentParser, *, attempt: Path | None = None) -> int | dict:
+    if args.case == "large" and not args.confirm_pilot and attempt is None:
         parser.error("the large case requires operator confirmation after the pilot")
     args.fixture, args.key, args.out = (path.resolve() for path in (args.fixture, args.key, args.out))
     suite_dir = args.key.parent.parent
@@ -337,7 +344,7 @@ def main() -> int:
               "The complete skill and its Step 1 materials follow. Inspect only the local fixture repository.\n\n"
               f"## Skill\n{skill}\n## Documentation rules\n{rules}\n## Master PRD template\n{template}")
     identity = {
-        "suite": SUITE, "case": args.case, "arm": ARM, "cli": args.cli, "model": args.model, "effort": args.effort,
+        "suite": SUITE, "case": args.case, "arm": ARM, **run_identity(args),
         "pilot_confirmed": args.confirm_pilot,
         "fixture_commit": git(args.fixture, "rev-parse", "HEAD").strip(),
         "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
@@ -351,9 +358,17 @@ def main() -> int:
         try:
             restore_key_lock(args.key.parent)
             check_key_history(args.fixture, args.key)
+            fingerprint = frozen_fingerprint(args.key, required=args.setting != "direct")
+            if getattr(args, "frozen_key_sha256", fingerprint) != fingerprint:
+                raise PreflightError("answer key changed since the matrix was planned")
+            args.frozen_key_sha256 = fingerprint
+            if attempt is not None:
+                return run_attempt(args, attempt, identity, prompt, template)
             args.out.mkdir(mode=0o700, exist_ok=True)
             return run_case(args, identity, prompt, template)
         except PreflightError as exc:
+            if attempt is not None:
+                raise
             print(f"Benchmark stopped: {exc}", flush=True)
             return 3
 
