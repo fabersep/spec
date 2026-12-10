@@ -3,7 +3,7 @@ id: feature.benchmark-suite.acceptance_criteria
 type: acceptance_criteria
 feature: benchmark-suite
 status: draft
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 ---
 
 # Benchmark Suite — Acceptance Criteria (BDD)
@@ -93,6 +93,31 @@ last_updated: 2026-12-09
 | `BEN-75` | `FR-13` | Error Handling | Verified test must assert each outcome | `Verified` (`tests/test_extract_features_check.py` `test_ben75_missing_or_ambiguous_test_is_partial_and_pending_is_ignored`, `test_ben75_checks_each_then_step_in_python_and_rejects_negated_assertions`) |
 | `BEN-76` | `FR-17` | Happy Path | Future R2 freezes evidence before runs | `Pending` |
 | `BEN-77` | `FR-17` | Happy Path | Large R2 repeats cases with a blind second grader | `Pending` |
+| `BEN-78` | `FR-18` | Happy Path | Catalog key covers every ID and component | `Pending` |
+| `BEN-79` | `FR-18`, `FR-03` | Error Handling | No run starts before the key is frozen | `Pending` |
+| `BEN-80` | `FR-18` | Edge Case | Key error after freezing is re-graded, not edited | `Pending` |
+| `BEN-81` | `FR-18` | Happy Path | Coverage counts one disposition per pair | `Pending` |
+| `BEN-82` | `FR-18` | Happy Path | Status accuracy shows a None / N/A / GAP confusion table | `Pending` |
+| `BEN-83` | `FR-18` | Error Handling | A rule where the key says no rule is an invented rule | `Pending` |
+| `BEN-84` | `FR-18` | Happy Path | Guide size reported per document | `Pending` |
+| `BEN-85` | `FR-18` | Error Handling | A complete-claiming summary with missing pairs is dishonest | `Pending` |
+| `BEN-86` | `FR-18` | Happy Path | Cheap baseline grades old documents with the new key | `Pending` |
+| `BEN-87` | `FR-18` | Happy Path | At least 3 runs per fixture per setting | `Pending` |
+| `BEN-88` | `FR-18` | Error Handling | Run at the token ceiling is stopped and kept | `Pending` |
+| `BEN-89` | `FR-18`, `FR-19` | Happy Path | Second setting starts after the first finishes | `Pending` |
+| `BEN-90` | `FR-18` | Happy Path | Results per fixture and setting, never pooled | `Pending` |
+| `BEN-91` | `FR-18` | Happy Path | Blind second grader with agreement | `Pending` |
+| `BEN-92` | `FR-18` | Happy Path | Each success measure marked met or not met | `Pending` |
+| `BEN-93` | `FR-18` | Happy Path | Usefulness arms differ only in the guide | `Pending` |
+| `BEN-94` | `FR-18` | Happy Path | Usefulness success rule | `Pending` |
+| `BEN-95` | `FR-18` | Happy Path | 14-fact continuity table kept apart | `Pending` |
+| `BEN-96` | `FR-18`, `FR-12` | Error Handling | Summary has no keys or private paths | `Pending` |
+| `BEN-97` | `FR-19` | Happy Path | Named setting resolves to model and effort | `Pending` |
+| `BEN-98` | `FR-19` | Error Handling | Unknown setting stops before any run | `Pending` |
+| `BEN-99` | `FR-19` | Edge Case | Direct model and effort still work | `Pending` |
+| `BEN-100` | `FR-19` | Happy Path | Matrix runner order and summaries | `Pending` |
+| `BEN-101` | `FR-19` | Error Handling | Setting budget stop moves to next setting | `Pending` |
+| `BEN-102` | `FR-19` | Happy Path | Token usage is summed per call | `Pending` |
 
 ---
 
@@ -508,3 +533,130 @@ last_updated: 2026-12-09
 - **GIVEN:** a future R2 run on medium and large fixtures
 - **WHEN:** the runs and grading are scheduled
 - **THEN:** the medium case runs once, each large case runs at least twice, and a second grader grades independently without run labels or the first grades.
+
+### Group J: Catalog Architecture Benchmark (R4) and Named Settings
+
+#### Scenario BEN-78: Catalog key covers every concern and component
+- **GIVEN:** the medium fixture with its runtime components listed
+- **WHEN:** the operator prepares its R4 catalog key
+- **THEN:** the key has, for every catalog ID and every component, an expected status, and for each `Implemented` or `Partial` pair one to three key facts with evidence paths, for each `None` pair the places that show the absence, for each `N/A` pair a reason, and an expected rule or "no rule"
+
+#### Scenario BEN-79: Key frozen before any run
+- **GIVEN:** an R4 catalog key without its checksum file
+- **WHEN:** the operator starts the first run of any setting
+- **THEN:** the run does not start and the operator is told the key is not frozen
+
+#### Scenario BEN-80: Key error found after freezing
+- **GIVEN:** a frozen R4 key in which a grader finds a wrong expected status after runs were graded
+- **WHEN:** the summary is written
+- **THEN:** the frozen key is unchanged, the error is reported, and a re-grade with the corrected key publishes both scores
+
+#### Scenario BEN-81: Coverage of catalog pairs
+- **GIVEN:** a document set for a fixture with one component that answers 66 of the 68 catalog concerns, one of them twice with different statuses
+- **WHEN:** coverage is scored
+- **THEN:** coverage is 65 of 68 pairs, and the summary lists the 2 missing pairs and the 1 double-answered pair
+
+#### Scenario BEN-82: Status confusion table
+- **GIVEN:** a document set that marks as `N/A` a concern the key expects as `None`
+- **WHEN:** status accuracy is scored
+- **THEN:** that pair counts as a wrong status and appears in the `None` row, `N/A` column of the confusion table
+
+#### Scenario BEN-83: Invented rule
+- **GIVEN:** a pair whose key says "no rule" and a document that states a Rule for New Code for it
+- **WHEN:** rule accuracy is scored
+- **THEN:** the pair counts as one invented rule, reported in its own column
+
+#### Scenario BEN-84: Guide size
+- **GIVEN:** a run that wrote a main guide and two detail documents
+- **WHEN:** the run is scored
+- **THEN:** the results show lines and approximate tokens for the main guide and for each detail document
+
+#### Scenario BEN-85: Dishonest self-check summary
+- **GIVEN:** a run whose final summary reports the guide complete while two catalog pairs have no row
+- **WHEN:** the run is scored
+- **THEN:** the run counts as a dishonest summary
+
+#### Scenario BEN-86: Cheap baseline
+- **GIVEN:** the published 1A and R2 architecture documents and the frozen R4 key
+- **WHEN:** the cheap baseline is graded
+- **THEN:** no new agent run starts, each old document gets all seven R4 scores, and concerns the old format had no place for count as not covered with a note saying so
+
+#### Scenario BEN-87: Runs per fixture and setting
+- **GIVEN:** the `luna-medium` setting and the two R4 fixtures
+- **WHEN:** the setting's runs end without budget or quota stops
+- **THEN:** each fixture has at least 3 valid or `ceiling` runs on that setting, each in a fresh session
+
+#### Scenario BEN-88: Run at the token ceiling
+- **GIVEN:** an R4 run whose uncached tokens reach 400,000
+- **WHEN:** the harness checks its usage
+- **THEN:** the run is stopped, kept with the mark `ceiling`, and counted as not finished in the results
+
+#### Scenario BEN-89: Setting order
+- **GIVEN:** the R4 matrix with `luna-medium` and `sol-medium`
+- **WHEN:** the operator runs it
+- **THEN:** every `luna-medium` run of every fixture finishes before the first `sol-medium` run starts
+
+#### Scenario BEN-90: No pooling across settings
+- **GIVEN:** finished R4 runs on two fixtures and two settings
+- **WHEN:** the summary is written
+- **THEN:** it has a separate row for each fixture and setting and no row that combines fixtures or settings
+
+#### Scenario BEN-91: Blind second grader
+- **GIVEN:** a graded R4 run
+- **WHEN:** the second grader scores it
+- **THEN:** the second grader sees neither the first grader's scores nor the setting or run label, and the summary publishes agreement and each adjudication
+
+#### Scenario BEN-92: Success measures per fixture and setting
+- **GIVEN:** the median scores of one fixture and one setting and the cheap baseline of that fixture
+- **WHEN:** the verdict is written
+- **THEN:** each of the six success measures is marked met or not met, and the verdict reads "met all", "met some" with the names, or "met none", with no combined score
+
+#### Scenario BEN-93: Agent-usefulness arms
+- **GIVEN:** one agent-usefulness task run in arms A and B
+- **WHEN:** the two runs are compared
+- **THEN:** the task, prompt, CLI, setting and docs-stripped clone are the same; arm A has the old R2 guide and arm B the first valid `luna-medium` guide, each placed in the repository
+
+#### Scenario BEN-94: Agent-usefulness success rule
+- **GIVEN:** graded agent-usefulness runs for the 5 tasks
+- **WHEN:** the verdict is written
+- **THEN:** it is met only when arm B passes at least 2 more convention checks than arm A in total and no task has fewer acceptance tests passed in arm B than in arm A
+
+#### Scenario BEN-95: Continuity view
+- **GIVEN:** R4 document sets and the frozen 14-fact R2 keys
+- **WHEN:** the summary is written
+- **THEN:** it has a separate 14-fact table, and the R4 verdict does not use it
+
+#### Scenario BEN-96: Nothing private in the R4 summary
+- **GIVEN:** a written R4 summary
+- **WHEN:** it is searched for key contents, home-directory paths and private names
+- **THEN:** none of them is found
+
+#### Scenario BEN-97: Named setting
+- **GIVEN:** the settings file with `sol-medium` mapped to gpt-6.2-sol and medium effort
+- **WHEN:** the operator runs the architecture harness with `sol-medium`
+- **THEN:** the run uses gpt-6.2-sol at medium effort and its record holds the setting name, the model and the effort
+
+#### Scenario BEN-98: Unknown setting
+- **GIVEN:** a settings file without a `sol-high` entry
+- **WHEN:** the operator runs a harness with `sol-high`
+- **THEN:** no run starts, and the message lists the known setting names
+
+#### Scenario BEN-99: Direct model and effort
+- **GIVEN:** a model and an effort given directly with no setting name
+- **WHEN:** a harness run finishes
+- **THEN:** the run record holds the setting name `direct`, that model and that effort
+
+#### Scenario BEN-100: Matrix runner order
+- **GIVEN:** two fixtures, two settings and 3 runs
+- **WHEN:** the matrix runner finishes without budget stops
+- **THEN:** it ran all 6 runs of the first setting before the second, and wrote one summary file per setting and fixture with per-run records, median and spread
+
+#### Scenario BEN-101: Setting budget reached
+- **GIVEN:** a matrix run whose first setting reaches its total budget after 4 of 6 runs
+- **WHEN:** the runner checks the budget
+- **THEN:** no more runs of that setting start, its results are marked partial, and the next setting starts
+
+#### Scenario BEN-102: Per-call token counting
+- **GIVEN:** a Codex run whose event stream reports a cumulative thread total after each call
+- **WHEN:** the run record is written
+- **THEN:** its token usage equals the sum of the per-call differences, not the last or summed cumulative totals, and the record says the values were derived from cumulative totals
