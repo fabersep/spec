@@ -1,0 +1,4 @@
+{
+  "luna-medium": {"model": "gpt-6-luna", "effort": "medium"},
+  "sol-medium": {"model": "gpt-6.2-sol", "effort": "medium"}
+}
