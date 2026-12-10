@@ -314,7 +314,7 @@ flowchart TD
 | **OQ-02** | Whether the architecture guide needs a length budget, or whether splitting is enough for large repositories | Reading cost for agents | `Resolved` — main guide plus linked component and topic detail documents with short summaries (`FR-10`) |
 | **OQ-03** | Whether `faber-init-prd` should take a similar catalog for the Master PRD in a later change | Consistency between guides | `Deferred` — the architecture guide format is settled and measured first; if the measurement succeeds, the same method (readers, catalog with fixed questions, evidence rules) is worked out for each other document one at a time in later changes |
 | **OQ-04** | Where `N/A` concerns go in a guide where many concerns do not apply | Reading cost for small repositories | `Resolved` — one Not Applicable Concerns table at the end of each document (`FR-07`) |
-| **OQ-05** | Feature 08 must move its architecture benchmark keys and absence checks from the earlier infrastructure checklist to catalog IDs, and define the success measures for the new format, before the next architecture benchmark run (`NG-04`, D-1) | Benchmark validity | `Open` — dependency on feature 08 |
+| **OQ-05** | Feature 08 must move its architecture benchmark keys and absence checks from the earlier infrastructure checklist to catalog IDs, and define the success measures for the new format, before the next architecture benchmark run (`NG-04`, D-1) | Benchmark validity | `Resolved` (2026-12-10): feature 08 `FR-18` defines the catalog keys, scoring and success measures |
 
 ---
 
