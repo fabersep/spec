@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -66,9 +66,72 @@ last_updated: 2026-12-09
 | `AC-48` | `FR-05` | Absent Concerns | No delivery status column in the PRD templates lists `None` as a value | `Verified` (`tests/test_arch_prd_coverage.test.mjs`) |
 | `AC-49` | `FR-04` | Matrix Status Rules | A manual-run record with a failed `THEN` outcome gives `Failed`, not `Verified` | `Pending` |
 | `AC-50` | `FR-06` | Multi-Component Architecture | Large architecture can link component files | `Pending` |
-| `AC-51` | `FR-05` | Absent Concerns | Architecture checklist covers infrastructure | `Pending` |
+| `AC-51` | `FR-05` | Absent Concerns | Architecture concern rows cover infrastructure | `Pending` |
 | `AC-52` | `FR-05` | Absent Concerns | Documented limitation becomes a non-goal | `Pending` |
 | `AC-53` | `FR-04` | Feature Extraction | Verified evidence identifies a test without line numbers | `Pending` |
+| `AC-54` | `FR-07` | Audience-Ordered Guide | The architecture template has the twelve audience-ordered sections in order | `Pending` |
+| `AC-55` | `FR-07` | Audience-Ordered Guide | A generated guide names the architecture style of each component with the evidence for it | `Pending` |
+| `AC-56` | `FR-07` | Audience-Ordered Guide | A generated guide states whether the layer dependency direction is enforced, naming the enforcing configuration or the places checked | `Pending` |
+| `AC-57` | `FR-07` | Audience-Ordered Guide | A concern handled differently by two components has one row per component | `Pending` |
+| `AC-58` | `FR-08` | Concern Catalog | The shipped concern catalog holds every concern ID of the PRD catalog with its questions, where to look and the archetypes it applies to | `Pending` |
+| `AC-59` | `FR-08` | Concern Catalog | The architecture template has one row for every catalog concern | `Pending` |
+| `AC-60` | `FR-08` | Concern Catalog | A generated guide has a row with a status for every catalog concern | `Pending` |
+| `AC-61` | `FR-08` | Concern Catalog | A repository without a logging library or helper gets a logging row marked `None` with the places checked | `Pending` |
+| `AC-62` | `FR-08` | Concern Catalog | A concern that does not apply to a library is marked `N/A` with a one-line reason | `Pending` |
+| `AC-63` | `FR-08` | Concern Catalog | The final summary reports the catalog self-check | `Pending` |
+| `AC-64` | `FR-08` | Concern Catalog | A generated guide contains no catalog questions or where-to-look hints | `Pending` |
+| `AC-65` | `FR-09` | Rules for New Code | A logging helper used consistently gives a rule to use it, with an exemplar file | `Pending` |
+| `AC-66` | `FR-09` | Rules for New Code | Inconsistent logging gives a `Partial` row naming the dominant way and the remaining other way | `Pending` |
+| `AC-67` | `FR-09` | Rules for New Code | No rule is written for a concern the code does not handle in one consistent or configured way | `Pending` |
+| `AC-68` | `FR-09` | Rules for New Code | Each Rules for New Code item links to its concern ID | `Pending` |
+| `AC-69` | `FR-09` | Rules for New Code | A change recipe for a new endpoint names the folders to touch and one existing exemplar | `Pending` |
+| `AC-70` | `FR-09` | Rules for New Code | Generated code is marked as not edited by hand, with its source of truth and regeneration command | `Pending` |
+| `AC-71` | `FR-10` | Split Guide | A large component is moved to its own detail document with a short summary and link in the main guide | `Pending` |
+| `AC-72` | `FR-10` | Split Guide | A large topic such as data is moved to its own detail document with a short summary and link in the main guide | `Pending` |
+| `AC-73` | `FR-10` | Split Guide | A split main guide keeps its always-full sections in full | `Pending` |
+| `AC-74` | `FR-10` | Split Guide | Every detail document links back to the main guide | `Pending` |
+| `AC-75` | `FR-10` | Split Guide | The catalog self-check counts rows in the main guide and its detail documents together | `Pending` |
+| `AC-76` | `FR-10` | Split Guide | A small repository keeps a single guide without detail documents | `Pending` |
+| `AC-77` | `FR-08` | Concern Catalog | A greenfield draft marks an undecided concern `GAP-XX`, never `None` | `Pending` |
+| `AC-78` | `FR-08` | Concern Catalog | Refreshing a guide written before the new format puts it in the twelve-section order | `Pending` |
+| `AC-79` | `FR-08` | Concern Catalog | A recovery fact stated in the repository's documentation is kept in the row | `Pending` |
+| `AC-80` | `FR-07` | Audience-Ordered Guide | A concern with its own table points to that table instead of repeating it | `Pending` |
+| `AC-81` | `FR-10` | Split Guide | The main guide lists the concern IDs a detail document covers next to its link | `Pending` |
+| `AC-82` | `FR-08` | Concern Catalog | A greenfield draft marks an owner-agreed concern `Planned` | `Pending` |
+| `AC-83` | `FR-07` | Audience-Ordered Guide | `N/A` concerns are grouped in one table at the end, not in their category sections | `Pending` |
+| `AC-84` | `FR-07` | Audience-Ordered Guide | A repository-local template without places for some concerns gets a Further Concerns section | `Pending` |
+| `AC-85` | `FR-08` | Concern Catalog | A missing concern catalog stops the skill before writing | `Pending` |
+| `AC-86` | `FR-07` | Audience-Ordered Guide | A concern whose catalog applicability covers the server but not the mobile app has a server row and a Not Applicable entry for the mobile app | `Pending` |
+| `AC-87` | `FR-07` | Audience-Ordered Guide | A concern handled the same way by two components has one row naming both | `Pending` |
+| `AC-88` | `FR-10` | Split Guide | A row of a component with its own document lives in that document, not in a topic document | `Pending` |
+| `AC-89` | `FR-09` | Rules for New Code | Generated code without a regeneration command in the repository is marked with a gap | `Pending` |
+| `AC-90` | `FR-08` | Concern Catalog | The self-check turns a row without evidence into a gap | `Pending` |
+| `AC-91` | `FR-08` | Concern Catalog | An unfinished catalog pass is reported, not presented as complete | `Pending` |
+| `AC-92` | `FR-08` | Concern Catalog | Refreshing an older guide keeps its earlier content | `Pending` |
+| `AC-93` | `FR-08` | Concern Catalog | Refreshing an older guide adds a row for every missing catalog concern | `Pending` |
+| `AC-94` | `FR-08` | Concern Catalog | Refreshing an older `verified` guide moves it to `in_review` | `Pending` |
+| `AC-95` | `FR-09` | Rules for New Code | An explicit rule that some code breaks gives the rule and a `Partial` row | `Pending` |
+| `AC-96` | `FR-08` | Concern Catalog | A concern verified in part is `Partial` with a gap for the unverified part | `Pending` |
+| `AC-97` | `FR-10` | Split Guide | A detail document no longer needed is reported, not deleted | `Pending` |
+| `AC-99` | `FR-08` | Concern Catalog | Refreshing an older guide in a repository with its own template keeps that template's layout | `Pending` |
+| `AC-100` | `FR-10` | Split Guide | A component's architecture style row stays in the main guide even when the component has its own document | `Pending` |
+| `AC-101` | `FR-08` | Concern Catalog | A recovery concern with no evidence at all in the repository is a whole-row gap | `Pending` |
+| `AC-102` | `FR-09` | Rules for New Code | Inconsistent logging without an explicit rule gives no binding rule | `Pending` |
+| `AC-103` | `FR-08` | Concern Catalog | An unfinished new guide is saved with not-checked gap rows | `Pending` |
+| `AC-104` | `FR-08` | Concern Catalog | An unfinished refresh of a `verified` guide moves it to `in_review`, not `draft` | `Pending` |
+| `AC-105` | `FR-08` | Concern Catalog | A greenfield `Planned` row survives the self-check | `Pending` |
+| `AC-106` | `FR-08` | Concern Catalog | A table-backed concern row survives the self-check | `Pending` |
+| `AC-107` | `FR-07` | Audience-Ordered Guide | A component kind inside a concern's applicability without that concern is `None`, not `N/A` | `Pending` |
+| `AC-108` | `FR-07` | Audience-Ordered Guide | A mobile app with verified metrics code gets a metrics row, not `N/A` | `Pending` |
+| `AC-109` | `FR-08` | Concern Catalog | An internal worker's `None` public interfaces row survives the self-check next to API table entries | `Pending` |
+| `AC-110` | `FR-09` | Rules for New Code | Two logging rules for different components link to their own rows | `Pending` |
+| `AC-111` | `FR-08` | Concern Catalog | The final summary of a controlled stop names the checked and filled IDs | `Pending` |
+| `AC-112` | `FR-07` | Audience-Ordered Guide | A greenfield mobile app with owner-agreed metrics gets a `Planned` metrics row, not `N/A` | `Pending` |
+| `AC-113` | `FR-08` | Concern Catalog | An abruptly ended refresh of a `verified` guide leaves it `in_review` | `Pending` |
+| `AC-114` | `FR-08` | Concern Catalog | The next run rechecks the categories an ended refresh had not rechecked | `Pending` |
+| `AC-115` | `FR-07` | Audience-Ordered Guide | Components sharing a helper but differing in a binding rule get separate rows | `Pending` |
+| `AC-116` | `FR-08` | Concern Catalog | A health check defined only in a deployment manifest is `Implemented` with the manifest as evidence | `Pending` |
+| `AC-117` | `FR-08` | Concern Catalog | A controlled stop keeps an existing unchecked row in its detail document instead of adding a gap row | `Pending` |
 
 ---
 
@@ -211,7 +274,7 @@ last_updated: 2026-12-09
 #### Scenario AC-25: Absent concern marked `None` in a generated document
 - **GIVEN:** A repository with no caching of any kind, where caching is relevant to the project
 - **WHEN:** The developer runs `faber-init-arch`
-- **THEN:** The caching row of the generated cross-cutting concerns table reads `None` and names where it was checked.
+- **THEN:** The caching concern row of the generated guide reads `None` and names where it was checked.
 
 #### Scenario AC-26: Master PRD template has a Checked Concerns table
 - **GIVEN:** The shipped Master PRD template
@@ -340,10 +403,10 @@ last_updated: 2026-12-09
 - **WHEN:** the skill chooses a split guide
 - **THEN:** the canonical guide retains the overview and shared tables and links each component file under `docs/architecture/`.
 
-#### Scenario AC-51: Architecture checklist covers infrastructure
+#### Scenario AC-51: Architecture concern rows cover infrastructure
 - **GIVEN:** the shipped architecture template
-- **WHEN:** the infrastructure checklist is read
-- **THEN:** it includes persistence, blob/object storage, broker/queue, scheduler, payments, identity and telemetry.
+- **WHEN:** its concern rows are read
+- **THEN:** they include persistence, blob/object storage, broker/queue, scheduler, payments, identity and telemetry.
 
 #### Scenario AC-52: Documented limitation becomes a non-goal
 - **GIVEN:** a brownfield repository whose README or FAQ explicitly excludes a capability
@@ -354,3 +417,326 @@ last_updated: 2026-12-09
 - **GIVEN:** a scenario with a test that covers its setup, action and outcome
 - **WHEN:** the extraction skill verifies it
 - **THEN:** it records the test file and exact test name in the Evidence cell after checking a quoted assertion for each outcome. The shipped evidence omits quotes and line numbers.
+
+### Group E: Audience-Ordered Architecture Guide and Concern Catalog
+
+#### Scenario AC-54: Template is ordered for its readers
+- **GIVEN:** the shipped architecture template
+- **WHEN:** its section headings are read in order
+- **THEN:** they are, in this order: System Context & Purpose; Architecture Style & Layering; Rules for New Code; Runtime Components & Deployment; Code Organization & Conventions; Request & Execution Pipeline; Data & State; Integrations & Async Work; Public Interfaces, Contracts & Versioning; Operational Concerns; Quality, Testing & Build; Invariants, Decisions & Technical Debt.
+
+#### Scenario AC-55: Architecture style is named with evidence
+- **GIVEN:** a repository whose server code has controllers that call only services and services that call only repositories, with no call in the other direction
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the Architecture Style row for the server names a layered style and cites that one-way call direction as evidence.
+
+#### Scenario AC-56: Layer enforcement is stated
+- **GIVEN:** a layered repository with no lint rule, architecture test or package boundary that restricts imports between layers
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the layering row states that the dependency direction is not enforced and names the configuration files that were checked.
+
+#### Scenario AC-57: One row per component for a differing concern
+- **GIVEN:** a repository whose server logs through a logging helper and whose mobile app logs through a different library
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the guide has one logging row for the server and one for the mobile app, each naming its own way of logging.
+
+#### Scenario AC-58: Shipped catalog matches the PRD catalog
+- **GIVEN:** the shipped concern catalog and the concern catalog of this PRD
+- **WHEN:** the two are compared
+- **THEN:** every concern ID of the PRD catalog appears in the shipped catalog with its questions, where to look and the archetypes it applies to.
+
+#### Scenario AC-59: Template has a row for every catalog concern
+- **GIVEN:** the shipped architecture template and the shipped concern catalog
+- **WHEN:** the template rows are compared with the catalog
+- **THEN:** every catalog concern ID has a row in the template.
+
+#### Scenario AC-60: Generated guide answers every catalog concern
+- **GIVEN:** a brownfield repository
+- **WHEN:** `faber-init-arch` finishes
+- **THEN:** the guide has a row with one of the statuses `Implemented`, `Partial`, `None`, `N/A` or `GAP-XX` for every catalog concern ID.
+
+#### Scenario AC-61: Missing logging is marked absent
+- **GIVEN:** a server repository with no logging library, logging helper, logging configuration or direct console output
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the logging row reads `None` and names the places that were checked.
+
+#### Scenario AC-62: Inapplicable concern in a library
+- **GIVEN:** a single-package library with no users, sessions or remote callers
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the authentication concern appears in the Not Applicable Concerns table at the end of the guide with a one-line reason.
+
+#### Scenario AC-63: Final summary reports the catalog self-check
+- **GIVEN:** a brownfield repository
+- **WHEN:** `faber-init-arch` finishes every category of the catalog
+- **THEN:** its final summary to the developer states that every catalog concern ID was checked and names the IDs filled during the self-check, or says that none were.
+
+#### Scenario AC-64: Questions stay out of the finished guide
+- **GIVEN:** a guide written by `faber-init-arch`
+- **WHEN:** it is compared with the shipped concern catalog
+- **THEN:** it contains none of the catalog's questions or where-to-look hints.
+
+#### Scenario AC-65: Consistent logging helper becomes a rule
+- **GIVEN:** a repository in which all modules log through one logging helper and none write to the console
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the logging row's Rule for New Code says to log through that helper and names an exemplar file that uses it.
+
+#### Scenario AC-66: Inconsistent logging is partial
+- **GIVEN:** a repository in which most modules log through a logging helper and a few write to the console
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the logging row reads `Partial` and names the helper as the dominant way and the modules that still write to the console.
+
+#### Scenario AC-67: No invented rule
+- **GIVEN:** a repository that validates input in two different ways with no configuration preferring either
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the validation row's Rule for New Code says there is no single convention.
+
+#### Scenario AC-68: Quick reference links to concerns
+- **GIVEN:** a guide written by `faber-init-arch`
+- **WHEN:** the Rules for New Code section is read
+- **THEN:** every item in it links to a concern row by catalog ID and component scope, and that row exists.
+
+#### Scenario AC-69: Change recipe names an exemplar
+- **GIVEN:** a server repository with existing HTTP endpoints
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the code placement row has a recipe for a new endpoint that names the folders to touch and one existing endpoint to follow.
+
+#### Scenario AC-70: Generated code is protected
+- **GIVEN:** a repository with an API client generated from a contract file by a regeneration command defined in a package script
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the generated code row names the contract file and the regeneration command and says the generated files are not edited by hand.
+
+### Group F: Main Guide and Detail Documents
+
+#### Scenario AC-71: Large component gets its own document
+- **GIVEN:** a repository with an API, an admin panel and a mobile app whose mobile details take about 220 lines
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the mobile details are in a mobile document under `docs/architecture/`, and the main guide holds a summary of three to five key facts about the mobile app with a link to that document.
+
+#### Scenario AC-72: Large topic gets its own document
+- **GIVEN:** a repository whose persistence, schema, migration, transaction and caching details take about 220 lines
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** those details are in a data document under `docs/architecture/`, and the main guide holds a summary of three to five key facts about the data approach with a link to that document.
+
+#### Scenario AC-73: Main guide keeps its core sections
+- **GIVEN:** a guide that `faber-init-arch` split into a main guide and detail documents
+- **WHEN:** the main guide is read
+- **THEN:** it contains in full System Context & Purpose, Architecture Style & Layering, Rules for New Code, the Runtime Components table, the Build, Run & Test table, cross-component flows, and Invariants, Decisions & Technical Debt.
+
+#### Scenario AC-74: Detail documents link back
+- **GIVEN:** a guide that `faber-init-arch` split into a main guide and detail documents
+- **WHEN:** any detail document is opened
+- **THEN:** it starts with a link to `docs/architecture.md`.
+
+#### Scenario AC-75: Self-check spans all architecture documents
+- **GIVEN:** a split guide in which one catalog concern has a row only in a detail document
+- **WHEN:** `faber-init-arch` runs its self-check
+- **THEN:** the concern counts as answered and no duplicate row is added to the main guide.
+
+#### Scenario AC-76: Small repository stays in one document
+- **GIVEN:** a single-package library whose whole guide takes about 300 lines and no part of it more than 100 lines
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** only `docs/architecture.md` is written and no file is created under `docs/architecture/`.
+
+### Group G: Catalog Edge Cases
+
+#### Scenario AC-77: Greenfield draft does not mark concerns `None`
+- **GIVEN:** an empty repository whose design was talked through and outline-confirmed, with caching not yet decided
+- **WHEN:** `faber-init-arch` writes the draft guide
+- **THEN:** the caching concern row reads `GAP-XX`, not `None`.
+
+#### Scenario AC-78: Older guide is reordered on refresh
+- **GIVEN:** a `verified` architecture guide written in the earlier eight-section format, in a repository without its own architecture template
+- **WHEN:** the developer runs `faber-init-arch` to refresh it
+- **THEN:** the guide follows the twelve-section order.
+
+#### Scenario AC-79: Documented recovery fact is kept
+- **GIVEN:** a repository with no backup jobs, scripts or configuration, whose README says backups are run by the hosting provider
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the availability and recovery row states that the hosting provider runs backups and cites the README.
+
+#### Scenario AC-80: Table-backed concern points to its table
+- **GIVEN:** a guide written by `faber-init-arch`
+- **WHEN:** the runtime components concern row is read
+- **THEN:** it gives a status and points to the Runtime Components table without repeating its rows.
+
+#### Scenario AC-81: Main guide lists the IDs of a detail document
+- **GIVEN:** a guide that `faber-init-arch` split into a main guide and a data detail document
+- **WHEN:** the main guide's data summary is read
+- **THEN:** it lists the concern IDs covered by the data document next to the link.
+
+#### Scenario AC-82: Greenfield draft marks an agreed concern `Planned`
+- **GIVEN:** an empty repository whose design was talked through and outline-confirmed, with the owner having agreed on PostgreSQL for persistence
+- **WHEN:** `faber-init-arch` writes the draft guide
+- **THEN:** the persistence concern row reads `Planned` and names PostgreSQL.
+
+#### Scenario AC-83: `N/A` concerns are grouped at the end
+- **GIVEN:** a single-package library with no users, deployment or real-time channels
+- **WHEN:** `faber-init-arch` finishes
+- **THEN:** no `N/A` concern row appears in a category section, and every `N/A` concern is listed with its ID and reason in the Not Applicable Concerns table at the end of the guide.
+
+### Group H: Applicability, Evidence Strength and Refresh
+
+#### Scenario AC-84: Local template gets a Further Concerns section
+- **GIVEN:** a repository with its own architecture template that has no section for logging
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the guide follows the local template and has the logging concern row in a Further Concerns section before the Not Applicable Concerns table.
+
+#### Scenario AC-85: Missing catalog stops the skill
+- **GIVEN:** an installation in which the concern catalog file cannot be read
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** no architecture guide is written and the developer is told which file is missing.
+
+#### Scenario AC-86: Concern applies to one component only
+- **GIVEN:** a repository with a server that has a health check endpoint and a mobile app
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the health check concern has a row for the server and is listed for the mobile app in the Not Applicable Concerns table.
+
+#### Scenario AC-87: Shared concern has one row
+- **GIVEN:** a repository whose API and worker read configuration through the same configuration module
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the configuration concern has one row that names both the API and the worker.
+
+#### Scenario AC-88: Component rows stay in the component document
+- **GIVEN:** a guide split into a mobile document and a data document
+- **WHEN:** the mobile app's local database row is looked up
+- **THEN:** it is in the mobile document and not in the data document.
+
+#### Scenario AC-89: Generated code without a regeneration command
+- **GIVEN:** a repository with a generated API client and no regeneration command defined anywhere in the repository
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the generated code row says that no regeneration command is defined and carries a `GAP-XX`.
+
+#### Scenario AC-90: Row without evidence becomes a gap
+- **GIVEN:** a draft guide in which a caching row marked `Implemented` names no repository path
+- **WHEN:** `faber-init-arch` runs its self-check
+- **THEN:** the caching row either names a repository path or reads `GAP-XX` with what is missing.
+
+#### Scenario AC-91: Unfinished catalog pass is reported
+- **GIVEN:** a run of `faber-init-arch` that stops in a controlled way before the Operational Concerns category was checked
+- **WHEN:** the developer reads the final summary
+- **THEN:** it names the Operational Concerns category as not checked and does not call the guide complete.
+
+#### Scenario AC-92: Refresh keeps earlier content
+- **GIVEN:** a `verified` architecture guide in the earlier eight-section format that describes the error handling approach
+- **WHEN:** the developer runs `faber-init-arch` to refresh it
+- **THEN:** the refreshed guide still describes that error handling approach.
+
+#### Scenario AC-93: Refresh adds missing concern rows
+- **GIVEN:** a `verified` architecture guide in the earlier eight-section format with no feature flag row
+- **WHEN:** the developer runs `faber-init-arch` to refresh it
+- **THEN:** the refreshed guide has a feature flag concern row.
+
+#### Scenario AC-94: Refresh of an older guide changes its status
+- **GIVEN:** a `verified` architecture guide in the earlier eight-section format
+- **WHEN:** the developer runs `faber-init-arch` to refresh it
+- **THEN:** the refreshed guide has `status: in_review`.
+
+#### Scenario AC-95: Explicit rule broken by some code
+- **GIVEN:** a repository whose lint configuration forbids direct console calls, with two modules that still make them
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the logging row reads `Partial`, its Rule for New Code forbids direct console calls, and it names the two modules.
+
+#### Scenario AC-96: Concern verified in part
+- **GIVEN:** a repository with a database restore script and no description of how backups are scheduled
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the availability and recovery row reads `Partial`, names the restore script and refers to a `GAP-XX` for the backup schedule.
+
+#### Scenario AC-97: Unneeded detail document is not deleted
+- **GIVEN:** a split guide whose admin document is no longer needed after the admin panel was removed
+- **WHEN:** the developer runs `faber-init-arch` to refresh it
+- **THEN:** the admin document still exists and the final summary says it is no longer needed.
+
+#### Scenario AC-99: Refresh keeps a local template's layout
+- **GIVEN:** a `verified` architecture guide in the earlier eight-section format, in a repository with its own architecture template that has no section for logging
+- **WHEN:** the developer runs `faber-init-arch` to refresh it
+- **THEN:** the refreshed guide keeps the local template's sections and has the logging concern row in a Further Concerns section.
+
+#### Scenario AC-100: Component style stays in the main guide
+- **GIVEN:** a repository whose mobile app has its own detail document and follows a different architecture style from the server
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the mobile app's architecture style row is in the main guide.
+
+#### Scenario AC-101: Recovery with no evidence is a gap
+- **GIVEN:** a repository with no backup jobs, scripts, configuration or documentation
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the availability and recovery row reads `GAP-XX` and names where backup plans would be found.
+
+#### Scenario AC-102: Majority without an explicit rule is not binding
+- **GIVEN:** a repository without an explicit logging rule in which most modules log through a logging helper and a few write to the console
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the logging row's Rule for New Code says there is no single convention.
+
+#### Scenario AC-103: Unfinished new guide is saved with gap rows
+- **GIVEN:** a first run of `faber-init-arch` that stops in a controlled way before the Operational Concerns category was checked
+- **WHEN:** the saved guide is read
+- **THEN:** every Operational Concerns concern has a `GAP-XX` row marked "not checked".
+
+#### Scenario AC-104: Unfinished refresh keeps the status lifecycle
+- **GIVEN:** a refresh of a `verified` guide that stops in a controlled way before the Operational Concerns category was checked
+- **WHEN:** the saved guide is read
+- **THEN:** it has `status: in_review`.
+
+#### Scenario AC-105: Planned row survives the self-check
+- **GIVEN:** a greenfield draft whose persistence row is `Planned` with the agreed database and `—` as its location
+- **WHEN:** `faber-init-arch` runs its self-check
+- **THEN:** the persistence row is still `Planned`.
+
+#### Scenario AC-106: Table-backed row survives the self-check
+- **GIVEN:** a guide whose runtime components row is `Implemented` for the API and the worker, names no path itself and points to a Runtime Components table whose entries for both components carry repository paths
+- **WHEN:** `faber-init-arch` runs its self-check
+- **THEN:** the runtime components row keeps its status.
+
+#### Scenario AC-107: Applicable component without the concern is `None`
+- **GIVEN:** a repository whose server has no health check endpoint, probe or container health check
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the health check row for the server reads `None` with the places checked.
+
+#### Scenario AC-108: Verified usage outside the catalog applicability
+- **GIVEN:** a repository whose mobile app exports crash metrics to a metrics service
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the monitoring and metrics concern has a row for the mobile app naming that exporter.
+
+#### Scenario AC-109: Supported absence in a table-backed row
+- **GIVEN:** a repository with an API that has public endpoints and an internal worker that has none
+- **WHEN:** `faber-init-arch` runs its self-check
+- **THEN:** the public interfaces row for the worker reads `None` with the places checked.
+
+#### Scenario AC-110: Quick reference links reach the right component
+- **GIVEN:** a guide with one logging row for the server and one for the mobile app, each with its own Rule for New Code
+- **WHEN:** the two logging items in Rules for New Code are followed
+- **THEN:** each item leads to the logging row of its own component.
+
+#### Scenario AC-111: Controlled stop reports what was checked
+- **GIVEN:** a run of `faber-init-arch` that stops in a controlled way after checking and filling rows in the first five categories
+- **WHEN:** the developer reads the final summary
+- **THEN:** it lists the IDs that were checked and the IDs filled during the self-check.
+
+#### Scenario AC-112: Agreed greenfield concern outside the catalog applicability
+- **GIVEN:** an empty repository whose outline-confirmed design includes a mobile app that exports crash metrics, agreed with the owner
+- **WHEN:** `faber-init-arch` writes the draft guide
+- **THEN:** the monitoring and metrics concern has a `Planned` row for the mobile app.
+
+#### Scenario AC-113: Abruptly ended refresh is visibly in review
+- **GIVEN:** a complete `verified` guide whose refresh ends abruptly after its first category was rewritten
+- **WHEN:** the saved guide is read
+- **THEN:** it has `status: in_review`.
+
+#### Scenario AC-114: Next run rechecks unfinished categories
+- **GIVEN:** a guide whose earlier refresh ended abruptly before the Data & State category was rechecked, with the old Data & State rows still present
+- **WHEN:** the developer runs `faber-init-arch` again
+- **THEN:** the Data & State rows are checked against the repository again.
+
+#### Scenario AC-115: Different binding rules split a shared row
+- **GIVEN:** a repository whose API and worker log through the same helper, with an explicit redaction rule only for the API
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the logging concern has one row for the API and one for the worker.
+
+#### Scenario AC-116: Configuration-only concern is implemented
+- **GIVEN:** a repository whose server health check is defined only in its deployment manifest
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the health check row for the server reads `Implemented` and names the deployment manifest.
+
+#### Scenario AC-117: Controlled stop keeps an existing row
+- **GIVEN:** a split guide whose data document has a caching row with a note a person added, and a refresh that stops in a controlled way before the Data & State category was rechecked
+- **WHEN:** the saved guide is read
+- **THEN:** the caching row and its note are unchanged in the data document and no second caching row exists.
