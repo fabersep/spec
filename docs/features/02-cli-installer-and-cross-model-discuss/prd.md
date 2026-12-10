@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: verified
-last_updated: 2026-12-07
+last_updated: 2026-12-12
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -70,7 +70,8 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 - **Codex reviewer (`v0.7.0`):** `discuss_round.py` must also accept `--cli codex` and run OpenAI Codex as a read-only reviewer, so every skill that calls it (`faber-discuss`, `faber-pr-review` and `faber-pr-review-and-fix` in `cross-model` mode) can use Codex.
   - **Read-only run:** `codex exec -c sandbox_mode="read-only" -c approval_policy="never" --json --skip-git-repo-check` with the round prompt on stdin (`-`), the model by `-m` and the effort by `-c model_reasoning_effort=<effort>`. The sandbox is set by config because `codex exec resume` has no `--sandbox` flag; the read-only sandbox can read every folder, so `--add-dir` needs no Codex flag. The run is never `--ephemeral`, because later rounds resume it.
   - **Warm conversation:** round 1 records the session id from Codex's JSON events as the conversation id; later rounds run `codex exec resume <id> -` with the same read-only flags. An answer in a different session is reported like the other CLIs (exit `5`, `NEW CONVERSATION`).
-  - **Usage and status:** token usage is read from Codex's JSON events (input, cached input, output, reasoning) and normalized to the ledger's usage keys, per turn (not cumulative); the reply text is the last agent message. A quota, usage-limit or sign-in error stops the round like the other CLIs.
+  - **Usage and status:** the last Codex completion event supplies the cumulative counters. On resume, subtract the prior recorded counters for the same conversation to report per-round uncached input, output, reasoning and cache reads. The ledger retains the raw totals for audit. If the baseline is missing or a counter decreases, use the reported tokens and flag the fallback in the ledger and stats. Round reports, stats and budget checks use the recorded round cost. The last agent message supplies the reply text. A quota, usage-limit or sign-in error stops the round like the other CLIs.
+  - **Reviewer context:** resume Codex and Claude after short gaps. Apply the measured seven-minute cache window to Antigravity. In resumed spec-review rounds after the first, give the reviewer the snapshot diff first and direct it to the changed line ranges in the current snapshots.
   - **Models:** default `gpt-6-sol` with effort `medium`; `--test` allows only `gpt-6-luna` (effort `low`). A model name starting with `gpt-6` or `gpt-5` selects `codex` when `--cli` is omitted (`gpt-oss-*` stays with `agy`).
   - **Choosing the reviewer:** with no `--cli` and no model, the reviewer stays the opposite vendor of the author as today; Codex is used when the user names it (`cli=codex`) or names a Codex model. The skill docs list `codex` beside `agy` and `claude`.
 - **Test models (`agy`):** `--test` allows `gemini-4-hydrogen-low` and `gemini-4-hydrogen-medium` (Gemini 3.8 Flash is no longer offered).
@@ -127,3 +128,5 @@ flowchart TD
 | 2026-12-06 | approval | `FR-04`, `NG-03`, §6 Codex rows, `OQ-02`, `AC-07`, `AC-16`..`AC-20` | Claude Opus 5.5 | none | Approved by the owner | private |
 | 2026-12-07 | discussion | `FR-04` (Phase 2 outline-gate exemption, direct `phase=spec` handoff without `decisions.md`, out-of-repo default ledger); `AC-21`..`AC-25` | Gemini 4 Neon (medium) | Claude Opus | done | private |
 | 2026-12-07 | approval | items of the 2026-12-07 discussion row | Gemini 4 Neon (medium) | none | Approved by the owner | private |
+| 2026-12-12 | waiver | `FR-04` (Codex resume token deltas, reviewer context); `AC-26`..`AC-27` | Gemini 4 Neon (medium) | none | Owner waived the cross-model discussion for this token accounting fix | private |
+| 2026-12-12 | approval | `FR-04` (Codex resume token deltas, reviewer context); `AC-26`..`AC-27` | Gemini 4 Neon (medium) | none | Approved by the owner | private |

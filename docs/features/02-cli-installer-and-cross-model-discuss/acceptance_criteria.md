@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: verified
-last_updated: 2026-12-07
+last_updated: 2026-12-10
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -41,6 +41,8 @@ last_updated: 2026-12-07
 | `AC-23` | `FR-04` | Out-of-Repo Discuss Ledger | `faber-discuss` defaults its ledger to `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
 | `AC-24` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` stops with outline and owner questions when any `OWNER` item remains after Phase 1 | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
 | `AC-25` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` scopes an existing spec edit without `decisions.md` to changed items (or `whole spec` if unsure) | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-26` | `FR-04` | Codex Resume Accounting | Per-round deltas drive run totals and budget checks | `Verified` (`test_faber_discuss.py`) |
+| `AC-27` | `FR-04` | Codex Resume Accounting | An older ledger without raw counters records a fallback | `Verified` (`test_faber_discuss.py`) |
 
 ---
 
@@ -186,3 +188,13 @@ last_updated: 2026-12-07
 - **GIVEN:** A developer running `faber-discuss` without specifying a custom `ledger` path
 - **WHEN:** The skill resolves the default ledger location
 - **THEN:** It writes the ledger under `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` (appending `-2`, `-3` on collision), outside both the repository and `~/.faber/spec/`, AND records `private` in the PRD's Review & Approval Record.
+
+#### Scenario AC-26: Resumed Codex usage drives the budget
+- **GIVEN:** Three rounds in one Codex session report cumulative uncached costs of 450, 680 and 855 tokens
+- **WHEN:** The second and third rounds resume the recorded session
+- **THEN:** The ledger retains the provider counters and records round costs of 450, 230 and 175. The stats and budget count 855 tokens spent, and the budget estimates 175 tokens for the next round.
+
+#### Scenario AC-27: Older ledgers can resume without a baseline
+- **GIVEN:** The previous round exists in the ledger and its raw cumulative counters are unavailable
+- **WHEN:** Codex resumes the same session and reports usage
+- **THEN:** The round uses the reported counters, flags the fallback in the ledger and stats, and saves the new counters for the next round.
