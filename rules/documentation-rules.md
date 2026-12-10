@@ -48,7 +48,7 @@ Every project separates three distinct kinds of truth:
      - `None` — relevant to this project but not present in the code, followed by the parts of the repository that were checked;
      - `N/A` — does not apply to this project archetype, followed by a one-line reason;
      - `GAP-XX` — the evidence was not enough to decide.
-   - The concerns to check are the template's fixed concern rows plus the concerns directly implied by the documented scope, interfaces or dependencies. Write the mark in the template's fixed place for it (the architecture concerns table and infrastructure checklist, or the Checked Concerns table of a PRD), never in a delivery status column. Confirmed README or FAQ limitations can also be recorded in brownfield Master PRD Non-Goals, with the mark and evidence together. In a greenfield draft the absence of code is never evidence: excluded capabilities are non-goals or decisions.
+   - The concerns to check are the template's fixed concern rows plus the concerns directly implied by the documented scope, interfaces or dependencies. Write the mark in the template's fixed place for it (the architecture guide's concern rows, or the Checked Concerns table of a PRD), never in a delivery status column. Confirmed README or FAQ limitations can also be recorded in brownfield Master PRD Non-Goals, with the mark and evidence together. In a greenfield draft the absence of code is never evidence: excluded capabilities are non-goals or decisions.
 2. **Project-Type Agnostic:**
    - Adapt every template to the actual project archetype (CLI tool, library, MCP server, API service, web app, mobile app, plugin).
    - Never force irrelevant sections (e.g., mobile monetization or UI screens on a headless CLI). Mark non-applicable sections `N/A` with a one-line reason (item 1) or omit clearly marked optional blocks.
@@ -75,7 +75,7 @@ Every project separates three distinct kinds of truth:
 docs/
 ├── master-prd.md                        # Product vision, users, workflows, non-goals, KPIs
 ├── architecture.md                      # System & code architecture, or index for a split guide
-├── architecture/                        # Optional component files when there are more than four runtime components
+├── architecture/                        # Optional component or topic detail documents (Feature 01 FR-10)
 ├── decisions/                           # Architecture decision records (<NNNN>-<slug>.md)
 ├── lessons/                             # Lessons learned (<slug>.md), one per file
 ├── templates/                           # Optional: the repository's own templates, replacing FaberSEP ones of the same name

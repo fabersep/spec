@@ -66,15 +66,15 @@ last_updated: 2026-12-10
 | `AC-48` | `FR-05` | Absent Concerns | No delivery status column in the PRD templates lists `None` as a value | `Verified` (`tests/test_arch_prd_coverage.test.mjs`) |
 | `AC-49` | `FR-04` | Matrix Status Rules | A manual-run record with a failed `THEN` outcome gives `Failed`, not `Verified` | `Pending` |
 | `AC-50` | `FR-06` | Multi-Component Architecture | Large architecture can link component files | `Pending` |
-| `AC-51` | `FR-05` | Absent Concerns | Architecture concern rows cover infrastructure | `Pending` |
+| `AC-51` | `FR-05` | Absent Concerns | Architecture concern rows cover infrastructure | `Verified` (`AC-51: architecture concern rows cover infrastructure`) |
 | `AC-52` | `FR-05` | Absent Concerns | Documented limitation becomes a non-goal | `Pending` |
 | `AC-53` | `FR-04` | Feature Extraction | Verified evidence identifies a test without line numbers | `Pending` |
-| `AC-54` | `FR-07` | Audience-Ordered Guide | The architecture template has the twelve audience-ordered sections in order | `Pending` |
+| `AC-54` | `FR-07` | Audience-Ordered Guide | The architecture template has the twelve audience-ordered sections in order | `Verified` (`AC-54: template has twelve architecture sections in reader order`) |
 | `AC-55` | `FR-07` | Audience-Ordered Guide | A generated guide names the architecture style of each component with the evidence for it | `Pending` |
 | `AC-56` | `FR-07` | Audience-Ordered Guide | A generated guide states whether the layer dependency direction is enforced, naming the enforcing configuration or the places checked | `Pending` |
 | `AC-57` | `FR-07` | Audience-Ordered Guide | A concern handled differently by two components has one row per component | `Pending` |
-| `AC-58` | `FR-08` | Concern Catalog | The shipped concern catalog holds every concern ID of the PRD catalog with its questions, where to look and the archetypes it applies to | `Pending` |
-| `AC-59` | `FR-08` | Concern Catalog | The architecture template has one row for every catalog concern | `Pending` |
+| `AC-58` | `FR-08` | Concern Catalog | The shipped concern catalog holds every concern ID of the PRD catalog with its questions, where to look and the archetypes it applies to | `Verified` (`AC-58: shipped concern catalog matches PRD section 4.1`) |
+| `AC-59` | `FR-08` | Concern Catalog | The architecture template has one row for every catalog concern | `Verified` (`AC-59: template has one row per catalog concern in its assigned section`) |
 | `AC-60` | `FR-08` | Concern Catalog | A generated guide has a row with a status for every catalog concern | `Pending` |
 | `AC-61` | `FR-08` | Concern Catalog | A repository without a logging library or helper gets a logging row marked `None` with the places checked | `Pending` |
 | `AC-62` | `FR-08` | Concern Catalog | A concern that does not apply to a library is marked `N/A` with a one-line reason | `Pending` |
