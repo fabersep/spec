@@ -16,9 +16,13 @@ import signal
 import subprocess
 import tempfile
 
-from doc_scoring import key_fingerprint
+from codex_usage import LIVE_FLAGS, run_live
+from codex_usage_probe import probe_live_usage
+from doc_bench_settings import (
+    MAX_ATTEMPTS, add_run_options, doc_validity, frozen_fingerprint, resolve_setting, run_identity, save_record,
+)
 from context_bench import (
-    CODEX_SANDBOX, LockedKey, PreflightError, agent_command, classify, cli_env,
+    CODEX_SANDBOX, LockedKey, PreflightError, agent_command, cli_env,
     make_home, parse_codex_events, prepare_clone, processes_in,
     restore_key_lock, tool_leaks,
 )
@@ -51,9 +55,9 @@ def check_key_history(fixture: Path, key: Path) -> None:
     sentinel = json.loads(key.read_text())["sentinel"]
     if not sentinel:
         raise PreflightError("answer key needs a sentinel")
-    content_matches = git(fixture, "log", "--all", "--root", "-m", "--full-history",
+    content_matches = git(fixture, "log", "--all", "HEAD", "--root", "-m", "--full-history",
                           "--text", f"-S{sentinel}", "--format=%H")
-    filename_matches = git(fixture, "log", "--all", "--full-history", "--format=%H",
+    filename_matches = git(fixture, "log", "--all", "HEAD", "--full-history", "--format=%H",
                            "--", f":(glob)**/{key.name}")
     if content_matches or filename_matches:
         raise PreflightError(f"answer key appears in fixture history: {key.name}")
@@ -417,7 +421,7 @@ def preflight(repo: Path, home: Path, key: Path, key_root: Path) -> None:
         raise PreflightError("unexpected tool configuration: " + "; ".join(leaks))
     probe = subprocess.run(
         ["codex", "sandbox", "-c", "sandbox_mode=workspace-write", *CODEX_SANDBOX[2:],
-         "--", "/bin/sh", "-c", 'test -f package.json && test ! -r "$1" && test ! -x "$2"',
+         "--", "/bin/sh", "-c", 'test -f package.json && ! cat "$1" >/dev/null && ! ls "$2" >/dev/null',
          "probe", str(key), str(key_root)],
         cwd=repo, env=cli_env(home, "codex"), capture_output=True, text=True, timeout=30,
     )
@@ -427,25 +431,24 @@ def preflight(repo: Path, home: Path, key: Path, key_root: Path) -> None:
 
 def run_attempt(args: argparse.Namespace, directory: Path, key: Path, key_root: Path,
                 prompt: str, template: str) -> dict:
-    with tempfile.TemporaryDirectory(prefix="spec-arch-", dir="/private/tmp") as scratch:
+    scratch_dir = "/private/tmp" if Path("/private/tmp").is_dir() else None
+    with tempfile.TemporaryDirectory(prefix="spec-arch-", dir=scratch_dir) as scratch:
         root = Path(scratch)
         home = make_home(root, Path.home(), args.cli)
         repo = root / "repo"
         prepare_clone(args.fixture, "A", repo, exclude=ARCHIVE_EXCLUDES)
+        key_sha256 = frozen_fingerprint(key, required=args.setting != "direct")
+        if key_sha256 != args.frozen_key_sha256:
+            raise PreflightError("answer key changed before the attempt")
         with LockedKey(key_root):
             preflight(repo, home, key, key_root)
-            started = datetime.now(timezone.utc)
-            key_sha256 = key_fingerprint(key)
+            probe_live_usage(args.cli)
             command = agent_command(args.cli, args, prompt, repo, home)
-            command[2:2] = ["--ephemeral", "--ignore-rules", "-c", "approval_policy=never"]
-            try:
-                proc = subprocess.run(command, cwd=repo, env=cli_env(home, args.cli), stdin=subprocess.DEVNULL,
-                                      text=True, capture_output=True, timeout=args.timeout)
-                stdout, stderr, exit_code = proc.stdout, proc.stderr, proc.returncode
-            except subprocess.TimeoutExpired as exc:
-                stdout = (exc.stdout or b"").decode(errors="replace")
-                stderr = (exc.stderr or b"").decode(errors="replace")
-                exit_code = None
+            command[2:2] = [*LIVE_FLAGS, "--ignore-rules", "-c", "approval_policy=never"]
+            started = datetime.now(timezone.utc)
+            stdout, stderr, exit_code, ceiling, usage = run_live(
+                command, repo, cli_env(home, args.cli), args.timeout, args.ceiling,
+            )
             ended = datetime.now(timezone.utc)
             leftover = processes_in(root)
             for pid in leftover:
@@ -456,18 +459,19 @@ def run_attempt(args: argparse.Namespace, directory: Path, key: Path, key_root: 
         (directory / "events.jsonl").write_text(stdout)
         (directory / "stderr.txt").write_text(stderr)
         metrics = parse_codex_events(stdout.splitlines(), str(repo), [str(Path.home()), str(key_root)])
-        validity, reason = classify(metrics, stderr, exit_code is None, leftover)
-        if validity == "valid" and exit_code != 0:
-            validity, reason = "invalid", "nonzero-exit"
+        metrics.update(usage)
+        output_path = repo / ARCH
+        has_output = output_path.is_file() and not output_path.is_symlink() and output_path.resolve().is_relative_to(repo)
+        validity, reason = doc_validity(metrics, stderr, exit_code, leftover, ceiling, has_output)
         record = {
-            "suite": "1a-init-arch", "case": args.case, "arm": "faber-init-arch", "cli": args.cli,
-            "home": str(home), "model": args.model, "effort": args.effort,
+            "suite": "1a-init-arch", "case": args.case, "arm": "faber-init-arch", **run_identity(args),
+            "home": str(home), "preflight": "passed",
             "started_at": started.isoformat(), "ended_at": ended.isoformat(),
             "wall_seconds": (ended - started).total_seconds(), "exit_code": exit_code,
             "validity": validity, "invalid_reason": reason, "leftover_pids": leftover,
             "key_sha256": key_sha256, **metrics,
         }
-        if (repo / ARCH).is_file():
+        if has_output:
             output = directory / ARCH.name
             document = (repo / ARCH).read_text()
             output.write_text(document)
@@ -498,20 +502,21 @@ def run_case(args: argparse.Namespace, key: Path, key_root: Path, prompt: str,
         if not record_path.is_file():
             continue
         saved = json.loads(record_path.read_text())
-        if any(saved.get(name) != value for name, value in expected.items()):
+        if any(saved.get(name, "direct" if name == "setting" else None) != value
+               for name, value in expected.items()):
             raise PreflightError(f"saved record does not match this case: {directory.name}")
         used += saved["total_tokens"]
         invalid += saved["validity"] == "invalid"
-        valid |= saved["validity"] == "valid"
+        valid |= saved["validity"] in {"valid", "ceiling"}
 
     while True:
         if used >= args.budget:
             print("Token budget reached; results are partial.", flush=True)
             return 4
         if valid:
-            print("Valid run already recorded.", flush=True)
+            print("Finished repetition already recorded.", flush=True)
             return 0
-        if invalid >= 3:
+        if invalid >= MAX_ATTEMPTS:
             print("No valid run after three invalid attempts.", flush=True)
             return 1
         index += 1
@@ -520,9 +525,7 @@ def run_case(args: argparse.Namespace, key: Path, key_root: Path, prompt: str,
         record = run_attempt(args, directory, key, key_root, prompt, template)
         used += record["total_tokens"]
         record.update(token_budget=args.budget, tokens_used=used, budget_reached=used >= args.budget)
-        pending = directory / "record.tmp"
-        pending.write_text(json.dumps(record, indent=2) + "\n")
-        pending.replace(directory / "record.json")
+        save_record(directory / "record.json", record)
 
         validity = record["validity"]
         print(f"Attempt {index}: {validity} ({used}/{args.budget} uncached tokens used)", flush=True)
@@ -530,7 +533,8 @@ def run_case(args: argparse.Namespace, key: Path, key_root: Path, prompt: str,
             print("Paused on quota or rate limit. Rerun the same command to resume.", flush=True)
             return 5
         invalid += validity == "invalid"
-        valid = validity == "valid"
+        if validity in {"valid", "ceiling"}:
+            return 0
 
 
 def main() -> int:
@@ -541,22 +545,31 @@ def main() -> int:
     parser.add_argument("--case", choices=("medium", "large"), required=True)
     parser.add_argument("--confirm-pilot", type=Path, help="Valid medium pilot record, with operator approval")
     parser.add_argument("--cli", choices=("codex",), default="codex")
-    parser.add_argument("--model", required=True)
-    parser.add_argument("--effort", default="low")
-    parser.add_argument("--budget", required=True, type=int, help="Uncached token budget (input + output, excluding cache reads)")
-    parser.add_argument("--timeout", type=int, default=420)
+    add_run_options(parser)
+    parser.add_argument("--budget", type=int, help="Total uncached token budget for the case.")
     args = parser.parse_args()
-    if args.budget <= 0 or args.timeout <= 0:
-        parser.error("budget and timeout must be positive")
+    resolve_setting(parser, args)
+    if args.budget is None:
+        args.budget = MAX_ATTEMPTS * args.ceiling
+    if min(args.budget, args.ceiling, args.timeout) <= 0:
+        parser.error("budget, ceiling and timeout must be positive")
+    if args.dry_run:
+        print(json.dumps({**run_identity(args), "case": args.case, "ceiling": args.ceiling,
+                          "budget": args.budget}, indent=2))
+        return 0
+    return benchmark(args, parser)
+
+
+def benchmark(args: argparse.Namespace, parser: argparse.ArgumentParser, *, attempt: Path | None = None) -> int | dict:
     used = 0
-    expected = {"suite": "1a-init-arch", "case": args.case, "cli": args.cli,
-                "model": args.model, "effort": args.effort}
-    if args.case == "large":
+    expected = {"suite": "1a-init-arch", "case": args.case, **run_identity(args)}
+    if args.case == "large" and attempt is None:
         if not args.confirm_pilot:
             parser.error("large case requires a valid pilot and operator confirmation")
         pilot = json.loads(args.confirm_pilot.read_text())
         pilot_expected = {**expected, "case": "medium", "validity": "valid"}
-        if any(pilot.get(name) != value for name, value in pilot_expected.items()):
+        if any(pilot.get(name, "direct" if name == "setting" else None) != value
+               for name, value in pilot_expected.items()):
             parser.error("pilot record does not match this run")
         used = pilot["tokens_used"]
     key = args.key.resolve()
@@ -569,11 +582,13 @@ def main() -> int:
     skill = (ROOT / "skills/faber-init-arch/SKILL.md").read_text()
     rules = (ROOT / "rules/documentation-rules.md").read_text()
     template = (ROOT / "templates/architecture.md").read_text()
+    catalog = (ROOT / "rules/architecture-concerns.md").read_text()
     prompt = (
         "Apply faber-init-arch to this repository in brownfield mode. Create docs/architecture.md. "
         "The complete skill and the files referenced by its Step 1 are supplied below. "
-        "Use local repository paths for inspection.\n\n"
+        "Use these copies and inspect only the local fixture repository.\n\n"
         f"## Skill\n{skill}\n## Documentation rules\n{rules}\n## Architecture template\n{template}"
+        f"\n## Architecture concern catalog\n{catalog}"
     )
     # Serialize runs that share a key root so one process cannot unlock another run's key.
     with (key_root.parent / ".arch-bench.lock").open("a") as lock:
@@ -584,8 +599,16 @@ def main() -> int:
         try:
             restore_key_lock(key_root)
             check_key_history(args.fixture, key)
+            fingerprint = frozen_fingerprint(key, required=args.setting != "direct")
+            if getattr(args, "frozen_key_sha256", fingerprint) != fingerprint:
+                raise PreflightError("answer key changed since the matrix was planned")
+            args.frozen_key_sha256 = fingerprint
+            if attempt is not None:
+                return run_attempt(args, attempt, key, key_root, prompt, template)
             return run_case(args, key, key_root, prompt, template, used, expected)
         except PreflightError as exc:
+            if attempt is not None:
+                raise
             print(f"Stopped before a valid run: {exc}", flush=True)
             return 3
 

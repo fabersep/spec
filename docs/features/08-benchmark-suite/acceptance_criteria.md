@@ -111,8 +111,8 @@ last_updated: 2026-12-10
 | `BEN-86` | `FR-18` | Happy Path | Cheap baseline grades old documents with the new key | `Pending` |
 | `BEN-87` | `FR-18` | Happy Path | 3 planned repetitions per fixture per setting | `Pending` |
 | `BEN-109` | `FR-18` | Edge Case | Fewer than 3 valid runs gives not enough data | `Pending` |
-| `BEN-88` | `FR-18` | Error Handling | Post-call stop at the token ceiling | `Pending` |
-| `BEN-89` | `FR-18`, `FR-19` | Happy Path | Second setting starts after the first finishes on both fixtures | `Pending` |
+| `BEN-88` | `FR-18` | Error Handling | Post-call stop at the token ceiling | `Verified` — `test_ben_88_post_call_stop_records_ceiling_and_overshoot` |
+| `BEN-89` | `FR-18`, `FR-19` | Happy Path | Second setting starts after the first finishes on both fixtures | `Verified` — `test_ben_89_invalid_retries_and_finished_ceiling_precede_next_setting` |
 | `BEN-90` | `FR-18` | Happy Path | Results per fixture and setting, never pooled | `Pending` |
 | `BEN-91` | `FR-18` | Happy Path | Blind second grader with agreement per scoring item | `Pending` |
 | `BEN-114` | `FR-18`, `FR-12` | Error Handling | Adjudication log has no key content | `Pending` |
@@ -123,20 +123,20 @@ last_updated: 2026-12-10
 | `BEN-95` | `FR-18` | Happy Path | 14-fact continuity table kept apart | `Pending` |
 | `BEN-96` | `FR-18`, `FR-12` | Error Handling | Summary has no keys or private paths | `Pending` |
 | `BEN-113` | `FR-09`, `FR-18` | Error Handling | R4 waits for the guide redesign and the runner | `Pending` |
-| `BEN-97` | `FR-19` | Happy Path | Named setting resolves to model and effort | `Pending` |
-| `BEN-111` | `FR-19` | Happy Path | Master PRD harness accepts a setting | `Pending` |
-| `BEN-98` | `FR-19` | Error Handling | Unknown setting stops before any run | `Pending` |
-| `BEN-99` | `FR-19` | Edge Case | Direct model and effort still work | `Pending` |
-| `BEN-100` | `FR-19` | Happy Path | Matrix runner finishes one setting before the next | `Pending` |
-| `BEN-112` | `FR-19` | Happy Path | One summary file per setting and fixture | `Pending` |
-| `BEN-101` | `FR-19` | Error Handling | Setting budget stop moves to next setting | `Pending` |
+| `BEN-97` | `FR-19` | Happy Path | Named setting resolves to model and effort | `Verified` — `test_ben_97_architecture_records_resolved_setting` |
+| `BEN-111` | `FR-19` | Happy Path | Master PRD harness accepts a setting | `Verified` — `test_ben_111_master_prd_records_resolved_setting` |
+| `BEN-98` | `FR-19` | Error Handling | Unknown setting stops before any run | `Verified` — `test_ben_98_unknown_setting_lists_names_before_start` |
+| `BEN-99` | `FR-19` | Edge Case | Direct model and effort still work | `Verified` — `test_ben_99_direct_model_and_effort_are_kept` |
+| `BEN-100` | `FR-19` | Happy Path | Matrix runner finishes one setting before the next | `Verified` — `test_ben_100_matrix_finishes_all_six_trials_before_next_setting` |
+| `BEN-112` | `FR-19` | Happy Path | One summary file per setting and fixture | `Verified` — `test_ben_112_summary_per_setting_and_fixture` |
+| `BEN-101` | `FR-19` | Error Handling | Setting budget stop moves to next setting | `Verified` — `test_ben_101_budget_stop_marks_partial_and_advances_to_next_setting` |
 | `BEN-116` | `FR-18` | Edge Case | Unavailable measure is named and blocks met all | `Pending` |
 | `BEN-117` | `FR-18` | Error Handling | Checked claim for an unchecked pair is dishonest | `Pending` |
 | `BEN-118` | `FR-18` | Error Handling | No final summary is dishonest | `Pending` |
-| `BEN-119` | `FR-18`, `FR-19` | Error Handling | Unreadable live usage stops before any run | `Pending` |
-| `BEN-120` | `FR-18`, `FR-19` | Edge Case | Usage reported after the stop is counted | `Pending` |
-| `BEN-121` | `FR-18`, `FR-19` | Error Handling | Unrecoverable usage is a marked lower bound | `Pending` |
-| `BEN-102` | `FR-19` | Happy Path | Usage from cumulative totals is the difference | `Pending` |
+| `BEN-119` | `FR-18`, `FR-19` | Error Handling | Unreadable live usage stops before any run | `Verified` — `test_ben_119_usage_only_after_exit_prevents_the_run` |
+| `BEN-120` | `FR-18`, `FR-19` | Edge Case | Usage reported after the stop is counted | `Verified` — `test_ben_120_late_usage_increases_overshoot_and_setting_spend` |
+| `BEN-121` | `FR-18`, `FR-19` | Error Handling | Unrecoverable usage is a marked lower bound | `Verified` — `test_ben_121_missing_late_usage_is_a_lower_bound_and_next_run_starts` |
+| `BEN-102` | `FR-19` | Happy Path | Usage from cumulative totals is the difference | `Verified` — `test_ben_102_cumulative_usage_subtracts_the_pre_run_baseline` |
 
 ---
 
