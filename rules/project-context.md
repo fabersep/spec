@@ -4,7 +4,7 @@ id: faber.project-context
 type: project_context_rules
 status: verified
 # x-release-please-start-version
-version: 0.8.0
+version: 0.9.0
 # x-release-please-end
 description: The Master PRD and the architecture document are the project's constitution; read the parts that bear on a task before changing code or specs, and check recorded decisions and lessons before proposing an alternative.
 metadata:
