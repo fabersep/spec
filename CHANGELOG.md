@@ -2,6 +2,43 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.0](https://github.com/fabersep/spec/compare/v0.8.0...v0.9.0) (2026-12-12)
+
+
+### Features
+
+* **bench:** add 1a init-arch harness with uncached token budget ([a292013](https://github.com/fabersep/spec/commit/a292013ee1f2ade1553395f4b0495ef0a266fc9e))
+* **bench:** add docs-only comprehension harness for R3 ([99559ba](https://github.com/fabersep/spec/commit/99559ba028efe5df18e82a81eed04a8483b8bb09))
+* **bench:** add docs-only comprehension harness for R3 ([adea3af](https://github.com/fabersep/spec/commit/adea3aff43c0ace15d2b5ca0c5de4c068bc6bab6))
+* **bench:** check copied template example values, repository-local templates and updated-document structure ([2d7487f](https://github.com/fabersep/spec/commit/2d7487f0ee283b81d23e79c644bb1117c49a8a7c))
+* **bench:** measure large-repository architecture context ([ce34a79](https://github.com/fabersep/spec/commit/ce34a79855b32b8ddf2f6c8b81e9299498d6abea))
+* **bench:** measure large-repository architecture context ([7c34438](https://github.com/fabersep/spec/commit/7c34438a414503a616c62ec0d47f0b8b4ff1773a))
+* **bench:** run doc benchmarks on Codex by named model and effort ([235a98c](https://github.com/fabersep/spec/commit/235a98ceb86f197a70a7d9946a4f30275d2f01d7))
+* **bench:** run doc benchmarks on Codex by named model and effort ([cdb8698](https://github.com/fabersep/spec/commit/cdb869805917d78fd6cb03d4751294ac4cd89b7b))
+* **bench:** score R2 commands per working directory, absence markers and fixed fact keys ([dc80cd6](https://github.com/fabersep/spec/commit/dc80cd6b504f2c59b8ccb3abe1cb08b2e9ce26b6))
+* **new-feature:** scale discovery depth and gap check to feature size ([45e792d](https://github.com/fabersep/spec/commit/45e792d159008b1ad54ca0359256e2789b1f15b7))
+* **new-feature:** scale discovery depth and gap check to feature size ([e535e2f](https://github.com/fabersep/spec/commit/e535e2f171a3e2270224b42af3d0ec2d3f649eb9))
+* **spec:** improve architecture depth, absence checklist and bench scorers ([eb20562](https://github.com/fabersep/spec/commit/eb2056228fc1f2fd7a5a558722e72e07a9553351))
+* **spec:** improve architecture depth, absence checklist and bench scorers ([6e05b08](https://github.com/fabersep/spec/commit/6e05b080c569392afe932b3a76155ab05043ab65))
+* **spec:** ship the reader-ordered architecture template, concern catalog and faber-init-arch stages ([5b9c476](https://github.com/fabersep/spec/commit/5b9c47659fbaedda34781a72f4de00f8040688b2))
+* **spec:** ship the reader-ordered architecture template, concern catalog and faber-init-arch stages ([bfb7ce3](https://github.com/fabersep/spec/commit/bfb7ce383cb8ef501de118586f6b9f4e10e7cc67))
+
+
+### Bug Fixes
+
+* **bench:** add two-pass blinded semantic grading for R3 ([a633926](https://github.com/fabersep/spec/commit/a633926280cc5e0e17dc335fe2e96bb56e85d9cd))
+* **bench:** close PR review findings in doc scoring and record waivers ([4b23646](https://github.com/fabersep/spec/commit/4b23646282a64263d4c9b1cd60e7061e45eb6127))
+* **bench:** do not classify finished runs as quota stops ([767fbb2](https://github.com/fabersep/spec/commit/767fbb21ddbca3c5a8e8bdf10a052c738c473320))
+* **bench:** do not classify finished runs as quota stops ([38e53be](https://github.com/fabersep/spec/commit/38e53beb385cab4dac25f9bb4e362da71be38d15))
+* **bench:** make extraction checks report incomplete evidence ([8392fd4](https://github.com/fabersep/spec/commit/8392fd4062aff089ff48b5014d62c8d23b5dca3d))
+* **bench:** tighten scorer edge cases and PRD formatting from PR review ([e5d2d7d](https://github.com/fabersep/spec/commit/e5d2d7d43b8184b4c56c3daa990f75666d076f3a))
+* **discuss:** count resumed Codex rounds as per-round deltas ([9a8725c](https://github.com/fabersep/spec/commit/9a8725c0bd71ffb8143832d0641eec0a7f43d353))
+* **discuss:** count resumed Codex rounds as per-round deltas ([6720686](https://github.com/fabersep/spec/commit/67206866a883326d6a28595446c74650257714fa))
+* **new-feature:** apply cross-model review refinements, spec update, and regression tests ([b6ab7af](https://github.com/fabersep/spec/commit/b6ab7af7a9cff7924ee78f4be714b028c2c156f6))
+* **skills:** cover every runtime component and absent concern in architecture and Master PRD ([9edd569](https://github.com/fabersep/spec/commit/9edd56970a8d27864b94029e2e1dc5f55efe6758))
+* **skills:** cover runtime components and absent concerns, tighten Verified and release rules, score benchmark re-runs ([9ac6f57](https://github.com/fabersep/spec/commit/9ac6f57257cda7e6eee5568840963f64ffd02e5f))
+* **skills:** one absent-concern notation, evidence-backed release and Verified rules, BDD template without guidance ([b0a304a](https://github.com/fabersep/spec/commit/b0a304aa8b1df927930f24aaf187cc8c178550dc))
+
 ## [0.8.0](https://github.com/fabersep/spec/compare/v0.7.0...v0.8.0) (2026-12-07)
 
 
