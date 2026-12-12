@@ -28,6 +28,15 @@ test('AC-07: faber-new-feature confirms a short outline before writing spec file
   assert.match(skill, /explicit yes before running Step 4/i);
 });
 
+test('AC-118..AC-120: faber-new-feature enforces scaled discovery, repo-scan limit, scaled gap check, and Assumptions boundary', () => {
+  const skill = read('skills/faber-new-feature/SKILL.md');
+  assert.match(skill, /Do not scan the repository/);
+  assert.match(skill, /Scaled gap check/);
+  assert.match(skill, /never carry money\/billing/i);
+  assert.match(skill, /exempt from the Step 3 gap check and outline pause/i);
+  assert.match(skill, /Open Questions & Dependencies/);
+});
+
 test('AC-08 & AC-09: greenfield faber-init-prd and faber-init-arch require both talk-first and outline confirmation with no fixed questionnaire', () => {
   for (const rel of ['skills/faber-init-prd/SKILL.md', 'skills/faber-init-arch/SKILL.md']) {
     const skill = read(rel);
