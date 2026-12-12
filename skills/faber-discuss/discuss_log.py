@@ -305,6 +305,9 @@ def stats(ledger: Path) -> str:
         f"| **Total** | | | | {totals['input_tokens']} | {totals['cache_read_tokens']} | "
         f"{totals['output_tokens']} | {totals['total_tokens']} | {len(raised)} | cache {ratio} |"
     )
+    for row in rounds:
+        if row.get("usage_fallback"):
+            lines.append(f"\n- {row['tag']} used reported tokens ({row['usage_fallback']}).")
     last: dict[str, dict] = {}
     for row in rulings:
         if last.get(row["id"], {}).get("by") == "owner" and row.get("by", "author") != "owner":

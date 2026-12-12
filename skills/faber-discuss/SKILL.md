@@ -72,9 +72,11 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
    - `3` or `4` (timeout or missing findings/`VERDICT`): Retry once (for `4`, remind the reviewer of the exact answer format). A second failure ends the run and hands open items to the user.
 
 ### Cache and Cost Discipline
-- Prompt caches expire quickly (observed ~7 minutes warm window on `agy`). Rule findings quickly using targeted reads (`grep` or line ranges) instead of re-reading entire files, and send the next round within 7 minutes.
-- If >7 minutes passed and previous input exceeded 30K tokens (cold cache or `continue`), start a fresh reviewer conversation (omit `--conversation`) with a compact packet: role, decision table, open IDs, and only the excerpts needed for those open IDs.
+- Rule findings quickly using targeted reads (`grep` or line ranges). On `agy`, the measured warm window was about 7 minutes. Aim to send the next round within that window.
+- On `agy`, if more than 7 minutes passed and the previous round's input exceeded 30K tokens, start a fresh conversation (omit `--conversation`). With Codex and Claude, resume the same conversation after a short gap and use that CLI's cache behavior to estimate the cost of longer gaps.
+- A fresh conversation gets a compact packet with the role, decision table, open IDs, and the excerpts needed for those open IDs.
 - Estimate each round's cost before sending it (warm: prompt + reply; cold resume: last input; fresh packet: system overhead + packet) and skip the round if it would exceed remaining budget.
+- Codex reports cumulative usage for the whole session on resume; the ledger subtracts the previous round's counters for the same session, so each round shows its own cost. Claude's result `usage` is per invocation (its session-wide `modelUsage` is cumulative and is not used).
 
 ---
 
@@ -121,7 +123,7 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
    - (c) **Consistency:** PRD, BDD, and project rules agree.
    - (d) **Boundaries:** non-goals and failure modes are explicit.
    Continue finding numbering (`F-n`).
-4. **Rounds 2+:** send the ruling table, the paths of this round's snapshots, and `diff -u` between this round's and the previous round's snapshots (`snapshots/p2-r<n-1>-*`).
+4. **Rounds 2+:** send the ruling table, this round's snapshot paths, and the unified diff from the previous round's snapshots (`snapshots/p2-r<n-1>-*`) to the current pair. On resume, tell the reviewer to read the diff first, then re-read only the changed line ranges in the current snapshots. When starting fresh, include the excerpts the reviewer needs to evaluate the open findings.
 5. **Decisions section:** when you finalize the spec, add a row to the PRD's **Decisions & Rejected Alternatives** section for each finding whose outcome rejected a concrete alternative that someone is likely to propose again, with the ledger as the link (`private` when the ledger is outside the repository). Findings that only fixed wording, added a missing case or clarified scope are not decisions. Follow the section's guidance in the template; do it before the final round so the reviewer reads it.
 6. Apply the same stop rules against remaining budget.
 
@@ -153,8 +155,8 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
 Syntax: `continue [rounds=2] [budget=100K] [phase=last] [topic] [note]`
 - In a new session without `topic`, list recent ledger folders and ask which one to resume — never resume silently.
 - Read `<ledger>/decisions.md` and the latest `conversation_id`.
-- Quote the user's note verbatim, state which `OQ` or decision it updates, reset stalemate counts for touched IDs, and instruct the reviewer to re-read PRD and BDD from disk.
-- Follow the warm/cold rule (>7 min + >30K input -> fresh packet conversation) and finish with Step 6 (**End**).
+- Quote the user's note verbatim, state which `OQ` or decision it updates, and reset stalemate counts for touched IDs. For spec review, use the Phase 2 round 2+ snapshot instructions.
+- Follow **Cache and Cost Discipline** for the selected CLI and finish with Step 6 (**End**).
 
 ---
 
