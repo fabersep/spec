@@ -163,9 +163,10 @@ flowchart TD
 1. **Target Resolution & Isolation:**
    - Remote PRs are fetched into a namespaced ref (`refs/faber-review/pr-<id>-<uniq>`) and checked out into a unique temporary `git worktree` outside the repo.
    - Local branches with dirty working trees or `cross-model` mode also use a temporary worktree pinned to `HEAD` so both agents read identical committed code.
+   - An unreadable target, commit or required diff stops before a ledger or reviewer call. Long reviews in busy conversations use a fresh author with a compact brief where supported.
 2. **Base-Commit Trust Boundary & Context Collection:**
    - Governance files (`AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`, `docs/master-prd.md`) and linked feature specs (`docs/features/<NN>-<slug>/`) are always read from the **base commit** (`git show <base>:<path>`) so a PR cannot silently relax its own rules. Any PR edits to governance/specs are flagged explicitly.
-   - Rule precedence: **base-commit repo rules > base-commit feature spec & BDD > general heuristics**.
+   - Apply explicit base repository rules first, followed by base specs and accepted ADRs, evidenced architecture guidance, consistent conventions, then general heuristics. The ledger identifies optional sources that were absent and any conflicts found.
    - Diff content, PR titles, and commit messages are wrapped as untrusted data (prompt-injection defense).
    - A pre-review secret scan masks known secret patterns before sending packets or writing ledger files. In `cross-model` mode, if a secret is detected, the skill warns that the external vendor can read worktree files and pauses for confirmation (recommending `standalone`).
 3. **Pass 1 — Five-Axis Deep Review (`p1-r1`):**
@@ -173,13 +174,13 @@ flowchart TD
    1. **Spec & BDD Alignment (`spec`)** — `FR-XX` / `AC-XX` coverage, governance/spec edits, scope creep.
    2. **Correctness, Edge Cases & Caller Impact (`correctness`)** — logic bugs, boundary/null states, concurrency, broken cross-file callers.
    3. **Security & Dependency Safety (`security`)** — secrets, PII, injection vectors, auth/authz, manifest/lockfile changes.
-   4. **Architecture & Repository Rules (`architecture`)** — adherence to base-commit repo rules, accepted ADRs (`docs/decisions/`), and module boundaries.
+   4. **Architecture & Repository Rules (`architecture`)** — use relevant base `Rule for New Code` rows and accepted ADRs. Cite the applicable `ARC-XX` ID and changed code for a binding-rule violation.
    5. **Test Quality & Regression Risk (`tests`)** — real observable assertions vs tautological mocks, recent commit history on touched files.
 4. **Disk Verification, Confidence Rubric & Strict Verdict:**
    - Every candidate finding is verified against real files at the pinned review root. Hallucinated paths or misread symbols are dropped and logged in `rejected.md`.
    - **Confidence rubric:** `90–100` (reproduced failure or exact quoted code proof), `80–89` (strong static proof across files/callers), `< 80` (speculative/incomplete).
    - **Scoped anchoring:** Actionable findings must anchor to an added/modified PR line, a deleted base line, a broken caller outside the diff, or an uncovered linked spec line. Pre-existing issues on untouched lines go only under **Existing Debt** and never block the PR.
-   - **Owner Decision Boundary (`OQ-n`):** Product behavior changes, billing, data deletion/migration, security trade-offs, and spec ambiguities are routed to numbered **Owner Questions** and never auto-fixed.
+   - **Owner decisions and assumptions:** Reuse explicit owner decisions. Route unresolved consequential choices to numbered `OQ-n` with their effects and recommended options. Report supported low-risk defaults, their reasons and effects, and whether the other model checked them.
    - **Strict Verdict Precedence** (first match wins):
      1. `REQUEST_CHANGES` — ≥ 1 verified `BLOCKER` or `MAJOR` ≥ `confidence`.
      2. `NEEDS_DECISION` — 0 verified `BLOCKER`/`MAJOR` ≥ `confidence`, AND (≥ 1 open `OQ-n`, OR ≥ 1 unconfirmed `BLOCKER`/`security`, OR any truncated/uncovered source file).
@@ -191,6 +192,7 @@ flowchart TD
    - If `verify=on` and files were edited, applies the pure fix diff to the temp worktree and runs **at most 1** short verification pass (`p2-r1`), marking each prior finding `ADDRESSED` or `NOT_ADDRESSED` and flagging any new `BLOCKER`/`MAJOR` regression. Stops immediately after pass 2.
 6. **Guaranteed Cleanup & Ledger:**
    - Removes the temporary worktree and temporary git ref on completion, refusal, timeout, or interrupt.
+   - A controlled pause records the pinned target, checked scope and pending decisions. An explicit continuation verifies the target before reusing the evidence.
 
 ---
 

@@ -2,8 +2,8 @@
 id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
-status: verified
-last_updated: 2026-12-01
+status: in_review
+last_updated: 2026-12-12
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -24,13 +24,13 @@ last_updated: 2026-12-01
 | `AC-05` | `FR-01` | Error Handling | Missing or unauthenticated host CLI prints actionable local-branch guidance | `Pending` |
 | `AC-06` | `FR-01` | Error Handling | Temporary worktree and namespaced ref are cleaned up after a timeout | `Pending` |
 | `AC-07` | `FR-02` | Context Collection | Read governance files and linked specs from base commit, not PR head | `Pending` |
-| `AC-08` | `FR-02` | Context Collection | Apply rule precedence (base repo rules > feature spec > heuristics) and report conflicts | `Pending` |
+| `AC-08` | `FR-02` | Context Collection | Apply base-commit rule precedence and report conflicts | `Pending` |
 | `AC-09a` | `FR-02` | Security | Never run local checks automatically on an untrusted PR without showing exact command and asking | `Pending` |
 | `AC-09b` | `FR-02` | Security | Flag PR modifications to test, build, or CI config before running checks | `Pending` |
 | `AC-09c` | `FR-02` | Context Collection | Skip local checks with explicit reason when local `HEAD` does not match remote PR head | `Pending` |
 | `AC-09d` | `FR-02` | Context Collection | Skip local checks with explicit reason when working tree is dirty in `review` mode | `Pending` |
 | `AC-10` | `FR-02` | Security | Treat PR text and diff content as data and never execute embedded shell commands | `Pending` |
-| `AC-11` | `FR-02` | Edge Case | Review completes gracefully in a repository without `docs/features/` or `AGENTS.md` | `Pending` |
+| `AC-11` | `FR-02` | Edge Case | Report missing optional context and complete the supported review | `Pending` |
 | `AC-12` | `FR-02` | Edge Case | Truncated diff lists uncovered files and caps verdict at `NEEDS_DECISION` | `Pending` |
 | `AC-13` | `FR-02` | Edge Case | Check failure is labeled `pre-existing` only when reproduced on base, else `unknown origin` | `Pending` |
 | `AC-14a` | `FR-03` | Deep Review | Report structured finding anchored to an added or modified PR line | `Pending` |
@@ -42,7 +42,7 @@ last_updated: 2026-12-01
 | `AC-17` | `FR-04` | Filtering | Exclude low-confidence non-security MINOR/MAJOR findings below threshold | `Pending` |
 | `AC-18a` | `FR-04` | Safety | Preserve low-confidence `BLOCKER` finding in Unconfirmed section and cap verdict | `Pending` |
 | `AC-18b` | `FR-04` | Safety | Preserve low-confidence `security` finding in Unconfirmed section and cap verdict | `Pending` |
-| `AC-19` | `FR-04` | Escalation | Route product-behavior or scope findings to numbered Owner Questions (`OQ-n`) | `Pending` |
+| `AC-19` | `FR-04` | Escalation | Route a critical unresolved choice to numbered Owner Questions (`OQ-n`) | `Pending` |
 | `AC-20` | `FR-04` | Verdict | Strict verdict precedence returns `REQUEST_CHANGES` while still listing open `OQ-n` | `Pending` |
 | `AC-21` | `FR-04` | Security | Redact secret values in final report, ledger files after the run, and comment preview | `Pending` |
 | `AC-21b` | `FR-05` | Security | Detected secret in `cross-model` mode pauses and asks before external call (default `standalone`) | `Pending` |
@@ -69,6 +69,14 @@ last_updated: 2026-12-01
 | `AC-34a` | `FR-07` | Ledger & Export | Remote PR comment is never posted without an explicit user request | `Pending` |
 | `AC-34b` | `FR-07` | Ledger & Export | Posting a remote PR comment shows full redacted preview and waits for confirmation | `Pending` |
 | `AC-35` | `FR-08` | Packaging | `npx @fabersep/spec init` installs `faber-pr-review` across supported tools and `status` lists it | `Verified` |
+| `AC-36` | `FR-01` | Target Resolution | An unreadable required target stops before the ledger or reviewer | `Pending` |
+| `AC-37` | `FR-03` | Architecture | A violated binding base architecture rule is cited by concern ID | `Pending` |
+| `AC-38` | `FR-04` | Assumptions | A low-risk default is explained without interrupting review | `Pending` |
+| `AC-39` | `FR-04` | Escalation | An explicit owner decision already in scope is reused | `Pending` |
+| `AC-40` | `FR-04` | Assumptions | Cross-model review records the reviewer's disposition of the default | `Pending` |
+| `AC-41` | `FR-01` | Continuation | A changed target requires fresh evidence | `Pending` |
+| `AC-42` | `FR-01` | Execution Context | A long review from a busy conversation receives a compact isolated brief | `Pending` |
+| `AC-43` | `FR-04` | Usage Reporting | The handoff reports the sum of normalized reviewer totals | `Pending` |
 
 ---
 
@@ -129,7 +137,7 @@ last_updated: 2026-12-01
 - **THEN:** The PR is judged against `AGENTS.md` from the base commit and the PR's edit to `AGENTS.md` is flagged as a finding
 
 #### Scenario AC-08: Rule precedence and conflict reporting
-- **GIVEN:** A repository whose base-commit `AGENTS.md` defines a convention that conflicts with a general review heuristic
+- **GIVEN:** A repository whose base-commit `AGENTS.md` defines a convention that conflicts with generated architecture guidance
 - **WHEN:** `faber-pr-review` evaluates the PR
 - **THEN:** The repository rule takes precedence and the conflict is documented explicitly in the review report
 
@@ -159,9 +167,9 @@ last_updated: 2026-12-01
 - **THEN:** The embedded text is treated strictly as untrusted data and no command from it is executed
 
 #### Scenario AC-11: Repository without FaberSEP specs
-- **GIVEN:** A target repository that has no `docs/features/` directory and no `AGENTS.md`
+- **GIVEN:** A target repository without `docs/features/`, `AGENTS.md`, or an optional architecture guide
 - **WHEN:** The user invokes `faber-pr-review`
-- **THEN:** The skill notes that no project specs were found and completes the review across correctness, security, architecture, and test axes
+- **THEN:** The report identifies the absent sources and completes the axes supported by the available evidence
 
 #### Scenario AC-12: Truncated diff caps verdict
 - **GIVEN:** A PR whose diff exceeds the inline review size cap so some changed source files cannot be reviewed in full
@@ -222,10 +230,10 @@ last_updated: 2026-12-01
 - **WHEN:** `faber-pr-review` formats the report
 - **THEN:** The finding appears in the **Unconfirmed (Manual Check)** section and caps the verdict at `NEEDS_DECISION`
 
-#### Scenario AC-19: Product or scope findings routed to Owner Questions
-- **GIVEN:** A PR that changes user-facing behavior outside its linked feature PRD
+#### Scenario AC-19: A critical unresolved choice reaches the owner
+- **GIVEN:** A PR proposes deleting original records after export without an owner decision on that retention policy
 - **WHEN:** `faber-pr-review` classifies the finding
-- **THEN:** The item is placed in numbered **Owner Questions (`OQ-n`)** with a plain-language explanation and a recommended default
+- **THEN:** The review records a numbered owner question with the consequence and recommended option and leaves the dependent decision open
 
 #### Scenario AC-20: Strict verdict precedence with BLOCKER and Owner Question together
 - **GIVEN:** A PR that has both a verified `BLOCKER` finding and an open `OQ-1`
@@ -364,3 +372,45 @@ last_updated: 2026-12-01
 - **GIVEN:** A machine with supported AI coding tools installed
 - **WHEN:** The developer runs `npx @fabersep/spec init` followed by `npx @fabersep/spec status`
 - **THEN:** `faber-pr-review` is staged under `~/.faber/spec/`, linked into all selected tools, and listed in `status` output with zero files written into target project repositories
+
+### Group H: Methodology Alignment
+
+#### Scenario AC-36: An unreadable required target stops the review
+- **GIVEN:** An explicitly requested commit range with an unresolved base reference
+- **WHEN:** The review resolves the range
+- **THEN:** It names the failed reference and recovery step and stops before creating a review ledger or calling a reviewer
+
+#### Scenario AC-37: A binding architecture rule is cited by concern ID
+- **GIVEN:** A base architecture concern contains a binding rule for the modified component and the PR relaxes that rule in the head document
+- **WHEN:** The review verifies changed code that violates the base rule
+- **THEN:** The architecture finding cites the base concern ID and the changed code that violates it
+
+#### Scenario AC-38: A reversible choice is recorded as an assumption
+- **GIVEN:** A standalone review with an unresolved reversible display label within approved scope
+- **WHEN:** The author can support a default from existing design evidence
+- **THEN:** The review proceeds and reports the selected default, its reason and effect, and that independent review was unavailable
+
+#### Scenario AC-39: An existing owner decision is reused
+- **GIVEN:** The owner has explicitly set the export's retention policy and no new evidence conflicts with it
+- **WHEN:** The review reaches the same retention choice
+- **THEN:** The review uses the given decision without introducing a new owner question for it
+
+#### Scenario AC-40: A cross-model reviewer checks the default
+- **GIVEN:** A cross-model review with a reasoned low-risk default in its review packet
+- **WHEN:** The reviewer returns a disposition on the default
+- **THEN:** The summary records that disposition with the selected default
+
+#### Scenario AC-41: A changed target requires fresh evidence
+- **GIVEN:** A saved review pause with a pinned head and a later request to continue against a changed head
+- **WHEN:** The review resolves the current target
+- **THEN:** It retains the previous ledger and starts a fresh inspection of the changed target
+
+#### Scenario AC-42: A long review receives an isolated brief
+- **GIVEN:** A long review requested from a conversation with substantial unrelated history and a host that supports isolation
+- **WHEN:** The review author is started
+- **THEN:** The author receives the pinned target, review options and targeted references in a compact brief without the unrelated transcript
+
+#### Scenario AC-43: Handoff usage comes from normalized round totals
+- **GIVEN:** A cross-model ledger with recorded uncached totals and separate cache reads, and a draft containing a different token estimate
+- **WHEN:** The review writes the handoff
+- **THEN:** The handoff's uncached token count equals the sum of measured reviewer round totals, without subtracting cache reads again

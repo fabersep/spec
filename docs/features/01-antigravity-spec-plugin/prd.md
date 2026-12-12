@@ -26,6 +26,7 @@ last_updated: 2026-12-12
 | **Architecture concern catalog with fixed questions (`FR-08`)** | `—` | `P0 (Must Have)` | Coding Agent / Maintainer of existing repo | `Planned` |
 | **Evidence-based rules for new code (`FR-09`)** | `—` | `P0 (Must Have)` | Coding Agent / Developer | `Planned` |
 | **Main guide with linked detail documents (`FR-10`)** | `—` | `P0 (Must Have)` | Coding Agent / Maintainer of a large repo | `Planned` |
+| **Reader-oriented Master PRD concerns (`FR-11`)** | `—` | `P0 (Must Have)` | Product owner / developer / reviewer | `Planned` |
 
 ---
 
@@ -159,6 +160,21 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 - On refresh, the skill updates detail documents like the main guide (`FR-03`: only changed sections, same status rules) and keeps content a person added. When a row moves to another document, every link to it is updated. The skill never deletes a detail document: when one is no longer needed, it says so in its final summary and leaves the decision to the developer.
 - Every detail document starts with a link back to the main guide, uses the same concern row columns and catalog IDs (`FR-07`, `FR-08`), and covers only its component or topic; nothing is written twice in full in two documents.
 - The self-check of `FR-08` runs over the main guide and its detail documents together: every catalog concern has a row in one of them, for every component it applies to.
+
+### FR-11: Reader-Oriented Master PRD Concerns
+
+- Use a small on-demand catalog of fixed product questions. Start with the problem, primary users and core outcome, then describe journeys, capabilities and boundaries, then success evidence and open gaps. On a new draft using the shipped template this order guides reading. Preserve the section order of a repository-local template or an existing document during refresh. Keep the authoring options and catalog outside the target repository.
+- Scale evidence gathering to the product. Inspect the entry points, README and available architecture or feature docs first. Deepen only for a relevant reader question with a concrete signal, such as accounts, payments, data lifecycle, or incompatible behaviors across components. Report conflicting evidence and checked locations. Keep observed capabilities, explicit plans, confirmed non-goals and unknowns distinguishable with the existing Master PRD statuses and Checked Concerns notation.
+- Preflight required inputs before any write. If the explicitly selected template or refresh target cannot be read, or all template lookup locations fail, name the missing path and recovery. An absent optional guide or Atlas MCP does not stop an otherwise grounded brownfield run. Use direct inspection and identify context gaps. When resuming interrupted work, recheck affected sections against current evidence and preserve existing user-authored content.
+- Preserve greenfield's prior conversation and outline approval, repo-local template precedence, and refresh status lifecycle. Explicit instructions can narrow scope and supply decisions. Missing evidence stays visible when an unattended brownfield run proceeds.
+
+| Reader concern | Fixed question |
+| :--- | :--- |
+| Problem and audience | Who uses the product, for which problem, and what concrete outcome do they get? |
+| Journeys and recovery | How do users reach first value, complete the core task and recover from a common failure? |
+| Capabilities and boundaries | Which capabilities are present, planned or out of scope, and what establishes each? |
+| Access, data and external dependencies | Which limits affect the user or maintainer when an account, protected data or external provider is involved? |
+| Success and unknowns | Which observable outcomes demonstrate value, and which remaining questions lack evidence or a decision? |
 
 ### 4.1 Architecture Concern Catalog
 
@@ -313,7 +329,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **OQ-01** | Whether to add a square SVG logo for Antigravity UI cards | Visual polish | `Open` |
 | **OQ-02** | Whether the architecture guide needs a length budget, or whether splitting is enough for large repositories | Reading cost for agents | `Resolved` — main guide plus linked component and topic detail documents with short summaries (`FR-10`) |
-| **OQ-03** | Whether `faber-init-prd` should take a similar catalog for the Master PRD in a later change | Consistency between guides | `Deferred` — the architecture guide format is settled and measured first; if the measurement succeeds, the same method (readers, catalog with fixed questions, evidence rules) is worked out for each other document one at a time in later changes |
+| **OQ-03** | Whether to pilot a small fixed-question catalog for the Master PRD | Consistent product coverage and reading cost | `Open` — `FR-11` proposes a focused product pilot with its own evidence check. Consider a broader catalog after observing the pilot. |
 | **OQ-04** | Where `N/A` concerns go in a guide where many concerns do not apply | Reading cost for small repositories | `Resolved` — one Not Applicable Concerns table at the end of each document (`FR-07`) |
 | **OQ-05** | Feature 08 must move its architecture benchmark keys and absence checks from the earlier infrastructure checklist to catalog IDs, and define the success measures for the new format, before the next architecture benchmark run (`NG-04`, D-1) | Benchmark validity | `Resolved` (2026-12-10): feature 08 `FR-18` defines the catalog keys, scoring and success measures |
 

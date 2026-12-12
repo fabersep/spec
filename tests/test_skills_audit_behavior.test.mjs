@@ -84,11 +84,97 @@ test('F-15 (01 AC-15/22/23): faber-extract-features specifies >6 new slices stop
 
 test('F-4, F-12, F-13 (02 AC-21..25): faber-discuss Phase 2 exemption, direct phase=spec handoff, and out-of-repo ledger', () => {
   const text = read('skills/faber-discuss/SKILL.md');
-  assert.match(text, /An \*\*`OWNER` item\*\* is any finding routed to `OWNER` or `STALEMATE`/);
+  assert.match(text, /When no critical owner decision remains unanswered/);
   assert.match(text, /explicitly exempt from `faber-new-feature`'s outline confirmation pause/);
   assert.match(text, /Direct `phase=spec` handoff \(no `decisions\.md`\)/);
   assert.match(text, /absent on the base branch/);
   assert.match(text, /\$\{FABER_USER_HOME:-~\}\/\.faber\/discuss\/<repo-slug>\/YYYY-MM-DD-<reviewer>-<topic>\//);
   assert.doesNotMatch(text, /records\/external-reviews\//);
   assert.doesNotMatch(text, /docs\/reviews\//);
+});
+
+// These assertions protect the instruction/artifact contract; a live model run
+// is still needed to assess whether an agent follows the policy.
+test('02 AC-28..32: discuss context, risk boundary, concern coverage and input preflight', () => {
+  const text = read('skills/faber-discuss/SKILL.md');
+  for (const token of ['Rule for New Code', 'ADRs', 'non-goals', 'absent optional guides',
+    'authentication/permission/security exposure', 'failure/concurrency',
+    'before any round or write', 'reviewer CLI not found']) assert.ok(text.includes(token), token);
+});
+
+test('02 AC-33..36, AC-49: isolated author and shared brief headings remain a runtime contract', () => {
+  const text = read('skills/faber-discuss/SKILL.md');
+  const headings = ['Goal', 'Scope and non-goals', 'Confirmed decisions', 'Rejected alternatives',
+    'Owner constraints', 'Open questions and proposed assumptions', 'Files and review scope',
+    'Execution settings and limits', 'Resume state'];
+  for (const heading of headings) assert.ok(text.includes(`## ${heading}`), heading);
+  for (const phrase of ['fresh session dedicated', 'no inherited main transcript',
+    'same model and effort', 'never recursively delegate', 'warn about main-context growth']) {
+    assert.ok(text.includes(phrase), phrase);
+  }
+  assert.ok(text.split('\n').length <= 250);
+  assert.doesNotMatch(text, /skill-design-methodology\.md/);
+});
+
+test('02 AC-37..43, AC-47..48, AC-50: defaults, critical handoff and honest reporting', () => {
+  const text = read('skills/faber-discuss/SKILL.md');
+  for (const phrase of ['Reuse explicit owner decisions', 'low-risk', 'stable `A-n`',
+    'selecting a default does not close a technical finding', 'other model checks',
+    'Explicit user instructions', 'same author subagent', 'without replacing the reviewer',
+    'never promise cache retention', '**every** chosen `A-n`', 'label unavailable measurements `unknown`',
+    'before reviewer launch, template loading, or broader research']) {
+    assert.ok(text.includes(phrase), phrase);
+  }
+  const rules = read('rules/documentation-rules.md');
+  assert.match(rules, /choosing a default alone never closes a finding/);
+  assert.match(rules, /These assumptions are not owner approval/);
+});
+
+test('02 AC-44..46: spec-only continuation preserves history and cumulative allowance', () => {
+  const text = read('skills/faber-discuss/SKILL.md');
+  for (const phrase of ['Spec-only runs without Phase 1 decisions', 'continuations.jsonl',
+    'initial `run.json` budget plus all recorded increments', 'omitted budget adds **zero**',
+    '--unique-tag', 'never overwrite earlier attempts', 'discussion rows remain append-only']) {
+    assert.ok(text.includes(phrase), phrase);
+  }
+});
+
+test('03 AC-08, AC-11, AC-37: review consumes the base architecture contract', () => {
+  const template = read('templates/architecture.md');
+  const review = read('skills/faber-pr-review/SKILL.md');
+  assert.match(template, /\| ID \| Concern \| Status \| Approach \| Where \| Rule for New Code \|/);
+  assert.match(template, /\| `ARC-25` \| Data access pattern/);
+  assert.match(review, /base `Rule for New Code` rows/);
+  assert.match(review, /Cite the applicable `ARC-XX` ID, binding rule and changed code evidence/);
+  assert.match(review, /explicit repo instructions\/config; linked PRD\/BDD and accepted ADRs; evidenced architecture guidance/);
+  assert.match(review, /List absent optional sources in the ledger and continue/);
+});
+
+test('03 AC-19, AC-38..40: review reports assumptions and reserves critical choices', () => {
+  const review = read('skills/faber-pr-review/SKILL.md');
+  assert.match(review, /Use explicit owner decisions already in scope/);
+  assert.match(review, /Pause dependent decisions and fixes while completing independent review work/);
+  assert.match(review, /proposed low-risk assumptions, their reasons and effects, and ask the reviewer for a disposition/);
+  assert.match(review, /select one concrete option/);
+  assert.match(review, /use the first documented option and explain that tie-break/);
+  assert.match(review, /Report each selected option, rationale and effect in both the user report and the ledger/);
+  assert.match(review, /with the reviewer disposition or “independent review unavailable” on that assumption/);
+  assert.match(review, /Defaults cannot close technical findings, authorize patches or change external state/);
+  assert.match(review, /`OQ-n`, assumptions when present/);
+});
+
+test('03 AC-36, AC-41..42: review preflights targets and preserves pinned evidence across a pause', () => {
+  const review = read('skills/faber-pr-review/SKILL.md');
+  assert.match(review, /Stop before ledger writes or reviewer calls/);
+  assert.match(review, /verify the target before reusing evidence; if changed, preserve the ledger and inspect anew/);
+  assert.match(review, /same model and effort, no inherited transcript, and a compact brief/);
+  assert.doesNotMatch(review, /skill-design-methodology\.md/);
+  assert.ok(review.split('\n').length <= 250);
+});
+
+test('03 AC-20: the ledger and compact report use the same verified actionables', () => {
+  const review = read('skills/faber-pr-review/SKILL.md');
+  assert.match(review, /Build `actionable_findings` from every disk-verified `BLOCKER`\/`MAJOR` at or above the threshold/);
+  assert.match(review, /including those reported alongside an unrelated `OQ-n`/);
+  assert.match(review, /compare the finding IDs and verdict in the saved JSON and `summary\.md` with that verified list/);
 });

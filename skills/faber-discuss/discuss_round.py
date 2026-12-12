@@ -6,7 +6,7 @@ Exit codes:
   0  reply read and formatted cleanly
   2  quota, rate limit, or authentication error (stop the run)
   3  timeout
-  4  reply missing findings and VERDICT (or CLI error)
+  4  reply missing findings and VERDICT, CLI error, or reused tag with --unique-tag
   5  reviewer did not resume --conversation and opened a new conversation"""
 
 from __future__ import annotations
@@ -101,6 +101,8 @@ def resolve_cli_and_model(cli: str | None, model: str | None, effort: str | None
             raise ValueError(
                 f"with --test on '{resolved_cli}', model must be one of the cheapest test models: {', '.join(allowed)}"
             )
+        if resolved_cli == "codex" and effort not in ("", "low"):
+            raise ValueError("with --test on 'codex', effort must be low")
     else:
         resolved_model = model or DEFAULT_MODELS[resolved_cli]
     if resolved_cli == "codex" and effort not in ("", "minimal", "low", "medium", "high", "xhigh"):
@@ -443,8 +445,22 @@ def _parse(argv: list[str] | None = None) -> argparse.Namespace:
         help="comma-separated accepted VERDICT tokens (default: CONTINUE,DONE)",
     )
     parser.add_argument("--timeout", type=int, default=540)
+    parser.add_argument("--unique-tag", action="store_true", help="reject previously used attempt tags")
     parser.add_argument("--test", action="store_true", help="enforce cheapest model for testing the skill itself")
     return parser.parse_args(argv)
+
+
+def _reserve_attempt(ledger: Path, tag: str) -> bool:
+    """Claim the tag even if the helper is interrupted before it logs the result."""
+    if any(row.get("tag") == tag for row in _jsonl(ledger / "rounds.jsonl")):
+        return False
+    if any((ledger / f"{tag}-reply.{ext}").exists() for ext in ("json", "md")):
+        return False
+    try:
+        (ledger / f"{tag}-attempt").touch(exist_ok=False)
+    except FileExistsError:
+        return False
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -475,8 +491,12 @@ def main(argv: list[str] | None = None) -> int:
         timeout=args.timeout,
         add_dirs=resolved_add_dirs,
         conversation=args.conversation,
-        effort=args.effort,
+        effort="low" if args.test and cli == "codex" else args.effort,
     )
+    if args.unique_tag and not _reserve_attempt(ledger, args.tag):
+        print(f"ERROR: round tag {args.tag} already used; choose an unused round tag", file=sys.stderr)
+        return 4
+
     started = time.time()
     try:
         done = subprocess.run(

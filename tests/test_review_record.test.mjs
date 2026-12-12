@@ -81,7 +81,7 @@ test('REV-23/24/47: faber-pr-review notes a missing discussion without changing 
   const skill = read('skills/faber-pr-review/SKILL.md');
   assert.match(skill, /Missing-discussion note \(advisory\)/);
   assert.match(skill, /never changes the verdict/);
-  assert.match(skill, /the missing-discussion note, if any/);
+  assert.match(skill, /`output=compact`, show \*\*only\*\*[^\n]+missing-discussion note/);
 });
 
 test('REV-53: faber-discuss reviews snapshots and leaves later edits out of the row scope', () => {

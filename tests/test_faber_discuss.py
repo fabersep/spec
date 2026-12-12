@@ -3,7 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -172,6 +172,69 @@ class TestDiscussRound(unittest.TestCase):
             self.assertEqual(code, 2)
             row = json.loads((ledger / "rounds.jsonl").read_text().strip())
             self.assertEqual(row["exit_code"], 2)
+
+    def test_ac46_failed_attempt_requires_new_tag_and_preserves_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            original = [tmp, "p1-r1", "--unique-tag", "--cli", "claude", "--test"]
+            retry = [tmp, "p1-r2", "--unique-tag", "--cli", "claude", "--test"]
+            (ledger / "p1-r1-prompt.md").write_text("Review the design.")
+            (ledger / "p1-r2-prompt.md").write_text("Review the design again.")
+            failure = mock.Mock(stdout="", stderr="Failed to initialize CLI state", returncode=1)
+            success = mock.Mock(
+                stdout=json.dumps({"session_id": "review-1", "result": "VERDICT: DONE", "is_error": False}),
+                stderr="",
+                returncode=0,
+            )
+
+            with mock.patch("discuss_round.subprocess.run", side_effect=[failure, success]) as run_mock:
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as error:
+                    self.assertEqual(discuss_round.main(original), 4)
+                    saved_files = {
+                        path.name: path.read_bytes() for path in ledger.glob("p1-r1-*")
+                    }
+                    self.assertEqual(discuss_round.main(original), 4)
+                    self.assertIn("already used", error.getvalue())
+                    self.assertEqual(run_mock.call_count, 1)
+                    self.assertEqual(discuss_round.main(retry), 0)
+
+            for name, contents in saved_files.items():
+                self.assertEqual((ledger / name).read_bytes(), contents)
+            rows = discuss_log._jsonl(ledger / "rounds.jsonl")
+            self.assertEqual([(row["tag"], row["exit_code"]) for row in rows], [("p1-r1", 4), ("p1-r2", 0)])
+            self.assertEqual((ledger / "p1-r2-reply.md").read_text(), "VERDICT: DONE")
+
+    def test_ac46_rejects_legacy_and_interrupted_attempts(self) -> None:
+        earlier_attempts = {
+            "rounds.jsonl": '{"tag": "p1-r1", "exit_code": 3}\n',
+            "p1-r1-reply.json": "{}",
+            "p1-r1-reply.md": "Previous reply",
+            "p1-r1-attempt": "",
+        }
+        for name, contents in earlier_attempts.items():
+            with self.subTest(artifact=name), tempfile.TemporaryDirectory() as tmp:
+                ledger = Path(tmp)
+                (ledger / "p1-r1-prompt.md").write_text("Review the design.")
+                (ledger / name).write_text(contents)
+                with mock.patch("discuss_round.subprocess.run") as run_mock, redirect_stderr(io.StringIO()):
+                    args = [tmp, "p1-r1", "--unique-tag", "--cli", "codex", "--test"]
+                    self.assertEqual(discuss_round.main(args), 4)
+                run_mock.assert_not_called()
+                self.assertEqual((ledger / name).read_text(), contents)
+
+    def test_ac19_codex_test_uses_low_effort(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            (ledger / "p1-r1-prompt.md").write_text("Review the design.")
+            args = [tmp, "p1-r1", "--cli", "codex", "--test"]
+            with (
+                mock.patch("discuss_round.subprocess.run", side_effect=FileNotFoundError("not found")) as run_mock,
+                redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(discuss_round.main([*args, "--effort", "medium"]), 2)
+                run_mock.assert_not_called()
+                self.assertEqual(discuss_round.main(args), 2)
+                self.assertIn("model_reasoning_effort=low", run_mock.call_args.args[0])
 
     def test_main_resolves_relative_add_dir_when_cwd_is_set(self) -> None:
         import os
