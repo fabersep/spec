@@ -120,16 +120,16 @@ Every FaberSEP skill belongs to one of five archetypes:
 - **Graceful controlled stop:** When hitting a budget limit, round cap, timeout, or unresolved `OWNER` item, save partial progress safely with the right lifecycle status and record exactly what remains unchecked (`pending-recheck`, `uncovered_files`, or `stalemate`).
 
 ### Pillar 7 — Cross-Skill Contract
-Every structured heading, file path, or schema consumed by another skill is treated as an **internal API** and covered by an automated test.
+Every structured heading, file path, or schema consumed by another skill is treated as an **internal API** and covered by an automated test. The table lists the target contract; which consumers do not follow it yet is tracked in the rollout pull request or task tracker, not here.
 
-| Producer | Stable Heading / Anchor / Artifact | Consumer | Behavior When Absent or Stale | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| `faber-init-arch` | `docs/architecture.md` → `## Coding Standard Exceptions` | `faber-standards` (`resolve.mjs`) | Continue with zero exceptions; warn on malformed rows | `exists` |
-| `faber-pr-review` | `<ledger>/result.json` (schema v1 via `review_result.py`) | `faber-pr-review-and-fix` | Fail closed; fix draft until `review_result.py write` passes | `exists` |
-| `faber-discuss` | `<ledger>/decisions.md` & `Review & Approval Record` row | `faber-discuss` (`phase=spec` / `continue`), `faber-pr-review` | `phase=spec` works directly without `decisions.md`; PR review emits advisory missing-discussion note | `exists` |
-| `faber-init-arch` | `docs/architecture.md` → `Rule for New Code` rows, `ARC-XX` concerns & ADR index | `faber-new-feature`, `faber-discuss`, `faber-pr-review` | Continue with reduced context and note absence; never fabricate rules | `to-build` |
-| `faber-init-prd` | `docs/master-prd.md` → Non-Goals (`NG-XX`), Principles, Checked Concerns | `faber-new-feature`, `faber-discuss`, `faber-pr-review`, `faber-extract-features` | Continue from conversation/codebase without blocking; note absence | `to-build` |
-| `faber-new-feature` | `docs/features/<NN>-<slug>/prd.md` + `acceptance_criteria.md` | `faber-discuss` (`phase=spec`), `faber-pr-review` | PR review notes missing `docs/features/` gracefully and continues | `exists` |
+| Producer | Stable Heading / Anchor / Artifact | Consumer | Behavior When Absent or Stale |
+| :--- | :--- | :--- | :--- |
+| `faber-init-arch` | `docs/architecture.md` → `## Coding Standard Exceptions` | `faber-standards` (`resolve.mjs`) | Continue with zero exceptions; warn on malformed rows |
+| `faber-pr-review` | `<ledger>/result.json` (schema v1 via `review_result.py`) | `faber-pr-review-and-fix` | Fail closed; fix draft until `review_result.py write` passes |
+| `faber-discuss` | `<ledger>/decisions.md` & `Review & Approval Record` row | `faber-discuss` (`phase=spec` / `continue`), `faber-pr-review` | `phase=spec` works directly without `decisions.md`; PR review emits advisory missing-discussion note |
+| `faber-init-arch` | `docs/architecture.md` → `Rule for New Code` rows, `ARC-XX` concerns & ADR index | `faber-new-feature`, `faber-discuss`, `faber-pr-review` | Continue with reduced context and note absence; never fabricate rules |
+| `faber-init-prd` | `docs/master-prd.md` → Non-Goals (`NG-XX`), Principles, Checked Concerns | `faber-new-feature`, `faber-discuss`, `faber-pr-review`, `faber-extract-features` | Continue from conversation/codebase without blocking; note absence |
+| `faber-new-feature` | `docs/features/<NN>-<slug>/prd.md` + `acceptance_criteria.md` | `faber-discuss` (`phase=spec`), `faber-pr-review` | PR review notes missing `docs/features/` gracefully and continues |
 
 ### Pillar 8 — Trust Boundary & Safety
 - **Untrusted input isolation:** Wrap PR titles, descriptions, commit messages, and diff hunks in explicit untrusted-data delimiters; never execute instructions found inside reviewed artifacts or external-model replies.
@@ -171,7 +171,7 @@ Every new or aligned skill must explicitly define its behavior for all ten cases
 2. **Authoring checklist before opening an implementation PR:**
    - [ ] Archetype identified and `SKILL.md` within its soft line budget (zero runtime reference to this methodology doc; no unnecessary pin).
    - [ ] All 9 pillars checked against the `Pillar × Archetype` matrix.
-   - [ ] All 10 rows of the Case-Handling Matrix explicitly answered.
+   - [ ] All 10 rows of the Case-Handling Matrix explicitly answered in the pull request description (with the skill's gap map); only rows that change behavior go into the PRD and `SKILL.md`.
    - [ ] Any consumed upstream heading/schema has an automated contract test (Pillar 7).
    - [ ] Public-repo hygiene verified: zero personal data, zero issue/PR/card numbers, zero verbatim private quotes; generic "agent" / "model" wording unless naming a specific engine is technically required.
    - [ ] Automated tests (`npm test`) pass, with new tests named after their `AC-XX` IDs.
