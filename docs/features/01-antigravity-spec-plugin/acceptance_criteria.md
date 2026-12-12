@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-10
+last_updated: 2026-12-12
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -132,6 +132,9 @@ last_updated: 2026-12-10
 | `AC-115` | `FR-07` | Audience-Ordered Guide | Components sharing a helper but differing in a binding rule get separate rows | `Pending` |
 | `AC-116` | `FR-08` | Concern Catalog | A health check defined only in a deployment manifest is `Implemented` with the manifest as evidence | `Pending` |
 | `AC-117` | `FR-08` | Concern Catalog | A controlled stop keeps an existing unchecked row in its detail document instead of adding a gap row | `Pending` |
+| `AC-118` | `FR-04` | New Feature Flow | `faber-new-feature` starts small, matches the user's technical level, and avoids repository-wide scans | `Pending` |
+| `AC-119` | `FR-04` | New Feature Flow | `faber-new-feature` runs an internal scaled gap check before the Step 3 outline and excludes owner-boundary decisions from Assumptions | `Pending` |
+| `AC-120` | `FR-04` | New Feature Flow | `faber-new-feature` maps confirmed Assumptions and unresolved Open Questions cleanly in Step 4 without adding `N/A` rows for skipped dimensions | `Pending` |
 
 ---
 
@@ -740,3 +743,18 @@ last_updated: 2026-12-10
 - **GIVEN:** a split guide whose data document has a caching row with a note a person added, and a refresh that stops in a controlled way before the Data & State category was rechecked
 - **WHEN:** the saved guide is read
 - **THEN:** the caching row and its note are unchanged in the data document and no second caching row exists.
+
+#### Scenario AC-118: Scaled discovery starts light without repository-wide scanning
+- **GIVEN:** a developer invokes `faber-new-feature` on a small feature idea in a repository with or without `docs/master-prd.md` and `docs/architecture.md`
+- **WHEN:** the agent discusses the feature before writing
+- **THEN:** the agent assumes a small scope without inventing unrequested layers, matches the developer's technical level with incremental questions and recommended defaults, AND does not scan the whole repository (reading a specific touched file only when an open question cannot be settled without it).
+
+#### Scenario AC-119: Scaled gap check before outline protects owner-boundary decisions
+- **GIVEN:** a developer invokes `faber-new-feature` at the end of a discussion and asks to write the spec while a high-impact gap (such as billing, data deletion, or access permissions) remains unsettled
+- **WHEN:** the agent prepares the Step 3 outline
+- **THEN:** the agent checks only scale-relevant dimensions internally, asks those focused gap questions before presenting the outline (moving straight to the outline once answered), AND never carries money/billing, data deletion or retention, access/permission changes, or added/dropped capabilities as **Assumptions**.
+
+#### Scenario AC-120: Confirmed assumptions and unresolved questions map cleanly in Step 4
+- **GIVEN:** an owner confirms a Step 3 outline containing minor reversible **Assumptions**, an unresolved **Open question**, and gap-check dimensions that were skipped as inapplicable
+- **WHEN:** `faber-new-feature` writes `prd.md`
+- **THEN:** confirmed **Assumptions** appear in the relevant PRD requirements or constraints, the unresolved question appears once as an `OQ-XX` row (`Open`) in **Open Questions & Dependencies**, AND skipped dimensions are not recorded as `N/A` rows in **Checked Concerns**.
