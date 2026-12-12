@@ -16,6 +16,8 @@ Turn a talked-through feature design into an owner-ready `prd.md` and `acceptanc
 - **Check whether the feature has been talked through in plain chat AND the owner explicitly asked to write the spec.**
 - **If not** (for example, the user shared a rough idea, asked a design question, or has not yet said to write the spec): **stop here and return to normal conversation.** Answer any question directly and discuss trade-offs, callers, boundaries, edge cases, and open choices freely — with no fixed question count and no rush to write files. Do not create or edit any spec files until the feature is talked through, the owner says to write, **and** the owner confirms the Step 3 outline.
 - **Never** bypass the conversation by stating assumptions and proceeding on your own. *(Exemption: `faber-discuss` Phase 2 is exempt from the Step 3 outline pause when Phase 1 ends with zero `OWNER` items; see `faber-discuss` Step 4–5.)*
+- **Start light and match the feature's scale:** Assume a small, simple feature by default and stay aligned with `docs/master-prd.md` and `docs/architecture.md` when present (do not scan the whole repository unless a specific open question requires checking a touched file; if those docs are absent, work from the conversation alone). Do not introduce extra layers (APIs, databases, caches, rate limits) the user did not ask for. When a request could be small or large, clarify the intended scale early before diving into detail.
+- **Ask incrementally and match the user's level:** Ask a few high-impact questions at a time rather than a long questionnaire, settling big decisions before details. Use plain product language and pair technical choices with a one-sentence effect and a recommended default; when the user speaks in technical terms, match their level directly. Carry minor, reversible details as recommended defaults instead of grilling the user, and offer to move to the outline once key decisions are settled.
 
 ## Step 2: Load Rules, Templates, and Project Context
 
@@ -29,9 +31,12 @@ Read if present in the active repository:
 - `docs/architecture.md` (respect real system boundaries and constraints)
 - `docs/features/README.md` and existing `docs/features/` folders (determine the next sequential feature number `<NN>` from the higher of `docs/features/README.md` entries and existing `docs/features/` folders, avoiding slug collisions)
 
+Use these docs (when present) as your primary context; avoid scanning unrelated source files unless a concrete ambiguity requires checking a touched module. If `docs/master-prd.md` or `docs/architecture.md` is absent, rely on the conversation without blocking.
+
 ## Step 3: Confirm the Outline Before Writing (Hard Stop)
 
 - **STOP before creating or editing any file.** Even after the owner says "write the spec", do **not** write `prd.md`, `acceptance_criteria.md`, or `docs/features/README.md` in this turn.
+- **Scaled gap check first:** Even when the skill is invoked at the end of an earlier discussion, silently check the dimensions that fit this feature's scale — scope/boundaries, interaction with existing features or data, state lifecycle, access/security, failure/concurrency/idempotency, and observability/limits. Skip dimensions that do not apply to the feature's size or archetype. If a high-impact gap remains that would cause rework in code or review, ask only those few focused questions first and wait for answers; place minor, reversible defaults under **Assumptions** in the outline below.
 - Present a concise outline (around 10 lines) covering:
   - **FR titles:** numbered functional requirements
   - **Non-goals:** what is explicitly out of scope
