@@ -3,7 +3,7 @@ id: feature.pr-review.prd
 type: prd
 feature: pr-review
 status: in_review
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
@@ -42,7 +42,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 - **NG-01 (No Hosted SaaS Bot or Webhook Server):** `faber-pr-review` runs locally on demand inside the developer's AI coding tool; it does not run a background daemon, webhook listener, or hosted CI bot.
 - **NG-02 (No Automatic Merge, Push, or Release):** The skill never commits, pushes, merges pull requests, or triggers deployments/releases automatically.
 - **NG-03 (No Refactoring Pre-Existing Debt):** Issues in untouched lines of modified files are listed under **Existing Debt** and are never auto-fixed or allowed to block a PR.
-- **NG-04 (No Unbounded Multi-Round Debate Loops):** Unlike pre-coding design exploration in `faber-discuss` (up to 5 rounds per phase), PR review is bounded to 1 review pass (plus at most 1 short verification pass after fixes, hard cap 2 passes total).
+- **NG-04 (No Unbounded Multi-Round Debate Loops):** PR review is bounded to 1 review pass (plus at most 1 short verification pass after fixes, hard cap 2 passes total).
 - **NG-05 (No Unprompted External Posting):** Review reports are presented locally by default; posting comments to a remote Git host occurs only after explicit user preview and confirmation.
 - **NG-06 (No Parallel Multi-Lens Subagent Fan-Out in v0.3):** Because the four supported agent hosts share no portable subagent primitive, parallel subagent fan-out for extra-large PRs is deferred to a later release (`OQ-03`).
 

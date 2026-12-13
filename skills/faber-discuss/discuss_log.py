@@ -9,8 +9,8 @@
   discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate|zero-progress [--author-tokens N]
                        [--author-context N] [--plan-5h PCT]
   discuss_log.py outcome <ledger> F-n --was right|wrong [--note TEXT]
-  discuss_log.py budget <ledger> --budget N
-                       exit 0 when the next reviewer round fits, 1 when it would exceed the budget
+  discuss_log.py budget <ledger> --budget N [--estimate N]
+                       exit 0 when the round fits, 1 when out of budget, 2 for an invalid estimate
   discuss_log.py cycle <ledger> <k> --open-before N --open-after N [--new-failing-checks N]
                        [--open-owner N] --max-cycles N
                        record one fix cycle and print the loop decision (continue|clean|zero-progress|cap)
@@ -179,18 +179,24 @@ def cmd_end(args: argparse.Namespace) -> int:
     return 0
 
 
-def budget_check(ledger: Path, budget: int) -> tuple[bool, int, int]:
-    """Shared-budget rule: tokens spent so far across every phase plus the uncached tokens of the most
-    recent reviewer round must stay within the budget. Returns (fits, spent, next_round_estimate).
-    Every logged attempt counts, retries included."""
+def budget_check(ledger: Path, budget: int, estimate: int | None = None) -> tuple[bool, int, int]:
+    """Check the next round against total usage, including retries in both phases.
+
+    When no estimate is supplied, use the most recently logged attempt.
+    """
     rows = _jsonl(ledger / "rounds.jsonl")
     spent = sum(int((row.get("usage") or {}).get("total_tokens", 0) or 0) for row in rows)
-    estimate = int((rows[-1].get("usage") or {}).get("total_tokens", 0) or 0) if rows else 0
-    return spent + estimate <= budget, spent, estimate
+    if estimate is None:
+        estimate = int((rows[-1].get("usage") or {}).get("total_tokens", 0) or 0) if rows else 0
+    return spent < budget and spent + estimate <= budget, spent, estimate
 
 
 def cmd_budget(args: argparse.Namespace) -> int:
-    fits, spent, estimate = budget_check(Path(args.ledger), args.budget)
+    estimate = getattr(args, "estimate", None)
+    if estimate is not None and estimate < 0:
+        print("ERROR: --estimate must be non-negative", file=sys.stderr)
+        return 2
+    fits, spent, estimate = budget_check(Path(args.ledger), args.budget, estimate)
     state = "ok" if fits else "over: do not send the round, stop with reason budget"
     print(f"spent {spent} of {args.budget} uncached tokens; next round estimate {estimate}; {state}")
     return 0 if fits else 1
@@ -379,7 +385,7 @@ def main() -> int:
     init.add_argument("--reviewer-cli", default="")
     init.add_argument("--reviewer-model", required=True)
     init.add_argument("--budget", type=int, default=500_000)
-    init.add_argument("--rounds", type=int, default=5)
+    init.add_argument("--rounds", type=int, help="explicit attempt cap per phase")
     init.add_argument("--phase", default="both", choices=PHASES)
     init.add_argument("--repo", action="append", default=[])
     init.add_argument("--author-context", type=int, help="the author session's context tokens at the start")
@@ -414,6 +420,7 @@ def main() -> int:
     bud = sub.add_parser("budget")
     bud.add_argument("ledger")
     bud.add_argument("--budget", type=int, required=True)
+    bud.add_argument("--estimate", type=int, help="next reviewer round estimate in uncached tokens")
     bud.set_defaults(func=cmd_budget)
 
     cyc = sub.add_parser("cycle")

@@ -139,6 +139,16 @@ test('02 AC-44..46: spec-only continuation preserves history and cumulative allo
   }
 });
 
+test('02 AC-51..55: discuss uses the shared budget without default attempt or phase caps', () => {
+  const text = read('skills/faber-discuss/SKILL.md');
+  for (const phrase of ['| `rounds` | No cap |', '| `phase1` | No separate ceiling |',
+    'Continue past five attempts', 'leaves an uncapped run uncapped',
+    '--budget <cumulative-total> --estimate <next-round-uncached-tokens>',
+    'cap attempts per phase, including retries', 'including limits in legacy ledgers']) {
+    assert.ok(text.includes(phrase), phrase);
+  }
+});
+
 test('03 AC-08, AC-11, AC-37: review consumes the base architecture contract', () => {
   const template = read('templates/architecture.md');
   const review = read('skills/faber-pr-review/SKILL.md');

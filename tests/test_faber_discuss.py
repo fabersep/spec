@@ -289,6 +289,41 @@ class TestDiscussRound(unittest.TestCase):
 
 
 class TestDiscussLog(unittest.TestCase):
+    def test_ac_51_ac_55_ledger_records_only_explicit_attempt_caps(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            for name, options, expected_cap in (
+                ("uncapped", [], None),
+                ("capped", ["--rounds", "2"], 2),
+            ):
+                with self.subTest(name=name):
+                    ledger = Path(tmp) / name
+                    args = [
+                        "discuss_log.py", "init", str(ledger), "--topic", "export",
+                        "--scenario", "budget", "--author-model", "author",
+                        "--reviewer-model", "reviewer", *options,
+                    ]
+                    with mock.patch.object(sys, "argv", args):
+                        self.assertEqual(discuss_log.main(), 0)
+                    run = json.loads((ledger / "run.json").read_text())
+                    self.assertEqual(run["budget"], 500_000)
+                    self.assertEqual(run["rounds_per_phase"], expected_cap)
+
+    def test_ac_53_shared_budget_uses_estimate_and_rejects_exhaustion(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()) as output:
+            ledger = Path(tmp)
+            rounds = [
+                {"tag": "p1-r1", "usage": {"total_tokens": 320_000}},
+                {"tag": "p2-r1", "usage": {"total_tokens": 150_000}},
+            ]
+            (ledger / "rounds.jsonl").write_text("\n".join(map(json.dumps, rounds)) + "\n")
+            args = ["discuss_log.py", "budget", str(ledger), "--budget", "500000", "--estimate", "40000"]
+            with mock.patch.object(sys, "argv", args):
+                self.assertEqual(discuss_log.main(), 1)
+            self.assertIn("spent 470000 of 500000", output.getvalue())
+            self.assertIn("estimate 40000", output.getvalue())
+            self.assertEqual(discuss_log.budget_check(ledger, 500_000, 30_000), (True, 470_000, 30_000))
+            self.assertEqual(discuss_log.budget_check(ledger, 470_000, 0), (False, 470_000, 0))
+
     def test_parse_findings_and_stats(self) -> None:
         text = "F-1 [BLOCKER] [OPEN]: Missing guard.\nF-2 [MINOR] [CLOSED]: Typo.\nOQ-1: Decide price.\nVERDICT: CONTINUE\n"
         parsed = discuss_log.parse_findings(text)
