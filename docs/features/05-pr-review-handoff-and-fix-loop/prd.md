@@ -2,8 +2,8 @@
 id: feature.pr-review-handoff-and-fix-loop.prd
 type: prd
 feature: pr-review-handoff-and-fix-loop
-status: verified
-last_updated: 2026-12-01
+status: in_review
+last_updated: 2026-12-13
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Product Requirements Document (PRD)
@@ -130,17 +130,22 @@ last_updated: 2026-12-01
 - A verification that raises a new `OQ-n` or unconfirmed critical item adds it to the final report; the summary then never reports the pull request as clean, whatever the stop reason.
 - Reports remaining `NOT_ADDRESSED` items and regressions honestly, leaves all edits uncommitted in the working tree, and outputs a compact final summary (initial verdict, stop reason, per-cycle progress, checks before/after, remaining open items, `OQ-n`, unconfirmed items, uncovered files, token totals, and ledger path).
 
+- An explicit continuation accepts the original ledger. Check that the target, pinned head, original pre-fix baseline, last recorded fix diff and current working tree still match the saved state before any reviewer call or edit. Keep the original budget, caps, cycle progress and valid check approvals. Recreate an owned review worktree when needed. For a verified recorded edit awaiting review, resume at verification without reapplying the edit.
+- Before yielding, record the current stage, target and head, baseline and recorded diff references, cycle and attempt progress, open finding IDs, check approval and results, reviewer session and remaining limits. If interruption or external edits leave an ambiguous state, report the mismatch and preserve the working tree. Require a new reviewed baseline before further changes. Preserve the existing cleanup rules for owned review worktrees.
+
 ### FR-06: Reviewer Failure & Secret Handling
 - Before the first external reviewer call in `cross-model` mode, the skill scans the outgoing packet for secrets; if any is found it masks it and waits for explicit user confirmation before sending.
 - When the external reviewer fails on quota or authentication, the skill stops the cross-model part immediately, reports the exact failure, keeps any uncommitted edits, and offers a `standalone` continuation or a clean exit; it never switches model silently.
-- When a reviewer round times out or returns no findings and no verdict, the skill retries once with an explicit format reminder; a second failure is handled as above.
-- When the reviewer opens a new conversation instead of resuming the requested one, the skill tells the user (old and new ID, history lost), discards that reply, re-sends the same round as a compact cold packet in the new conversation, and records the new conversation ID in the ledger.
+- When a reviewer round times out or returns no findings and no verdict, the skill retries once with an explicit format reminder and a new unused attempt tag. A second failure is handled as above. Preserve the prior attempt artifacts. Record measured usage from every attempt against the shared budget. If usage is unavailable after an interrupted launch, disclose it and use the saved estimate when checking whether a retry fits. If no usable estimate exists, stop before another call.
+- When the reviewer opens a new conversation instead of resuming the requested one, the skill tells the user (old and new ID, history lost), discards that reply, sends the compact cold packet under a new unused attempt tag in the new conversation, and records the new conversation ID in the ledger.
 
 ### FR-07: Shared Worktree, Ledger & Runner Extensions
 - **Worktree ownership:** for PR and branch targets, `faber-pr-review-and-fix` creates and owns one temporary review worktree at the pinned PR head for the whole run. `faber-pr-review` accepts an optional caller-owned worktree and, when given one, skips its own worktree cleanup. Before each verification, the orchestrator resets its worktree to the pinned head and applies the cumulative fix diff (files created by the fix included, pre-existing untracked files excluded). The orchestrator removes the worktree and any temporary ref on every exit path (finish, refusal, error, interrupt) and reports leftovers if cleanup fails. For a `working-tree` target there is no review worktree and verification reads the working tree in place.
 - **One ledger:** review, debate, and verification rounds share one `0700` ledger directory (default under `${FABER_USER_HOME:-~}/.faber/reviews/`), so token accounting and cache-gap detection see every round. Round tags are `p1-r1` (review), `p2-r<n>` (debate), `p3-r<n>` (fix verification).
 - **Budget accounting:** before every reviewer round, the skill adds the uncached tokens spent so far across all phases to the uncached tokens of the most recent reviewer round (for the first debate or verification round, the review round); if the sum exceeds `budget`, the round is not sent and the run stops with reason `budget`.
 - **Runner/logger extensions:** the shared logger accepts a run phase for this skill and a `zero-progress` end reason; every saved prompt, reply, ruling log, and generated transcript is secret-redacted before the run ends.
+
+- Keep reviewer attempt numbering separate from the fix cycle number. Reserve each tag before launch so interruption cannot reuse an earlier tag or overwrite its prompt, reply or usage record. A retry does not start a new fix cycle.
 
 ### FR-08: Multi-Agent Packaging, Installer & Documentation Sync
 - Ships under `skills/faber-pr-review-and-fix/` with `SKILL.md` and dual path resolution (`../..` and `~/.faber/spec/` fallback).
@@ -211,3 +216,12 @@ flowchart TD
 | **OQ-03** | Keep `faber-pr-review`'s existing `action=fix` (`1+1`)? | Yes, backwards-compatible; the new skill owns iterative cycles | Backwards compatibility | `Decided` |
 | **OQ-04** | Confirm local checks once per run or every cycle? | Once per run; again only if a fix edits test, build, or CI configuration | UX vs. safety of running untrusted code | `Default applied — owner to confirm` |
 | **OQ-05** | On `REQUEST_CHANGES` with open `OQ-n`, fix first or pause? | Fix settled technical findings, never touch `OQ-n`, list them at the end | Speed vs. owner control | `Default applied — owner to confirm` |
+
+---
+
+## 8. Review & Approval Record
+
+| Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-13 | waiver | `FR-05` continuation, `FR-06` retry and usage handling, `FR-07` attempt numbering, `AC-35`–`AC-39` | Codex | none | Owner directed direct implementation of the approved draft | private |
+| 2026-12-13 | approval | items of the 2026-12-13 waiver row | Codex | none | Approved by the owner | private |

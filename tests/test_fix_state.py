@@ -1,0 +1,160 @@
+"""Exercise the fix ledger through its CLI with a local reviewer fixture."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+HELPER = Path(__file__).resolve().parents[1] / "skills" / "faber-pr-review-and-fix" / "fix_state.py"
+
+
+class FixStateTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.ledger = self.repo / ".review"
+        self.ledger.mkdir()
+        self.prompt = self.ledger / "safe-prompt.md"
+        self.prompt.write_text("Review the proposed change.")
+        self.code = self.repo / "example.txt"
+        self.code.write_text("before\n")
+        self.git("init", "-q")
+        self.git("add", "example.txt")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                 "commit", "-qm", "Fixture")
+        self.head = self.git("rev-parse", "HEAD").strip()
+        self.draft = {
+            "repository": str(self.repo),
+            "target": "working-tree",
+            "base": self.head,
+            "target_head": self.head,
+            "options": {"engine_mode": "cross-model", "budget": 100, "cli": "claude", "model": "haiku", "test": True},
+            "artifacts": [],
+            "progress": {"cycle": 0, "open_findings": ["F-1"], "checks": {"status": "declined"}},
+            "stage": "review",
+        }
+        self.reviewer = self.root / "claude"
+        self.reply("NO VERDICT", 20)
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True)
+
+    def cli(self, *args, code=0):
+        env = {**os.environ, "PATH": str(self.root) + os.pathsep + os.environ["PATH"]}
+        command, *params = args
+        done = subprocess.run(
+            [sys.executable, str(HELPER), command, str(self.ledger), *map(str, params)],
+            capture_output=True, text=True, env=env, timeout=10,
+        )
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        return done
+
+    def save(self, stage, cycle=0, artifacts=()):
+        self.draft.update(stage=stage, artifacts=list(artifacts))
+        self.draft["progress"]["cycle"] = cycle
+        path = self.ledger / "draft.json"
+        path.write_text(json.dumps(self.draft))
+        self.cli("save", path)
+
+    def reply(self, text, uncached):
+        response = {"result": text, "session_id": "fixture", "usage": {"input_tokens": uncached}}
+        self.reviewer.write_text(f"#!/bin/sh\nprintf '%s\\n' '{json.dumps(response)}'\n")
+        self.reviewer.chmod(0o700)
+
+    def attempt(self, phase, estimate, code=0):
+        return self.cli("attempt", self.head, phase, self.prompt, estimate, self.repo, code=code)
+
+    def record_fix(self):
+        baseline = self.ledger / "snapshot-tree"
+        baseline.write_text(self.git("rev-parse", "HEAD^{tree}"))
+        self.save("patch", cycle=1, artifacts=[baseline.name])
+        self.code.write_text("fixed\n")
+        (self.repo / "new.txt").write_text("extra\n")
+        diff = self.git("diff", "--binary", "HEAD", "--", "example.txt")
+        diffs = ["fix-cycle-1.diff", "fix-cumulative-1.diff"]
+        for name in diffs:
+            (self.ledger / name).write_text(diff)
+        self.save("verify", cycle=1, artifacts=[baseline.name, *diffs])
+
+    def test_ac_35_resume_verifies_saved_fix(self):
+        self.record_fix()
+        checkpoint = json.loads(self.cli("resume", self.head).stdout)
+        self.assertEqual(checkpoint["stage"], "verify")
+        self.assertEqual(checkpoint["progress"], self.draft["progress"])
+        self.assertEqual(checkpoint["options"], self.draft["options"])
+        self.reply("VERDICT: APPROVE", 10)
+        self.assertIn("p3-r1", self.attempt(3, 20).stdout)
+        self.assertEqual(self.code.read_text(), "fixed\n")
+        self.assertEqual(self.git("diff", "--cached"), "")
+
+    def test_ac_36_changed_worktree_head_or_diff_blocks_resume(self):
+        self.record_fix()
+        self.assertIn("target head changed", self.cli("resume", "different", code=11).stderr)
+        self.assertIn("Reviewer", self.attempt(1, 20, code=11).stderr)
+        untracked = self.repo / "new.txt"
+        untracked.write_text("other\n")
+        self.assertIn("working tree changed", self.cli("resume", self.head, code=11).stderr)
+        self.assertIn("working tree changed", self.attempt(3, 20, code=11).stderr)
+        self.assertEqual(list(self.ledger.glob("*-attempt.json")), [])
+        untracked.write_text("extra\n")
+        (self.ledger / "fix-cumulative-1.diff").write_text("different")
+        self.assertIn("fix diff changed", self.cli("resume", self.head, code=11).stderr)
+
+    def test_ac_37_retry_keeps_attempt_artifacts(self):
+        self.save("review")
+        self.assertIn("p1-r1", self.attempt(1, 30, code=4).stdout)
+        failed_files = {path: path.read_bytes() for path in self.ledger.glob("p1-r1-*")}
+        self.reply("VERDICT: REQUEST_CHANGES", 25)
+        self.prompt.write_text("Return a verdict for the proposed change.")
+        self.assertIn("p1-r2", self.attempt(1, 30).stdout)
+        self.assertEqual(failed_files, {path: path.read_bytes() for path in failed_files})
+        rounds = [json.loads(row) for row in (self.ledger / "rounds.jsonl").read_text().splitlines()]
+        self.assertEqual([(r["tag"], r["exit_code"]) for r in rounds], [("p1-r1", 4), ("p1-r2", 0)])
+
+    def test_ac_38_retry_spends_original_budget_across_phases(self):
+        self.save("review")
+        self.reply("VERDICT: REQUEST_CHANGES", 40)
+        self.attempt(1, 50)
+        self.record_fix()
+        self.reply("NO VERDICT", 35)
+        self.attempt(3, 60, code=4)
+        self.assertIn('"measured": 75', self.attempt(3, 26, code=10).stdout)
+        self.assertFalse((self.ledger / "p3-r2-attempt.json").exists())
+
+    def test_ac_39_interrupted_attempt_reserves_estimate(self):
+        self.save("review")
+        (self.ledger / "p1-r1-attempt.json").write_text('{"estimate": 60}')
+        (self.ledger / "p1-r1-prompt.md").write_text("Original request.")
+        denied = self.attempt(1, 41, code=10)
+        self.assertIn('"reserved_unknown": 60', denied.stdout)
+        self.assertIn('"unknown": ["p1-r1"]', denied.stdout)
+        self.reply("VERDICT: APPROVE", 25)
+        self.assertIn("p1-r2", self.attempt(1, 40).stdout)
+        usage = json.loads(self.cli("usage").stdout)
+        self.assertEqual(usage, {"measured": 25, "reserved_unknown": 60, "unknown": ["p1-r1"], "budget": 100})
+
+    def test_ac_39_truncated_reply_cannot_block_budgeted_retry(self):
+        self.save("review")
+        (self.ledger / "p1-r1-attempt.json").write_text('{"estimate": 60}')
+        partial = self.ledger / "p1-r1-reply.json"
+        partial.write_bytes(b'{"usage":')
+        self.assertIn('"reserved_unknown": 60', self.attempt(1, 41, code=10).stdout)
+        self.reply("VERDICT: APPROVE", 25)
+        self.assertIn("p1-r2", self.attempt(1, 40).stdout)
+        self.assertEqual(partial.read_bytes(), b'{"usage":')
+        self.assertIn('"measured": 25', self.cli("usage").stdout)
+
+    def test_ac_39_completed_round_usage_survives_truncated_reply(self):
+        self.save("review")
+        self.reply("NO VERDICT", 25)
+        self.attempt(1, 60, code=4)
+        (self.ledger / "p1-r1-reply.json").write_bytes(b'{"usage":')
+        usage = json.loads(self.cli("usage").stdout)
+        self.assertEqual(usage, {"measured": 25, "reserved_unknown": 0, "unknown": [], "budget": 100})

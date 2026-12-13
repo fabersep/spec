@@ -3,7 +3,7 @@
 Load a compact, stack-aware engineering checklist with stable Rule IDs right before writing or modifying code — full rulebooks load only on demand (never injected into chats that do not invoke it).
 
 - **Invocation:** Call at the start of an implementation task or whenever you want to verify coding standards for specific paths.
-- **Prerequisites:** Node.js 20+ for the bundled zero-dependency resolver (`resolve.mjs`). In no-shell environments, the skill falls back to manual resolution and labels the output `resolved manually (not verified)`.
+- **Prerequisites:** Node.js 20+ for the bundled zero-dependency resolver (`resolve.mjs`). When the shell or Node.js is unavailable, the skill resolves packs and requested topics manually and labels the checklist `resolved manually (not verified)`.
 
 ---
 
@@ -68,11 +68,11 @@ It prints structured JSON containing `packs`, `active_ids`, `deprecated_ids`, `e
 ## How Resolution Works
 
 1. **Locate `standards/`:** Checks `../../standards/` relative to `SKILL.md`, then resolves symlinks, then falls back to `~/.faber/spec/standards/`. If `standards/universal.md` is missing, stops immediately and tells you to run `npx @fabersep/spec init` (never invents substitute rules).
-2. **Resolve packs & exceptions:** Runs `resolve.mjs` (or manual fallback in no-shell environments).
+2. **Resolve packs & exceptions:** Runs `resolve.mjs` or uses manual resolution when the shell or Node.js is unavailable. If the resolver fails or returns malformed output, the skill reports the root and targets and gives the command for retry. On continuation it resolves the original root, paths, and topic again.
 3. **Filter & present checklist:**
    - Excludes rules marked `Deprecated: true`.
-   - Applies normative project exceptions from `docs/architecture.md` and surfaces any resolver warnings (unknown Rule IDs or malformed rows).
-   - Marks inapplicable archetype categories `N/A` with a one-line reason (for example, `DATA` in a stateless local CLI).
+   - Applies normative project exceptions from `docs/architecture.md` and surfaces any resolver warnings. If the exception source is missing or unreadable, the warning names it and the checklist uses the applicable packs.
+   - Marks inapplicable archetype categories `N/A` with a one-line reason and names the affected paths.
    - Prints a concise active checklist grouped by category and covered path prefixes.
 
 ---

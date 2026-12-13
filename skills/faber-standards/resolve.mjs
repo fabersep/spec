@@ -311,11 +311,19 @@ function stripCell(cell) {
 }
 
 function parseExceptionsTable(archPath) {
-  if (!fs.existsSync(archPath)) {
-    return { rows: [], warnings: [] };
+  let content;
+  try {
+    if (!fs.statSync(archPath).isFile()) {
+      return { rows: [], warnings: [`Could not check coding standard exceptions: ${archPath} is not a file.`] };
+    }
+    content = fs.readFileSync(archPath, 'utf8');
+  } catch (error) {
+    return {
+      rows: [],
+      warnings: [`Could not check coding standard exceptions at "${archPath}" (${error.code}).`],
+    };
   }
 
-  const content = fs.readFileSync(archPath, 'utf8');
   const lines = content.split(/\r?\n/);
 
   let sectionStart = -1;
@@ -400,13 +408,24 @@ export function resolveStandards({
   invokedScriptPath,
   userHome = getUserHome(),
 } = {}) {
+  const repoRoot = root === undefined ? findRepoRoot(process.cwd()) : path.resolve(root);
+  if (root !== undefined) {
+    let isDirectory;
+    try {
+      isDirectory = root !== '' && fs.statSync(repoRoot, { throwIfNoEntry: false })?.isDirectory();
+    } catch (error) {
+      throw new Error(`Could not inspect repository root "${repoRoot}" (${error.code}).`, { cause: error });
+    }
+    if (!isDirectory) {
+      throw new Error(`Invalid repository root "${root || '(empty)'}": expected an existing directory.`);
+    }
+  }
   const resolvedStandardsRoot = findStandardsRoot({
     standardsRoot,
     invokedScriptPath,
     userHome,
   });
   const catalog = loadStandardsCatalog(resolvedStandardsRoot);
-  const repoRoot = root ? path.resolve(root) : findRepoRoot(process.cwd());
 
   const warnings = [];
   const dirCache = new Map();
@@ -654,7 +673,7 @@ if (isMainModule()) {
       process.exit(0);
     }
     const result = resolveStandards({
-      root: parsed.root || undefined,
+      root: parsed.root ?? undefined,
       standardsRoot: parsed.standardsRoot || undefined,
       topics: parsed.topics,
       targets: parsed.targets,

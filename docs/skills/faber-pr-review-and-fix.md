@@ -31,6 +31,12 @@ The external reviewer reviews; findings the active agent disputes are debated on
 
 Smoke-testing the skill itself: *"Test `faber-pr-review-and-fix` in cross-model mode with `--test`."* (cheapest models only).
 
+### Continue an interrupted run
+
+> *`/faber-pr-review-and-fix continue <ledger>`*
+
+Give the ledger path from the interrupted run. The skill checks that the target head, working tree, and saved baseline and diffs still match. If the last fix was saved, the skill resumes verification in the same cycle using the saved limits and applicable check approvals. A mismatch requires a new reviewed baseline.
+
 ---
 
 ## All Parameters, Allowed Values & Defaults
@@ -64,7 +70,7 @@ flowchart TD
     F --> E
     E -->|No| Z4["Stop: no snapshot, no edits"]
     E -->|Yes| G["Dirty-tree check, snapshot,<br/>confirm checks once"]
-    G --> H["Cycle k: patch, checks,<br/>sync worktree, verify p3-r k"]
+    G --> H["Cycle k: patch, save fix,<br/>checks, verify in phase 3"]
     H --> I{"discuss_log.py cycle"}
     I -->|continue| H
     I -->|clean / zero-progress / cap| Z3["Compact summary,<br/>edits uncommitted"]
@@ -73,9 +79,9 @@ flowchart TD
 ```
 
 - **Strict progress.** A cycle counts as progress only when the number of open `BLOCKER`/`MAJOR` findings (regressions and newly failing checks included) goes down. Fixing one and breaking one is zero progress, and the loop stops.
-- **Budget rule.** Before every reviewer round, tokens spent so far plus the cost of the most recent round must fit in `budget`; otherwise the round is not sent and the run stops with reason `budget`.
+- **Budget rule.** Every reviewer attempt uses the original shared allowance. The ledger reports measured usage and reserves the saved estimate for an interrupted attempt with unknown usage. The next estimate must fit the remaining allowance before launch.
 - **Checks.** Asked once per run with the exact command; asked again only after a fix edits test, build, or CI configuration. Declining is fine: fixing continues and the summary says `declined`.
-- **Reviewer trouble.** Quota or sign-in errors stop cross-model work with the exact error and offer a `standalone` continuation or a clean exit; a malformed reply is retried once; a reviewer that opens a new conversation is reported (old and new ID) and the round is re-sent there.
+- **Reviewer trouble.** Quota or sign-in errors stop cross-model work with the exact error and offer a `standalone` continuation or a clean exit. A timeout or malformed reply gets one retry. If the reviewer opens a new conversation, the skill reports the old and new IDs and re-sends the round there. Each retry has its own attempt tag and preserves the previous artifacts.
 
 ---
 
@@ -86,6 +92,8 @@ flowchart TD
 ├── result.json         # Handoff file; after a fix phase, action=fix with post_fix
 ├── summary.md          # Secret-masked final report
 ├── run.json            # Options, phase review-fix, end reason
+├── fix-checkpoint.json # Saved stage, baseline, fix diffs and run progress
+├── p*-r*-attempt.json  # Attempt reservation and token estimate
 ├── rounds.jsonl        # Every reviewer round and retry (p1 review, p2 debate, p3 verify)
 ├── rulings.jsonl       # Debate rulings
 ├── cycles.jsonl        # Per-cycle open counts and decisions
