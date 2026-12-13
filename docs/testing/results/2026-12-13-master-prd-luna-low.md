@@ -47,3 +47,9 @@ The skill now requires a successful file edit and reopening the saved PRD before
 The rerun took 57.3 seconds and used 60,774 uncached tokens, with 83,584 cache-read tokens. Skill SHA-256 `4997d4f4c807b7908620949cde14353be977bce130396e957a68711f27fd1d57`. Rules SHA-256 `3c2ba3aa691c32ba99f63bab734f0acaa66e8023f21113de868946a7b5e97b98`. Template SHA-256 `fddd3ed597a5c268fbcc367cfa7a26a34f3959bc4ea2f05e8244b840354da378`.
 
 The saved output covers `AC-122`. Missing-template preflight, greenfield confirmation, template override and refresh remain unexercised live.
+
+## Additional authoring checks
+
+The greenfield fixture paused for outline confirmation before writing. After the scripted owner confirmed the outline, the draft was saved. A missing explicitly selected template blocked all writes and produced the exact path and recovery. A brownfield fixture used its repository-local template and preserved that template file.
+
+The refresh fixture changed the workflow to match the implementation, retained the original maintainer note, and moved the document from verified to in review. An initial attempt added top-level headings and the first retest still added subheadings. The next retest preserved every heading level. It added a source citation to a section whose product claim was unchanged. The skill now keeps corroboration of an unchanged claim in the summary, with deterministic coverage for this instruction. The corroboration clarification still needs a live check.

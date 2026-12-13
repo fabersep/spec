@@ -34,15 +34,15 @@ Use these questions in reader order. For a new document using the shipped templa
 
 - Write directly to `<workspace>/docs/master-prd.md`. Never copy template or rule files into the user's repository.
 - Save the draft with a file edit and reopen `docs/master-prd.md` from the active repository. Verify the saved text before reporting success. If the file is missing or the edit failed, report the write blocker.
-- Follow the Master PRD template resolved in Step 1 strictly:
+- **Refreshing an existing `docs/master-prd.md`:** use the saved document as the layout. Preserve its heading list and order, and update only affected sections. Do not add sections to match the selected template. This includes subheadings and template tables the saved document does not contain. The new-draft checklist below does not require adding anything to a refresh. Before writing, name the affected sections and the existing product claims that changed. A source that only corroborates an existing claim belongs in the summary and does not make that section eligible for edits. Keep all other sections verbatim and report new gaps that have no existing place in the document. Apply the `rules/documentation-rules.md` §6 behavior-change test. Keep the current `status` on minor wording or date fixes. For the status, move `verified` or `stale` to `in_review` on substantive refreshes. Keep `draft` or `in_review` as-is and never reset an existing document back to `draft`. Before reporting success, compare the saved headings with the original headings at every Markdown heading level and check that unrelated sections are unchanged. Report what was updated.
+- **For a new draft**, follow the Master PRD template resolved in Step 1 strictly:
   - Keep it **product-centric ("WHAT & WHY")**, not a repetition of low-level code details from `docs/architecture.md`.
   - Tailor personas, journeys, constraints, and KPIs to the actual product archetype (CLI, library, MCP server, API, web/mobile app, plugin). Do not inject irrelevant mobile/monetization boilerplate into non-applicable projects.
   - Number all non-goals (`NG-01`, `NG-02`, ...) and context gaps (`GAP-01`, `GAP-02`, ...).
   - **Checked Concerns:** for a document written from code, fill the table using `rules/documentation-rules.md` §2 item 1. Check the concerns implied by the product's scope, interfaces and dependencies, plus any concern named in a fixed row of the selected template. For each inferred row, name the exact source and the product signal that makes the concern relevant. The reader questions guide inspection and do not supply table rows. Omit inferred concerns without a product signal, even as `N/A`. Use `N/A` for a named fixed concern that does not apply and give the reason. Use `None` for a relevant capability confirmed absent, with where you checked, or `GAP-XX` when the evidence is not enough. Never put `None` in the Capability Overview's status column. In greenfield mode the absence of code is not evidence: excluded capabilities go to non-goals.
   - **Non-Goals:** in a brownfield document, carry explicit README or FAQ limitations into numbered Non-Goals marked `None` when confirmed. State the absent capability, source and relevant places checked together so the entry can be cited. Put the literal `None` on each such `NG-XX` entry, even when Checked Concerns already contains the mark. Record future plans and open questions separately from confirmed absences.
-  - Set frontmatter `last_updated` to today's date (`YYYY-MM-DD`).
   - **New `docs/master-prd.md`:** set `status: draft`.
-  - **Refreshing an existing `docs/master-prd.md`:** update only the sections that changed and report what was updated. Apply the `rules/documentation-rules.md` §6 behavior-change test: keep the current `status` on minor wording or date fixes; move `verified` or `stale` to `in_review` on substantive refreshes whose meaning changes; keep `draft` or `in_review` as-is; never reset an existing document back to `draft`.
+- Set frontmatter `last_updated` to today's date (`YYYY-MM-DD`) when saving a new or changed document.
 
 ## Case Handling
 
@@ -61,12 +61,12 @@ Use these questions in reader order. For a new document using the shipped templa
 
 ## Definition of Done
 
-- [ ] `docs/master-prd.md` exists and follows the Master PRD template resolved in Step 1.
+- [ ] `docs/master-prd.md` exists. A new draft follows the selected template. A refresh keeps its original headings and unrelated content.
 - [ ] Personas, journeys, capabilities, and constraints accurately reflect the real product domain.
-- [ ] Non-goals (`NG-XX`) and gaps (`GAP-XX`) are explicit and numbered.
-- [ ] Checked Concerns lists every absent concern in scope with its mark and evidence or reason (brownfield).
-- [ ] In the saved draft, each Checked Concerns row names the product evidence that puts it in scope or comes from a named fixed template row. Remove any inferred row that has neither.
-- [ ] The shipped template has no named fixed concern rows. When using it, scan the saved Checked Concerns table's Mark column for `N/A` and remove every such row before reporting completion. With a local template, keep an `N/A` row only when its concern matches a named fixed row in that template.
-- [ ] Each confirmed README or FAQ limitation has a numbered Non-Goal with its `None` mark, source, and places checked (brownfield).
-- [ ] Compare the saved draft against the selected template and apply the Shared PRD Authoring Rules final check. Remove any copied writer instruction, including blockquotes, notes, or text above tables. Keep the document's section and table structure.
+- [ ] A new draft numbers its non-goals (`NG-XX`) and gaps (`GAP-XX`).
+- [ ] A new brownfield draft lists absent concerns in scope with their marks and evidence or reasons.
+- [ ] In a new draft or an existing Checked Concerns table that changed, each saved row names the product evidence that puts it in scope or comes from a named fixed template row. Remove any inferred row that has neither.
+- [ ] In a new draft, check the resolved template’s fixed concerns. The shipped template has no named fixed concern rows. When using it, scan the saved Checked Concerns table's Mark column for `N/A` and remove every such row before reporting completion. With a local template, keep an `N/A` row only when its concern matches a named fixed row in that template.
+- [ ] In a new brownfield draft, each confirmed README or FAQ limitation has a numbered Non-Goal with its `None` mark, source, and places checked (brownfield).
+- [ ] Compare the saved draft against the selected template for a new draft or the original sections for a refresh. Apply the Shared PRD Authoring Rules final check. Remove any copied writer instruction, including blockquotes, notes, or text above tables. Keep the document's section and table structure.
 - [ ] Present a concise key-point summary of the draft Master PRD so the owner can approve or adjust it quickly.

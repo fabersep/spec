@@ -202,3 +202,12 @@ test('AC-21: the Master PRD concern table starts directly after its heading', ()
   assert.match(skill, /Compare the saved draft against the selected template/);
   assert.match(skill, /Remove any copied writer instruction, including blockquotes, notes, or text above tables/);
 });
+
+test('AC-124: Master PRD refresh checks the existing heading list and order', () => {
+  const skill = read('skills/faber-init-master-prd/SKILL.md');
+  assert.match(skill, /Preserve its heading list and order, and update only affected sections/);
+  assert.match(skill, /Do not add sections to match the selected template/);
+  assert.match(skill, /This includes subheadings and template tables the saved document does not contain/);
+  assert.match(skill, /compare the saved headings with the original headings at every Markdown heading level/);
+  assert.match(skill, /A source that only corroborates an existing claim belongs in the summary/);
+});
