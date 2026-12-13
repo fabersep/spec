@@ -20,13 +20,13 @@ node src/cli.mjs init --link   # point your AI tools at this checkout while you 
 ```
 
 - **Specs come first.** This repository uses its own standard: behavior is defined in `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md`. A change in behavior updates its spec in the same pull request; a new capability gets a new feature folder.
-- **Skill design:** Use [the contributor methodology](docs/skill-design-methodology.md) when designing or aligning skills; it is not runtime skill context.
 - **Zero runtime dependencies.** The installer uses only Node.js built-ins; the `faber-discuss` helpers use only the Python 3 standard library.
 - **Small, measured idle footprint.** Nothing loads into an agent's context until a skill is invoked, except pins (feature 06): short, conditional rules a skill or rule file declares in its frontmatter, or a template declares in its companion `templates/<name>.pin.md` (`metadata.pin-id`, `pin-condition`, `pin-rule`, at most 500 characters each; a rule is never cut to fit). A few pins are default-on (`pin-default: on`, with `pin-since: <version>`); the rest are off until the user turns them on. A package test measures the default-on block, and the README, user guide and Master PRD state that number. No instruction files are written into the user's repositories except by an explicit `faber-spec pins … --repo`. Most skills declare no pin.
 - **Tests:** `npm test` runs the Node installer & coding-standards tests and the Python `faber-discuss` tests. Add a test for every fix or scenario, named after its `AC-XX`.
 - **Versions:** `package.json`, `plugin.json`, `.claude-plugin/plugin.json`, the rules' `version`, and `standards/` frontmatter `version` move together; tests check all of them.
 - **Docs:** the README is for non-technical users and tells the story; technical detail goes in `docs/guide.md`. Do not edit `CHANGELOG.md` or the version by hand; see Releases.
 - **Skill naming:** every skill in `fabersep/spec` **must** use the `faber-` prefix (e.g. `faber-init-arch`, `faber-new-feature`, `faber-discuss`) to prevent naming collisions across global agent plugins.
+- **Skill design methodology:** when authoring a new skill or aligning an existing one, follow [docs/skill-design-methodology.md](docs/skill-design-methodology.md) (contributor-only guide; never loaded by skills at runtime).
 
 ## Releases
 
