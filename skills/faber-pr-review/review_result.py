@@ -3,7 +3,8 @@
 
   review_result.py write <ledger> <draft.json> [--root PATH ...]
       Validate a draft, rewrite absolute anchors under each --root (the temporary review worktree,
-      the repository) as repository-relative paths, mask secrets, and write <ledger>/result.json
+      the repository) as repository-relative paths, use recorded reviewer totals when available,
+      mask secrets, and write <ledger>/result.json
       (directory 0700, file 0600). A draft inside the ledger is deleted once written, so no unmasked
       copy stays behind. Exit 0 written, 1 invalid draft.
   review_result.py check <result.json>
@@ -24,19 +25,19 @@ from datetime import datetime
 from pathlib import Path
 
 
-def _load_redactor():
+def _load_ledger_helpers():
     here = Path(__file__).resolve().parent
     home = Path(os.environ.get("FABER_USER_HOME") or Path.home())
     for folder in (here.parent / "faber-discuss", home / ".faber" / "spec" / "skills" / "faber-discuss"):
         if (folder / "discuss_log.py").exists():
             sys.path.insert(0, str(folder))
-            from discuss_log import redact_text  # noqa: PLC0415
+            from discuss_log import _jsonl, redact_text  # noqa: PLC0415
 
-            return redact_text
+            return _jsonl, redact_text
     raise SystemExit("ERROR: faber-discuss/discuss_log.py not found next to this skill or in ~/.faber/spec/")
 
 
-redact_text = _load_redactor()
+_jsonl, redact_text = _load_ledger_helpers()
 
 SCHEMA_VERSION = 1
 VERDICTS = ("APPROVE", "REQUEST_CHANGES", "NEEDS_DECISION")
@@ -195,9 +196,28 @@ def mask(value):
     return value
 
 
+def _recorded_reviewer_tokens(ledger: Path) -> int | None:
+    totals = []
+    for row in _jsonl(ledger / "rounds.jsonl"):
+        usage = row.get("usage") if isinstance(row, dict) else None
+        if not isinstance(usage, dict):
+            continue
+        total = usage.get("total_tokens")
+        if total is None:
+            continue
+        if not _is_type(total, (int,)) or total < 0:
+            raise Invalid("rounds.jsonl: usage.total_tokens must be a non-negative integer")
+        totals.append(total)
+    return sum(totals) if totals else None
+
+
 def write(ledger: Path, draft: dict, roots: list[str]) -> Path:
     data = mask(relativize(draft, _roots(roots)))
     data.setdefault("ledger_path", str(ledger))
+    if data.get("engine_mode") == "cross-model":
+        recorded_tokens = _recorded_reviewer_tokens(ledger)
+        if recorded_tokens is not None:
+            data["uncached_tokens"] = recorded_tokens
     errors = validate(data)
     if errors:
         raise Invalid("; ".join(errors))

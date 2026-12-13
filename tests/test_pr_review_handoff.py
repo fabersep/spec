@@ -137,6 +137,46 @@ class TestHandoffFile(unittest.TestCase):
         self.assertEqual(review_result.validate(needs), [])
         self.assertTrue(review_result.validate(dict(needs, verdict="APPROVE")))
 
+    def test_feature03_ac20_major_and_owner_question_both_survive_handoff(self) -> None:
+        question = {"id": "OQ-1", "text": "Keep the original records?", "recommended_default": "Keep them."}
+        mixed = draft(owner_questions=[question])
+        with self.assertRaisesRegex(review_result.Invalid, "expected REQUEST_CHANGES"):
+            review_result.write(self.ledger, dict(mixed, verdict="NEEDS_DECISION"), [])
+        target = review_result.write(self.ledger, mixed, [])
+        result = json.loads(target.read_text())
+        self.assertEqual(result["verdict"], "REQUEST_CHANGES")
+        self.assertEqual(result["actionable_findings"], mixed["actionable_findings"])
+        self.assertEqual(result["owner_questions"], [question])
+
+    def test_feature03_ac43_hydrogen_handoff_uses_normalized_round_total(self) -> None:
+        handoff = draft(engine_mode="cross-model", reviewer_cli="agy", uncached_tokens=3932)
+        path = self.write_draft(handoff)
+        # Sanitized usage from the Hydrogen smoke test.
+        usage = {"input_tokens": 21137, "output_tokens": 2323, "cache_read_tokens": 17205, "total_tokens": 23460}
+        row = {"tag": "p1-r2", "exit_code": 0, "usage": usage}
+        (self.ledger / "rounds.jsonl").write_text(json.dumps(row) + "\n")
+
+        code, output = quiet(review_result.main, ["write", str(self.ledger), str(path)])
+
+        self.assertEqual(code, 0)
+        self.assertIn("tokens 23460", output)
+        self.assertEqual(review_result.read(self.ledger / "result.json")["uncached_tokens"], 23460)
+
+    def test_feature03_ac43_counts_measured_failures_and_preserves_legacy_drafts(self) -> None:
+        handoff = draft(engine_mode="cross-model", uncached_tokens=300)
+        target = review_result.write(self.ledger, handoff, [])
+        self.assertEqual(review_result.read(target)["uncached_tokens"], 300)
+        rows = [
+            {"tag": "p1-r1", "exit_code": 4, "usage": {"total_tokens": 40}},
+            {"tag": "p1-r2", "exit_code": 0, "usage": {"total_tokens": 80}},
+            {"tag": "p2-r1", "exit_code": 3, "usage": {}},
+        ]
+        (self.ledger / "rounds.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+        target = review_result.write(self.ledger, handoff, [])
+        self.assertEqual(review_result.read(target)["uncached_tokens"], 120)
+        target = review_result.write(self.ledger, draft(), [])
+        self.assertEqual(review_result.read(target)["uncached_tokens"], 0)
+
     def test_reader_rejects_a_newer_schema_version(self) -> None:
         self.ledger.mkdir(parents=True)
         path = self.ledger / "result.json"

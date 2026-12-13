@@ -425,7 +425,7 @@ test('AC-01, AC-02 & FR-03: review skill offers compact output with full as defa
   const review = read('faber-pr-review');
   assert.match(review, /\| `output` \| `full` \|/);
   assert.match(review, /`output=compact`, show \*\*only\*\*/);
-  assert.match(review, /Omit `MINOR`, `Existing Debt`/);
+  assert.match(review, /Keep `MINOR` and debt in the ledger/);
   assert.match(review, /<review_result_path> write <ledger>/);
   assert.match(review, /Never loop beyond \*\*2 passes total\*\*/, 'the 1+1 cap of faber-pr-review stays');
 

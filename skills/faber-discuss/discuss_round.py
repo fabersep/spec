@@ -6,8 +6,9 @@ Exit codes:
   0  reply read and formatted cleanly
   2  quota, rate limit, or authentication error (stop the run)
   3  timeout
-  4  reply missing findings and VERDICT (or CLI error)
-  5  reviewer did not resume --conversation and opened a new conversation"""
+  4  reply missing findings and VERDICT, CLI error, or reused tag with --unique-tag
+  5  reviewer did not resume --conversation and opened a new conversation
+  6  required Phase 2 snapshot pair did not pass its integrity check"""
 
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from discuss_log import _append, _jsonl, parse_findings, redact_text  # noqa: E402
+from discuss_log import _append, _jsonl, check_snapshot, parse_findings, redact_text  # noqa: E402
 
 AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
 CLAUDE_READONLY_TOOLS = "Read,Glob,Grep"
@@ -101,6 +102,8 @@ def resolve_cli_and_model(cli: str | None, model: str | None, effort: str | None
             raise ValueError(
                 f"with --test on '{resolved_cli}', model must be one of the cheapest test models: {', '.join(allowed)}"
             )
+        if resolved_cli == "codex" and effort not in ("", "low"):
+            raise ValueError("with --test on 'codex', effort must be low")
     else:
         resolved_model = model or DEFAULT_MODELS[resolved_cli]
     if resolved_cli == "codex" and effort not in ("", "minimal", "low", "medium", "high", "xhigh"):
@@ -360,7 +363,8 @@ def _log_round(
     cwd: str = "",
 ) -> None:
     text = reply.get("response", "")
-    verdict = extract_verdicts(text, verdicts)
+    evidence = "" if code == 6 else text
+    verdict = extract_verdicts(evidence, verdicts)
     row = {
         "tag": tag,
         "cli": cli,
@@ -379,8 +383,8 @@ def _log_round(
         "prompt_chars": prompt_chars,
         "reply_chars": len(text),
         "verdict": verdict[-1] if verdict else "",
-        "findings": parse_findings(text),
-        "owner_questions": sorted(set(re.findall(r"\bOQ-\d+\b", text))),
+        "findings": parse_findings(evidence),
+        "owner_questions": sorted(set(re.findall(r"\bOQ-\d+\b", evidence))),
         "add_dir": add_dir,
         "timeout": timeout,
     }
@@ -415,6 +419,8 @@ def _report(
         print(f"usage fallback: using reported tokens ({reply['usage_fallback']})")
     totals = _totals([*rounds, {"tag": tag, "usage": usage}])
     print("totals so far: " + ", ".join(f"{phase} {total}" for phase, total in totals.items()))
+    if reply.get("status") == "INVALID_SNAPSHOT":
+        return 6
     if reply.get("status") != "SUCCESS":
         found = stderr + reply.get("raw", "") + str(reply.get("error", "")) + text
         print(f"ERROR: {(reply.get('error') or reply.get('raw') or stderr or text)[:600]}")
@@ -443,8 +449,35 @@ def _parse(argv: list[str] | None = None) -> argparse.Namespace:
         help="comma-separated accepted VERDICT tokens (default: CONTINUE,DONE)",
     )
     parser.add_argument("--timeout", type=int, default=540)
+    parser.add_argument("--unique-tag", action="store_true", help="reject previously used attempt tags")
+    parser.add_argument("--spec-snapshots", action="store_true", help="require a sealed Phase 2 pair")
     parser.add_argument("--test", action="store_true", help="enforce cheapest model for testing the skill itself")
     return parser.parse_args(argv)
+
+
+def _reserve_attempt(ledger: Path, tag: str) -> bool:
+    """Claim the tag even if the helper is interrupted before it logs the result."""
+    if any(row.get("tag") == tag for row in _jsonl(ledger / "rounds.jsonl")):
+        return False
+    if any((ledger / f"{tag}-reply.{ext}").exists() for ext in ("json", "md")):
+        return False
+    try:
+        (ledger / f"{tag}-attempt").touch(exist_ok=False)
+    except FileExistsError:
+        return False
+    return True
+
+
+def is_spec_round(ledger: Path, tag: str) -> bool:
+    if not tag.startswith("p2-"):
+        return False
+    try:
+        run = json.loads((ledger / "run.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+    if not isinstance(run, dict):
+        raise ValueError("Expected a run record object.")
+    return run.get("phase") in ("both", "spec")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -475,8 +508,19 @@ def main(argv: list[str] | None = None) -> int:
         timeout=args.timeout,
         add_dirs=resolved_add_dirs,
         conversation=args.conversation,
-        effort=args.effort,
+        effort="low" if args.test and cli == "codex" else args.effort,
     )
+    try:
+        spec_snapshots = args.spec_snapshots or is_spec_round(ledger, args.tag)
+        if spec_snapshots:
+            check_snapshot(ledger, args.tag)
+    except (OSError, ValueError) as error:
+        print(f"ERROR: snapshot {args.tag}: {error}", file=sys.stderr)
+        return 6
+    if (args.unique_tag or spec_snapshots) and not _reserve_attempt(ledger, args.tag):
+        print(f"ERROR: round tag {args.tag} already used; choose an unused round tag", file=sys.stderr)
+        return 4
+
     started = time.time()
     try:
         done = subprocess.run(
@@ -516,14 +560,20 @@ def main(argv: list[str] | None = None) -> int:
 
     # Secrets the reviewer quotes are masked before anything is saved.
     reply["response"] = redact_text(reply.get("response", "") or "")[0]
-    (ledger / f"{args.tag}-reply.json").write_text(redact_text(json.dumps(reply, indent=2, ensure_ascii=False))[0])
     text = reply["response"]
     (ledger / f"{args.tag}-reply.md").write_text(text)
 
+    if spec_snapshots:
+        try:
+            check_snapshot(ledger, args.tag)
+        except (OSError, ValueError) as error:
+            reply["status"] = "INVALID_SNAPSHOT"
+            print(f"ERROR: snapshot {args.tag}: {error}; the reply is not review evidence", file=sys.stderr)
     code = _report(rounds, args.tag, reply, text, done.stderr, verdicts=verdicts)
     if code == 0 and args.conversation and reply.get("conversation_id") != args.conversation:
         print(f"NEW CONVERSATION: asked to resume {args.conversation}, reviewer answered in {reply.get('conversation_id')}")
         code = 5
+    (ledger / f"{args.tag}-reply.json").write_text(redact_text(json.dumps(reply, indent=2, ensure_ascii=False))[0])
     _log_round(
         ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
         args.timeout, started, reply, code, len(prompt), verdicts=verdicts, cwd=run_cwd or "",

@@ -135,6 +135,10 @@ last_updated: 2026-12-13
 | `AC-118` | `FR-04` | New Feature Flow | `faber-new-feature` starts small, matches the user's technical level, and avoids repository-wide scans | `Pending` |
 | `AC-119` | `FR-04` | New Feature Flow | `faber-new-feature` runs an internal scaled gap check before the Step 3 outline and excludes owner-boundary decisions from Assumptions | `Pending` |
 | `AC-120` | `FR-04` | New Feature Flow | `faber-new-feature` maps confirmed Assumptions and unresolved Open Questions cleanly in Step 4 without adding `N/A` rows for skipped dimensions | `Pending` |
+| `AC-121` | `FR-11` | Master PRD | A new PRD using the shipped template starts with audience, problem and outcome | `Pending` |
+| `AC-122` | `FR-11` | Master PRD | Brownfield output reports grounded scope and unknowns without irrelevant product claims | `Pending` |
+| `AC-123` | `FR-11` | Input Preflight | An unreadable selected template stops the run before writing | `Pending` |
+| `AC-124` | `FR-11` | Master PRD Refresh | A resumed refresh keeps the existing section order and human notes | `Pending` |
 | `AC-131` | `FR-04` | Feature Extraction | One cohesive capability | `Pending` |
 | `AC-132` | `FR-04` | Feature Extraction | No implemented capability | `Pending` |
 | `AC-133` | `FR-04` | Feature Extraction | Missing required input | `Verified` ([Luna Low missing-input probe](../../testing/results/2026-12-13-extract-features-luna-low.md)) |
@@ -768,6 +772,25 @@ last_updated: 2026-12-13
 - **WHEN:** `faber-new-feature` writes `prd.md`
 - **THEN:** confirmed **Assumptions** appear in the relevant PRD requirements or constraints, the unresolved question appears once as an `OQ-XX` row (`Open`) in **Open Questions & Dependencies**, AND skipped dimensions are not recorded as `N/A` rows in **Checked Concerns**.
 
+#### Scenario AC-121: A new Master PRD leads with the reader's decision
+- **GIVEN:** A small brownfield CLI with documented users, a reason for the CLI, and a working main action
+- **WHEN:** The owner asks for a new Master PRD using the shipped template
+- **THEN:** The first substantive section explains the user, problem and concrete product outcome before workflow or implementation detail.
+
+#### Scenario AC-122: Brownfield product claims reflect available evidence
+- **GIVEN:** A small local CLI with evidence of its core workflow and an explicit non-goal, but no architecture guide or data for an advertised future export format
+- **WHEN:** The skill documents the product's capabilities and boundaries
+- **THEN:** The document describes the observed workflow, states the evidenced non-goal, and records the unsupported detail about the future format as an open gap.
+
+#### Scenario AC-123: An unreadable selected template blocks writes
+- **GIVEN:** The owner explicitly selects a Master PRD template at an unreadable path
+- **WHEN:** The skill preflights required input
+- **THEN:** It reports the path and a recovery option and leaves the target directory unchanged.
+
+#### Scenario AC-124: A resumed refresh preserves the existing document
+- **GIVEN:** A Master PRD with repository-specific section order and maintainer notes, and a prior refresh that stopped before checking one changed capability
+- **WHEN:** The owner resumes the refresh
+- **THEN:** The skill rechecks the affected capability against current evidence and preserves the existing section order and unrelated maintainer notes.
 #### Scenario AC-131: One cohesive capability
 - **GIVEN:** a repository with one implemented user-facing capability and supporting internal functions
 - **WHEN:** the developer requests feature extraction

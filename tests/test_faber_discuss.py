@@ -3,7 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -173,6 +173,143 @@ class TestDiscussRound(unittest.TestCase):
             row = json.loads((ledger / "rounds.jsonl").read_text().strip())
             self.assertEqual(row["exit_code"], 2)
 
+    def test_ac46_failed_attempt_requires_new_tag_and_preserves_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            original = [tmp, "p1-r1", "--unique-tag", "--cli", "claude", "--test"]
+            retry = [tmp, "p1-r2", "--unique-tag", "--cli", "claude", "--test"]
+            (ledger / "p1-r1-prompt.md").write_text("Review the design.")
+            (ledger / "p1-r2-prompt.md").write_text("Review the design again.")
+            failure = mock.Mock(stdout="", stderr="Failed to initialize CLI state", returncode=1)
+            success = mock.Mock(
+                stdout=json.dumps({"session_id": "review-1", "result": "VERDICT: DONE", "is_error": False}),
+                stderr="",
+                returncode=0,
+            )
+
+            with mock.patch("discuss_round.subprocess.run", side_effect=[failure, success]) as run_mock:
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as error:
+                    self.assertEqual(discuss_round.main(original), 4)
+                    saved_files = {
+                        path.name: path.read_bytes() for path in ledger.glob("p1-r1-*")
+                    }
+                    self.assertEqual(discuss_round.main(original), 4)
+                    self.assertIn("already used", error.getvalue())
+                    self.assertEqual(run_mock.call_count, 1)
+                    self.assertEqual(discuss_round.main(retry), 0)
+
+            for name, contents in saved_files.items():
+                self.assertEqual((ledger / name).read_bytes(), contents)
+            rows = discuss_log._jsonl(ledger / "rounds.jsonl")
+            self.assertEqual([(row["tag"], row["exit_code"]) for row in rows], [("p1-r1", 4), ("p1-r2", 0)])
+            self.assertEqual((ledger / "p1-r2-reply.md").read_text(), "VERDICT: DONE")
+
+    def test_ac46_snapshots_are_read_only_and_keep_exact_bytes_across_rounds(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            prd, bdd = ledger / "prd.md", ledger / "acceptance_criteria.md"
+            prd.write_bytes(b"# Spec\r\n")
+            bdd.write_bytes(b"# Scenarios\n")
+            discuss_log.seal_snapshot(ledger, "p2-r1", prd, bdd)
+            old_prd, old_bdd, old_seal = discuss_log.snapshot_paths(ledger, "p2-r1")
+            for path in (old_prd, old_bdd, old_seal):
+                self.assertEqual(path.stat().st_mode & 0o222, 0)
+            self.assertEqual(old_prd.read_bytes(), b"# Spec\r\n")
+            self.assertEqual(old_bdd.read_bytes(), b"# Scenarios\n")
+
+            prd.write_text("# Revised requirements")
+            with self.assertRaisesRegex(ValueError, "already exists"):
+                discuss_log.seal_snapshot(ledger, "p2-r1", prd, bdd)
+            discuss_log.seal_snapshot(ledger, "p2-r2", prd, bdd)
+            discuss_log.check_snapshot(ledger, "p2-r1")
+            discuss_log.check_snapshot(ledger, "p2-r2")
+            self.assertEqual(old_prd.read_bytes(), b"# Spec\r\n")
+
+    def test_ac46_missing_or_altered_snapshot_prevents_reviewer_launch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            prd, bdd = ledger / "prd.md", ledger / "bdd.md"
+            prd.write_text("# Spec")
+            bdd.write_text("# Scenarios")
+            (ledger / "p2-r1-prompt.md").write_text("Review both snapshots.")
+            (ledger / "run.json").write_text(json.dumps({"phase": "both"}))
+            args = [tmp, "p2-r1", "--cli", "claude", "--test"]
+            with mock.patch("discuss_round.subprocess.run") as run, redirect_stderr(io.StringIO()):
+                self.assertEqual(discuss_round.main(args), 6)
+                discuss_log.seal_snapshot(ledger, "p2-r1", prd, bdd)
+                frozen, _, _ = discuss_log.snapshot_paths(ledger, "p2-r1")
+                frozen.chmod(0o600)
+                frozen.write_text("# Replaced spec")
+                frozen.chmod(0o400)
+                self.assertEqual(discuss_round.main(args), 6)
+                run.assert_not_called()
+            self.assertFalse((ledger / "p2-r1-attempt").exists())
+
+    def test_ac46_snapshot_replaced_during_review_cannot_supply_a_verdict(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            prd, bdd = ledger / "prd.md", ledger / "bdd.md"
+            prd.write_text("# Spec")
+            bdd.write_text("# Scenarios")
+            discuss_log.seal_snapshot(ledger, "p2-r1", prd, bdd)
+            _, frozen, _ = discuss_log.snapshot_paths(ledger, "p2-r1")
+            (ledger / "p2-r1-prompt.md").write_text("Review both snapshots.")
+
+            def mocked_review(*args, **kwargs):
+                frozen.chmod(0o600)
+                frozen.write_text("# Replaced scenarios")
+                frozen.chmod(0o400)
+                return mock.Mock(stdout=json.dumps({
+                    "session_id": "review-1", "result": "F-1 [MAJOR] [OPEN]\nVERDICT: DONE",
+                    "usage": {"input_tokens": 31, "output_tokens": 5},
+                }), stderr="", returncode=0)
+
+            with mock.patch("discuss_round.subprocess.run", side_effect=mocked_review):
+                with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
+                    args = [tmp, "p2-r1", "--spec-snapshots", "--cli", "claude", "--test"]
+                    self.assertEqual(discuss_round.main(args), 6)
+                    self.assertNotIn("verdict: DONE", output.getvalue())
+            row, = discuss_log._jsonl(ledger / "rounds.jsonl")
+            self.assertEqual(row["status"], "INVALID_SNAPSHOT")
+            self.assertEqual(row["exit_code"], 6)
+            self.assertEqual(row["usage"]["total_tokens"], 36)
+            self.assertEqual(row["verdict"], "")
+            self.assertEqual(row["findings"], [])
+            with self.assertRaisesRegex(ValueError, "changed"):
+                discuss_log.check_snapshot(ledger, "p2-r1")
+
+    def test_ac46_rejects_legacy_and_interrupted_attempts(self) -> None:
+        earlier_attempts = {
+            "rounds.jsonl": '{"tag": "p1-r1", "exit_code": 3}\n',
+            "p1-r1-reply.json": "{}",
+            "p1-r1-reply.md": "Previous reply",
+            "p1-r1-attempt": "",
+        }
+        for name, contents in earlier_attempts.items():
+            with self.subTest(artifact=name), tempfile.TemporaryDirectory() as tmp:
+                ledger = Path(tmp)
+                (ledger / "p1-r1-prompt.md").write_text("Review the design.")
+                (ledger / name).write_text(contents)
+                with mock.patch("discuss_round.subprocess.run") as run_mock, redirect_stderr(io.StringIO()):
+                    args = [tmp, "p1-r1", "--unique-tag", "--cli", "codex", "--test"]
+                    self.assertEqual(discuss_round.main(args), 4)
+                run_mock.assert_not_called()
+                self.assertEqual((ledger / name).read_text(), contents)
+
+    def test_ac19_codex_test_uses_low_effort(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            (ledger / "p1-r1-prompt.md").write_text("Review the design.")
+            args = [tmp, "p1-r1", "--cli", "codex", "--test"]
+            with (
+                mock.patch("discuss_round.subprocess.run", side_effect=FileNotFoundError("not found")) as run_mock,
+                redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(discuss_round.main([*args, "--effort", "medium"]), 2)
+                run_mock.assert_not_called()
+                self.assertEqual(discuss_round.main(args), 2)
+                self.assertIn("model_reasoning_effort=low", run_mock.call_args.args[0])
+
     def test_main_resolves_relative_add_dir_when_cwd_is_set(self) -> None:
         import os
         with tempfile.TemporaryDirectory() as tmp:
@@ -226,6 +363,41 @@ class TestDiscussRound(unittest.TestCase):
 
 
 class TestDiscussLog(unittest.TestCase):
+    def test_ac_51_ac_55_ledger_records_only_explicit_attempt_caps(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            for name, options, expected_cap in (
+                ("uncapped", [], None),
+                ("capped", ["--rounds", "2"], 2),
+            ):
+                with self.subTest(name=name):
+                    ledger = Path(tmp) / name
+                    args = [
+                        "discuss_log.py", "init", str(ledger), "--topic", "export",
+                        "--scenario", "budget", "--author-model", "author",
+                        "--reviewer-model", "reviewer", *options,
+                    ]
+                    with mock.patch.object(sys, "argv", args):
+                        self.assertEqual(discuss_log.main(), 0)
+                    run = json.loads((ledger / "run.json").read_text())
+                    self.assertEqual(run["budget"], 500_000)
+                    self.assertEqual(run["rounds_per_phase"], expected_cap)
+
+    def test_ac_53_shared_budget_uses_estimate_and_rejects_exhaustion(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()) as output:
+            ledger = Path(tmp)
+            rounds = [
+                {"tag": "p1-r1", "usage": {"total_tokens": 320_000}},
+                {"tag": "p2-r1", "usage": {"total_tokens": 150_000}},
+            ]
+            (ledger / "rounds.jsonl").write_text("\n".join(map(json.dumps, rounds)) + "\n")
+            args = ["discuss_log.py", "budget", str(ledger), "--budget", "500000", "--estimate", "40000"]
+            with mock.patch.object(sys, "argv", args):
+                self.assertEqual(discuss_log.main(), 1)
+            self.assertIn("spent 470000 of 500000", output.getvalue())
+            self.assertIn("estimate 40000", output.getvalue())
+            self.assertEqual(discuss_log.budget_check(ledger, 500_000, 30_000), (True, 470_000, 30_000))
+            self.assertEqual(discuss_log.budget_check(ledger, 470_000, 0), (False, 470_000, 0))
+
     def test_parse_findings_and_stats(self) -> None:
         text = "F-1 [BLOCKER] [OPEN]: Missing guard.\nF-2 [MINOR] [CLOSED]: Typo.\nOQ-1: Decide price.\nVERDICT: CONTINUE\n"
         parsed = discuss_log.parse_findings(text)

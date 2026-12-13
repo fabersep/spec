@@ -2,8 +2,8 @@
 id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
-status: verified
-last_updated: 2026-12-10
+status: in_review
+last_updated: 2026-12-13
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -34,15 +34,43 @@ last_updated: 2026-12-10
 | `AC-16` | `FR-04` | Codex Read-Only Command | `--cli codex` builds a read-only, non-ephemeral `codex exec` with the prompt on stdin | `Verified` |
 | `AC-17` | `FR-04` | Codex Resume | A later round resumes the recorded Codex session | `Verified` |
 | `AC-18` | `FR-04` | Codex Usage Ledger | Codex JSON events are normalized into the ledger's usage keys, reply text and status | `Verified` |
-| `AC-19` | `FR-04` | Codex Test Guard & Inference | `--test` allows only `gpt-6-luna` for Codex, and a `gpt-6-*` model selects Codex | `Verified` |
+| `AC-19` | `FR-04` | Codex Test Guard & Inference | `--test` allows only `gpt-6-luna` at low effort for Codex, and a `gpt-6-*` model selects Codex | `Verified` |
 | `AC-20` | `FR-04` | Hydrogen Test Models | `--test` with `agy` allows only the Gemini 4 Hydrogen test models | `Verified` |
 | `AC-21` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` Phase 2 proceeds directly without an outline pause when zero `OWNER` items remain | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
 | `AC-22` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` reviews a new spec without `decisions.md` as `whole spec` | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
 | `AC-23` | `FR-04` | Out-of-Repo Discuss Ledger | `faber-discuss` defaults its ledger to `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
-| `AC-24` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` stops with outline and owner questions when any `OWNER` item remains after Phase 1 | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-24` | `FR-04` | Critical Owner Decision | An unresolved critical decision is checkpointed before another review round or dependent spec writing | `Pending` |
 | `AC-25` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` scopes an existing spec edit without `decisions.md` to changed items (or `whole spec` if unsure) | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
 | `AC-26` | `FR-04` | Codex Resume Accounting | Per-round deltas drive run totals and budget checks | `Verified` (`test_faber_discuss.py`) |
 | `AC-27` | `FR-04` | Codex Resume Accounting | An older ledger without raw counters records a fallback | `Verified` (`test_faber_discuss.py`) |
+| `AC-28` | `FR-04` | Discuss Project Context | Architecture and Master PRD are given to the reviewer when present | `Pending` |
+| `AC-29` | `FR-04` | Discuss Project Context | Missing architecture and Master PRD are named and the review continues | `Pending` |
+| `AC-30` | `FR-04` | Discuss Owner Boundary | Consequential access and security choices go to the owner | `Pending` |
+| `AC-31` | `FR-04` | Discuss Spec Coverage | An uncovered feature-shaping concern is reported in spec review | `Pending` |
+| `AC-32` | `FR-04` | Discuss Missing Input | A missing spec path stops the run before any round | `Pending` |
+| `AC-33` | `FR-04` | Execution Context | A busy main session delegates without inheriting its transcript | `Pending` |
+| `AC-34` | `FR-04` | Execution Context | A dedicated fresh session runs directly | `Pending` |
+| `AC-35` | `FR-04` | Execution Context | Unavailable isolation is disclosed | `Pending` |
+| `AC-36` | `FR-04` | Brief | Direct spec review retains the standard brief | `Pending` |
+| `AC-37` | `FR-04` | Assumptions | A low-risk choice does not interrupt the run | `Pending` |
+| `AC-38` | `FR-04` | Assumptions | The other model checks the chosen default | `Pending` |
+| `AC-39` | `FR-04` | Outcome | Selecting a default does not close a technical blocker | `Pending` |
+| `AC-40` | `FR-04` | Outcome | Reviewed low-risk assumptions allow completion | `Pending` |
+| `AC-41` | `FR-04` | User Instructions | Explicit instructions to ask are respected | `Pending` |
+| `AC-42` | `FR-04` | Resume | An owner answer returns to the retained author session | `Pending` |
+| `AC-43` | `FR-04` | Resume | Replacing the author preserves the reviewer conversation | `Pending` |
+| `AC-44` | `FR-04` | Resume | A spec-only run resumes without Phase 1 decisions | `Pending` |
+| `AC-45` | `FR-04` | Budget | An added allowance includes prior spending | `Pending` |
+| `AC-46` | `FR-04` | Resume | Continued rounds preserve prior attempts | `Pending` |
+| `AC-47` | `FR-04` | Reporting | Chosen defaults are reported completely | `Pending` |
+| `AC-48` | `FR-04` | Reporting | Unavailable author cost is not reported as zero | `Pending` |
+| `AC-49` | `FR-04` | Execution Context | The loop author does not recursively delegate | `Pending` |
+| `AC-50` | `FR-04` | User Instructions | Existing owner decisions are reused | `Pending` |
+| `AC-51` | `FR-04` | Review Depth | A new run can reach a sixth reviewer attempt by default | `Pending` |
+| `AC-52` | `FR-04` | Shared Budget | Phase 1 can use more than half the total by default | `Pending` |
+| `AC-53` | `FR-04` | Shared Budget | Spending in both phases can prevent another launch | `Pending` |
+| `AC-54` | `FR-04` | Resume | A continuation can proceed past two additional attempts within the saved allowance | `Pending` |
+| `AC-55` | `FR-04` | Explicit Limits | A requested attempt cap stops another launch | `Pending` |
 
 ---
 
@@ -157,7 +185,7 @@ last_updated: 2026-12-10
 #### Scenario AC-19: Codex test guard and model inference
 - **GIVEN:** A developer running `discuss_round.py` without `--cli`
 - **WHEN:** The model is `gpt-6-sol`, or `--test` is set with `--cli codex`
-- **THEN:** `gpt-6-sol` selects `codex` AND with `--test` only `gpt-6-luna` is accepted for Codex, any other Codex model is rejected with the allowed list.
+- **THEN:** `gpt-6-sol` selects `codex`. With `--test`, Codex runs only `gpt-6-luna` at low effort, defaulting to low if omitted and rejecting a different model or effort.
 
 #### Scenario AC-20: Hydrogen test models for agy
 - **GIVEN:** A developer testing with `--test --cli agy`
@@ -169,10 +197,10 @@ last_updated: 2026-12-10
 - **WHEN:** The run transitions to Phase 2 (`spec`)
 - **THEN:** It proceeds directly to writing and reviewing the spec without pausing for a separate outline confirmation, keeping the reviewer's prompt cache warm.
 
-#### Scenario AC-24: `faber-discuss` stops with outline and questions when any `OWNER` item remains
-- **GIVEN:** A `faber-discuss` run finishing Phase 1 with one or more `OWNER` or `STALEMATE` items remaining in `decisions.md`
-- **WHEN:** Phase 1 completes
-- **THEN:** The skill stops before writing spec files, presents the outline and owner questions, AND writes spec files only after the owner answers and says yes.
+#### Scenario AC-24: A critical owner question pauses dependent work
+- **GIVEN:** A discussion with an unresolved choice that could cause production data loss and no prior owner decision authorizing a choice
+- **WHEN:** The author identifies the choice in the initial brief or confirms it during review
+- **THEN:** The owner receives a numbered question with a recommended option after the checkpoint is saved and before another reviewer call or any dependent spec writing.
 
 #### Scenario AC-22: Direct `faber-discuss` `phase=spec` handoff on a new spec without `decisions.md`
 - **GIVEN:** A new feature spec written by `faber-new-feature` with no `approval` rows, absent on the base branch, and no prior `decisions.md`
@@ -198,3 +226,143 @@ last_updated: 2026-12-10
 - **GIVEN:** The previous round exists in the ledger and its raw cumulative counters are unavailable
 - **WHEN:** Codex resumes the same session and reports usage
 - **THEN:** The round uses the reported counters, flags the fallback in the ledger and stats, and saves the new counters for the next round.
+
+#### Scenario AC-28: The reviewer reads the project's architecture and Master PRD
+- **GIVEN:** The target repository has an architecture guide with rules for new code and a Master PRD with non-goals
+- **WHEN:** The developer runs `faber-discuss` on a design topic
+- **THEN:** The reviewer brief lists both documents among the files to read.
+
+#### Scenario AC-29: Missing project guides do not block the discussion
+- **GIVEN:** The target repository has neither an architecture guide nor a Master PRD
+- **WHEN:** The developer runs `faber-discuss` on a design topic
+- **THEN:** The brief states that both documents are absent, names no invented project rule, and the first round runs.
+
+#### Scenario AC-30: A consequential access control choice is routed to the owner
+- **GIVEN:** A design discussion in which the reviewer raises who may delete shared records
+- **WHEN:** The reviewer answers the round
+- **THEN:** The item appears as an owner question, and the author asks for the owner's answer before settling it.
+
+#### Scenario AC-31: Spec review reports an uncovered feature-shaping concern
+- **GIVEN:** A feature spec that changes stored data and says nothing about what happens when two users edit the same record
+- **WHEN:** The reviewer runs the spec review round
+- **THEN:** The reviewer reports the missing concurrency behavior as a finding or an owner question.
+
+#### Scenario AC-32: A missing spec path stops the run before any round
+- **GIVEN:** The developer asks for a spec review of a feature folder that does not exist
+- **WHEN:** `faber-discuss` starts with `phase=spec`
+- **THEN:** No reviewer round runs and no file is written, and the developer sees the missing path and the suggestion to create the spec with `faber-new-feature` first.
+
+#### Scenario AC-33: A busy main session delegates without inheriting its transcript
+- **GIVEN:** A main session with substantial unrelated history and a host supporting subagents
+- **WHEN:** the developer requests a discussion
+- **THEN:** the loop runs in a fresh author subagent of the same model and effort, supplied with the compact brief and files rather than the main transcript.
+
+#### Scenario AC-34: A dedicated fresh session runs directly
+- **GIVEN:** A fresh session opened only for the requested discussion
+- **WHEN:** the discussion starts
+- **THEN:** the loop runs in that session with the dedicated-session reason recorded and no extra author subagent.
+
+#### Scenario AC-35: Unavailable isolation is disclosed
+- **GIVEN:** A busy main session on a host without subagents
+- **WHEN:** the discussion starts
+- **THEN:** the developer is told that the loop will grow the main context before it runs there.
+
+#### Scenario AC-36: Direct spec review retains the standard brief
+- **GIVEN:** A direct spec review with owner constraints and a known changed scope
+- **WHEN:** the initial brief is saved
+- **THEN:** it contains the standard headings including the spec paths, constraints, changed scope, question policy and execution limits, without the raw transcript.
+
+#### Scenario AC-37: A low-risk choice does not interrupt the run
+- **GIVEN:** An unresolved reversible wording choice within the requested scope
+- **WHEN:** the author evaluates the choice
+- **THEN:** the author selects and records a reasoned default and continues without asking the owner.
+
+#### Scenario AC-38: The other model checks the chosen default
+- **GIVEN:** A cross-model discussion with a recorded low-risk default
+- **WHEN:** the next reviewer round runs
+- **THEN:** the reviewer assesses the default against its stated effect and constraints.
+
+#### Scenario AC-39: Selecting a default does not close a technical blocker
+- **GIVEN:** A defaulted choice that still has a verified unresolved blocker
+- **WHEN:** the run ends
+- **THEN:** the discussion outcome is not done.
+
+#### Scenario AC-40: Reviewed low-risk assumptions allow completion
+- **GIVEN:** A completed spec review with accepted low-risk assumptions and no remaining blocker or major finding
+- **WHEN:** the discussion row is recorded
+- **THEN:** the outcome is done without representing the assumptions as owner approval.
+
+#### Scenario AC-41: Explicit instructions to ask are respected
+- **GIVEN:** An instruction to ask before choosing even reversible defaults
+- **WHEN:** a low-risk unresolved choice appears
+- **THEN:** the author asks the owner instead of applying its usual default.
+
+#### Scenario AC-42: An owner answer returns to the retained author session
+- **GIVEN:** A paused critical question and a host able to resume the author subagent
+- **WHEN:** the owner answers
+- **THEN:** the same author session receives the verbatim answer and checkpoint reference.
+
+#### Scenario AC-43: Replacing the author preserves the reviewer conversation
+- **GIVEN:** A paused run whose author session cannot resume but whose reviewer conversation is available
+- **WHEN:** the owner answers
+- **THEN:** the replacement author resumes the recorded reviewer conversation subject to the existing vendor-specific warm/cold policy.
+
+#### Scenario AC-44: A spec-only run resumes without Phase 1 decisions
+- **GIVEN:** An explicitly selected spec-only ledger containing a run record and snapshots but no Phase 1 decisions
+- **WHEN:** the developer requests continue
+- **THEN:** the run resumes from the saved spec-review state without requiring Phase 1 decisions.
+
+#### Scenario AC-45: An added allowance includes prior spending
+- **GIVEN:** A run with an initial reviewer allowance of 100K tokens, 80K spent and a requested additional allowance of 50K
+- **WHEN:** the run continues
+- **THEN:** its cumulative reviewer spending is checked against 150K and the increment is retained in the run history.
+
+#### Scenario AC-46: Continued rounds preserve prior attempts
+- **GIVEN:** A discuss run has saved round attempts, a unique-tag check and an earlier discussion outcome
+- **WHEN:** A used attempt tag is requested, followed by a continuation with a new tag
+- **THEN:** The runner rejects the used tag before launching a reviewer. The continuation adds new artifacts and the later discussion event while preserving earlier artifacts, including the first Phase 2 PRD and BDD snapshots, and outcomes. A pair that has changed cannot be used as review evidence.
+
+#### Scenario AC-47: Chosen defaults are reported completely
+- **GIVEN:** A completed discussion with multiple defaulted choices
+- **WHEN:** the author returns its result
+- **THEN:** every defaulted choice is listed with its effect and reviewer disposition in the compact result or an accompanying decision table.
+
+#### Scenario AC-48: Unavailable author cost is not reported as zero
+- **GIVEN:** A run with measured reviewer usage but no author token measurement
+- **WHEN:** the cost report is produced
+- **THEN:** reviewer usage is identified separately and author usage is labelled unknown.
+
+#### Scenario AC-49: The loop author does not recursively delegate
+- **GIVEN:** An author subagent already designated to execute the loop
+- **WHEN:** it loads the discussion workflow
+- **THEN:** it executes the loop itself rather than creating another author for that same loop.
+
+#### Scenario AC-50: Existing owner decisions are reused
+- **GIVEN:** A critical topic already settled by explicit owner instructions within the requested scope
+- **WHEN:** the reviewer raises the same question without new conflicting evidence
+- **THEN:** the author applies the recorded decision without asking the owner again.
+
+#### Scenario AC-51: A new review can reach a sixth attempt
+- **GIVEN:** A new discussion with five completed attempts in the current phase, an open finding still making progress and enough reviewer tokens for the next round
+- **WHEN:** the author requests a sixth attempt without a configured attempt cap
+- **THEN:** the reviewer is launched.
+
+#### Scenario AC-52: Phase 1 can use more than half the total
+- **GIVEN:** A new two-phase discussion without a configured Phase 1 ceiling and with more than half the total allowance already spent in Phase 1
+- **WHEN:** another Phase 1 round is needed and its estimated cost fits the total remainder
+- **THEN:** the reviewer is launched.
+
+#### Scenario AC-53: Both phases spend from the same allowance
+- **GIVEN:** A discussion with a 500,000-token allowance, 320,000 tokens spent on design and 150,000 spent on spec review
+- **WHEN:** a further spec round is estimated to cost 40,000 tokens
+- **THEN:** the run stops for the budget before launching that round.
+
+#### Scenario AC-54: Continuing does not impose a new attempt cap
+- **GIVEN:** A resumed run without an attempt cap, no explicitly added allowance and enough of the original shared allowance after two attempts in the resumed segment
+- **WHEN:** an open finding still making progress needs a third attempt in that segment
+- **THEN:** the third attempt is charged against the original shared allowance.
+
+#### Scenario AC-55: An explicit attempt cap is enforced
+- **GIVEN:** A run with an explicit two-attempt cap and reviewer tokens still available
+- **WHEN:** the author reaches the cap and another round would otherwise be needed
+- **THEN:** the run stops at the cap before launching that round.
