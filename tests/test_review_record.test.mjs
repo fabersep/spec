@@ -65,6 +65,7 @@ test('REV-43: the docs pin stays within the pin limits', () => {
 test('REV-17/38/51/52: faber-discuss records one row with the agreed outcome mapping', () => {
   const skill = read('skills/faber-discuss/SKILL.md');
   assert.match(skill, /a `phase=discuss` run writes no row/);
+  assert.match(skill, /append the discussion row even when the segment ends at a cap, on a budget stop, or at an owner-question checkpoint/);
   assert.match(skill, /`zero-progress` gives `stopped`/);
   assert.match(skill, /left with the owner or in stalemate gives `stalemate`/);
   assert.match(skill, /never write an approval or waiver row/);
