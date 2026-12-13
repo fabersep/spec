@@ -145,6 +145,15 @@ last_updated: 2026-12-13
 | `AC-128` | `FR-13` | Shared PRD Rules | Both skill definitions point to the same PRD authoring rules | `Verified` (`tests/test_skills_audit_behavior.test.mjs` · `Feature 01 AC-128: both PRD writers use one set of shared authoring rules`) |
 | `AC-129` | `FR-13` | Feature Input Preflight | An unreadable selected BDD template blocks all feature spec writes | `Pending` |
 | `AC-130` | `FR-13` | PRD Template Override | Each writer follows the layout of its own local PRD template | `Pending` |
+| `AC-131` | `FR-04` | Feature Extraction | One cohesive capability | `Pending` |
+| `AC-132` | `FR-04` | Feature Extraction | No implemented capability | `Pending` |
+| `AC-133` | `FR-04` | Feature Extraction | Missing required input | `Verified` ([Luna Low missing-input probe](../../testing/results/2026-12-13-extract-features-luna-low.md)) |
+| `AC-134` | `FR-04` | Feature Extraction | Missing optional guide | `Pending` |
+| `AC-135` | `FR-04` | Feature Refresh | Stable refresh identity and history | `Verified` ([Luna Low refresh rerun](../../testing/results/2026-12-13-extract-features-luna-low.md)) |
+| `AC-136` | `FR-04` | Feature Refresh | Intended behavior and implementation differ | `Verified` ([Luna Low refresh rerun](../../testing/results/2026-12-13-extract-features-luna-low.md)) |
+| `AC-137` | `FR-04` | Feature Refresh | Substantive refresh enters review | `Verified` ([Luna Low refresh rerun](../../testing/results/2026-12-13-extract-features-luna-low.md)) |
+| `AC-138` | `FR-04` | Feature Refresh | Wording correction keeps approval | `Pending` |
+| `AC-139` | `FR-04` | Feature Extraction | Resume uses the original folder | `Pending` |
 
 ---
 
@@ -818,3 +827,47 @@ last_updated: 2026-12-13
 - **GIVEN:** A repository with separate local Master PRD and feature PRD templates, each with a different custom section order
 - **WHEN:** The two skills are run separately to create their respective PRDs from sufficient inputs
 - **THEN:** Each generated PRD follows the section order of the repository-local template for that document type.
+#### Scenario AC-131: One cohesive capability
+- **GIVEN:** a repository with one implemented user-facing capability and supporting internal functions
+- **WHEN:** the developer requests feature extraction
+- **THEN:** the index lists exactly one new feature.
+
+#### Scenario AC-132: No implemented capability
+- **GIVEN:** a repository with only a README that describes an intended product
+- **WHEN:** the developer requests feature extraction
+- **THEN:** no feature documents are written.
+
+#### Scenario AC-133: Missing required input
+- **GIVEN:** a refresh explicitly targets a feature folder with a PRD and an index entry but no acceptance criteria file
+- **WHEN:** the developer requests unattended refresh
+- **THEN:** the feature documentation tree is byte-for-byte unchanged.
+
+#### Scenario AC-134: Missing optional guide
+- **GIVEN:** a small repository with one implemented capability, no Master PRD and all required writing inputs
+- **WHEN:** the developer requests extraction
+- **THEN:** the skill saves the pair using the available repository evidence.
+
+#### Scenario AC-135: Stable refresh identity and history
+- **GIVEN:** a feature pair with numbered FRs and ACs, a Review & Approval Record and a maintainer note adjacent to a requirement
+- **WHEN:** the developer requests a refresh that affects that requirement
+- **THEN:** the saved pair retains its folder, frontmatter identities, section order, existing FR and AC IDs, approval record and maintainer note.
+
+#### Scenario AC-136: Intended behavior and implementation differ
+- **GIVEN:** an approved requirement for a default output order and an implementation that uses a different order
+- **WHEN:** the developer requests a refresh of that feature
+- **THEN:** the refreshed PRD records an implementation gap identifying both orders and cites where the current order was checked.
+
+#### Scenario AC-137: Substantive refresh enters review
+- **GIVEN:** a `verified` pair with an index entry and changed implementation evidence that affects both documents
+- **WHEN:** the developer refreshes the pair
+- **THEN:** the changed pair and its index entry show `in_review`.
+
+#### Scenario AC-138: Wording correction keeps approval
+- **GIVEN:** a `verified` pair whose implementation still matches the documented behavior and whose PRD has a typo
+- **WHEN:** the developer requests a refresh limited to correcting that typo
+- **THEN:** the changed PRD remains `verified`.
+
+#### Scenario AC-139: Resume uses the original folder
+- **GIVEN:** an interrupted extraction saved the PRD for a clearly identified feature but stopped before saving its acceptance criteria
+- **WHEN:** the developer resumes that extraction
+- **THEN:** the feature is completed under its original number and slug.

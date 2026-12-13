@@ -129,7 +129,7 @@ To except a specific rule within a scope, add a `## Coding Standard Exceptions` 
 
 - **Read-only reviewer.** The reviewer may read files; writing, editing, shell commands, subagents and web access are denied (`agy`: a permission deny list; `claude`: plan mode with only `Read`, `Glob`, `Grep`).
 - **Two phases.** Phase 1 discusses the design; phase 2 writes the PRD and BDD and has the reviewer check them against the decisions.
-- **Budgets.** Default 5 rounds per phase and 500K uncached tokens in total; you can change both (`"claude opus, 3 rounds, 300K"`).
+- **Budgets.** The two phases share 500K uncached reviewer tokens by default. You can specify a different total or an optional attempt cap (`"claude opus, 3 rounds, 300K"`).
 - **Ledger.** Every prompt, reply, ruling and token count is saved outside the repository under `~/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` (with `decisions.md`, `stats.md` and `summary.md`) so owner constraints are never accidentally committed to public repositories; pass an explicit `ledger` path if you want it inside the repo.
 - **The end.** You get a short summary to approve with yes or no, numbered owner questions (`OQ-n`) with recommended answers, and the stats.
 - **The record.** A run that reviewed spec text appends one row to the feature PRD's **Review & Approval Record** (scope, both models, outcome, ledger reference or `private`). A behavior change reaches code only after a `done` row or your waiver, then your approval row (`rules/documentation-rules.md` §6). Small wording fixes need no discussion, and a change to an existing spec is discussed on the changed items only.

@@ -13,7 +13,7 @@ Arguments can be given in **plain natural language** in any order or as **`key=v
 
 ### Level 1 — Simplest (Defaults)
 
-Runs both phases (Phase 1 design discussion + Phase 2 PRD & BDD review) with the opposite vendor's default model (`opus` if you are in Antigravity; `gemini-4-neon-medium` if you are in Claude Code), up to 5 rounds per phase and a 500K uncached token budget:
+Runs both phases (Phase 1 design discussion + Phase 2 PRD & BDD review) with the opposite vendor's default model (`opus` if you are in Antigravity; `gemini-4-neon-medium` if you are in Claude Code) and a shared 500K uncached reviewer token budget. There is no default attempt cap:
 
 - Natural language:
   > *"Run `faber-discuss` on this design."*
@@ -76,9 +76,9 @@ For the current revision, use the [live smoke-check procedure](../testing/faber-
 | :--- | :--- | :--- | :--- |
 | `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy`, `codex` | External reviewer CLI to invoke via `discuss_round.py`. |
 | `model` | `opus` (`claude`), `gemini-4-neon-medium` (`agy`) or `gpt-6-sol` (`codex`) | Any model supported by the chosen CLI | With `--test`, strictly restricted to `haiku` (`claude`), `gemini-4-hydrogen-low` (`agy`) or `gpt-6-luna` (`codex`). |
-| `rounds` | `5` | Positive integer | Hard round cap **per phase**. |
+| `rounds` | None | Positive integer | Optional attempt cap per phase, including retries. |
 | `budget` | `500000` | Positive integer (uncached tokens) | Reviewer uncached allowance across phases/attempts (`input + output`, including cache writes; cache reads separately). Author usage is reported separately when available. |
-| `phase1` | Half of `budget` | Positive integer | Uncached token cap for Phase 1; remainder goes to Phase 2. |
+| `phase1` | None | Positive integer | Optional Phase 1 token ceiling. This reserves the rest of the allowance for Phase 2. |
 | `phase` | `both` | `both`, `discuss`, `spec` | `discuss`: Phase 1 only. `spec`: Phase 2 only (uses prior `decisions.md` or runs directly on an existing spec path handed off from `faber-new-feature`). `both`: Phase 1 then Phase 2. |
 | `topic` | Short slug from current subject | Slug string | Used to name the ledger directory. |
 | `ledger` | `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | Directory path | Out-of-repo default (outside `~/.faber/spec/`); appends `-2`, `-3` on collision; in-repo path only on explicit user request. |
@@ -87,7 +87,7 @@ For the current revision, use the [live smoke-check procedure](../testing/faber-
 
 | Parameter | Default | Behavior |
 | :--- | :--- | :--- |
-| `rounds` | `2` | Additional rounds allowed in the continuation. |
+| `rounds` | No increment | Explicit additional attempts for a saved cap, or an explicit cap for the continuation segment of an uncapped run. |
 | `budget` | No increment | Explicit value adds reviewer allowance to the original cumulative ceiling; omission keeps the remaining allowance. |
 | `phase` | `last` | Resumes the last active phase (or specify `discuss` / `spec`). |
 | `ledger` / `topic` | Current run if unambiguous | Accepts a ledger path or topic; asks only when the target is ambiguous. |

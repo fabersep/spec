@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -66,6 +66,11 @@ last_updated: 2026-12-12
 | `AC-48` | `FR-04` | Reporting | Unavailable author cost is not reported as zero | `Pending` |
 | `AC-49` | `FR-04` | Execution Context | The loop author does not recursively delegate | `Pending` |
 | `AC-50` | `FR-04` | User Instructions | Existing owner decisions are reused | `Pending` |
+| `AC-51` | `FR-04` | Review Depth | A new run can reach a sixth reviewer attempt by default | `Pending` |
+| `AC-52` | `FR-04` | Shared Budget | Phase 1 can use more than half the total by default | `Pending` |
+| `AC-53` | `FR-04` | Shared Budget | Spending in both phases can prevent another launch | `Pending` |
+| `AC-54` | `FR-04` | Resume | A continuation can proceed past two additional attempts within the saved allowance | `Pending` |
+| `AC-55` | `FR-04` | Explicit Limits | A requested attempt cap stops another launch | `Pending` |
 
 ---
 
@@ -315,7 +320,7 @@ last_updated: 2026-12-12
 #### Scenario AC-46: Continued rounds preserve prior attempts
 - **GIVEN:** A discuss run has saved round attempts, a unique-tag check and an earlier discussion outcome
 - **WHEN:** A used attempt tag is requested, followed by a continuation with a new tag
-- **THEN:** The runner rejects the used tag before launching a reviewer. The continuation adds new artifacts and the later discussion event while preserving earlier artifacts and outcomes.
+- **THEN:** The runner rejects the used tag before launching a reviewer. The continuation adds new artifacts and the later discussion event while preserving earlier artifacts, including the first Phase 2 PRD and BDD snapshots, and outcomes. A pair that has changed cannot be used as review evidence.
 
 #### Scenario AC-47: Chosen defaults are reported completely
 - **GIVEN:** A completed discussion with multiple defaulted choices
@@ -336,3 +341,28 @@ last_updated: 2026-12-12
 - **GIVEN:** A critical topic already settled by explicit owner instructions within the requested scope
 - **WHEN:** the reviewer raises the same question without new conflicting evidence
 - **THEN:** the author applies the recorded decision without asking the owner again.
+
+#### Scenario AC-51: A new review can reach a sixth attempt
+- **GIVEN:** A new discussion with five completed attempts in the current phase, an open finding still making progress and enough reviewer tokens for the next round
+- **WHEN:** the author requests a sixth attempt without a configured attempt cap
+- **THEN:** the reviewer is launched.
+
+#### Scenario AC-52: Phase 1 can use more than half the total
+- **GIVEN:** A new two-phase discussion without a configured Phase 1 ceiling and with more than half the total allowance already spent in Phase 1
+- **WHEN:** another Phase 1 round is needed and its estimated cost fits the total remainder
+- **THEN:** the reviewer is launched.
+
+#### Scenario AC-53: Both phases spend from the same allowance
+- **GIVEN:** A discussion with a 500,000-token allowance, 320,000 tokens spent on design and 150,000 spent on spec review
+- **WHEN:** a further spec round is estimated to cost 40,000 tokens
+- **THEN:** the run stops for the budget before launching that round.
+
+#### Scenario AC-54: Continuing does not impose a new attempt cap
+- **GIVEN:** A resumed run without an attempt cap, no explicitly added allowance and enough of the original shared allowance after two attempts in the resumed segment
+- **WHEN:** an open finding still making progress needs a third attempt in that segment
+- **THEN:** the third attempt is charged against the original shared allowance.
+
+#### Scenario AC-55: An explicit attempt cap is enforced
+- **GIVEN:** A run with an explicit two-attempt cap and reviewer tokens still available
+- **WHEN:** the author reaches the cap and another round would otherwise be needed
+- **THEN:** the run stops at the cap before launching that round.

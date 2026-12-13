@@ -1,8 +1,8 @@
 ---
 id: faber.skill-design-methodology
 type: methodology
-status: draft
-last_updated: 2026-12-12
+status: verified
+last_updated: 2026-12-13
 ---
 
 # FaberSEP Skill Design Methodology

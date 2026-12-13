@@ -78,3 +78,7 @@ If quota, authentication, permission, model availability or session-resume suppo
 - [2026-12-12, gpt-6-luna low](results/2026-12-12-discuss-luna-low.md): not passed; first author invocation reached its time limit, attempt artifacts were overwritten on retry, and no resumable checkpoint was completed.
 
 The 47,218-token measurement covers the entire successful reviewer invocation, including context and reads. It does not isolate fixed startup cost. The failed launch had no provider usage event, so its normalized zeros do not establish a measured cost.
+
+The [focused Phase 2 snapshot check](results/2026-12-13-discuss-phase2-luna-low.md) covers direct host launch and saved-file access.
+
+The [snapshot integrity and continuation check](results/2026-12-13-discuss-snapshot-integrity.md) exercises both phases in one reviewer conversation, verifies the read-only evidence before and after review, and checks the capped scope record.
