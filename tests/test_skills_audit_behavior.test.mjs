@@ -105,3 +105,17 @@ test('F-4, F-12, F-13 (02 AC-21..25): faber-discuss Phase 2 exemption, direct ph
   assert.doesNotMatch(text, /records\/external-reviews\//);
   assert.doesNotMatch(text, /docs\/reviews\//);
 });
+
+test('Feature 01 AC-139: extraction resume checks the exact bundled rules separately', () => {
+  const skill = read('skills/faber-extract-features/SKILL.md');
+  assert.match(skill, /as a separate command/);
+  assert.match(skill, /Keep both parent steps/);
+  assert.match(skill, /A failure while reading another file does not make these rules unavailable/);
+});
+
+test('Feature 01 AC-15: extraction names the slices before seeking scope confirmation', () => {
+  const skill = read('skills/faber-extract-features/SKILL.md');
+  assert.match(skill, /List each proposed new slice by name in the numbered scope and ask the owner to confirm that list in your response/);
+  assert.match(skill, /Do not write files while awaiting scope confirmation/);
+  assert.match(skill, /Keep a supplied pending-recheck file as an input unless the user asks to update it/);
+});

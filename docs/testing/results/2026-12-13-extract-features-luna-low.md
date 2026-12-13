@@ -53,3 +53,9 @@ The refresh passed. The session log shows the required rules were read successfu
 The session took 43.3 seconds and used 29,890 uncached tokens, with 157,056 cache-read tokens. The missing-pair preflight passed on the preceding revision. The last revision changed the rules lookup that occurs after that preflight. The repository suite passed 174 Node and 196 Python tests.
 
 New extraction, template overrides, the rules fallback, scope confirmation, wording-only refresh, controlled interruption and resume were unexercised in these live checks.
+
+## Additional case checks
+
+A new extraction saved one draft pair, used the repository-local PRD template, and added its index entry. A README-only case generated no files. A wording-only refresh corrected the selected PRD and preserved its verified status and approval row.
+
+On the final interrupted-pair retest, the author saved the missing acceptance criteria and index in the original feature folder. The prior PRD and the supplied pending note were unchanged. A separate seven-capability fixture stayed unchanged while the author requested scope confirmation. The reply named all seven proposed slices in prose. It did not number the list.
