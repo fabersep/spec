@@ -13,7 +13,7 @@ Arguments can be given in **plain natural language** in any order or as **`key=v
 
 ### Level 1 — Simplest (Defaults)
 
-Runs both phases (Phase 1 design discussion + Phase 2 PRD & BDD review) with the opposite vendor's default model (`opus` if you are in Antigravity; `gemini-4-neon-medium` if you are in Claude Code), up to 5 rounds per phase and a 500K uncached token budget:
+Runs both phases (Phase 1 design discussion + Phase 2 PRD & BDD review) with the opposite vendor's default model (`opus` if you are in Antigravity; `gemini-4-neon-medium` if you are in Claude Code) and a shared 500K uncached reviewer token budget. There is no default attempt cap:
 
 - Natural language:
   > *"Run `faber-discuss` on this design."*
@@ -55,7 +55,7 @@ After answering `OQ-n` owner questions or adjusting constraints, resume a previo
 - Parameter style:
   > *"/faber-discuss continue rounds=2 budget=100000 phase=last topic=auth-migration note='OQ-1 yes, OQ-2 no'"*
 
-*(If you run `continue` in a fresh chat without naming `topic`, the skill lists recent ledger folders and asks which one to resume — it never resumes silently.)*
+*(An explicit ledger or an unambiguous current-run reference resumes directly. If the target is ambiguous, the skill lists recent ledgers and asks which one to resume.)*
 
 ### Level 5 — Custom Ledger Path & Smoke Testing
 
@@ -63,6 +63,8 @@ After answering `OQ-n` owner questions or adjusting constraints, resume a previo
   > *"/faber-discuss cli=claude model=opus topic=billing-v2 ledger=docs/reviews/custom-billing"*
 - Testing the skill itself (`--test` allows only the cheapest test models: `haiku`, `gemini-4-hydrogen-low` or `gpt-6-luna`):
   > *"Test `faber-discuss` with `--test` on a small design topic."*
+
+For the current revision, use the [live smoke-check procedure](../testing/faber-discuss-live.md): one disposable CSV-export fixture, an actual critical-question pause and scripted answer, spec generation/review, and an artifact-based checklist. It specifies `gpt-6-luna` at `low` effort, limits and evidence to retain. Reading the skill and answering hypothetical cases does not replace this workflow check.
 
 ---
 
@@ -74,9 +76,9 @@ After answering `OQ-n` owner questions or adjusting constraints, resume a previo
 | :--- | :--- | :--- | :--- |
 | `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy`, `codex` | External reviewer CLI to invoke via `discuss_round.py`. |
 | `model` | `opus` (`claude`), `gemini-4-neon-medium` (`agy`) or `gpt-6-sol` (`codex`) | Any model supported by the chosen CLI | With `--test`, strictly restricted to `haiku` (`claude`), `gemini-4-hydrogen-low` (`agy`) or `gpt-6-luna` (`codex`). |
-| `rounds` | `5` | Positive integer | Hard round cap **per phase**. |
-| `budget` | `500000` | Positive integer (uncached tokens) | Total uncached token budget (`input + output`, including cache writes; cache reads logged separately). |
-| `phase1` | Half of `budget` | Positive integer | Uncached token cap for Phase 1; remainder goes to Phase 2. |
+| `rounds` | None | Positive integer | Optional attempt cap per phase, including retries. |
+| `budget` | `500000` | Positive integer (uncached tokens) | Reviewer uncached allowance across phases/attempts (`input + output`, including cache writes; cache reads separately). Author usage is reported separately when available. |
+| `phase1` | None | Positive integer | Optional Phase 1 token ceiling. This reserves the rest of the allowance for Phase 2. |
 | `phase` | `both` | `both`, `discuss`, `spec` | `discuss`: Phase 1 only. `spec`: Phase 2 only (uses prior `decisions.md` or runs directly on an existing spec path handed off from `faber-new-feature`). `both`: Phase 1 then Phase 2. |
 | `topic` | Short slug from current subject | Slug string | Used to name the ledger directory. |
 | `ledger` | `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | Directory path | Out-of-repo default (outside `~/.faber/spec/`); appends `-2`, `-3` on collision; in-repo path only on explicit user request. |
@@ -85,10 +87,10 @@ After answering `OQ-n` owner questions or adjusting constraints, resume a previo
 
 | Parameter | Default | Behavior |
 | :--- | :--- | :--- |
-| `rounds` | `2` | Additional rounds allowed in the continuation. |
-| `budget` | `100000` | Additional uncached token budget. |
+| `rounds` | No increment | Explicit additional attempts for a saved cap, or an explicit cap for the continuation segment of an uncapped run. |
+| `budget` | No increment | Explicit value adds reviewer allowance to the original cumulative ceiling; omission keeps the remaining allowance. |
 | `phase` | `last` | Resumes the last active phase (or specify `discuss` / `spec`). |
-| `topic` | Prompted if omitted | Matches an existing ledger directory. |
+| `ledger` / `topic` | Current run if unambiguous | Accepts a ledger path or topic; asks only when the target is ambiguous. |
 | `note` | Optional | Your verbatim answers to `OQ-n` or new constraints; resets stalemate counts for touched IDs. |
 
 ---
@@ -97,16 +99,22 @@ After answering `OQ-n` owner questions or adjusting constraints, resume a previo
 
 ```mermaid
 flowchart TD
-    A["Parse args & confirm in 1 line<br/>Init ledger + discuss_log.py"] --> B["Phase 1 Round 1 (p1-r1)<br/>Structured brief -> Read-only reviewer"]
+    A["Parse args, initialize ledger and write brief"] --> A1{"Known critical choice?"}
+    A1 -->|Yes| A2["Save checkpoint and ask<br/>Resume with verbatim answer"]
+    A1 -->|No| B["Phase 1 first attempt<br/>Structured brief to read-only reviewer"]
+    A2 --> B
     B --> C["Reviewer returns F-n findings,<br/>OQ-n questions, VERDICT: CONTINUE | DONE"]
     C --> D["Author verifies each F-n on disk &<br/>records ruling (ACCEPT / REJECT / PARTIAL / OWNER)"]
-    D --> E{"VERDICT: DONE &<br/>no open BLOCKER/MAJOR,<br/>or cap/budget hit?"}
+    D --> D1{"New critical choice?"}
+    D1 -->|Yes| D2["Save checkpoint and ask<br/>Resume with verbatim answer"]
+    D1 -->|No| E{"VERDICT: DONE &<br/>no open BLOCKER/MAJOR,<br/>or cap/budget hit?"}
+    D2 --> E
     E -->|No| F["Phase 1 Round N+1<br/>Send ruling table + owner answers<br/>(2nd REJECT on same F-n -> STALEMATE)"]
     F --> C
     E -->|Yes| G["Write decisions.md"]
-    G --> H{"Any BLOCKER in<br/>OWNER or STALEMATE,<br/>or phase=discuss?"}
-    H -->|Yes| Z["End: discuss_log.py end + stats,<br/>write summary.md & present key points"]
-    H -->|No| I["Phase 2: Draft new (draft) or update existing (in_review)<br/>PRD + BDD; snapshot files before each round"]
+    G --> P{"phase=discuss?"}
+    P -->|Yes| Z["End: discuss_log.py end + stats,<br/>write summary.md & present key points"]
+    P -->|No| I["Phase 2: Draft new (draft) or update existing (in_review)<br/>PRD + BDD; snapshot files before each round"]
     I --> J["Phase 2 Round 1..N (p2-rN)<br/>Reviewer checks traceability, testability,<br/>consistency & boundaries"]
     J --> K{"VERDICT: DONE &<br/>no open BLOCKER/MAJOR,<br/>or cap/budget hit?"}
     K -->|No| L["Patch PRD/BDD, snapshot,<br/>send ruling table + diff -u"]
@@ -117,10 +125,12 @@ flowchart TD
 ### Key Mechanics
 
 - **Strictly read-only reviewer:** The reviewer can read files from disk, but writing/editing files, subagents, workflows, schedules, and web search are denied (`agy` permission deny list; `claude` plan mode with `Read`, `Glob`, `Grep` only; `codex` read-only sandbox).
-- **Rulings & Stalemate rule:** After every round, the author checks each finding against actual files on disk and logs a ruling (`ACCEPT`, `REJECT`, `PARTIAL`, `OWNER`, `SETTLED`) via `discuss_log.py`. Any finding still `OPEN` after the author's second `REJECT` becomes `STALEMATE` and is escalated to the owner.
-- **Owner-decision boundary:** Money/billing, store/console actions, user-visible product changes, scope, and data deletion always go to `## Owner questions` (`OQ-n`) — neither model decides them. If a `BLOCKER` sits in `OWNER` or `STALEMATE` at the end of Phase 1, the skill stops before Phase 2 so you can decide first and rerun with `phase=spec`.
-- **Cache & cost discipline:** If >7 minutes elapse between rounds and previous input exceeded 30K tokens (cold cache), the skill opens a fresh reviewer conversation with a compact packet built from `decisions.md` + open IDs instead of paying to re-send stale history.
-- **Resilient error handling:** Exit code `2` (quota/auth) stops immediately; `5` (reviewer failed to resume `--conversation`) warns you and switches to a cold-packet conversation; `3`/`4` (timeout/malformed output) retries once before handing open items to you.
+- **Rulings & Stalemate rule:** After every round, the author checks each finding against actual files on disk and logs a ruling (`ACCEPT`, `REJECT`, `PARTIAL`, `OWNER`, `SETTLED`) via `discuss_log.py`. Any finding still `OPEN` after the author's second `REJECT` becomes `STALEMATE` and remains visible in the final outcome; pause for an owner answer only when a critical decision is needed.
+- **Risk-based decisions:** Ask about unresolved material financial consequences, data loss/destructive migration, security/permissions, consequential platform settings or substantial scope changes. For low-risk reversible choices within scope, choose a reasoned default, have the reviewer check it and report every choice at the end. Explicit user instructions take precedence; existing owner decisions are reused. Choosing a default never closes an unresolved technical blocker or grants spec approval. New-feature still clarifies scope with the user.
+- **Execution context:** A fresh task-only session runs directly. A busy session uses a fresh author subagent of the same model/effort, without inherited chat history. No recursive author delegation; unsupported isolation produces a context-growth warning. `brief.md` has fixed headings for goal, scope, decisions, alternatives, owner constraints, assumptions, files/review scope, settings/limits and resume state.
+- **Questions and continuation:** A critical choice known from the brief is checkpointed before the first reviewer call. If review reveals the choice, checkpoint it before another round. Resume the same author and any existing reviewer session where supported. Cache retention is not guaranteed. Direct spec-only runs can continue without Phase 1 decisions. Continue appends rounds and events, preserves old snapshots, and counts any explicit additional allowance cumulatively.
+- **Cache & cost discipline:** Apply the measured seven-minute / 30K cold-cache rule to `agy`. Codex and Claude resume their reviewer conversation after short gaps; longer gaps use the CLI-specific policy. Fresh reviewer conversations receive a compact packet. Report reviewer usage, author usage and main-context growth separately; unavailable measurements are unknown.
+- **Retry handling:** Exit code `2` stops the run on quota, auth or missing CLI. Exit code `5` reports the lost reviewer conversation and switches to a cold packet. A recoverable `3`/`4` failure can be retried once with a fresh tag within the attempt and token limits. The runner rejects reused tags before launching the reviewer.
 
 ---
 
@@ -129,10 +139,14 @@ flowchart TD
 ```text
 <ledger>/
 ├── README.md           # Arguments, start time, author/reviewer pair, conversation IDs
-├── decisions.md        # Closed decision table, owner questions (OQ-n), stalemates
+├── brief.md            # Standard input header, scope, constraints and limits
+├── checkpoint.md       # Saved phase, caps, open IDs and session handles
+├── continuations.jsonl # Append-only continuation events and allowance increments
+├── decisions.md        # Closed decisions, assumptions (A-n), owner questions, stalemates
 ├── summary.md          # Final English summary
 ├── stats.md            # Token and round statistics from discuss_log.py
 ├── p1-r1-prompt.md     # Exact prompt sent to reviewer
+├── p1-r1-attempt       # Reserved tag, including if the runner is interrupted
 ├── p1-r1-reply.md      # Raw reviewer reply
 └── snapshots/          # Phase 2 PRD & BDD snapshots before each round
 ```
@@ -144,5 +158,5 @@ In Phase 2 (`spec` / `both`), the skill also writes new `docs/features/<NN>-<slu
 ## Safety Guardrails
 
 - Never approves a spec, commits, pushes, or moves task-tracker items; its only record edit is one discussion row in the feature PRD's Review & Approval Record (`done` only when no blocker or major finding is open, with the owner, or in stalemate; a `phase=discuss` run writes none).
-- Never lets the reviewer edit files, execute shell commands, or launch subagents/workflows.
+- Never lets the reviewer edit files or launch subagents/workflows. Shell execution is denied for `agy`/`claude`; Codex uses its read-only sandbox for reading/searching.
 - Always presents a short key-point summary and numbered `OQ-n` questions with recommended defaults in your language so you can approve with a quick yes/no.

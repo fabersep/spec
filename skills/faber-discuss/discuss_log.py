@@ -9,11 +9,13 @@
   discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate|zero-progress [--author-tokens N]
                        [--author-context N] [--plan-5h PCT]
   discuss_log.py outcome <ledger> F-n --was right|wrong [--note TEXT]
-  discuss_log.py budget <ledger> --budget N
-                       exit 0 when the next reviewer round fits, 1 when it would exceed the budget
+  discuss_log.py budget <ledger> --budget N [--estimate N]
+                       exit 0 when the round fits, 1 when out of budget, 2 for an invalid estimate
   discuss_log.py cycle <ledger> <k> --open-before N --open-after N [--new-failing-checks N]
                        [--open-owner N] --max-cycles N
                        record one fix cycle and print the loop decision (continue|clean|zero-progress|cap)
+  discuss_log.py snapshot <ledger> <phase-2-tag> <prd> <acceptance-criteria>
+  discuss_log.py check-snapshot <ledger> <phase-2-tag>
   discuss_log.py redact <ledger>
                        mask known secret patterns in every text file of the ledger
   discuss_log.py stats <ledger>
@@ -24,8 +26,11 @@ transcript.md, and per-round p<phase>-r<n>-prompt.md / -reply.json / -reply.md."
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -87,6 +92,71 @@ def redact_ledger(ledger: Path) -> dict[str, int]:
             path.write_text(masked)
             changed[str(path.relative_to(ledger))] = count
     return changed
+def snapshot_paths(ledger: Path, tag: str) -> tuple[Path, Path, Path]:
+    if not re.fullmatch(r"p2-r[1-9][0-9]*", tag):
+        raise ValueError("Expected an unused Phase 2 tag (p2-rN).")
+    folder = ledger / "snapshots"
+    if folder.is_symlink():
+        raise ValueError("The snapshots directory must be inside the ledger.")
+    return (folder / f"{tag}-prd.md", folder / f"{tag}-acceptance_criteria.md", folder / f"{tag}-seal.json")
+
+
+def frozen_file_info(path: Path) -> dict:
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o222:
+        raise ValueError(f"{path.name} must be a read-only regular file.")
+    return {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "mtime_ns": info.st_mtime_ns}
+
+
+def write_frozen(path: Path, contents: bytes) -> None:
+    # The creating descriptor can write; later opens, including cp over this path, cannot.
+    with open(path, "xb", opener=lambda name, flags: os.open(name, flags, 0o400)) as output:
+        output.write(contents)
+
+
+def seal_snapshot(ledger: Path, tag: str, prd: Path, bdd: Path) -> None:
+    prd_copy, bdd_copy, seal = snapshot_paths(ledger, tag)
+    sources = []
+    for source in (prd, bdd):
+        source_text = source.read_bytes()
+        if redact_text(source_text.decode("utf-8"))[1]:
+            raise ValueError(f"{source.name} requires redaction before it can be snapshotted.")
+        sources.append(source_text)
+    for path in (prd_copy, bdd_copy, seal):
+        if path.exists() or path.is_symlink():
+            raise ValueError(f"{path.name} already exists; choose an unused round tag.")
+
+    seal.parent.mkdir(exist_ok=True)
+    for path, contents in zip((prd_copy, bdd_copy), sources):
+        write_frozen(path, contents)
+    manifest = {path.name: frozen_file_info(path) for path in (prd_copy, bdd_copy)}
+    write_frozen(seal, (json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
+
+
+def check_snapshot(ledger: Path, tag: str) -> None:
+    prd, bdd, seal = snapshot_paths(ledger, tag)
+    frozen_file_info(seal)
+    expected = json.loads(seal.read_text(encoding="utf-8"))
+    actual = {path.name: frozen_file_info(path) for path in (prd, bdd)}
+    if expected != actual:
+        raise ValueError(f"{tag} snapshots changed after sealing.")
+
+
+def cmd_snapshot(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    try:
+        if args.command == "snapshot":
+            seal_snapshot(ledger, args.tag, Path(args.prd), Path(args.acceptance_criteria))
+        else:
+            check_snapshot(ledger, args.tag)
+    except (OSError, ValueError) as error:
+        print(f"Snapshot {args.tag}: {error}", file=sys.stderr)
+        return 1
+    for path in snapshot_paths(ledger, args.tag):
+        print(path)
+    return 0
+
+
 FINDING = re.compile(r"\b(F-\d+)\b\W{0,6}\[?(BLOCKER|MAJOR|MINOR)\]?\W{0,6}\[?(OPEN|CLOSED)?\]?")
 OWNER_Q = re.compile(r"\bOQ-\d+\b")
 
@@ -179,18 +249,24 @@ def cmd_end(args: argparse.Namespace) -> int:
     return 0
 
 
-def budget_check(ledger: Path, budget: int) -> tuple[bool, int, int]:
-    """Shared-budget rule: tokens spent so far across every phase plus the uncached tokens of the most
-    recent reviewer round must stay within the budget. Returns (fits, spent, next_round_estimate).
-    Every logged attempt counts, retries included."""
+def budget_check(ledger: Path, budget: int, estimate: int | None = None) -> tuple[bool, int, int]:
+    """Check the next round against total usage, including retries in both phases.
+
+    When no estimate is supplied, use the most recently logged attempt.
+    """
     rows = _jsonl(ledger / "rounds.jsonl")
     spent = sum(int((row.get("usage") or {}).get("total_tokens", 0) or 0) for row in rows)
-    estimate = int((rows[-1].get("usage") or {}).get("total_tokens", 0) or 0) if rows else 0
-    return spent + estimate <= budget, spent, estimate
+    if estimate is None:
+        estimate = int((rows[-1].get("usage") or {}).get("total_tokens", 0) or 0) if rows else 0
+    return spent < budget and spent + estimate <= budget, spent, estimate
 
 
 def cmd_budget(args: argparse.Namespace) -> int:
-    fits, spent, estimate = budget_check(Path(args.ledger), args.budget)
+    estimate = getattr(args, "estimate", None)
+    if estimate is not None and estimate < 0:
+        print("ERROR: --estimate must be non-negative", file=sys.stderr)
+        return 2
+    fits, spent, estimate = budget_check(Path(args.ledger), args.budget, estimate)
     state = "ok" if fits else "over: do not send the round, stop with reason budget"
     print(f"spent {spent} of {args.budget} uncached tokens; next round estimate {estimate}; {state}")
     return 0 if fits else 1
@@ -379,7 +455,7 @@ def main() -> int:
     init.add_argument("--reviewer-cli", default="")
     init.add_argument("--reviewer-model", required=True)
     init.add_argument("--budget", type=int, default=500_000)
-    init.add_argument("--rounds", type=int, default=5)
+    init.add_argument("--rounds", type=int, help="explicit attempt cap per phase")
     init.add_argument("--phase", default="both", choices=PHASES)
     init.add_argument("--repo", action="append", default=[])
     init.add_argument("--author-context", type=int, help="the author session's context tokens at the start")
@@ -414,6 +490,7 @@ def main() -> int:
     bud = sub.add_parser("budget")
     bud.add_argument("ledger")
     bud.add_argument("--budget", type=int, required=True)
+    bud.add_argument("--estimate", type=int, help="next reviewer round estimate in uncached tokens")
     bud.set_defaults(func=cmd_budget)
 
     cyc = sub.add_parser("cycle")
@@ -425,6 +502,18 @@ def main() -> int:
     cyc.add_argument("--open-owner", type=int, default=0, help="open OQ-n plus unconfirmed critical items")
     cyc.add_argument("--max-cycles", type=int, required=True)
     cyc.set_defaults(func=cmd_cycle)
+
+    snapshot = sub.add_parser("snapshot")
+    snapshot.add_argument("ledger")
+    snapshot.add_argument("tag")
+    snapshot.add_argument("prd")
+    snapshot.add_argument("acceptance_criteria")
+    snapshot.set_defaults(func=cmd_snapshot)
+
+    check = sub.add_parser("check-snapshot")
+    check.add_argument("ledger")
+    check.add_argument("tag")
+    check.set_defaults(func=cmd_snapshot)
 
     red = sub.add_parser("redact")
     red.add_argument("ledger")
