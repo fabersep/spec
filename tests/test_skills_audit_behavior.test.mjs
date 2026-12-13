@@ -82,6 +82,19 @@ test('F-15 (01 AC-15/22/23): faber-extract-features specifies >6 new slices stop
   assert.match(text, /stop before writing feature folders/);
 });
 
+test('01 AC-134: feature extraction consumes the shipped Master PRD scope as optional context', () => {
+  const skill = read('skills/faber-extract-features/SKILL.md');
+  const template = read('templates/master-prd.md');
+  const context = skill.split('\n').find((line) => line.includes('`docs/master-prd.md`'));
+  assert.ok(context, 'expected the skill to read the canonical Master PRD');
+  const headings = template.split('\n').filter((line) => line.startsWith('##'));
+  for (const section of ['Non-Goals', 'Checked Concerns']) {
+    assert.ok(headings.some((heading) => heading.includes(section)), `template is missing ${section}`);
+    assert.ok(context.includes(section), `extraction is missing ${section} context`);
+  }
+  assert.match(context, /missing or unreadable optional guides and continue/);
+});
+
 test('F-4, F-12, F-13 (02 AC-21..25): faber-discuss Phase 2 exemption, direct phase=spec handoff, and out-of-repo ledger', () => {
   const text = read('skills/faber-discuss/SKILL.md');
   assert.match(text, /An \*\*`OWNER` item\*\* is any finding routed to `OWNER` or `STALEMATE`/);
