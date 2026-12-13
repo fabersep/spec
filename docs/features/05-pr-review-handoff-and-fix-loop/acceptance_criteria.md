@@ -2,8 +2,8 @@
 id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
-status: verified
-last_updated: 2026-12-01
+status: in_review
+last_updated: 2026-12-13
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
@@ -50,6 +50,11 @@ last_updated: 2026-12-01
 | `AC-28` | `FR-07` | Boundary | Review worktree is removed on every exit path | `Pending` |
 | `AC-29` | `FR-07` | Boundary | Budget counts the review pass, debate, and verification together | `Pending` |
 | `AC-30` | `FR-08` | Happy Path | New skill installs and is listed across supported tools | `Pending` |
+| `AC-35` | `FR-05` | Boundary | Resume verifies a previously saved fix | `Verified` (`test_fix_state.py: AC-35`) |
+| `AC-36` | `FR-05` | Error Handling | Changed working state blocks continuation | `Verified` (`test_fix_state.py: AC-36`) |
+| `AC-37` | `FR-06` | Error Handling | Retry preserves the failed attempt | `Verified` (`test_fix_state.py: AC-37`) |
+| `AC-38` | `FR-07` | Boundary | Retry uses the original remaining allowance | `Verified` (`test_fix_state.py: AC-38`) |
+| `AC-39` | `FR-06` | Boundary | Unmeasured interrupted attempt retains its estimated charge | `Verified` (`test_fix_state.py: AC-39`, including truncated replies) |
 
 ---
 
@@ -205,6 +210,18 @@ last_updated: 2026-12-01
 
 ---
 
+#### Scenario AC-35: Resume verifies a previously saved fix
+
+- **GIVEN:** a valid ledger records a fix diff awaiting verification and the target and working tree match
+- **WHEN:** the caller explicitly continues the ledger
+- **THEN:** the run verifies the saved fix without reapplying it.
+
+#### Scenario AC-36: Changed working state blocks continuation
+
+- **GIVEN:** the target head or working tree differs from the last recorded state
+- **WHEN:** the caller explicitly continues the ledger
+- **THEN:** the run reports the mismatch before another edit or reviewer call.
+
 ### Group D: Reviewer Failures, Worktree & Budget (`FR-06`, `FR-07`)
 
 #### Scenario AC-24: Reviewer quota failure stops cross-model work
@@ -241,6 +258,25 @@ last_updated: 2026-12-01
 - **GIVEN:** A run with `budget=100000` whose review round spent 60000 uncached tokens and one debate round spent 30000.
 - **WHEN:** The skill prepares the first verification round.
 - **THEN:** The round is not sent and the summary reports 90000 tokens spent against the 100000 budget.
+
+
+#### Scenario AC-37: Retry preserves the failed attempt
+
+- **GIVEN:** a saved reviewer attempt times out or returns an unusable reply
+- **WHEN:** the run retries the same review or verification step
+- **THEN:** the retry uses a new tag and the original artifacts remain intact.
+
+#### Scenario AC-38: Retry uses the original remaining allowance
+
+- **GIVEN:** a previous reviewer attempt already consumed part of the budget
+- **WHEN:** the run evaluates a retry
+- **THEN:** the launch decision counts the previous attempt against the saved allowance.
+
+#### Scenario AC-39: Unmeasured interrupted attempt retains its estimated charge
+
+- **GIVEN:** an interrupted attempt has no measured usage but has a saved estimate
+- **WHEN:** the run evaluates a retry
+- **THEN:** the remaining allowance check reserves that estimate and reports usage as unknown.
 
 ---
 

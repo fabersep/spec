@@ -2,8 +2,8 @@
 id: feature.coding-standards.prd
 type: prd
 feature: coding-standards
-status: verified
-last_updated: 2026-12-07
+status: in_review
+last_updated: 2026-12-13
 ---
 
 # Coding Standards — Product Requirements Document (PRD)
@@ -111,8 +111,13 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
   4. Present a concise, actionable checklist of active rule IDs (excluding `Deprecated: true` rules), tagging each stack pack with the path prefix(es) it covers.
 - If no matching stack pack exists for the detected stack, `faber-standards` must still succeed using `standards/universal.md` alone and state clearly that no stack pack matched.
 
+- When the host has no shell or Node.js is unavailable, use the manual resolver and label the result as manually resolved. Resolve the requested topic and path scopes with the same lookup order, and report any part that could not be checked. When the available resolver exits with an error or returns invalid JSON, report the failure against the exact root and target paths before presenting a checklist as resolved. Give a recovery step using those same targets.
+- Treat the repository-root architecture document as optional context. If it is absent or unreadable, identify its path and continue with the applicable standard packs. The result reports that repository-level exceptions could not be checked. Preserve warnings for exceptions that are present but malformed.
+- If a run is interrupted, resolve the original root, targets and requested topic again before presenting the checklist.
+
 ### FR-04: Project Archetype Filtering & Normative Rule Exceptions
 - **Advisory Archetype Filtering:** When a rule category clearly does not apply to the project archetype (for example, `DATA` in a stateless local CLI with no database, or `API` in a pure local library), `faber-standards` marks that category `N/A` with a one-line reason. Archetype `N/A` filtering and implicit topic selection are **advisory** (agent-guided), not part of the deterministic parser contract.
+- In a checklist for multiple target paths, identify the applicable scope of each archetype-specific warning or advisory `N/A`.
 - **Normative Project Exceptions:**
   - Only the repository-root `docs/architecture.md` is normative for rule exceptions.
   - Exceptions are declared under a fixed section heading `## Coding Standard Exceptions` containing a Markdown table with three columns: `Rule ID | Scope | Reason`. `templates/architecture.md` must include this section as an optional block.
@@ -152,8 +157,9 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
     node resolve.mjs --root <dir> <path>...
     ```
     When `--root` is omitted, the resolver determines the repository root as the nearest ancestor directory containing `.git`, falling back to the current working directory.
+  - Reject an explicitly supplied repository root that is missing or is not a directory. Exit nonzero, identify the root in the diagnostic, and emit no checklist JSON. Target paths may refer to files planned within a valid repository.
   - **JSON Output Contract:** Prints a single JSON object to stdout with fixed top-level keys: `packs` (array of `{ id, file, scopes }`), `active_ids`, `deprecated_ids`, `exceptions`, `warnings`, and `standards_root`, and exits `0` even when `warnings` is non-empty (exits non-zero only on fatal errors such as missing `standards/universal.md`).
-  - **Manual Fallback (No-Shell Environments / If OQ-06 Is Declined):** When an agent host cannot execute shell commands (for example, Claude Desktop without shell access) — or if OQ-06 is declined — `faber-standards` applies the same nearest-ancestor `detect` and exception rules in prose and labels the output checklist `"resolved manually (not verified)"` (if OQ-06 is declined, `AC-21` is dropped and `AC-18`, `AC-20`, `AC-23`, `AC-26`–`AC-29`, and `AC-34` become manual evaluation checks).
+  - **Manual Fallback (No-Shell Environments / If OQ-06 Is Declined):** When an agent host cannot execute shell commands or Node.js is unavailable (or if OQ-06 is declined), `faber-standards` applies the same nearest-ancestor `detect` and exception rules in prose and labels the output checklist `"resolved manually (not verified)"` (if OQ-06 is declined, `AC-21` is dropped and `AC-18`, `AC-20`, `AC-23`, `AC-26`–`AC-29`, and `AC-34` become manual evaluation checks).
 
 ---
 
@@ -233,3 +239,5 @@ When Feature 04 is implemented, the following repository docs and tests must be 
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-07 | discussion | §2.2, `FR-02` note and first bullet, §5 flowchart (`standards` default-on pin alignment with `06-pins` `FR-11`); `AC-03`, `AC-35` | Gemini 4 Neon (medium) | Claude Opus | done | private |
 | 2026-12-07 | approval | items of the 2026-12-07 discussion row | Gemini 4 Neon (medium) | none | Approved by the owner | private |
+| 2026-12-13 | waiver | `FR-03` resolution diagnostics and resume, `FR-04` scoped advisory, `FR-05` explicit root and fallback, `AC-36`–`AC-41` | Codex | none | Owner directed direct implementation of the approved draft | private |
+| 2026-12-13 | approval | items of the 2026-12-13 waiver row | Codex | none | Approved by the owner | private |

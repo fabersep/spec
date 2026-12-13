@@ -2,8 +2,8 @@
 id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
-status: verified
-last_updated: 2026-12-07
+status: in_review
+last_updated: 2026-12-13
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -51,6 +51,12 @@ last_updated: 2026-12-07
 | `AC-33` | `FR-03` | Error Handling | Missing standards across all three lookup paths produces clear recovery guidance without inventing rules | `Passing` |
 | `AC-34` | `FR-04` | Error Handling | Unknown rule IDs or malformed rows in `## Coding Standard Exceptions` emit warnings and are ignored | `Passing` |
 | `AC-35` | `FR-02` | Boundary | Running `init --yes --pins none` writes no pins block to any global rules file | `Verified` (`test_coding_standards.test.mjs: AC-35`) |
+| `AC-36` | `FR-05` | Error Handling | Invalid explicit root produces a diagnostic | `Verified` (`test_coding_standards.test.mjs: AC-36`) |
+| `AC-37` | `FR-03` | Error Handling | Malformed resolver output blocks a resolved checklist | `Verified` ([live standards fixture](../../testing/results/2026-12-13-skill-rollout-verification.md#coding-standards)) |
+| `AC-38` | `FR-03` | Boundary | Missing exception guidance is reported | `Verified` (`test_coding_standards.test.mjs: AC-38`) |
+| `AC-39` | `FR-03` | Boundary | Missing Node uses scoped manual resolution | `Pending` (partial: live skill response to simulated tool and file availability) |
+| `AC-40` | `FR-04` | Boundary | Archetype guidance names its applicable scope | `Verified` ([live standards fixture](../../testing/results/2026-12-13-skill-rollout-verification.md#coding-standards)) |
+| `AC-41` | `FR-03` | Boundary | Resume resolves the original input again | `Verified` ([live standards fixture](../../testing/results/2026-12-13-skill-rollout-verification.md#coding-standards)) |
 
 ---
 
@@ -248,3 +254,39 @@ last_updated: 2026-12-07
 - **GIVEN:** A repository whose root `docs/architecture.md` contains a `## Coding Standard Exceptions` table with an unknown rule ID (`FAKE-99`) and a row missing its `Reason` column
 - **WHEN:** The deterministic resolver processes the repository
 - **THEN:** Resolution succeeds without crashing, emits warnings naming the unknown ID and malformed row, and ignores both invalid entries.
+
+#### Scenario AC-36: Invalid explicit root produces a diagnostic
+
+- **GIVEN:** the specified repository root does not exist
+- **WHEN:** the resolver is run for that root
+- **THEN:** it exits nonzero, identifies the root, and emits no checklist JSON.
+
+#### Scenario AC-37: Malformed resolver output blocks a resolved checklist
+
+- **GIVEN:** the resolver is available but returns invalid JSON
+- **WHEN:** the skill receives its output
+- **THEN:** it reports the root, targets and recovery, with no checklist presented as resolved.
+
+#### Scenario AC-38: Missing exception guidance is reported
+
+- **GIVEN:** an otherwise valid repository has no readable root architecture guide
+- **WHEN:** the skill resolves standards
+- **THEN:** the checklist contains the applicable packs and names the unchecked exception source.
+
+#### Scenario AC-39: Missing Node uses scoped manual resolution
+
+- **GIVEN:** the host has a shell, Node.js is unavailable, and a topic pack is requested
+- **WHEN:** the skill resolves the selected paths
+- **THEN:** its manually resolved checklist lists the requested topic and marks any unresolved scope.
+
+#### Scenario AC-40: Archetype guidance names its applicable scope
+
+- **GIVEN:** a task covers two paths where one rule category applies to only one path
+- **WHEN:** the skill presents the checklist
+- **THEN:** the category and its advisory N/A are scoped to the relevant paths.
+
+#### Scenario AC-41: Resume resolves the original input again
+
+- **GIVEN:** a task stopped during resolution and still has its original root, target paths and topic
+- **WHEN:** the caller resumes it
+- **THEN:** the completed checklist is resolved from those same inputs.

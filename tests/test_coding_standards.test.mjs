@@ -304,6 +304,7 @@ test('AC-16: explicit topic pack loads alongside universal standards', () => {
   const fixtureStandards = makeFixtureStandards();
   const repo = makeTempDir('faber-ac16-repo-');
   try {
+    writeFile(path.join(repo, 'docs', 'architecture.md'), '# Architecture\n');
     const res = resolveStandards({
       root: repo,
       topics: ['caching'],
@@ -489,12 +490,53 @@ test('AC-23: graceful fallback with universal core alone when no stack pack matc
   const repo = makeTempDir('faber-ac23-repo-');
   try {
     writeFile(path.join(repo, 'Cargo.toml'), '[package]\nname = "demo"\n');
+    writeFile(path.join(repo, 'docs', 'architecture.md'), '# Architecture\n');
     const res = resolveStandards({ root: repo, targets: ['src/main.rs'], standardsRoot: STANDARDS_DIR });
     assert.deepEqual(
       res.packs.map((p) => p.id),
       ['standard.universal'],
     );
     assert.equal(res.warnings.length, 0);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('AC-36: invalid explicit roots fail with no checklist JSON', () => {
+  const repo = makeTempDir('faber-ac36-repo-');
+  try {
+    const file = path.join(repo, 'root.txt');
+    writeFile(file, 'not a directory');
+    for (const root of [path.join(repo, 'missing'), file]) {
+      const out = runResolveCli(['--root', root, 'planned/file.ts']);
+      assert.equal(out.code, 1);
+      assert.equal(out.stdout, '');
+      assert.ok(out.stderr.includes(root));
+    }
+    const empty = runResolveCli(['--root=']);
+    assert.equal(empty.code, 1);
+    assert.equal(empty.stdout, '');
+    assert.match(empty.stderr, /empty/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('AC-38: missing or unreadable exception source still returns applicable packs', () => {
+  const repo = makeTempDir('faber-ac38-repo-');
+  try {
+    const arch = path.join(repo, 'docs', 'architecture.md');
+    for (const create of [() => {}, () => fs.mkdirSync(arch, { recursive: true })]) {
+      create();
+      const out = runResolveCli(['--root', repo, 'planned/file.ts']);
+      assert.equal(out.code, 0);
+      const resolved = JSON.parse(out.stdout);
+      assert.deepEqual(resolved.packs.map(({ id }) => id), ['standard.universal']);
+      assert.deepEqual(resolved.exceptions, []);
+      assert.equal(resolved.warnings.length, 1);
+      assert.ok(resolved.warnings[0].includes(arch));
+      assert.match(resolved.warnings[0], /could not check/i);
+    }
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
