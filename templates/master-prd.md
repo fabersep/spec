@@ -14,7 +14,7 @@ last_updated: YYYY-MM-DD
 ## 1. Executive Summary & Vision
 
 ### 1.1 What is <Project Name>?
-Concise definition of the product, its archetype (e.g., CLI tool, library, MCP server, API service, web app, mobile app, agent plugin), target runtime/platforms, and the primary problem it solves.
+Open with who uses the product, the problem they face, and the concrete outcome the product provides. Name the product archetype if it helps the reader understand that outcome.
 
 ### 1.2 Core Value Proposition
 - **For Primary Users (<Persona A>):** [Concrete outcome or workflow improvement]
@@ -73,16 +73,12 @@ flowchart LR
 
 ## 5. Capability Overview
 
-High-level map of the product's major capabilities. Detailed requirements live in `docs/features/<slug>/prd.md`.
-
 | Capability | Status | Feature Spec | Summary |
 | :--- | :--- | :--- | :--- |
 | **<Capability 1>** | `[Implemented / In Progress / Planned]` | `docs/features/01-.../prd.md` | [One-line summary] |
 | **<Capability 2>** | `[Implemented / In Progress / Planned]` | `docs/features/02-.../prd.md` | [One-line summary] |
 
 ### Checked Concerns
-
-> Product concerns the documents should cover that the code does not show (`rules/documentation-rules.md` §2, item 1): `None` (relevant, not present; say where you checked), `N/A` (does not apply; one-line reason) or `GAP-XX` (not enough evidence). Check the concerns implied by the product's scope, interfaces and dependencies. Required when the document is written from code; in a greenfield draft, excluded capabilities are non-goals instead.
 
 | Concern | Mark | Evidence or Reason |
 | :--- | :--- | :--- |

@@ -3,7 +3,7 @@ id: feature.benchmark-suite.acceptance_criteria
 type: acceptance_criteria
 feature: benchmark-suite
 status: draft
-last_updated: 2026-12-10
+last_updated: 2026-12-13
 ---
 
 # Benchmark Suite — Acceptance Criteria (BDD)
@@ -52,7 +52,7 @@ last_updated: 2026-12-10
 | `BEN-31` | `FR-11` | Edge Case | A model outside the default set is labeled in the results | `Pending` |
 | `BEN-32` | `FR-12` | Error Handling | Published files contain no private names, paths, people or card numbers | `Pending` |
 | `BEN-36` | `FR-13` | Happy Path | `faber-init-arch` output passes mechanical path/template checks and ground-truth scoring | `Pending` |
-| `BEN-37` | `FR-13` | Happy Path | `faber-init-prd` output passes mechanical template/ID checks and product-truth scoring | `Pending` |
+| `BEN-37` | `FR-13` | Happy Path | `faber-init-master-prd` output passes mechanical template/ID checks and product-truth scoring | `Pending` |
 | `BEN-38` | `FR-13` | Happy Path | `faber-extract-features` output passes FR-to-AC coverage and feature-list scoring | `Pending` |
 | `BEN-39` | `FR-13` | Edge Case | An absent concern passes only with the right marker and its evidence | `Pending` (partial: `tests/test_r2_scoring.py`) |
 | `BEN-40` | `FR-14` | Happy Path | Large-repo architecture suite measures exploration, tokens and wrong-file edits per arm | `Deprecated` (`FR-14` retired 2026-12-08) |
@@ -348,9 +348,9 @@ last_updated: 2026-12-10
 - **WHEN:** `faber-init-arch` runs and its output is scored
 - **THEN:** the harness reports template completeness, zero unresolved placeholders, the fraction of referenced paths and commands verified in the clone, and the count of hidden ground-truth facts covered
 
-#### Scenario BEN-37: `faber-init-prd` accuracy checks
+#### Scenario BEN-37: `faber-init-master-prd` accuracy checks
 - **GIVEN:** a repository clone with `docs/master-prd.md` removed
-- **WHEN:** `faber-init-prd` runs and its output is scored
+- **WHEN:** `faber-init-master-prd` runs and its output is scored
 - **THEN:** the harness reports template completeness, numbered `NG-XX` and `GAP-XX` items, zero unresolved placeholders, and the count of hidden product facts covered without copying low-level code details
 
 #### Scenario BEN-38: `faber-extract-features` accuracy checks

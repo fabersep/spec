@@ -2,7 +2,7 @@
 id: project.master_prd
 type: master_prd
 status: draft
-last_updated: 2026-12-07
+last_updated: 2026-12-13
 ---
 
 # FaberSEP Spec — Master Product Requirements Document (PRD)
@@ -48,7 +48,7 @@ flowchart LR
 
 | Persona / Role | Context / Environment | Primary Goal | Key Touchpoints |
 | :--- | :--- | :--- | :--- |
-| **Individual Developer** | Building or maintaining a repo with Antigravity, Claude Code, Codex, or Cursor | Install in seconds and bootstrap clean specs without manual copy-paste | `npx @fabersep/spec init`, `faber-init-arch`, `faber-init-prd`, `faber-new-feature` |
+| **Individual Developer** | Building or maintaining a repo with Antigravity, Claude Code, Codex, or Cursor | Install in seconds and bootstrap clean specs without manual copy-paste | `npx @fabersep/spec init`, `faber-init-arch`, `faber-init-master-prd`, `faber-new-feature` |
 | **Brownfield Maintainer** | Bringing an existing undocumented repo up to spec-driven standards | Reverse-engineer accurate architecture, Master PRD, and feature BDDs from code | `faber-init-arch`, `faber-extract-features` |
 | **Tech Lead / Reviewer** | Stress-testing a complex feature design or reviewing a pull request against specs | Run structured, read-only design discussions and evidence-verified PR reviews, and fix verified defects in bounded rounds | `faber-discuss`, `faber-pr-review`, `faber-pr-review-and-fix` |
 | **Ecosystem Contributor** | Extending FaberSEP templates, rules, or agent adapters | Add clean, reusable templates or support new agent hosts | `templates/`, `rules/`, `skills/`, `src/` |
@@ -60,7 +60,7 @@ flowchart LR
 ### Journey 1: One-Command Setup & First Value (Onboarding)
 1. **Install:** Developer runs `npx @fabersep/spec init` in any terminal.
 2. **Select Tools:** CLI auto-detects installed AI tools (`~/.gemini`, `~/.claude`, `~/.codex`, `~/.cursor`) and displays them pre-checked; developer toggles if needed and presses Enter.
-3. **First Value:** Developer opens any repository in their AI tool and runs `faber-init-arch` followed by `faber-init-prd`, receiving verified `docs/architecture.md` and `docs/master-prd.md` with zero template clutter added to the repo.
+3. **First Value:** Developer opens any repository in their AI tool and runs `faber-init-arch` followed by `faber-init-master-prd`, receiving verified `docs/architecture.md` and `docs/master-prd.md` with zero template clutter added to the repo.
 
 ### Journey 2: Specifying a New Feature (Greenfield Core Loop)
 1. **Talk First:** Developer talks through the feature idea, trade-offs, and boundaries freely in plain chat, then asks `faber-new-feature` to write the spec.

@@ -27,6 +27,8 @@ Once the feature has been talked through and the owner says to write, read these
 2. Feature PRD template: check repo-local `docs/templates/feature-prd.md` first; if absent, use `../../templates/feature-prd.md` (fallback: `~/.faber/spec/templates/feature-prd.md`)
 3. Feature BDD template: check repo-local `docs/templates/feature-bdd.md` first; if absent, use `../../templates/feature-bdd.md` (fallback: `~/.faber/spec/templates/feature-bdd.md`)
 
+Apply the **Shared PRD Authoring Rules** in `rules/documentation-rules.md`. Preflight both selected templates before writing either document or the feature index.
+
 Read if present in the active repository:
 - `docs/master-prd.md` (align terminology, personas, and non-goals)
 - `docs/architecture.md` (respect real system boundaries and constraints)
@@ -74,7 +76,7 @@ When updating an existing feature spec instead of creating a new one (the same S
 - [ ] For a new feature, `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` are created with `status: draft`; for a change to an existing spec, only changed items were edited, IDs and the Review & Approval Record were preserved, and a `verified` spec moved to `in_review` on a behavior change.
 - [ ] `docs/features/README.md` is updated with the new feature.
 - [ ] Every `FR-XX` maps to at least one atomic `AC-XX` scenario.
-- [ ] Zero code identifiers in BDD scenarios, zero unresolved placeholders, and zero unbracketed template instruction prose or example rows (inline code spans for path/CLI/grammar notation are exempt).
+- [ ] BDD scenarios describe observable behavior. Both documents pass the shared final document check.
 - [ ] Present a short key-point summary of the spec so the owner can approve it before implementation starts.
 - [ ] **Discussion next:** tell the owner that the next step is a discussion of the whole spec with a reviewer model (`faber-discuss`, `phase=spec` — or of the changed items and what they touch for an existing spec), or the owner's waiver, and that approval and code come after it; the pull request that completes the implementation sets the spec to `verified`, so the owner's merge approves it (`rules/documentation-rules.md` §4, §6).
 - [ ] **Next step handoff:** Remind the developer/agent to invoke `faber-standards` before starting implementation so the universal and matching stack coding standards load on demand.

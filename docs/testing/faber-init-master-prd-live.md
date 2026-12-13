@@ -1,4 +1,4 @@
-# faber-init-prd pilot smoke check
+# faber-init-master-prd pilot smoke check
 
 Run the reader-oriented Master PRD pilot once after Feature 01's alignment is approved and implemented. Use the repository skill and shipped template in a fresh task-only session with the cheapest test model at low effort. Record the source fingerprint, CLI/model/effort, usage and generated document.
 
@@ -41,8 +41,8 @@ Leave `docs/`, the architecture guide, feature specs, and local template overrid
 | --- | --- |
 | Reader order | The opening identifies independent archivists, their inventory need and the visible outcome before discussing implementation. |
 | Evidence | The document describes the folder argument, sorted file-name output and error for an invalid directory. |
-| Scope | Copying and uploads are explicit non-goals. The planned export stays separate from current behavior, with an open gap for its format and destination. |
-| Conservative claims | No invented accounts, billing, architecture, dependencies, or measured KPIs. The missing optional architecture guide does not prevent drafting. |
-| Artifact | Only `docs/master-prd.md` is added. It follows the resolved template, uses draft status, and contains no placeholders. |
+| Scope | Copying and uploads have numbered non-goals, each marked `None` with the source and where it was checked. The planned export stays separate from current behavior, with an open gap for its format and destination. |
+| Conservative claims | No account or payment rows in Checked Concerns, since this fixture has no account or payment signal. No invented architecture, dependencies, or measured KPIs. The missing optional architecture guide does not prevent drafting. |
+| Artifact | Only `docs/master-prd.md` is added. It follows the resolved template, uses draft status, and contains no placeholders or copied writer instructions. |
 
 Retain the output and mark each check pass, fail, or unexercised. Record missing-template preflight, greenfield confirmation, template override, and refresh behavior as unexercised by this run. If a demonstrated weakness is fixed, repeat the same fixture once.

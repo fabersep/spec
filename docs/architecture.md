@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-01
+last_updated: 2026-12-13
 ---
 
 # FaberSEP Spec — Architecture Guide
@@ -76,7 +76,7 @@ sequenceDiagram
     participant Store as ~/.faber/spec (or plugin root)
     participant Atlas as Atlas MCP (Optional)
     participant Repo as Target Project Repo
-    Dev->>Agent: Invoke faber-init-arch / faber-init-prd / etc.
+    Dev->>Agent: Invoke faber-init-arch / faber-init-master-prd / etc.
     Agent->>Store: Read skills/<skill>/SKILL.md
     Agent->>Store: Read rules/documentation-rules.md & templates/*.md
     opt Atlas MCP connected
@@ -102,7 +102,7 @@ sequenceDiagram
   - `plugin.json` (Antigravity) and `.claude-plugin/plugin.json` (Claude Code / Desktop), synchronized with `package.json` (`0.4.0`)
 - **Agent Skills (`skills/faber-*/SKILL.md`, 7 total):**
   - `faber-init-arch` -> writes `docs/architecture.md`
-  - `faber-init-prd` -> writes `docs/master-prd.md`
+  - `faber-init-master-prd` -> writes `docs/master-prd.md`
   - `faber-extract-features` -> writes `docs/features/README.md` and `docs/features/<NN>-<slug>/{prd.md,acceptance_criteria.md}`
   - `faber-new-feature` -> verifies the feature was talked through in chat, confirms a short outline, writes `docs/features/<NN>-<slug>/{prd.md,acceptance_criteria.md}`, updates `docs/features/README.md`, and hands off to `faber-standards`
   - `faber-discuss` -> runs a read-only cross-model design/spec review loop via `discuss_round.py` and logs structured stats via `discuss_log.py`

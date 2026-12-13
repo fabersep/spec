@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -16,15 +16,15 @@ last_updated: 2026-12-12
 
 | Scenario ID | Requirement | Group | Summary | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `AC-01` | `FR-01` | Plugin Discovery | Antigravity discovers `faber-spec` with all four `faber-*` skills | `Verified` |
+| `AC-01` | `FR-01` | Plugin Discovery | Antigravity discovers `faber-spec` with all four `faber-*` skills | `Pending` |
 | `AC-02` | `FR-02` | Clean Repo | Running a skill writes only generated `docs/` with no template clutter | `Verified` |
 | `AC-03` | `FR-02` | Lean Context | Plugin adds no always-on rules file when idle | `Verified` |
-| `AC-04` | `FR-03` | Brownfield Init | `faber-init-arch` and `faber-init-prd` produce grounded docs without Atlas MCP | `Verified` |
+| `AC-04` | `FR-03` | Brownfield Init | `faber-init-arch` and `faber-init-master-prd` produce grounded docs without Atlas MCP | `Pending` |
 | `AC-05` | `FR-04` | Feature Extraction | `faber-extract-features` generates feature index, PRDs, and traceable BDDs | `Verified` |
 | `AC-06` | `FR-04` | New Feature Flow | `faber-new-feature` stops and returns to plain chat when the feature has not been talked through or the owner has not said write | `Pending` |
 | `AC-07` | `FR-04` | New Feature Flow | `faber-new-feature` shows a short outline and waits for explicit yes before writing spec files | `Pending` |
-| `AC-08` | `FR-03` | Greenfield Init | Greenfield `faber-init-prd` and `faber-init-arch` stop and return to plain chat when the design has not been talked through | `Pending` |
-| `AC-09` | `FR-03` | Greenfield Init | Greenfield `faber-init-prd` and `faber-init-arch` confirm a short outline before writing files | `Pending` |
+| `AC-08` | `FR-03` | Greenfield Init | Greenfield `faber-init-master-prd` and `faber-init-arch` stop and return to plain chat when the design has not been talked through | `Pending` |
+| `AC-09` | `FR-03` | Greenfield Init | Greenfield `faber-init-master-prd` and `faber-init-arch` confirm a short outline before writing files | `Pending` |
 | `AC-10` | `FR-03` | Existing Doc Refresh | Minor wording/date refresh of an existing `verified` `docs/architecture.md` or `docs/master-prd.md` keeps `status: verified` | `Pending` |
 | `AC-11` | `FR-02` | Template Lookup | Writing skills check repo-local `docs/templates/<name>.md` before plugin relative paths and `~/.faber/spec/templates/` | `Pending` |
 | `AC-12` | `FR-02` | Placeholder Rule | Documentation rules forbid unbracketed template instruction prose and example rows while exempting grammar code spans | `Pending` |
@@ -135,10 +135,16 @@ last_updated: 2026-12-12
 | `AC-118` | `FR-04` | New Feature Flow | `faber-new-feature` starts small, matches the user's technical level, and avoids repository-wide scans | `Pending` |
 | `AC-119` | `FR-04` | New Feature Flow | `faber-new-feature` runs an internal scaled gap check before the Step 3 outline and excludes owner-boundary decisions from Assumptions | `Pending` |
 | `AC-120` | `FR-04` | New Feature Flow | `faber-new-feature` maps confirmed Assumptions and unresolved Open Questions cleanly in Step 4 without adding `N/A` rows for skipped dimensions | `Pending` |
-| `AC-121` | `FR-11` | Master PRD | A new PRD using the shipped template starts with audience, problem and outcome | `Pending` |
-| `AC-122` | `FR-11` | Master PRD | Brownfield output reports grounded scope and unknowns without irrelevant product claims | `Pending` |
+| `AC-121` | `FR-11` | Master PRD | A new PRD using the shipped template starts with audience, problem and outcome | `Verified` (`docs/testing/results/2026-12-13-master-prd-luna-low.md` · single rerun, Reader order) |
+| `AC-122` | `FR-11` | Master PRD | Brownfield output reports grounded scope and unknowns without irrelevant product claims | `Verified` ([Saved-table confirmation](../../testing/results/2026-12-13-master-prd-luna-low.md#saved-table-confirmation)) |
 | `AC-123` | `FR-11` | Input Preflight | An unreadable selected template stops the run before writing | `Pending` |
 | `AC-124` | `FR-11` | Master PRD Refresh | A resumed refresh keeps the existing section order and human notes | `Pending` |
+| `AC-125` | `FR-12` | Skill Discovery | Fresh installations expose the Master PRD skill under its new name only | `Verified` (`tests/test_installer.test.mjs` · `Feature 01 AC-125–AC-127: Master PRD rename replaces managed entries and preserves an independent skill`) |
+| `AC-126` | `FR-12` | Managed Upgrade | Upgrading replaces the retired managed skill entry | `Verified` (`tests/test_installer.test.mjs` · `Feature 01 AC-125–AC-127: Master PRD rename replaces managed entries and preserves an independent skill`) |
+| `AC-127` | `FR-12` | Independent Install | Upgrading preserves an independently installed entry under the retired name | `Verified` (`tests/test_installer.test.mjs` · `Feature 01 AC-125–AC-127: Master PRD rename replaces managed entries and preserves an independent skill`) |
+| `AC-128` | `FR-13` | Shared PRD Rules | Both skill definitions point to the same PRD authoring rules | `Verified` (`tests/test_skills_audit_behavior.test.mjs` · `Feature 01 AC-128: both PRD writers use one set of shared authoring rules`) |
+| `AC-129` | `FR-13` | Feature Input Preflight | An unreadable selected BDD template blocks all feature spec writes | `Pending` |
+| `AC-130` | `FR-13` | PRD Template Override | Each writer follows the layout of its own local PRD template | `Pending` |
 
 ---
 
@@ -157,7 +163,7 @@ last_updated: 2026-12-12
 #### Scenario AC-01: Antigravity loads the plugin and all four skills
 - **GIVEN:** The `fabersep/spec` repository is installed in Antigravity's global plugins directory
 - **WHEN:** Antigravity inventories installed plugins
-- **THEN:** The plugin **FaberSEP Spec** appears as enabled AND exposes the four skills `faber-init-arch`, `faber-init-prd`, `faber-extract-features`, and `faber-new-feature`.
+- **THEN:** The plugin **FaberSEP Spec** appears as enabled AND exposes the four skills `faber-init-arch`, `faber-init-master-prd`, `faber-extract-features`, and `faber-new-feature`.
 
 #### Scenario AC-02: Target repository remains free of template clutter
 - **GIVEN:** A developer runs any `faber-*` skill inside a target project repository
@@ -173,7 +179,7 @@ last_updated: 2026-12-12
 
 #### Scenario AC-04: Brownfield architecture and Master PRD generation without Atlas MCP
 - **GIVEN:** An existing repository with source code and no `docs/` folder, and no Atlas MCP server connected
-- **WHEN:** The developer runs `faber-init-arch` and `faber-init-prd`
+- **WHEN:** The developer runs `faber-init-arch` and `faber-init-master-prd`
 - **THEN:** The agent falls back cleanly to inspecting repository files AND generates `docs/architecture.md` and `docs/master-prd.md` with valid frontmatter, zero unresolved placeholders, and any unknowns recorded as `GAP-XX`.
 
 #### Scenario AC-05: Brownfield feature extraction with traceability
@@ -193,32 +199,32 @@ last_updated: 2026-12-12
 
 #### Scenario AC-08: Greenfield Master PRD and architecture talk-first gate
 - **GIVEN:** An empty repository with no source code or README yet, and the design has not yet been talked through in chat
-- **WHEN:** A developer invokes `faber-init-prd` or `faber-init-arch`
+- **WHEN:** A developer invokes `faber-init-master-prd` or `faber-init-arch`
 - **THEN:** The agent stops without creating or editing files AND returns to plain chat to discuss the product or architecture freely without a fixed questionnaire.
 
 #### Scenario AC-09: Greenfield Master PRD and architecture outline confirmation
-- **GIVEN:** An empty repository whose product or architecture design has been talked through in chat and the developer asks `faber-init-prd` or `faber-init-arch` to write the document
+- **GIVEN:** An empty repository whose product or architecture design has been talked through in chat and the developer asks `faber-init-master-prd` or `faber-init-arch` to write the document
 - **WHEN:** The agent prepares to write `docs/master-prd.md` or `docs/architecture.md`
 - **THEN:** The agent stops before writing any file, presents a concise outline (around 10 lines), AND writes the document only after the developer says yes.
 
 #### Scenario AC-10: Minor refresh of a `verified` architecture or Master PRD keeps `verified`
 - **GIVEN:** A repository with an already-`verified` `docs/architecture.md` or `docs/master-prd.md`
-- **WHEN:** The developer runs `faber-init-arch` or `faber-init-prd` for a minor wording or date fix that does not change meaning (§6 test)
+- **WHEN:** The developer runs `faber-init-arch` or `faber-init-master-prd` for a minor wording or date fix that does not change meaning (§6 test)
 - **THEN:** Only the touched lines are updated, `last_updated` is set to today, AND `status` remains `verified`.
 
 #### Scenario AC-16: Substantive refresh of a `verified` architecture or Master PRD moves to `in_review`
 - **GIVEN:** A repository with an already-`verified` `docs/architecture.md` or `docs/master-prd.md`
-- **WHEN:** The developer runs `faber-init-arch` or `faber-init-prd` for a substantive refresh that changes meaning (§6 test)
+- **WHEN:** The developer runs `faber-init-arch` or `faber-init-master-prd` for a substantive refresh that changes meaning (§6 test)
 - **THEN:** Only the changed sections are updated, `last_updated` is set to today, AND `status` moves to `in_review` (never `draft`).
 
 #### Scenario AC-17: Refreshing a `stale` architecture or Master PRD moves to `in_review`
 - **GIVEN:** A repository with a `stale` `docs/architecture.md` or `docs/master-prd.md`
-- **WHEN:** The developer runs `faber-init-arch` or `faber-init-prd` to refresh it
+- **WHEN:** The developer runs `faber-init-arch` or `faber-init-master-prd` to refresh it
 - **THEN:** Changed sections are updated, `last_updated` is set to today, AND `status` moves to `in_review` (never `draft`).
 
 #### Scenario AC-11: Repo-local template override takes precedence in writing skills
 - **GIVEN:** A repository containing a custom template at `docs/templates/feature-prd.md` (or `architecture.md`, `master-prd.md`, `feature-bdd.md`)
-- **WHEN:** Any of the five writing skills (`faber-init-arch`, `faber-init-prd`, `faber-extract-features`, `faber-new-feature`, `faber-discuss`) loads that template
+- **WHEN:** Any of the five writing skills (`faber-init-arch`, `faber-init-master-prd`, `faber-extract-features`, `faber-new-feature`, `faber-discuss`) loads that template
 - **THEN:** The skill checks `docs/templates/<name>.md` first before falling back to relative plugin paths and `~/.faber/spec/templates/<name>.md`, AND both fallback paths remain documented.
 
 #### Scenario AC-12: Placeholder invariant covers template prose and example rows while exempting grammar notation
@@ -300,7 +306,7 @@ last_updated: 2026-12-12
 
 #### Scenario AC-45: Implied concern listed in a generated Master PRD
 - **GIVEN:** A repository that depends on an external payment provider and has no refund handling
-- **WHEN:** The developer runs `faber-init-prd`
+- **WHEN:** The developer runs `faber-init-master-prd`
 - **THEN:** The Checked Concerns table lists refunds as `None` with where it was checked.
 
 #### Scenario AC-27: Target release is a placeholder in the feature PRD template
@@ -375,7 +381,7 @@ last_updated: 2026-12-12
 
 #### Scenario AC-38: Greenfield drafts do not use code absence as evidence
 - **GIVEN:** An empty repository whose design has been talked through and outline-confirmed
-- **WHEN:** `faber-init-prd` writes the Master PRD
+- **WHEN:** `faber-init-master-prd` writes the Master PRD
 - **THEN:** No capability is marked `None` on the grounds that no code exists; excluded capabilities appear as non-goals.
 
 ### Group D: Multi-Component Architecture
@@ -782,3 +788,33 @@ last_updated: 2026-12-12
 - **GIVEN:** A Master PRD with repository-specific section order and maintainer notes, and a prior refresh that stopped before checking one changed capability
 - **WHEN:** The owner resumes the refresh
 - **THEN:** The skill rechecks the affected capability against current evidence and preserves the existing section order and unrelated maintainer notes.
+
+#### Scenario AC-125: A fresh installation exposes one Master PRD skill name
+- **GIVEN:** A fresh FaberSEP Spec installation in a supported standalone or plugin host
+- **WHEN:** The host discovers the installed skills
+- **THEN:** The only name for the Master PRD skill is `faber-init-master-prd`.
+
+#### Scenario AC-126: An upgrade replaces the retired managed entry
+- **GIVEN:** An existing FaberSEP-managed standalone or plugin install that exposes `faber-init-prd`
+- **WHEN:** The developer upgrades FaberSEP Spec to the release that renames the skill
+- **THEN:** The managed installation exposes `faber-init-master-prd` in place of `faber-init-prd`.
+
+#### Scenario AC-127: An upgrade preserves an independent entry
+- **GIVEN:** An independently installed standalone skill named `faber-init-prd` that FaberSEP Spec does not manage
+- **WHEN:** The developer upgrades FaberSEP Spec
+- **THEN:** The independent skill entry and its contents are unchanged.
+
+#### Scenario AC-128: Both authors load the same PRD rules
+- **GIVEN:** The published definitions for `faber-init-master-prd` and `faber-new-feature`
+- **WHEN:** An author follows either skill's PRD writing instructions
+- **THEN:** That skill directs the author to `rules/documentation-rules.md` for template selection, preflight, uncertainty notation, and the final PRD check.
+
+#### Scenario AC-129: An unreadable BDD template blocks feature spec writes
+- **GIVEN:** An approved feature outline, a readable PRD template, and an unreadable selected acceptance criteria template
+- **WHEN:** `faber-new-feature` preflights its templates
+- **THEN:** It stops before changing the feature PRD, acceptance criteria, or feature index and reports the unreadable path and recovery.
+
+#### Scenario AC-130: Each writer follows its own local PRD template
+- **GIVEN:** A repository with separate local Master PRD and feature PRD templates, each with a different custom section order
+- **WHEN:** The two skills are run separately to create their respective PRDs from sufficient inputs
+- **THEN:** Each generated PRD follows the section order of the repository-local template for that document type.

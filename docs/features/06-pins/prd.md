@@ -3,7 +3,7 @@ id: feature.pins.prd
 type: prd
 feature: pins
 status: verified
-last_updated: 2026-12-07
+last_updated: 2026-12-13
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Product Requirements Document (PRD)
@@ -87,7 +87,7 @@ last_updated: 2026-12-07
 | `docs` | `rules/documentation-rules.md` | When editing FaberSEP documents (`docs/architecture.md`, `docs/master-prd.md`, `docs/features/`) | Keep frontmatter and IDs stable, update `last_updated`, and never set `status` to `verified` without the owner's approval. |
 | `release` | new `rules/release-rules.md` | In a repository with `release-please-config.json` | Pull request titles and commit subjects follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:` …); never edit the package version or `CHANGELOG.md` by hand. |
 
-- `faber-init-arch`, `faber-init-prd`, `faber-extract-features`, `faber-pr-review`, `faber-pr-review-and-fix` and `faber-discuss` ship without a pin: their rules apply only while they run, and their "start only when the user asks" rule is already in their always-loaded description.
+- `faber-init-arch`, `faber-init-master-prd`, `faber-extract-features`, `faber-pr-review`, `faber-pr-review-and-fix` and `faber-discuss` ship without a pin: their rules apply only while they run, and their "start only when the user asks" rule is already in their always-loaded description.
 - `rules/release-rules.md` is a new rule file holding the full release convention (the pin is its summary). It is packaged and staged like `rules/documentation-rules.md`.
 - Pins added later: the project context pin (`FR-12`), the template pins (`FR-13`), and the decision record and lesson pins of `09-decision-records-and-lessons`.
 

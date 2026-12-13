@@ -158,7 +158,7 @@ test('FR-08: skill loads the catalog before writing and requires a self-check su
 });
 
 test('AC-52: init-prd checks README and FAQ limitations and cites confirmed Non-Goals', () => {
-  const skill = read('skills/faber-init-prd/SKILL.md');
+  const skill = read('skills/faber-init-master-prd/SKILL.md');
   assert.match(skill, /Read `README\.md`, the FAQ/);
   assert.match(skill, /numbered Non-Goals marked `None` when confirmed/);
   assert.match(skill, /State the absent capability, source and relevant places checked together/);
@@ -181,8 +181,24 @@ test('AC-37 / AC-46: faber-init-arch uses None with places checked, N/A with rea
   assert.match(skill, /`GAP-XX` when the evidence is not enough/);
 });
 
-test('AC-45 / AC-38: faber-init-prd fills Checked Concerns from implied concerns and not in greenfield', () => {
-  const skill = read('skills/faber-init-prd/SKILL.md');
+test('AC-45 / AC-38: faber-init-master-prd fills Checked Concerns from implied concerns and not in greenfield', () => {
+  const skill = read('skills/faber-init-master-prd/SKILL.md');
   assert.match(skill, /Check the concerns implied by the product's scope, interfaces and dependencies/);
   assert.match(skill, /In greenfield mode the absence of code is not evidence/);
+});
+
+test('AC-122: Master PRD concern rows require evidence of relevance or a fixed template row', () => {
+  const skill = read('skills/faber-init-master-prd/SKILL.md');
+  assert.match(skill, /For each inferred row, name the exact source and the product signal/);
+  assert.match(skill, /Omit inferred concerns without a product signal, even as `N\/A`/);
+  assert.match(skill, /Use `N\/A` for a named fixed concern that does not apply/);
+  assert.match(skill, /scan the saved Checked Concerns table's Mark column for `N\/A` and remove every such row/);
+});
+
+test('AC-21: the Master PRD concern table starts directly after its heading', () => {
+  const template = read('templates/master-prd.md');
+  const skill = read('skills/faber-init-master-prd/SKILL.md');
+  assert.match(template, /^### Checked Concerns\n\n\| Concern \| Mark \| Evidence or Reason \|$/m);
+  assert.match(skill, /Compare the saved draft against the selected template/);
+  assert.match(skill, /Remove any copied writer instruction, including blockquotes, notes, or text above tables/);
 });

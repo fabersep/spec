@@ -29,7 +29,7 @@ Every FaberSEP skill belongs to one of five archetypes:
 
 | Archetype | Shipped Examples | Primary Reader & Output Order |
 | :--- | :--- | :--- |
-| **Synthesis / Extraction** | `faber-init-arch`, `faber-init-prd`, `faber-extract-features` | New developer, coding agent, reviewer → highest-decision-value summary and rules first; `N/A` and deep details at the end or in linked detail docs |
+| **Synthesis / Extraction** | `faber-init-arch`, `faber-init-master-prd`, `faber-extract-features` | New developer, coding agent, reviewer → highest-decision-value summary and rules first; `N/A` and deep details at the end or in linked detail docs |
 | **Interactive Authoring** | `faber-new-feature` | Product owner, coding agent, reviewer → short outline for confirmation first; atomic requirements and testable scenarios after approval |
 | **Review / Audit** | `faber-discuss`, `faber-pr-review` | Author and owner → verdict and verified actionable findings first (`output=compact` or key-point summary); `MINOR` and debt in the ledger |
 | **On-Demand Rule Loader** | `faber-standards` | Implementing agent → active rule-ID checklist, matched exceptions, and warnings first |
@@ -130,7 +130,7 @@ Every structured heading, file path, or schema consumed by another skill is trea
 | `faber-pr-review` | `<ledger>/result.json` (schema v1 via `review_result.py`) | `faber-pr-review-and-fix` | Fail closed; fix draft until `review_result.py write` passes |
 | `faber-discuss` | `<ledger>/decisions.md` & `Review & Approval Record` row | `faber-discuss` (`phase=spec` / `continue`), `faber-pr-review` | `phase=spec` works directly without `decisions.md`; PR review emits advisory missing-discussion note |
 | `faber-init-arch` | `docs/architecture.md` → `Rule for New Code` rows, `ARC-XX` concerns & ADR index | `faber-new-feature`, `faber-discuss`, `faber-pr-review` | Continue with reduced context and note absence; never fabricate rules |
-| `faber-init-prd` | `docs/master-prd.md` → Non-Goals (`NG-XX`), Principles, Checked Concerns | `faber-new-feature`, `faber-discuss`, `faber-pr-review`, `faber-extract-features` | Continue from conversation/codebase without blocking; note absence |
+| `faber-init-master-prd` | `docs/master-prd.md` → Non-Goals (`NG-XX`), Principles, Checked Concerns | `faber-new-feature`, `faber-discuss`, `faber-pr-review`, `faber-extract-features` | Continue from conversation/codebase without blocking; note absence |
 | `faber-new-feature` | `docs/features/<NN>-<slug>/prd.md` + `acceptance_criteria.md` | `faber-discuss` (`phase=spec`), `faber-pr-review` | PR review notes missing `docs/features/` gracefully and continues |
 
 ### Pillar 8 — Trust Boundary & Safety

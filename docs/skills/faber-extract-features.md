@@ -3,7 +3,7 @@
 Scan an existing codebase to discover its discrete, user-facing or core domain capabilities and generate an evidence-grounded `prd.md` and `acceptance_criteria.md` (BDD) (`status: draft`) for each, plus a master index at `docs/features/README.md`.
 
 - **Invocation:** Use when bringing an existing (brownfield) repository into FaberSEP's spec-driven standard.
-- **Prerequisites:** None. Works best after `faber-init-arch` and `faber-init-prd`, and uses [FaberSEP Atlas](https://github.com/fabersep/atlas) MCP (`map`, `hubs`) automatically if connected.
+- **Prerequisites:** None. Works best after `faber-init-arch` and `faber-init-master-prd`, and uses [FaberSEP Atlas](https://github.com/fabersep/atlas) MCP (`map`, `hubs`) automatically if connected.
 
 ---
 

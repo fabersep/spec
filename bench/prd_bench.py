@@ -28,7 +28,7 @@ from context_bench import (
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITE = "1b-init-prd"
-ARM = "faber-init-prd"
+ARM = "faber-init-master-prd"
 PRD = Path("docs/master-prd.md")
 INSTRUCTIONS = {"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "GEMINI.md", "SKILL.md"}
 CONFIG_DIRS = {*AGENT_CONFIG_DIRS, ".faber-atlas", ".faber", ".faber-memory", ".faber-cache"}
@@ -338,9 +338,9 @@ def benchmark(args: argparse.Namespace, parser: argparse.ArgumentParser, *, atte
         parser.error("--fixture must be the root of a Git checkout")
 
     template = (ROOT / "templates/master-prd.md").read_text()
-    skill = (ROOT / "skills/faber-init-prd/SKILL.md").read_text()
+    skill = (ROOT / "skills/faber-init-master-prd/SKILL.md").read_text()
     rules = (ROOT / "rules/documentation-rules.md").read_text()
-    prompt = ("Apply faber-init-prd to this repository in brownfield mode and write docs/master-prd.md. "
+    prompt = ("Apply faber-init-master-prd to this repository in brownfield mode and write docs/master-prd.md. "
               "The complete skill and its Step 1 materials follow. Inspect only the local fixture repository.\n\n"
               f"## Skill\n{skill}\n## Documentation rules\n{rules}\n## Master PRD template\n{template}")
     identity = {
