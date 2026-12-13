@@ -1,6 +1,6 @@
 # `faber-extract-features` — Brownfield Feature Extraction
 
-Scan an existing codebase to discover its discrete, user-facing or core domain capabilities and generate an evidence-grounded `prd.md` and `acceptance_criteria.md` (BDD) (`status: draft`) for each, plus a master index at `docs/features/README.md`.
+Document an existing codebase's user-facing or core domain capabilities as draft `prd.md` and `acceptance_criteria.md` pairs with an index at `docs/features/README.md`. Request a refresh to reconcile existing specs with current implementation evidence.
 
 - **Invocation:** Use when bringing an existing (brownfield) repository into FaberSEP's spec-driven standard.
 - **Prerequisites:** None. Works best after `faber-init-arch` and `faber-init-prd`, and uses [FaberSEP Atlas](https://github.com/fabersep/atlas) MCP (`map`, `hubs`) automatically if connected.
@@ -11,7 +11,7 @@ Scan an existing codebase to discover its discrete, user-facing or core domain c
 
 ### Level 1 — Simplest (Full Repository Extraction)
 
-Discovers 3–10 cohesive feature slices across the repository and generates specs for each without duplicating any already-documented `docs/features/` folders:
+Discovers cohesive capabilities across the repository and documents those without an existing spec. A small repository can yield one feature.
 
 - Natural language:
   > *"Run `faber-extract-features`."*
@@ -34,13 +34,18 @@ If you want to review the proposed feature slices before files are created:
 
 ---
 
+### Refreshing Existing Specs
+
+> *"Run `faber-extract-features` to refresh `docs/features/02-folder-inventory/` against the current implementation."*
+
+The skill edits the existing pair and keeps its identities, section order, approval history and human notes. Implementation gaps retain the intended behavior and identify what the current code does. Changed `verified` or `stale` docs move to `in_review` on a substantive refresh. Minor wording or date corrections preserve status.
+
 ## How the Flow Works
 
-1. Loads `rules/documentation-rules.md` and resolves the feature PRD and BDD templates (`docs/templates/` first if present, else `../../templates/` / `~/.faber/spec/templates/`).
-2. Reads existing `docs/master-prd.md`, `docs/architecture.md`, `README.md`, and any existing `docs/features/` folders (never duplicates already-documented features).
-3. Maps the codebase (via Atlas MCP `map` / `hubs` when available, or by inspecting source entry points and test suites) and groups capabilities into **3–10 cohesive feature slices** (ignoring trivial helper utilities or pure internal plumbing).
-4. Continues `<NN>` numbering from the higher of `docs/features/README.md` entries and existing `docs/features/` folders without renumbering. If more than **6 new** slices are discovered or slice boundaries are ambiguous (and you did not explicitly ask for full unattended extraction), stops before writing feature folders to confirm the proposed numbered list with you first; otherwise proceeds directly.
-5. Generates `<NN>-<slug>/prd.md` and `acceptance_criteria.md` for each feature, grounding every `FR-XX` in verified implemented behavior (marking planned/missing items explicitly as `Planned`), using the closed Scenario Coverage Matrix status set (`Pending` default, `Verified` only with a named test that covers the whole scenario, otherwise `Pending` with `partial: <test>`, `Failed` only on observed failure, `Deprecated`), takes each Target Release from evidence (`Shipped` or `—` otherwise), fills a Checked Concerns table, splits multi-outcome scenarios in a post-write self-check, and updates `docs/features/README.md`.
+1. Checks the scope, implementation evidence and documentation rules. New specs need both templates. The skill checks `docs/templates/` before using the bundled or installed templates. A refresh needs both existing docs for each selected feature. A missing or unreadable required input stops writes.
+2. Inspects the relevant public entry points, source, configuration and tests. It uses Master PRD scope and architecture where available and falls back to direct file inspection without Atlas.
+3. For new features, continues numbering from the highest number in the index or existing folders. If it finds more than six new slices or unclear boundaries, it presents the numbered scope for confirmation unless the request explicitly asks for unattended extraction.
+4. Checks each saved pair for stable IDs, FR-to-AC links, atomic outcomes and evidence before updating its index row. If interrupted, resume with the folders listed under `pending-recheck`.
 
 ---
 

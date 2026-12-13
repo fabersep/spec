@@ -82,6 +82,19 @@ test('F-15 (01 AC-15/22/23): faber-extract-features specifies >6 new slices stop
   assert.match(text, /stop before writing feature folders/);
 });
 
+test('01 AC-134: feature extraction consumes the shipped Master PRD scope as optional context', () => {
+  const skill = read('skills/faber-extract-features/SKILL.md');
+  const template = read('templates/master-prd.md');
+  const context = skill.split('\n').find((line) => line.includes('`docs/master-prd.md`'));
+  assert.ok(context, 'expected the skill to read the canonical Master PRD');
+  const headings = template.split('\n').filter((line) => line.startsWith('##'));
+  for (const section of ['Non-Goals', 'Checked Concerns']) {
+    assert.ok(headings.some((heading) => heading.includes(section)), `template is missing ${section}`);
+    assert.ok(context.includes(section), `extraction is missing ${section} context`);
+  }
+  assert.match(context, /missing or unreadable optional guides and continue/);
+});
+
 test('F-4, F-12, F-13 (02 AC-21..25): faber-discuss Phase 2 exemption, direct phase=spec handoff, and out-of-repo ledger', () => {
   const text = read('skills/faber-discuss/SKILL.md');
   assert.match(text, /When no critical owner decision remains unanswered/);
@@ -187,4 +200,18 @@ test('03 AC-20: the ledger and compact report use the same verified actionables'
   assert.match(review, /Build `actionable_findings` from every disk-verified `BLOCKER`\/`MAJOR` at or above the threshold/);
   assert.match(review, /including those reported alongside an unrelated `OQ-n`/);
   assert.match(review, /compare the finding IDs and verdict in the saved JSON and `summary\.md` with that verified list/);
+});
+
+test('Feature 01 AC-139: extraction resume checks the exact bundled rules separately', () => {
+  const skill = read('skills/faber-extract-features/SKILL.md');
+  assert.match(skill, /as a separate command/);
+  assert.match(skill, /Keep both parent steps/);
+  assert.match(skill, /A failure while reading another file does not make these rules unavailable/);
+});
+
+test('Feature 01 AC-15: extraction names the slices before seeking scope confirmation', () => {
+  const skill = read('skills/faber-extract-features/SKILL.md');
+  assert.match(skill, /List each proposed new slice by name in the numbered scope and ask the owner to confirm that list in your response/);
+  assert.match(skill, /Do not write files while awaiting scope confirmation/);
+  assert.match(skill, /Keep a supplied pending-recheck file as an input unless the user asks to update it/);
 });

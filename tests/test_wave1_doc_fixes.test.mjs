@@ -40,7 +40,7 @@ test('AC-27: feature PRD template shows the target release as a placeholder', ()
 
 test('AC-29: faber-extract-features takes the release from evidence, then Shipped, then a dash', () => {
   const skill = read('skills/faber-extract-features/SKILL.md');
-  assert.match(skill, /tag, changelog entry or manifest history\); else `Shipped`.*else `—`/);
+  assert.match(skill, /tag, changelog entry or manifest history\)\. If no version is evidenced, use `Shipped`.*else `—`/);
   assert.match(skill, /current package version alone is not evidence/);
 });
 
@@ -56,6 +56,6 @@ test('AC-32: extract-features and new-feature split multi-outcome scenarios afte
   for (const rel of ['skills/faber-extract-features/SKILL.md', 'skills/faber-new-feature/SKILL.md']) {
     const text = read(rel);
     assert.match(text, /Self-check/i, rel);
-    assert.match(text, /split any scenario with more, then recheck each resulting scenario's `FR-XX` link/, rel);
+    assert.match(text, /[Ss]plit any scenario with more, then recheck each resulting scenario's `FR-XX` link/, rel);
   }
 });
