@@ -1,5 +1,5 @@
 // Feature 01 (FR-03, FR-04, AC-06..AC-09): talk-first entry gate and outline confirmation
-// for faber-new-feature, faber-init-prd, and faber-init-arch.
+// for faber-new-feature, faber-init-master-prd, and faber-init-arch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -37,10 +37,10 @@ test('AC-118..AC-120: faber-new-feature enforces scaled discovery, repo-scan lim
   assert.match(skill, /Open Questions & Dependencies/);
 });
 
-test('AC-08 & AC-09: greenfield faber-init-prd and faber-init-arch require both talk-first and outline confirmation with no fixed questionnaire', () => {
-  for (const rel of ['skills/faber-init-prd/SKILL.md', 'skills/faber-init-arch/SKILL.md']) {
+test('AC-08 & AC-09: greenfield faber-init-master-prd and faber-init-arch require both talk-first and outline confirmation with no fixed questionnaire', () => {
+  for (const rel of ['skills/faber-init-master-prd/SKILL.md', 'skills/faber-init-arch/SKILL.md']) {
     const skill = read(rel);
-    assert.match(skill, /talked through in plain chat and the owner has not explicitly asked to write/i, rel);
+    assert.match(skill, /talked through in plain chat(?: and the owner has not explicitly asked|, or the owner has yet to ask) to write/i, rel);
     assert.match(skill, /stop and return to normal conversation/i, rel);
     assert.match(skill, /stop before creating or editing any file/i, rel);
     assert.match(skill, /concise outline/i, rel);

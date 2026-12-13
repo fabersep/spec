@@ -203,7 +203,7 @@ Click any skill for its full reference (examples from simple to advanced, parame
 | **[`faber-standards`](docs/skills/faber-standards.md)** | Load universal + matching stack coding standards before coding | *"Run `faber-standards` before implementing this feature."* |
 | **[`faber-new-feature`](docs/skills/faber-new-feature.md)** | Quick 1-page PRD + BDD checklist before building a feature | *"Run `faber-new-feature` for: users can export their data."* |
 | **[`faber-init-arch`](docs/skills/faber-init-arch.md)** | Document (or refresh) how an existing codebase is built | *"Run `faber-init-arch`."* → `docs/architecture.md` |
-| **[`faber-init-prd`](docs/skills/faber-init-prd.md)** | Capture product vision, users, journeys, non-goals and gaps | *"Run `faber-init-prd`."* → `docs/master-prd.md` |
+| **[`faber-init-master-prd`](docs/skills/faber-init-master-prd.md)** | Capture product vision, users, journeys, non-goals and gaps | *"Run `faber-init-master-prd`."* → `docs/master-prd.md` |
 | **[`faber-extract-features`](docs/skills/faber-extract-features.md)** | Generate one short spec per feature in an existing repo | *"Run `faber-extract-features`."* → `docs/features/` |
 
 ---

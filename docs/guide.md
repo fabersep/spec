@@ -75,7 +75,7 @@ FaberSEP Spec keeps three kinds of truth apart, each in its own file:
 | File | Answers | Written by |
 | :--- | :--- | :--- |
 | `docs/architecture.md` | **How** the system is built: modules, data flow, entry points, checked against the code | `faber-init-arch` |
-| `docs/master-prd.md` | **What** the product does and **why**: users, journeys, capabilities, non-goals (`NG-XX`), gaps (`GAP-XX`) | `faber-init-prd` |
+| `docs/master-prd.md` | **What** the product does and **why**: users, journeys, capabilities, non-goals (`NG-XX`), gaps (`GAP-XX`) | `faber-init-master-prd` |
 | `docs/features/<NN>-<slug>/prd.md` | One feature's requirements (`FR-XX`), edge cases and non-goals | `faber-new-feature`, `faber-extract-features` |
 | `docs/features/<NN>-<slug>/acceptance_criteria.md` | How to check that feature: atomic `GIVEN / WHEN / THEN` scenarios (`AC-XX`), each mapped to an `FR-XX` | `faber-new-feature`, `faber-extract-features` |
 | `docs/features/README.md` | Index of all features | `faber-extract-features`, `faber-new-feature` |
@@ -89,7 +89,7 @@ Each skill has its own full reference page under [`docs/skills/`](skills/README.
 | Skill | Use it when | Output |
 | :--- | :--- | :--- |
 | [`faber-init-arch`](skills/faber-init-arch.md) | Documenting an existing codebase, or drafting the architecture of a new one | `docs/architecture.md` |
-| [`faber-init-prd`](skills/faber-init-prd.md) | Writing down the product's vision, users, journeys, non-goals and KPIs | `docs/master-prd.md` |
+| [`faber-init-master-prd`](skills/faber-init-master-prd.md) | Writing down the product's vision, users, journeys, non-goals and KPIs | `docs/master-prd.md` |
 | [`faber-extract-features`](skills/faber-extract-features.md) | Bringing an existing repository up to the standard, feature by feature | `docs/features/README.md` + one `prd.md` and `acceptance_criteria.md` per feature |
 | [`faber-new-feature`](skills/faber-new-feature.md) | After talking through a feature in chat: confirms a short outline, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
 | [`faber-discuss`](skills/faber-discuss.md) | A second opinion from another AI model on a design and its spec | Review ledger + reviewed PRD and BDD |
@@ -97,7 +97,7 @@ Each skill has its own full reference page under [`docs/skills/`](skills/README.
 | [`faber-pr-review-and-fix`](skills/faber-pr-review-and-fix.md) | Review, settle disputed findings with a second model, then fix and verify in bounded cycles | Uncommitted fixes + compact summary + ledger under `~/.faber/reviews/` |
 | [`faber-standards`](skills/faber-standards.md) | Before writing or changing code: loads universal + matching stack coding standards and repo exceptions | Active Rule ID checklist (rulebooks loaded on demand) |
 
-Skills load only when you call them, so they cost no tokens in a chat that does not use them. If [FaberSEP Atlas](https://github.com/fabersep/atlas) is connected as an MCP server, `faber-init-arch`, `faber-init-prd` and `faber-extract-features` use its code map and read far fewer files.
+Skills load only when you call them, so they cost no tokens in a chat that does not use them. If [FaberSEP Atlas](https://github.com/fabersep/atlas) is connected as an MCP server, `faber-init-arch`, `faber-init-master-prd` and `faber-extract-features` use its code map and read far fewer files.
 
 ## Coding standards (`faber-standards`)
 

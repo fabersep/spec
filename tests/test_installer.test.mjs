@@ -278,6 +278,42 @@ test('AC-11: re-running init removes links of skills no longer shipped, keeps ot
   }
 });
 
+test('Feature 01 AC-125–AC-127: Master PRD rename replaces managed entries and preserves an independent skill', () => {
+  const home = makeTempHome();
+  const previousName = 'faber-init-prd';
+  const currentName = 'faber-init-master-prd';
+  const engines = ['antigravity', 'codex', 'cursor'];
+  const canonicalSkills = path.join(getCanonicalRoot(home), 'skills');
+  const pluginSkills = path.join(home, '.gemini', 'config', 'plugins', 'faber-spec', 'skills');
+  const codexSkills = path.join(home, '.codex', 'skills');
+  const cursorSkills = path.join(home, '.cursor', 'skills');
+  try {
+    installEngines({ engines, userHome: home });
+    for (const skills of [pluginSkills, codexSkills, cursorSkills]) {
+      assert.match(fs.readFileSync(path.join(skills, currentName, 'SKILL.md'), 'utf8'), /^name: faber-init-master-prd$/m);
+      assert.ok(!fs.readdirSync(skills).includes(previousName));
+    }
+
+    // Reconstruct the old managed plugin folder and the standalone link to it.
+    const oldCanonicalSkill = path.join(canonicalSkills, previousName);
+    fs.renameSync(path.join(canonicalSkills, currentName), oldCanonicalSkill);
+    fs.unlinkSync(path.join(codexSkills, currentName));
+    fs.symlinkSync(oldCanonicalSkill, path.join(codexSkills, previousName));
+    const independent = path.join(cursorSkills, previousName);
+    fs.mkdirSync(independent);
+    fs.writeFileSync(path.join(independent, 'SKILL.md'), 'Independently installed skill\n');
+
+    installEngines({ engines, userHome: home });
+    for (const skills of [pluginSkills, codexSkills]) {
+      assert.ok(fs.existsSync(path.join(skills, currentName, 'SKILL.md')));
+      assert.ok(!fs.readdirSync(skills).includes(previousName));
+    }
+    assert.equal(fs.readFileSync(path.join(independent, 'SKILL.md'), 'utf8'), 'Independently installed skill\n');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('AC-12: uninstall leaves a user\'s own link at a faber-* path in place', () => {
   const home = makeTempHome();
   try {

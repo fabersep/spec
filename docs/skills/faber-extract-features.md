@@ -3,7 +3,7 @@
 Document an existing codebase's user-facing or core domain capabilities as draft `prd.md` and `acceptance_criteria.md` pairs with an index at `docs/features/README.md`. Request a refresh to reconcile existing specs with current implementation evidence.
 
 - **Invocation:** Use when bringing an existing (brownfield) repository into FaberSEP's spec-driven standard.
-- **Prerequisites:** None. Works best after `faber-init-arch` and `faber-init-prd`, and uses [FaberSEP Atlas](https://github.com/fabersep/atlas) MCP (`map`, `hubs`) automatically if connected.
+- **Prerequisites:** None. Works best after `faber-init-arch` and `faber-init-master-prd`, and uses [FaberSEP Atlas](https://github.com/fabersep/atlas) MCP (`map`, `hubs`) automatically if connected.
 
 ---
 

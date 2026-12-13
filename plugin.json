@@ -11,7 +11,7 @@
   "repository": "https://github.com/fabersep/spec",
   "suggestedPrompts": [
     "Run faber-init-arch to document this repository's architecture",
-    "Run faber-init-prd to create the Master PRD for this project",
+    "Run faber-init-master-prd to create the Master PRD for this project",
     "Run faber-new-feature to specify a new feature with PRD and BDD scenarios"
   ]
 }

@@ -3,7 +3,7 @@ id: feature.benchmark-suite.prd
 type: prd
 feature: benchmark-suite
 status: draft
-last_updated: 2026-12-10
+last_updated: 2026-12-13
 ---
 
 # Benchmark Suite — Product Requirements Document (PRD)
@@ -18,7 +18,7 @@ last_updated: 2026-12-10
 | :--- | :--- | :--- | :--- | :--- |
 | **Shared run rules (fresh session, Atlas off, validity, hidden keys, distinct cases)** | `bench-1` | `P0 (Must Have)` | Benchmark operator (maintainer or agent) | `In Progress` (`bench/context_bench.py`) |
 | **Context benchmark — strict documented rules (`FR-04`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Done (retained)` (`2026-12-06-context-codex-luna`) |
-| **Doc-generation accuracy: `faber-init-arch`, `faber-init-prd`, `faber-extract-features` (`FR-13`, 3 separate single-skill checks)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `In Progress` (Wave 1; 1A and 1B published) |
+| **Doc-generation accuracy: `faber-init-arch`, `faber-init-master-prd`, `faber-extract-features` (`FR-13`, 3 separate single-skill checks)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `In Progress` (Wave 1; 1A and 1B published) |
 | **Large-repo architecture map: exploration & token reduction (`FR-14`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Retired` (2026-12-08; moved to FaberSEP Atlas, see `FR-14`) |
 | **Doc-generation fix re-runs and docs-only comprehension test (`FR-17`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` (before Wave 3) |
 | **Catalog-based architecture benchmark R4: catalog keys, cheap baseline, two named Codex settings, agent usefulness (`FR-18`)** | `bench-1` | `P0 (Must Have)` | Benchmark operator | `Planned` (after the architecture guide redesign of feature 01 merges) |
@@ -103,7 +103,7 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 ### FR-09: Order, waves, and pilot before full runs
 - **Pre-benchmark gate:** before running new suites, complete a cross-model consistency and quality audit of the shipped skills, templates, pins and documentation rules so suites do not measure stale or contradictory prompts.
 - **Wave order:**
-  - **Wave 1 (P0 — doc generation accuracy):** `FR-13` (`faber-init-arch`, `faber-init-prd`, `faber-extract-features`, three separate single-skill checks) runs first so downstream context tests rely on verified generated documents.
+  - **Wave 1 (P0 — doc generation accuracy):** `FR-13` (`faber-init-arch`, `faber-init-master-prd`, `faber-extract-features`, three separate single-skill checks) runs first so downstream context tests rely on verified generated documents.
   - **Wave 2 (P0 — initial context value):** `FR-15` (Master PRD orientation) runs after Wave 1 summaries exist. (`FR-14` ran once in Wave 2 and is retired; its result stays published as measured in [`bench/results/2026-12-08-2a-large-repo-arch`](../../../bench/results/2026-12-08-2a-large-repo-arch/SUMMARY.md).)
   - **Fix round (P0):** `FR-17` re-runs run after the skill and template fixes they test are merged; Wave 3 starts after the `FR-17` summaries are written.
   - **Wave 3 (P1 — spec-loop skills):** `FR-05`, `FR-06` (blind grading + seeded gaps), `FR-07`, and `FR-08` run after the Wave 1–2 and fix-round P0 summaries are written (and may run in parallel with each other).
@@ -127,7 +127,7 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 ### FR-13: Doc-generation accuracy (three single-skill suites)
 - Measures question **(A) does it work?** for each brownfield documentation skill independently, in three separate single-skill suites:
   - **1A — `faber-init-arch`:** run on a docs-stripped clone of the shared medium fixture (~70 files) and a large multi-layer open-source repository (~3.5k files).
-  - **1B — `faber-init-prd`:** run on the shared medium fixture (with `docs/master-prd.md` removed) and the large open-source repository.
+  - **1B — `faber-init-master-prd`:** run on the shared medium fixture (with `docs/master-prd.md` removed) and the large open-source repository.
   - **1C — `faber-extract-features`:** run on the shared medium fixture (with `docs/features/` removed), and optionally on the large open-source repository.
 - Measures (two layers per skill):
   1. **Mechanical checks (script):** template sections and frontmatter present, zero unresolved placeholders (`<...>`, `{{...}}`, `[TODO]`); zero template example values without fixture evidence, taking the example values from the template version the skill was given; template headings checked against the template the skill chose (a repository-local template first) for a new document, and against the document's previous structure for an updated one; for `init-arch`, every referenced file path exists in the repository and every install, build, run or test command is checked in its documented working directory against the file that defines it, with one of four results: verified, failing, unchecked (the checker cannot verify it statically; never counted as passing) or supported absence (`None` with where it was checked, or `N/A` with a reason that shows the command does not apply to that component); a marker without its evidence or reason, `None` for a command that exists, or `N/A` for a command that applies, is failing (identical command text in different directories is checked separately); for `init-prd`, numbered `NG-XX` and `GAP-XX` with no fabricated metrics; for `extract-features`, complete `docs/features/README.md`, every `FR` mapped to an `AC`, zero code identifiers in scenarios, and an evidence check for every `Verified` row. The checker reads the cited repository-relative test file, locates the exact named test and checks every documented `THEN` outcome against assertions within that test. Missing or ambiguous evidence and outcomes without a static match count as partial verification. The check never executes tests.
@@ -161,7 +161,7 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 - After the skill and template fixes from the Wave 1 findings merge, only the checks that exposed each defect are re-run, with the fixed skill on the **same model** as the earlier run, so the fix effect is not mixed with a model effect. If a re-run must use a different model, the earlier skill is first run on that model as a new baseline.
 - **Baselines:** each re-run is compared with the published summary of the earlier run of the same check (R1 with 1C, R2 with 1A and 1B) and uses the same CLI, model and effort; those settings are recorded and labeled in the summary as `FR-11` requires. When no such summary exists, or it used a different CLI, model or effort than the re-run, the earlier skill version, together with the templates and documentation rules it shipped with, is first run on the same fixture revision with the re-run's CLI, model and effort, and that run is the baseline.
 - **R1 — `faber-extract-features` pilot** (1C setup): template headings complete, zero template example values without fixture evidence, every absent concern correctly marked, zero partial-coverage `Verified` scenarios.
-- **R2 — `faber-init-arch` and `faber-init-prd`** (1A and 1B setup, both fixtures each), with a verdict per fixture and no pooling across fixtures:
+- **R2 — `faber-init-arch` and `faber-init-master-prd`** (1A and 1B setup, both fixtures each), with a verdict per fixture and no pooling across fixtures:
   - architecture on the large repository: at least 10 fully covered **core** facts out of the 14 core facts fixed before the run. Report core and detail counts separately, and list template gaps separately per `FR-13`;
   - architecture on the medium fixture, and the Master PRD on each fixture: no fewer fully covered key facts than the baseline on the same fixture and fact list;
   - every document: every absent concern correctly marked, and no wrong statement beyond those the baseline scoring of the same fact list already counted.

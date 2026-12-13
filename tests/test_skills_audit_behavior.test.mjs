@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('F-1 (01 AC-10/16/17): faber-init-arch and faber-init-prd separate new docs from refresh status lifecycle', () => {
-  for (const rel of ['skills/faber-init-arch/SKILL.md', 'skills/faber-init-prd/SKILL.md']) {
+test('F-1 (01 AC-10/16/17): faber-init-arch and faber-init-master-prd separate new docs from refresh status lifecycle', () => {
+  for (const rel of ['skills/faber-init-arch/SKILL.md', 'skills/faber-init-master-prd/SKILL.md']) {
     const text = read(rel);
     assert.match(text, /Refreshing an existing/, rel);
     assert.match(text, /minor wording or date fixes/, rel);
@@ -24,7 +24,7 @@ test('F-1 (01 AC-10/16/17): faber-init-arch and faber-init-prd separate new docs
 test('F-2 (01 AC-11): all five writing skills check repo-local docs/templates/ before plugin and fallback paths', () => {
   const skills = [
     ['skills/faber-init-arch/SKILL.md', 'docs/templates/architecture.md', '../../templates/architecture.md', '~/.faber/spec/templates/architecture.md'],
-    ['skills/faber-init-prd/SKILL.md', 'docs/templates/master-prd.md', '../../templates/master-prd.md', '~/.faber/spec/templates/master-prd.md'],
+    ['skills/faber-init-master-prd/SKILL.md', 'docs/templates/master-prd.md', '../../templates/master-prd.md', '~/.faber/spec/templates/master-prd.md'],
     ['skills/faber-extract-features/SKILL.md', 'docs/templates/feature-prd.md', '../../templates/feature-prd.md', '~/.faber/spec/templates/feature-prd.md'],
     ['skills/faber-new-feature/SKILL.md', 'docs/templates/feature-prd.md', '../../templates/feature-prd.md', '~/.faber/spec/templates/feature-prd.md'],
     ['skills/faber-discuss/SKILL.md', 'docs/templates/feature-prd.md', '../../templates/feature-prd.md', '~/.faber/spec/templates/feature-prd.md'],
@@ -49,6 +49,18 @@ test('F-3 (01 AC-12): documentation-rules.md widens placeholder rule and exempts
   assert.match(rules, /unbracketed template instruction prose/);
   assert.match(rules, /template example rows/);
   assert.match(rules, /Inline code spans.*exempt/);
+});
+
+test('Feature 01 AC-128: both PRD writers use one set of shared authoring rules', () => {
+  for (const skill of ['faber-init-master-prd', 'faber-new-feature']) {
+    const definition = read(`skills/${skill}/SKILL.md`);
+    assert.match(definition, /rules\/documentation-rules\.md/);
+    assert.match(definition, /Shared PRD Authoring Rules/);
+  }
+  const rules = read('rules/documentation-rules.md').split('## Shared PRD Authoring Rules\n')[1].split('\n---')[0];
+  assert.match(rules, /Resolve and preflight/);
+  assert.match(rules, /Write within the evidence/);
+  assert.match(rules, /Check the result/);
 });
 
 test('F-11 (01 AC-13/18/19): closed BDD matrix status set and evidence rule in rules, template, and skills', () => {

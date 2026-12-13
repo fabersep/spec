@@ -69,6 +69,14 @@ Every project separates three distinct kinds of truth:
 
 ---
 
+## Shared PRD Authoring Rules
+
+1. **Resolve and preflight.** Honor an explicitly selected template. Otherwise check `docs/templates/<name>.md`, then the bundled `../../templates/<name>.md`, then `~/.faber/spec/templates/<name>.md`. Select the first present template. Before any write, read all selected templates and any explicitly requested refresh target. If a selected input is unreadable or all template candidates are missing, stop and report the relevant paths and how to restore or replace the input. Continue without optional sources when evidence or agreed decisions suffice.
+2. **Write within the evidence.** Follow the selected template for a new document and preserve existing section order on refresh. Use §2 item 1 for absent concerns and gaps. Record agreed exclusions in non-goals. Distinguish plans and unverified claims from observed behavior or agreed requirements.
+3. **Check the result.** Compare the document to its inputs and template. Verify evidence for claims and metrics or mark the uncertainty. Apply §2 item 5 to remove placeholders, instruction prose and example rows. Apply §2 item 6 and §4 for updates.
+
+---
+
 ## 3. Canonical Documentation Layout
 
 ```text

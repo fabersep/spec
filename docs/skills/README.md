@@ -5,7 +5,7 @@ Each skill body and full rulebook in `@fabersep/spec` loads only on demand (betw
 | Skill | Purpose | Typical Stage | Reference |
 | :--- | :--- | :--- | :--- |
 | **`faber-init-arch`** | Reverse-engineer (or draft) `docs/architecture.md` from verified code | Onboarding / Refresh | [faber-init-arch.md](faber-init-arch.md) |
-| **`faber-init-prd`** | Synthesize `docs/master-prd.md` (vision, personas, journeys, non-goals, gaps) | Onboarding / Refresh | [faber-init-prd.md](faber-init-prd.md) |
+| **`faber-init-master-prd`** | Synthesize `docs/master-prd.md` (vision, personas, journeys, non-goals, gaps) | Onboarding / Refresh | [faber-init-master-prd.md](faber-init-master-prd.md) |
 | **`faber-extract-features`** | Extract per-feature `prd.md` + `acceptance_criteria.md` from an existing codebase | Brownfield adoption | [faber-extract-features.md](faber-extract-features.md) |
 | **`faber-new-feature`** | Write a 1-page PRD + BDD checklist after talking through a feature in chat | Before coding | [faber-new-feature.md](faber-new-feature.md) |
 | **`faber-discuss`** | Cross-model second-opinion design & spec review loop with a read-only external reviewer | Before coding (high-risk / complex) | [faber-discuss.md](faber-discuss.md) |

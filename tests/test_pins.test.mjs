@@ -170,7 +170,7 @@ test('PIN-06: skills that only matter while they run ship without a pin', () =>
   withHome((home) => {
     install(home, ['claude-code']);
     const out = cli(home, ['pins']).out.split('\n');
-    for (const name of ['faber-init-arch', 'faber-init-prd', 'faber-extract-features', 'faber-pr-review', 'faber-pr-review-and-fix', 'faber-discuss']) {
+    for (const name of ['faber-init-arch', 'faber-init-master-prd', 'faber-extract-features', 'faber-pr-review', 'faber-pr-review-and-fix', 'faber-discuss']) {
       const i = out.findIndex((l) => l.startsWith(`${name}  `));
       assert.ok(i >= 0, name);
       assert.equal(out[i + 1].trim(), 'pin: —', name);
