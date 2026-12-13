@@ -86,15 +86,16 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
 
 ## Step 3: Running Each Round
 
-1. Use the next unused tag after every saved prompt, snapshot, reply, attempt marker or logged tag in that phase. Create the exact prompt at `<ledger>/p<phase>-r<n>-prompt.md` using an exclusive create. When a file already exists, leave it intact and use a fresh tag. Create snapshots the same way.
+1. Use the next unused tag after every saved prompt, snapshot, reply, attempt marker or logged tag in that phase. Create the exact prompt at `<ledger>/p<phase>-r<n>-prompt.md` using an exclusive create. When a file already exists, leave it intact and use a fresh tag. Phase 2 snapshots are created and checked by the helpers in Step 5.
 2. Execute `discuss_round.py` from the repository root (allow up to 600s command timeout):
    ```bash
    python3 <plugin_dir>/skills/faber-discuss/discuss_round.py <ledger> p<phase>-r<n> \
-     --unique-tag --cli <cli> --model <model> [--effort <effort>] [--conversation <id>] [--add-dir <path>] [--timeout 540] [--test]
+     --unique-tag [--spec-snapshots] --cli <cli> --model <model> [--effort <effort>] [--conversation <id>] [--add-dir <path>] [--timeout 540] [--test]
    ```
 3. Handle exit codes:
    - `0`: Read `<ledger>/p<phase>-r<n>-reply.md` in full. Check cumulative reviewer spending and any configured caps.
    - `2` (quota/auth error, or reviewer CLI not found): Stop immediately and jump to Step 6 (**End**).
+   - `6` (missing or changed Phase 2 evidence): Treat the result as unusable review evidence. Keep the artifacts and any measured usage. Stop that segment with `error`; continue only with a new sealed pair and unused tag within the original limits.
    - `5` (reviewer failed to resume `--conversation` and opened a new ID): Notify main immediately (or the user when running directly; old ID vs new ID, history lost), switch to the **Cold / New Conversation** packet built from `decisions.md` + open items, and record the new ID in `<ledger>/README.md`.
    - `3` or `4` (timeout, malformed reply, CLI error, or reused tag): Read the exact diagnostic. Retry a recoverable failure once within the remaining total budget and any configured caps with an unused tag. Repeat the answer format only for malformed replies. A reused tag is rejected before launch without a new attempt; a saved `p<phase>-r<n>-attempt` marker counts even if its result is missing. A second failure ends the run and hands open items to the user.
 
@@ -141,7 +142,11 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
 1. **Scope & spec preparation:**
    - **Direct `phase=spec` handoff (no `decisions.md`):** `phase=spec` accepts an existing spec path directly without requiring `decisions.md`. Determine scope deterministically per `rules/documentation-rules.md` §6: a spec counts as **new** when it has no `approval` rows in its Review & Approval Record and is absent on the base branch (`whole spec`); a **change to an existing spec** identifies changed items from the diff against the base branch or from the `faber-new-feature` handoff list (scope: changed items and what they touch); when unsure, fall back to `whole spec`.
    - **From Phase 1 (`both` or `spec` with `decisions.md`):** For a **new** feature, write `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) and give the reviewer both files in full (scope `whole spec`). For a change to an **existing** spec, edit only the changed items, keep the Review & Approval Record and the status lifecycle (a `verified` spec with a behavior change moves to `in_review`), and scope the review to the changed items and what they touch. Follow `../../rules/documentation-rules.md` and the template lookup order from Step 1 (`docs/templates/` first, then `../../templates/`, then `~/.faber/spec/templates/`), plus any target-repo spec rules. Update `docs/features/README.md`.
-2. Before each Phase 2 round, snapshot both files to `<ledger>/snapshots/p2-r<n>-prd.md` and `<ledger>/snapshots/p2-r<n>-acceptance_criteria.md`. The snapshots are what the reviewer reads in that round; never edit them afterwards.
+2. Before each Phase 2 round, create a new read-only pair and integrity record:
+   ```bash
+   python3 <plugin_dir>/skills/faber-discuss/discuss_log.py snapshot <ledger> <p2-rN> <prd.md> <acceptance_criteria.md>
+   ```
+   Use the printed PRD and BDD snapshot paths in the prompt and pass `--spec-snapshots` to `discuss_round.py` in Phase 2. The runner also requires sealed evidence for Phase 2 in a discussion ledger. Edit only the working PRD and BDD when resolving findings. A later round gets its own tag and snapshot pair. Use `discuss_log.py check-snapshot <ledger> <p2-rN>` on earlier pairs before using them in a diff. Never make a snapshot writable or restore a failed pair from the working files.
 3. **Round 1 prompt** (continuing the same `--conversation` when warm): include Step 4's role, decision boundary and answer format, and the current assumptions from `decisions.md` / `brief.md`; give exact paths to this round's PRD and BDD snapshots, the governance rules, and `<ledger>/decisions.md` (when present); instruct `"Read the files from disk, not from your memory of the discussion"`; check:
    - (a) **Traceability:** every Phase 1 decision is in the PRD, every `FR-XX` maps to `AC-XX` scenarios.
    - (b) **Testability:** atomic, observable `GIVEN / WHEN / THEN` with zero code identifiers or placeholders.
@@ -164,7 +169,8 @@ python3 <plugin_dir>/skills/faber-discuss/discuss_log.py init <ledger> \
 2. **Record the discussion row** (only when the run reviewed spec text, `phase=spec` or `both`; a `phase=discuss` run writes no row). Append one row to the feature PRD's **Review & Approval Record** (add the section from the template if it is missing): date, `discussion`, scope (IDs, an ID-less item by section and first words, or `whole spec`), author model, reviewer model, outcome, ledger reference (a publishable path, or `private` when the ledger is outside the repository or the repository is public).
    - After a reviewer has answered on saved Phase 2 text, append the discussion row even when the segment ends at a cap, on a budget stop, or at an owner-question checkpoint. Record the answered snapshot scope and the actual outcome. Spec approval stays with the owner.
    - Outcome: `done` only when the run ended `done` with no `BLOCKER`/`MAJOR` left `OPEN`, `OWNER` or `STALEMATE`; a `BLOCKER`/`MAJOR` left with the owner or in stalemate gives `stalemate`; accepted low-risk assumptions alone do not block `done`, but never close findings without technical resolution; `cap`, `budget` and `error` map to themselves; `zero-progress` gives `stopped`.
-   - Before appending a `done` row, compare the current scoped PRD and acceptance criteria text with the snapshot pair of the final round the reviewer answered. Every item that differs is not covered: leave it out of the row's scope (for example `whole spec except AC-04`), name it in the report, and say that it needs a new review or the owner's waiver before approval.
+   - Before recording scope for any answered Phase 2 round, run `discuss_log.py check-snapshot <ledger> <p2-rN>` on the reviewed pair. If it fails, report that the reviewed text cannot be verified, record `error` with no reviewed scope, and preserve all artifacts. The check is also required on continuation before relying on an earlier pair.
+   - Before appending the row, compare the current scoped PRD and acceptance criteria text with the snapshot pair of the final round the reviewer answered. Every item that differs is not covered: leave it out of the row's scope (for example `whole spec except AC-04`), name it in the report, and say that it needs a new review or the owner's waiver before approval.
    - If the row cannot be written, say so in the report: the gate stays closed for the change.
 3. Save `decisions.md` (including spec-only assumptions), `checkpoint.md`, and `<ledger>/summary.md` (English). On a critical-question pause, checkpoint before yielding; close the current segment with `stalemate` for a remaining `BLOCKER`/`MAJOR`, otherwise `zero-progress` (`stopped`). Never imply completion; continue later as below.
 4. Present to the user (in the user's language):

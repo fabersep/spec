@@ -204,6 +204,80 @@ class TestDiscussRound(unittest.TestCase):
             self.assertEqual([(row["tag"], row["exit_code"]) for row in rows], [("p1-r1", 4), ("p1-r2", 0)])
             self.assertEqual((ledger / "p1-r2-reply.md").read_text(), "VERDICT: DONE")
 
+    def test_ac46_snapshots_are_read_only_and_keep_exact_bytes_across_rounds(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            prd, bdd = ledger / "prd.md", ledger / "acceptance_criteria.md"
+            prd.write_bytes(b"# Spec\r\n")
+            bdd.write_bytes(b"# Scenarios\n")
+            discuss_log.seal_snapshot(ledger, "p2-r1", prd, bdd)
+            old_prd, old_bdd, old_seal = discuss_log.snapshot_paths(ledger, "p2-r1")
+            for path in (old_prd, old_bdd, old_seal):
+                self.assertEqual(path.stat().st_mode & 0o222, 0)
+            self.assertEqual(old_prd.read_bytes(), b"# Spec\r\n")
+            self.assertEqual(old_bdd.read_bytes(), b"# Scenarios\n")
+
+            prd.write_text("# Revised requirements")
+            with self.assertRaisesRegex(ValueError, "already exists"):
+                discuss_log.seal_snapshot(ledger, "p2-r1", prd, bdd)
+            discuss_log.seal_snapshot(ledger, "p2-r2", prd, bdd)
+            discuss_log.check_snapshot(ledger, "p2-r1")
+            discuss_log.check_snapshot(ledger, "p2-r2")
+            self.assertEqual(old_prd.read_bytes(), b"# Spec\r\n")
+
+    def test_ac46_missing_or_altered_snapshot_prevents_reviewer_launch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            prd, bdd = ledger / "prd.md", ledger / "bdd.md"
+            prd.write_text("# Spec")
+            bdd.write_text("# Scenarios")
+            (ledger / "p2-r1-prompt.md").write_text("Review both snapshots.")
+            (ledger / "run.json").write_text(json.dumps({"phase": "both"}))
+            args = [tmp, "p2-r1", "--cli", "claude", "--test"]
+            with mock.patch("discuss_round.subprocess.run") as run, redirect_stderr(io.StringIO()):
+                self.assertEqual(discuss_round.main(args), 6)
+                discuss_log.seal_snapshot(ledger, "p2-r1", prd, bdd)
+                frozen, _, _ = discuss_log.snapshot_paths(ledger, "p2-r1")
+                frozen.chmod(0o600)
+                frozen.write_text("# Replaced spec")
+                frozen.chmod(0o400)
+                self.assertEqual(discuss_round.main(args), 6)
+                run.assert_not_called()
+            self.assertFalse((ledger / "p2-r1-attempt").exists())
+
+    def test_ac46_snapshot_replaced_during_review_cannot_supply_a_verdict(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp)
+            prd, bdd = ledger / "prd.md", ledger / "bdd.md"
+            prd.write_text("# Spec")
+            bdd.write_text("# Scenarios")
+            discuss_log.seal_snapshot(ledger, "p2-r1", prd, bdd)
+            _, frozen, _ = discuss_log.snapshot_paths(ledger, "p2-r1")
+            (ledger / "p2-r1-prompt.md").write_text("Review both snapshots.")
+
+            def mocked_review(*args, **kwargs):
+                frozen.chmod(0o600)
+                frozen.write_text("# Replaced scenarios")
+                frozen.chmod(0o400)
+                return mock.Mock(stdout=json.dumps({
+                    "session_id": "review-1", "result": "F-1 [MAJOR] [OPEN]\nVERDICT: DONE",
+                    "usage": {"input_tokens": 31, "output_tokens": 5},
+                }), stderr="", returncode=0)
+
+            with mock.patch("discuss_round.subprocess.run", side_effect=mocked_review):
+                with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
+                    args = [tmp, "p2-r1", "--spec-snapshots", "--cli", "claude", "--test"]
+                    self.assertEqual(discuss_round.main(args), 6)
+                    self.assertNotIn("verdict: DONE", output.getvalue())
+            row, = discuss_log._jsonl(ledger / "rounds.jsonl")
+            self.assertEqual(row["status"], "INVALID_SNAPSHOT")
+            self.assertEqual(row["exit_code"], 6)
+            self.assertEqual(row["usage"]["total_tokens"], 36)
+            self.assertEqual(row["verdict"], "")
+            self.assertEqual(row["findings"], [])
+            with self.assertRaisesRegex(ValueError, "changed"):
+                discuss_log.check_snapshot(ledger, "p2-r1")
+
     def test_ac46_rejects_legacy_and_interrupted_attempts(self) -> None:
         earlier_attempts = {
             "rounds.jsonl": '{"tag": "p1-r1", "exit_code": 3}\n',

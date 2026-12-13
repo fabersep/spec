@@ -320,7 +320,7 @@ last_updated: 2026-12-13
 #### Scenario AC-46: Continued rounds preserve prior attempts
 - **GIVEN:** A discuss run has saved round attempts, a unique-tag check and an earlier discussion outcome
 - **WHEN:** A used attempt tag is requested, followed by a continuation with a new tag
-- **THEN:** The runner rejects the used tag before launching a reviewer. The continuation adds new artifacts and the later discussion event while preserving earlier artifacts and outcomes.
+- **THEN:** The runner rejects the used tag before launching a reviewer. The continuation adds new artifacts and the later discussion event while preserving earlier artifacts, including the first Phase 2 PRD and BDD snapshots, and outcomes. A pair that has changed cannot be used as review evidence.
 
 #### Scenario AC-47: Chosen defaults are reported completely
 - **GIVEN:** A completed discussion with multiple defaulted choices
