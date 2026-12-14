@@ -200,14 +200,14 @@ function unownedStore(home) {
 }
 
 for (const cmd of [['uninstall'], ['init', '--undo']]) {
-  for (const list of ['invalid', 'codex,invalid']) {
-    test(`AC-57: ${cmd.join(' ')} --engine ${list} is rejected before any change`, withHome((home) => {
+  for (const list of ['invalid', 'codex,invalid', '']) {
+    test(`AC-57: ${cmd.join(' ')} --engine=${list} is rejected before any change`, withHome((home) => {
       fs.mkdirSync(path.join(home, '.codex'));
       assert.equal(runCli(home, ['init', '--engine', 'codex', '--pins', 'docs']).code, 0);
       const before = snapshot(home);
-      const res = runCli(home, [...cmd, '--engine', list]);
+      const res = runCli(home, [...cmd, `--engine=${list}`]);
       assert.notEqual(res.code, 0);
-      assert.match(res.out, /Supported: antigravity, claude-code, codex, cursor/);
+      assert.match(res.out, /Supported( tools)?: antigravity, claude-code, codex, cursor/);
       assert.deepEqual(snapshot(home), before);
     }));
   }
@@ -255,6 +255,16 @@ test('AC-64: uniqueBackupPath never reuses an existing name', withHome((home) =>
   assert.equal(uniqueBackupPath(base, 5), `${base}.bak.5-2`);
 }));
 
+test('FR-02: a failed link puts a backed-up user skill back', withHome((home) => {
+  const dst = path.join(home, '.codex', 'skills', 'faber-discuss');
+  customSkill(dst);
+  const before = snapshot(dst);
+  assert.throws(() => installEngines({ engines: ['codex'], userHome: home, _failAt: 'link' }), /simulated link failure.*restored/);
+  assert.equal(fs.lstatSync(dst).isDirectory(), true);
+  assert.deepEqual(snapshot(dst), before);
+  assert.deepEqual(backupsOf(dst), []);
+}));
+
 for (const failAt of ['stage', 'backup', 'publish']) {
   for (const kind of ['unowned', 'managed']) {
     test(`AC-68/71/72: a ${failAt} failure leaves the ${kind} store in place`, withHome((home) => {
@@ -289,6 +299,26 @@ test('AC-65 (c): a user link escaping through the store blocks replacing or remo
   }
 }));
 
+test('AC-65 (c): a tool link through a store that is itself a user link blocks init', withHome((home) => {
+  const external = path.join(home, 'external-store');
+  customSkill(path.join(external, 'skills', 'faber-discuss'));
+  const store = getCanonicalRoot(home);
+  fs.mkdirSync(path.dirname(store), { recursive: true });
+  fs.symlinkSync(external, store);
+  const dir = path.join(home, '.codex', 'skills');
+  fs.mkdirSync(dir, { recursive: true });
+  const outer = path.join(dir, 'faber-discuss');
+  fs.symlinkSync(path.join(store, 'skills', 'faber-discuss'), outer);
+  for (const args of [['init', '--engine', 'claude-code', '--pins', 'none'], ['init', '--link', '--engine', 'claude-code', '--pins', 'none']]) {
+    const before = snapshot(home);
+    const res = runCli(home, args);
+    assert.notEqual(res.code, 0, `${args.join(' ')}: ${res.out}`);
+    assert.match(res.out, /points through .*\.faber\/spec/);
+    assert.deepEqual(snapshot(home), before, args.join(' '));
+    assert.equal(fs.realpathSync(outer), path.join(external, 'skills', 'faber-discuss'));
+  }
+}));
+
 test('AC-65 (a)/(b): links into an unowned store or dangling outside are not ours', withHome((home) => {
   const store = unownedStore(home);
   fs.mkdirSync(path.join(store, 'skills', 'faber-discuss'), { recursive: true });
@@ -314,6 +344,43 @@ test('AC-66: init --link backs up an unowned store and leaves the checkout alone
   assert.equal(fs.readFileSync(path.join(bak, 'templates', 'custom.md'), 'utf8'), 'custom\n');
   assert.equal(fs.realpathSync(path.join(store, 'templates')), fs.realpathSync(path.join(PACKAGE_ROOT, 'templates')));
   assert.deepEqual(snapshot(path.join(PACKAGE_ROOT, 'templates')), checkoutBefore);
+}));
+
+test('AC-70 (a): init --link --preview names the backup of an unowned store', withHome((home) => {
+  const store = getCanonicalRoot(home);
+  fs.mkdirSync(path.join(store, 'templates'), { recursive: true });
+  fs.writeFileSync(path.join(store, 'templates', 'custom.md'), 'custom\n');
+  const before = snapshot(home);
+  const res = runCli(home, ['init', '--link', '--engine', 'codex', '--preview']);
+  assert.equal(res.code, 0, res.out);
+  assert.match(res.out, /back up .*\.faber\/spec -> .*\.faber\/spec\.bak\./);
+  assert.deepEqual(snapshot(home), before);
+}));
+
+test('AC-73: --link keeps a user file in the templates of a store from an earlier release', withHome((home) => {
+  installEngines({ engines: ['codex'], userHome: home });
+  const store = getCanonicalRoot(home);
+  const metaPath = path.join(store, '.faber-spec-meta.json');
+  const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  delete meta.templates; // stores staged before the templates list existed
+  fs.writeFileSync(metaPath, JSON.stringify(meta));
+  fs.writeFileSync(path.join(store, 'templates', 'custom.md'), 'custom\n');
+  installEngines({ engines: ['codex'], userHome: home, linkDev: true });
+  const [bak] = backupsOf(path.join(home, '.faber', 'spec-templates'));
+  assert.ok(bak, 'templates were not backed up');
+  assert.equal(fs.readFileSync(path.join(bak, 'custom.md'), 'utf8'), 'custom\n');
+}));
+
+test('AC-73: --link replaces a shipped-only templates folder of an earlier-release store without a backup', withHome((home) => {
+  installEngines({ engines: ['codex'], userHome: home });
+  const store = getCanonicalRoot(home);
+  const metaPath = path.join(store, '.faber-spec-meta.json');
+  const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  delete meta.templates;
+  fs.writeFileSync(metaPath, JSON.stringify(meta));
+  installEngines({ engines: ['codex'], userHome: home, linkDev: true });
+  assert.deepEqual(backupsOf(path.join(home, '.faber', 'spec-templates')), []);
+  assert.equal(fs.realpathSync(path.join(store, 'templates')), fs.realpathSync(path.join(PACKAGE_ROOT, 'templates')));
 }));
 
 test('AC-69/AC-74: --link templates stay while a tool remains; the last uninstall keeps sibling files', withHome((home) => {

@@ -250,6 +250,9 @@ function targetsOf(def, skillNames) {
 function escapingLinks(userHome, canonicalRoot) {
   const storeReal = realOrNull(canonicalRoot);
   if (!storeReal) return [];
+  // A store that is itself a link: any tool link through it would be repointed when the
+  // store link is moved aside, even though it resolves inside the store's target.
+  const storeIsLink = isSymlink(canonicalRoot);
   const out = [];
   for (const def of getEngineDefs(userHome)) {
     const candidates =
@@ -263,7 +266,8 @@ function escapingLinks(userHome, canonicalRoot) {
       const literal = literalTarget(p);
       if (!isInside(literal, canonicalRoot) && !isInside(literal, storeReal)) continue;
       const real = realOrNull(p);
-      if (real && !isInside(real, storeReal)) out.push(p);
+      if (!real) continue;
+      if (!isInside(real, storeReal) || (storeIsLink && isInside(literal, canonicalRoot))) out.push(p);
     }
   }
   return out;
@@ -384,7 +388,7 @@ export function stageCanonicalInstall({
 // Plans the --link store step (feature 02 FR-02): the checkout is never touched; an
 // unowned store is moved aside whole; an unowned templates entry in an owned store is
 // moved out of it, to ~/.faber/spec-templates.bak.<time>.
-function planLinkStore(userHome, canonicalRoot) {
+function planLinkStore(userHome, canonicalRoot, checkoutRoot) {
   const ownership = storeOwnership(canonicalRoot);
   if (ownership === 'unowned') {
     const links = escapingLinks(userHome, canonicalRoot);
@@ -397,8 +401,15 @@ function planLinkStore(userHome, canonicalRoot) {
   }
   if (isRealDir(entry)) {
     // The templates folder of a staged store is ours when it holds only shipped files.
-    const shipped = readJsonObject(path.join(canonicalRoot, META_FILENAME))?.templates;
-    if (!Array.isArray(shipped) || fs.readdirSync(entry).every((n) => shipped.includes(n))) {
+    // Stores from earlier releases have no templates list: compare with the checkout's.
+    const listed = readJsonObject(path.join(canonicalRoot, META_FILENAME))?.templates;
+    const checkoutTemplates = path.join(checkoutRoot, 'templates');
+    const shipped = Array.isArray(listed)
+      ? listed
+      : isRealDir(checkoutTemplates)
+        ? fs.readdirSync(checkoutTemplates)
+        : [];
+    if (fs.readdirSync(entry).every((n) => shipped.includes(n))) {
       return { ownership, backup: null, templatesBackup: null };
     }
   } else if (isSymlink(entry)) {
@@ -443,20 +454,31 @@ function linkStoreTemplates(checkoutRoot, canonicalRoot, plan) {
   }
 }
 
-function linkOrCopyDir(src, dst, plan) {
+function linkOrCopyDir(src, dst, plan, _failAt = null) {
   if (plan.action === 'replace') fs.rmSync(dst, { recursive: true, force: true });
   if (plan.action === 'backup') fs.renameSync(dst, plan.backup);
 
-  fs.mkdirSync(path.dirname(dst), { recursive: true });
   try {
-    const type = process.platform === 'win32' ? 'junction' : 'dir';
-    fs.symlinkSync(src, dst, type);
-    return 'symlink';
+    simulated('link', _failAt);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    try {
+      const type = process.platform === 'win32' ? 'junction' : 'dir';
+      fs.symlinkSync(src, dst, type);
+      return 'symlink';
+    } catch (err) {
+      if (err && (err.code === 'EPERM' || err.code === 'EACCES' || err.code === 'EXDEV')) {
+        copyTree(src, dst);
+        if (!hasSpecMeta(dst)) writeMeta(dst);
+        return 'copy';
+      }
+      throw err;
+    }
   } catch (err) {
-    if (err && (err.code === 'EPERM' || err.code === 'EACCES' || err.code === 'EXDEV')) {
-      copyTree(src, dst);
-      if (!hasSpecMeta(dst)) writeMeta(dst);
-      return 'copy';
+    // Put a moved-aside user path back (feature 02 FR-02); a partial link or copy goes.
+    if (plan.action === 'backup') {
+      fs.rmSync(dst, { recursive: true, force: true });
+      fs.renameSync(plan.backup, dst);
+      throw new Error(`Could not link ${dst} (${err.message}); the previous one was restored.`);
     }
     throw err;
   }
@@ -499,7 +521,7 @@ export function installEngines({
   const skills = getSkillNames(linkDev ? effectiveRoot : sourceRoot);
 
   // Every decision is made on the state before this run changes anything.
-  const storePlan = linkDev ? planLinkStore(userHome, canonicalRoot) : planStore(userHome, canonicalRoot);
+  const storePlan = linkDev ? planLinkStore(userHome, canonicalRoot, effectiveRoot) : planStore(userHome, canonicalRoot);
   const plans = selectedIds.map((id) => {
     const def = allDefs.get(id);
     const kind = def.mode === 'plugin' ? 'plugin' : 'skill';
@@ -518,7 +540,7 @@ export function installEngines({
     let method = 'symlink';
     for (const t of targets) {
       const src = def.mode === 'plugin' ? effectiveRoot : path.join(effectiveRoot, 'skills', path.basename(t.dst));
-      if (!dryRun) method = linkOrCopyDir(src, t.dst, t);
+      if (!dryRun) method = linkOrCopyDir(src, t.dst, t, _failAt);
     }
     if (!dryRun) for (const p of stale) fs.rmSync(p, { recursive: true, force: true });
     const backups = targets.filter((t) => t.backup).map((t) => ({ from: t.dst, to: t.backup }));
