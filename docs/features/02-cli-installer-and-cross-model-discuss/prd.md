@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-13
+last_updated: 2026-12-14
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -48,21 +48,27 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 - Running `npx @fabersep/spec init` must detect which supported AI coding tools are present on the user's machine (Antigravity, Claude Code / Desktop, OpenAI Codex, Cursor).
 - In an interactive terminal, the installer must show a checkbox list with detected tools pre-checked so the user can toggle any tool on or off before installing.
 - Running `init` applies the installation directly (no separate confirm or setup step); unmanaged paths are backed up and `init --undo` reverses it.
-- Non-interactive flags (`--yes`, `--engine <list>`, `--preview` / `--dry-run`) must allow scripted or preview-only runs without prompting. `--apply` is accepted as a backwards-compatible alias of the default behavior.
+- Non-interactive flags control which screens are skipped: `--engine <list>` skips only the tool selection screen (the interactive pins screen still runs in a TTY when at least one selected tool supports global pins and neither `--yes` nor `--pins` is given, so `--engine cursor` skips it); `--pins <ids|all|none>` skips only the pins screen; `--yes`, `--preview` / `--dry-run`, or a non-TTY stdin skip both interactive screens. `--apply` is accepted as a backwards-compatible alias of the default behavior.
 - An empty tool list (for example `--engine=`) must be rejected with the list of supported tools instead of reporting a successful install.
+- Interactive `init` must resolve both the tool selection screen and, when at least one selected tool supports global pins and `--pins` was not given, the global pins selection screen before mutating disk. If the user deselects every installed tool and selects none, the pins screen is skipped and only the deselected tools are removed. Cancelling either screen (`q`, `Esc`, `Ctrl+C`) exits cleanly with zero filesystem changes (preserving absent files, canonical store, previous links, pins, handwritten settings, and deselected integrations) and prints no installation success or next steps.
+- `--preview` / `--dry-run` must remain read-only and report planned unmanaged-path backups (including conflicting per-skill paths in mixed directories and unowned store/template paths) or refusals alongside planned links, stale removals, and pins.
 
 ### FR-02: Single Canonical Store & Safe Multi-Agent Wiring
 - The installer must stage one canonical copy of the rules, templates, manifests, and `faber-*` skills under `~/.faber/spec/` with version metadata.
 - Antigravity and Claude Code / Desktop must be wired as full plugin directories; OpenAI Codex and Cursor must have each `faber-*` skill linked cleanly into their global skills directories.
-- If a target directory already exists and is not managed by FaberSEP Spec, the installer must back it up rather than overwriting it silently.
+- If a target directory, symlink, or `~/.faber/spec/` already exists and is not owned by FaberSEP Spec (evaluated before any mutation in that run), the installer must stage the new store into a temporary location first, then move the unowned path to a collision-safe timestamped `.bak` backup (appending a numeric suffix on name collision) rather than overwriting or deleting it silently. If any known tool target (whether selected in the current command or not) holds an unmanaged symlink that traverses `~/.faber/spec/` to reach external user content (so replacing or removing the store would break or repoint it), both `init` and `uninstall` must refuse before replacing or removing `~/.faber/spec/` and exit non-zero with a clear recovery message, leaving both the store and the user link resolving to the original user directory. If staging or backup fails, the existing path stays untouched; if a swap/publish step fails after moving an existing path (unowned or previously working managed install), the installer restores that path from its backup before exiting non-zero and reports any earlier completed steps honestly. Backups (whether directories, symlinks, or copies carrying markers) must never be removed as stale skills.
+- In `--link` mode, the installer never modifies the linked checkout; when wiring `~/.faber/spec/templates` (symlink or copy fallback on platforms without symlinks), it backs up an unowned `~/.faber/spec/` parent directory as a whole to `~/.faber/spec.bak.<timestamp>` (or, when `~/.faber/spec/` is already owned, backs up an unowned `templates` child entry outside the replaceable store to `~/.faber/spec-templates.bak.<timestamp>` so later `init` or `uninstall` runs cannot delete it; if that unowned `templates` entry is a symlink, the relocated backup must preserve access to the original target across later store replacement or removal—for example by resolving a relative external symlink to its absolute target—or refuse non-zero before moving if the target lies inside `~/.faber/spec/` or cannot be preserved), marks any copy fallback with the install marker, retains the shared `templates` entry on selective `uninstall` while another managed tool still depends on it, and on final `uninstall` removes only the managed `templates` entry (leaving `~/.faber/spec/` intact if unrelated user files share that parent directory).
 - All five `faber-*` skills must resolve rules and templates cleanly both in plugin layout and in standalone per-skill layout.
 - When a newer version no longer ships a skill, re-running `init` must remove that skill's managed link from per-skill tools (Codex, Cursor), so no broken links stay behind.
 - The plugin manifests must pass each tool's own plugin validator (for Antigravity: every rule declares a trigger, at most three suggested prompts).
 
 ### FR-03: Status Diagnostics & Clean Uninstall
-- `npx @fabersep/spec status` must report the installed canonical version, skill list, and per-tool detection and installation state. A folder or link at a target path that FaberSEP Spec does not own is reported as not managed, never as installed. A contributor install made with `--link` is reported as linked to its checkout.
-- A path counts as owned by FaberSEP Spec only when it (or, for a link, the folder it points to) carries the FaberSEP Spec install marker, the `faber-spec` plugin manifest, or a `faber-*` skill; any other folder or link is left untouched by `init` (backed up) and `uninstall` (skipped).
-- `npx @fabersep/spec uninstall` (and `init --undo`) must remove managed links/files and the canonical store without touching any project repository's `docs/` folder.
+- `npx @fabersep/spec status` must report the installed canonical version, skill list, and per-tool detection and installation state. A folder or link at a target path that FaberSEP Spec does not own is reported as not managed, never as installed; when a per-skill tool directory contains both managed and unmanaged `faber-*` entries, `status` must surface the unmanaged count/paths alongside the installed count rather than hiding them. A contributor install made with `--link` is reported as linked to its checkout.
+- Ownership is evaluated against pre-mutation filesystem state using positive evidence only:
+  - **Canonical store (`~/.faber/spec/`):** owned only when it contains a valid `.faber-spec-meta.json` JSON object with `name: "@fabersep/spec"`, OR (for a `--link`-only store) contains only a managed `templates` entry (symlink pointing to a verified FaberSEP Spec checkout's `templates/` or a copy carrying a valid `.faber-spec-meta.json`).
+  - **Plugin or per-skill target:** owned only when it is (a) an existing symlink whose canonical resolved path (`realpath`) is the exact expected plugin root or `skills/<name>` directory inside an owned `~/.faber/spec/` store or a verified FaberSEP Spec checkout (whose `package.json` has `name: "@fabersep/spec"` and `plugin.json` has `name: "faber-spec"`), so an intermediate symlink escaping to user content outside the verified root never counts as owned, (b) a dangling symlink whose literal target is `<ownedCanonicalRoot>/skills/<retired-name>` inside an owned `~/.faber/spec/` store (narrow exception for retired-skill cleanup under `AC-11`), or (c) a directory carrying a valid `.faber-spec-meta.json` (`name: "@fabersep/spec"`) or, for a plugin directory, a valid `plugin.json` with `name: "faber-spec"` alongside shipped `skills/` or `rules/`.
+  - A `faber-*` folder name or `SKILL.md` file alone never proves ownership; malformed or unrelated metadata never proves ownership; a dangling symlink pointing outside an owned store or into an unowned store never proves ownership. Unowned folders, links, and an unowned canonical store are left untouched by `uninstall` and `init --undo`, and backed up by `init`.
+- `npx @fabersep/spec uninstall` (and its alias `init --undo`, which removes managed artifacts and does not auto-restore `.bak` backups) must validate the complete `--engine` list before any mutation (including global pin block removal under Feature 06 `FR-10`), rejecting empty (`--engine=`), unknown, or mixed valid/unknown engine lists with the supported list and zero filesystem changes. When valid, it removes managed links/files and removes an owned canonical store only when no other managed tools remain, no pin block removal failed, and no known tool target holds an unmanaged symlink traversing `~/.faber/spec/` to external user content — without touching any project repository's `docs/` folder.
 
 ### FR-04: Model-Agnostic Cross-Model Review (`faber-discuss`)
 - `faber-discuss` must support the `agy`, `claude` and `codex` CLIs as read-only reviewers, enforcing strict read-only permissions: no file writes, and no shell execution for `agy` and `claude`. Codex reads files only through its shell tool, so it keeps the shell inside a read-only sandbox (it can read and search, never write; see `OQ-02`).
@@ -99,11 +105,15 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 ```mermaid
 flowchart TD
     A["Developer runs npx @fabersep/spec init"] --> B["Detect installed AI tools"]
-    B --> C["Show interactive checklist<br/>(detected pre-checked)"]
-    C --> D{"Confirm?"}
-    D -->|Cancel| E["Exit cleanly, no changes"]
-    D -->|Enter| F["Stage ~/.faber/spec/<br/>and wire selected tools"]
-    F --> G["Print summary + first skill prompt"]
+    B --> P{"--preview / --dry-run?"}
+    P -->|Yes| PR["Print planned store, backups, links, and pins;<br/>exit read-only (zero disk changes)"]
+    P -->|No| C["Screen 1: Interactive tool checklist<br/>(skipped by --engine, --yes, non-TTY)"]
+    C -->|Cancel| E["Exit cleanly, zero disk changes"]
+    C -->|All deselected, 0 selected| R["Remove deselected tools only and exit"]
+    C -->|Selected tools| D["Screen 2: Interactive global pins checklist<br/>(skipped by --pins, --yes, non-TTY, or no global-pin tools)"]
+    D -->|Cancel| E
+    D -->|Confirm| F["Stage ~/.faber/spec/ (backing up unowned paths),<br/>wire selected tools, apply pins"]
+    F --> G["Print summary + next step (or partial-completion warning on block error)"]
 ```
 
 ---
@@ -114,9 +124,11 @@ flowchart TD
 | :--- | :--- |
 | **No supported AI tools detected in `--yes` mode** | Prints a clear message with `--engine` usage and exits with non-zero status without modifying disk. |
 | **Unknown `--engine` name** | Rejects immediately with the list of supported engines. |
-| **User cancels interactive prompt (`q`, `Esc`, `Ctrl+C`)** | Restores terminal mode cleanly and makes zero filesystem changes. |
+| **User cancels interactive prompt (`q`, `Esc`, `Ctrl+C`) on tool or pins screen** | Restores terminal mode cleanly, makes zero filesystem changes (including no store, links, deselection removals, or pins), and prints no installation success or next steps. |
 | **Platform denies symlink creation (e.g. Windows without developer mode)** | Falls back cleanly to copying the files and reports `copy` mode. |
-| **Unmanaged directory exists at a target path** | Moves the existing directory to a timestamped `.bak` backup before linking. |
+| **Unmanaged directory, symlink, or independent `faber-*` skill with `SKILL.md` exists at a target path** | Ownership is checked pre-mutation; `status` reports it as not managed (even in a mixed tool directory); `--preview` reports the planned backup; `init` moves it to a collision-safe timestamped `.bak` backup before linking (and never removes that backup as stale); `uninstall` and `init --undo` leave it untouched (`--undo` does not auto-restore backups). |
+| **Unowned `~/.faber/spec/` directory or unowned `templates/` exists** | `uninstall` and `init --undo` leave it untouched; `init --preview` (including `--link --preview`) reports the planned backup; `init` stages the new store first and backs up the unowned path before swapping, leaving it intact on failure. |
+| **Empty, unknown, or mixed `--engine` list on `uninstall` or `init --undo`** | Validates all engine names before any mutation, exits non-zero with the supported list, and leaves global pin blocks, links, and the store untouched. |
 | **A user's own link sits at a skill or plugin path** | `uninstall` leaves it in place; `status` reports it as not managed. |
 | **Empty tool list (`--engine=`)** | Rejects with the list of supported tools and exits non-zero without modifying disk. |
 | **`codex` not installed or not signed in** | The round stops with the CLI's error (exit `2`), calls no other model, and the skill offers `standalone` mode. |
@@ -148,3 +160,5 @@ flowchart TD
 | 2026-12-12 | approval | items of the preceding waiver row | Codex (model not reported) | none | Approved by the owner for implementation | private |
 | 2026-12-13 | waiver | FR-04 (shared token allowance and optional attempt limits); AC-51..AC-55 | Codex | none | Owner waived spec discussion to use the shared reviewer token budget as the default limit and remove default attempt caps. | private |
 | 2026-12-13 | approval | Scope of the preceding waiver | Codex | none | Approved by the owner for implementation. | private |
+| 2026-12-14 | discussion | `FR-01` (two-screen interactive flow, flag skip rules, cancel safety, preview backups), `FR-02` (safe staging, collision-safe backups, escaping-symlink refusal, `--link` template backup/retention), `FR-03` (pre-mutation positive ownership evidence, mixed-directory status, full `--engine` validation on `uninstall`/`init --undo`), §5 diagram, §6 edge cases; `AC-56`–`AC-76` | Gemini 4 Neon (medium) | Codex gpt-6.2-sol (medium) | done | private |
+| 2026-12-14 | approval | items of the preceding 2026-12-14 discussion row | Claude Opus 5.5 | none | Approved by the owner for implementation | private |

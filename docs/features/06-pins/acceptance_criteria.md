@@ -2,8 +2,8 @@
 id: feature.pins.acceptance_criteria
 type: acceptance_criteria
 feature: pins
-status: verified
-last_updated: 2026-12-13
+status: in_review
+last_updated: 2026-12-14
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Acceptance Criteria (BDD)
@@ -93,6 +93,13 @@ last_updated: 2026-12-13
 | `PIN-73` | `FR-13` | Happy Path | With a template pin on, a document written without a skill follows the template | `Implemented` |
 | `PIN-76` | `FR-11` | Packaging | `docs` and `standards` are declared default-on with `pin-since: 0.8.0` while `new-feature`, `release` and `adr` stay off by default | `Verified` (`test_pins.test.mjs: PIN-76`) |
 | `PIN-77` | `FR-11` | Happy Path | Upgrading a `0.7.0` block to `0.8.0` adds `docs` and `standards` once and names them | `Verified` (`test_pins.test.mjs: PIN-77`) |
+| `PIN-78` | `FR-05` | Boundary | Accepting an unchanged interactive pins checklist preserves distinct per-tool global pin settings and matches `--preview` | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `PIN-79` | `FR-06` | Error Handling | A malformed global pins block during `init` is left untouched, exits non-zero, and reports partial completion instead of clean success and "all pins off" | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `PIN-80` | `FR-06` | Boundary | Adding and removing a newly added EOF pins block (via `uninstall` or `pins off all`) preserves non-empty files with 0, 1, or 2+ trailing newlines byte-for-byte (LF and CRLF) | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `PIN-81` | `FR-06` | Error Handling | During multi-tool `init`, a malformed global pins block on one tool does not prevent another valid tool from receiving its pins block | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `PIN-82` | `FR-06` | Boundary | Removing a non-EOF pins block or a legacy EOF block with a preceding blank line leaves exact deterministic surrounding bytes | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `PIN-83` | `FR-05`, `FR-11` | Boundary | When an interactive run adds a new tool while deselecting an existing tool, inheritance reads only remaining installed tools | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `PIN-84` | `FR-06` | Boundary | Removing a pins block from a file whose remaining content is whitespace-only deletes the file | `Implemented` (`test_first_install_safety.test.mjs`) |
 
 ---
 
@@ -504,3 +511,38 @@ last_updated: 2026-12-13
 - **GIVEN:** Claude Code with a global pins block written by `@fabersep/spec` `0.7.0` holding only the `release` pin
 - **WHEN:** The developer runs `faber-spec init --yes` with `@fabersep/spec` `0.8.0`
 - **THEN:** The global pins block keeps `release`, gains `docs` and `standards` (alongside the other `0.8.0` default-on pins), AND the output names `docs` and `standards` as added default-on pins.
+
+#### Scenario PIN-78: Accepting an unchanged interactive pins checklist preserves distinct per-tool global pin settings
+- **GIVEN:** Claude Code installed with only `docs` pinned and Codex installed with all pins off
+- **WHEN:** The developer runs `faber-spec init --engine claude-code,codex --preview`, and then runs interactive `faber-spec init --engine claude-code,codex` pressing Enter on the pins checklist without changing the initial checked set
+- **THEN:** `--preview` shows no pin additions for Codex AND interactive `init` keeps Claude Code on `docs` only and Codex with pins off.
+
+#### Scenario PIN-79: Malformed global pins block during `init` reports partial completion accurately
+- **GIVEN:** A user home with a malformed pins block in `~/.codex/AGENTS.md` (for example a start marker with no end marker)
+- **WHEN:** The developer runs `faber-spec init --engine codex --yes`
+- **THEN:** `~/.codex/AGENTS.md` is left untouched byte-for-byte, the command exits non-zero, AND the output reports partial completion naming `~/.codex/AGENTS.md` without printing "all off" pins hints or clean next-step messaging.
+
+#### Scenario PIN-80: Adding and removing a newly added EOF pins block preserves trailing-newline bytes (LF and CRLF)
+- **GIVEN:** Non-empty handwritten global instruction files with 0, 1, or 2 trailing newlines (each tested in LF and CRLF)
+- **WHEN:** The developer runs `faber-spec init` with a pin enabled followed by either `faber-spec uninstall` or `faber-spec pins off all`
+- **THEN:** Every file's exact byte content matches its original bytes without storing any separate state file (`NG-05`).
+
+#### Scenario PIN-81: Malformed global pins block on one tool does not block other valid tools during `init`
+- **GIVEN:** A user home with a malformed pins block in `~/.codex/AGENTS.md` and a clean `~/.claude/CLAUDE.md`
+- **WHEN:** The developer runs `faber-spec init --engine claude-code,codex --yes`
+- **THEN:** `~/.claude/CLAUDE.md` still receives its valid pins block.
+
+#### Scenario PIN-82: Removing a non-EOF pins block or existing EOF block leaves exact deterministic bytes
+- **GIVEN:** A global instruction file containing (a) `# Before\n\n<pins-block>\n# After\n` (non-EOF), (b) `# My rules\n\n<pins-block>\n` (legacy EOF block preceded by a blank line), or (c) `# My rules\n<pins-block>\n` (EOF block preceded by a single line ending, byte-identical to a block appended to `# My rules` under `NG-05`)
+- **WHEN:** The developer removes the block via `faber-spec pins off all` or `faber-spec uninstall`
+- **THEN:** Case (a) produces exact bytes `# Before\n\n# After\n`, case (b) produces exact bytes `# My rules\n`, AND case (c) produces exact bytes `# My rules`.
+
+#### Scenario PIN-83: Interactive inheritance excludes tools deselected in the same run
+- **GIVEN:** Claude Code installed with `release` pinned and Codex detected but not yet installed
+- **WHEN:** In interactive `faber-spec init`, the developer deselects Claude Code and keeps Codex selected, then accepts the pins checklist unchanged
+- **THEN:** Codex receives only the default-on pins (not `release` from the deselected Claude Code).
+
+#### Scenario PIN-84: Whitespace-only file is deleted after pins block removal
+- **GIVEN:** A global instruction file containing only whitespace and a valid pins block
+- **WHEN:** The developer runs `faber-spec pins off all` or `faber-spec uninstall`
+- **THEN:** The file is deleted.

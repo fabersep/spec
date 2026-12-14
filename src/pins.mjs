@@ -212,7 +212,9 @@ export function renderBlock({ scope, version, lines, eol = '\n' }) {
 }
 
 // Computes the new file content for a block (or null to remove it). Every byte outside the
-// block is preserved; a removed block takes the blank line and newline that init added.
+// block is preserved (feature 06 FR-06): adding to a non-empty file puts one line ending
+// before the block; removing a block at the end of the file also takes one line ending before
+// it, so a block added and later removed leaves the user's bytes exactly as they were.
 export function spliceBlock(info, blockText) {
   const content = info.content;
   const eol = eolOf(content);
@@ -220,8 +222,7 @@ export function spliceBlock(info, blockText) {
     if (blockText === null) return content;
     const block = blockText.replace(/\n/g, eol);
     if (content === '') return block + eol;
-    if (content.endsWith('\n')) return content + eol + block + eol;
-    return content + eol + eol + block + eol;
+    return content + eol + block + eol;
   }
   if (blockText !== null) {
     return content.slice(0, info.start) + blockText.replace(/\n/g, eol) + content.slice(info.end);
@@ -230,9 +231,11 @@ export function spliceBlock(info, blockText) {
   let end = info.end;
   if (content.startsWith(eol, end)) end += eol.length;
   else if (content.startsWith('\n', end)) end += 1;
-  const atEof = content.slice(end).length === 0;
-  const before = content.slice(0, start);
-  if (atEof && before.endsWith(eol + eol)) start -= eol.length;
+  if (end === content.length) {
+    const before = content.slice(0, start);
+    if (before.endsWith(eol)) start -= eol.length;
+    else if (before.endsWith('\n')) start -= 1;
+  }
   return content.slice(0, start) + content.slice(end);
 }
 

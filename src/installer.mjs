@@ -105,53 +105,21 @@ function copyTree(src, dst) {
   }
 }
 
-export function stageCanonicalInstall({
-  userHome = getUserHome(),
-  sourceRoot = PACKAGE_ROOT,
-  dryRun = false,
-} = {}) {
-  const canonicalRoot = getCanonicalRoot(userHome);
-  const version = getPackageVersion();
-  const itemsToStage = [
-    'plugin.json',
-    '.claude-plugin',
-    'rules',
-    'standards',
-    'templates',
-    'skills',
-    'LICENSE',
-    'README.md',
-  ];
+const STORE_ITEMS = ['plugin.json', '.claude-plugin', 'rules', 'standards', 'templates', 'skills', 'LICENSE', 'README.md'];
+const SKILL_ENTRY_RE = /^faber-[a-z0-9-]+$/;
 
-  if (dryRun) {
-    return { canonicalRoot, version, staged: false };
+// ---------------------------------------------------------------------------
+// Ownership: only positive evidence counts (feature 02 FR-03). A faber-* name or a
+// SKILL.md file never proves that FaberSEP Spec created a path.
+// ---------------------------------------------------------------------------
+
+function lexists(p) {
+  try {
+    fs.lstatSync(p);
+    return true;
+  } catch {
+    return false;
   }
-
-  fs.rmSync(canonicalRoot, { recursive: true, force: true });
-  fs.mkdirSync(canonicalRoot, { recursive: true });
-
-  for (const rel of itemsToStage) {
-    const src = path.join(sourceRoot, rel);
-    if (fs.existsSync(src)) {
-      copyTree(src, path.join(canonicalRoot, rel));
-    }
-  }
-
-  const meta = {
-    name: '@fabersep/spec',
-    version,
-    // The pins this store offered, for the one-time default-on upgrade (06 FR-11).
-    pinsVersion: pinsVersion(shippedPins(loadCatalog(sourceRoot)), version),
-    installedAt: new Date().toISOString(),
-    skills: getSkillNames(canonicalRoot),
-  };
-  fs.writeFileSync(
-    path.join(canonicalRoot, META_FILENAME),
-    JSON.stringify(meta, null, 2) + '\n',
-    'utf8',
-  );
-
-  return { canonicalRoot, version, staged: true, skills: meta.skills };
 }
 
 function isSymlink(p) {
@@ -162,128 +130,378 @@ function isSymlink(p) {
   }
 }
 
+function isRealDir(p) {
+  try {
+    return fs.lstatSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function realOrNull(p) {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return null;
+  }
+}
+
+function readJsonObject(p) {
+  try {
+    const v = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 function isInside(child, parent) {
   const rel = path.relative(parent, child);
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
-function hasOwnerMarker(dir) {
-  if (!fs.existsSync(dir)) return false;
-  if (fs.existsSync(path.join(dir, META_FILENAME))) return true;
-  const pluginJson = path.join(dir, 'plugin.json');
-  if (fs.existsSync(pluginJson)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(pluginJson, 'utf8'));
-      if (parsed.name === 'faber-spec') return true;
-    } catch {
-      return false;
-    }
+function literalTarget(p) {
+  return path.resolve(path.dirname(p), fs.readlinkSync(p));
+}
+
+function linkTargetOf(p) {
+  return isSymlink(p) ? literalTarget(p) : null;
+}
+
+function hasSpecMeta(dir) {
+  return readJsonObject(path.join(dir, META_FILENAME))?.name === '@fabersep/spec';
+}
+
+// A FaberSEP Spec checkout or unpacked package (what --link points at).
+export function isVerifiedCheckout(root) {
+  return (
+    readJsonObject(path.join(root, 'package.json'))?.name === '@fabersep/spec' &&
+    readJsonObject(path.join(root, 'plugin.json'))?.name === 'faber-spec'
+  );
+}
+
+// The templates entry a --link install puts in the store: a link to a checkout's
+// templates/, or (where links are not allowed) a copy carrying the install marker.
+function isManagedTemplatesEntry(p) {
+  if (isSymlink(p)) {
+    const real = realOrNull(p);
+    return Boolean(real && path.basename(real) === 'templates' && isVerifiedCheckout(path.dirname(real)));
   }
-  const skillMd = path.join(dir, 'SKILL.md');
-  if (fs.existsSync(skillMd) && path.basename(dir).startsWith('faber-')) {
-    return true;
+  return isRealDir(p) && hasSpecMeta(p);
+}
+
+// 'absent' | 'empty' | 'staged' (a store init wrote) | 'link-only' (only a --link
+// templates entry) | 'unowned' (anything else: never replaced or removed as ours).
+export function storeOwnership(canonicalRoot) {
+  if (!lexists(canonicalRoot)) return 'absent';
+  if (!isRealDir(canonicalRoot)) return 'unowned';
+  if (hasSpecMeta(canonicalRoot)) return 'staged';
+  const entries = fs.readdirSync(canonicalRoot).filter((e) => e !== '.DS_Store');
+  if (entries.length === 0) return 'empty';
+  if (entries.length === 1 && entries[0] === 'templates' && isManagedTemplatesEntry(path.join(canonicalRoot, 'templates'))) {
+    return 'link-only';
+  }
+  return 'unowned';
+}
+
+function isOwnedRoot(real, canonicalRoot) {
+  if (!real) return false;
+  if (storeOwnership(canonicalRoot) === 'staged' && real === realOrNull(canonicalRoot)) return true;
+  return isVerifiedCheckout(real);
+}
+
+// kind: 'plugin' (the whole package) or 'skill' (one skills/<name> folder).
+function isManagedTarget(p, { canonicalRoot, kind }) {
+  if (isSymlink(p)) {
+    const real = realOrNull(p);
+    if (real) {
+      if (kind === 'plugin') return isOwnedRoot(real, canonicalRoot);
+      return (
+        path.basename(real) === path.basename(p) &&
+        path.basename(path.dirname(real)) === 'skills' &&
+        isOwnedRoot(path.dirname(path.dirname(real)), canonicalRoot)
+      );
+    }
+    // A dangling link is ours only when it names a retired skill in our own store or checkout.
+    if (kind !== 'skill') return false;
+    const literal = literalTarget(p);
+    if (path.basename(literal) !== path.basename(p) || path.basename(path.dirname(literal)) !== 'skills') return false;
+    const root = path.dirname(path.dirname(literal));
+    if (root === canonicalRoot) return storeOwnership(canonicalRoot) === 'staged';
+    return isVerifiedCheckout(root);
+  }
+  if (!isRealDir(p)) return false;
+  if (hasSpecMeta(p)) return true;
+  if (kind === 'plugin') {
+    return (
+      readJsonObject(path.join(p, 'plugin.json'))?.name === 'faber-spec' &&
+      (isRealDir(path.join(p, 'skills')) || isRealDir(path.join(p, 'rules')))
+    );
   }
   return false;
 }
 
-// A path is ours only when it (or, for a link, the folder it points to) carries the
-// FaberSEP Spec marker, the faber-spec plugin manifest, or a faber-* skill. A user's
-// own folder or link is never treated as ours.
-function isManagedTarget(p, { canonicalRoot } = {}) {
-  if (isSymlink(p)) {
-    const target = path.resolve(path.dirname(p), fs.readlinkSync(p));
-    if (canonicalRoot && isInside(target, canonicalRoot)) return true;
-    let real;
-    try {
-      real = fs.realpathSync(p);
-    } catch {
-      return false; // dangling link outside our store: not ours
+function targetsOf(def, skillNames) {
+  return def.mode === 'plugin' ? [def.targetPath] : skillNames.map((s) => path.join(def.targetPath, s));
+}
+
+// User links that go through the store to content outside it: replacing or removing the
+// store would break or repoint them, so init and uninstall refuse (feature 02 FR-02).
+function escapingLinks(userHome, canonicalRoot) {
+  const storeReal = realOrNull(canonicalRoot);
+  if (!storeReal) return [];
+  // A store that is itself a link: any tool link through it would be repointed when the
+  // store link is moved aside, even though it resolves inside the store's target.
+  const storeIsLink = isSymlink(canonicalRoot);
+  const out = [];
+  for (const def of getEngineDefs(userHome)) {
+    const candidates =
+      def.mode === 'plugin'
+        ? [def.targetPath]
+        : fs.existsSync(def.targetPath)
+          ? fs.readdirSync(def.targetPath).filter((n) => n.startsWith('faber-')).map((n) => path.join(def.targetPath, n))
+          : [];
+    for (const p of candidates) {
+      if (!isSymlink(p)) continue;
+      const literal = literalTarget(p);
+      if (!isInside(literal, canonicalRoot) && !isInside(literal, storeReal)) continue;
+      const real = realOrNull(p);
+      if (!real) continue;
+      if (!isInside(real, storeReal) || (storeIsLink && isInside(literal, canonicalRoot))) out.push(p);
     }
-    return hasOwnerMarker(real);
   }
-  return hasOwnerMarker(p);
+  return out;
+}
+
+function escapingError(links, canonicalRoot, action) {
+  return new Error(
+    `${links.join(', ')} points through ${canonicalRoot} to files outside it, so ${action} would break that link. ` +
+      `Nothing was changed. Move or remove that link (or the link inside ${canonicalRoot}) and run the command again.`,
+  );
+}
+
+// A backup name that does not exist yet: <base>.bak.<time>, then -1, -2, ...
+export function uniqueBackupPath(base, now = Date.now()) {
+  let candidate = `${base}.bak.${now}`;
+  for (let i = 1; lexists(candidate); i++) candidate = `${base}.bak.${now}-${i}`;
+  return candidate;
+}
+
+export function validateEngineIds(ids, userHome = getUserHome()) {
+  const known = getEngineDefs(userHome).map((e) => e.id);
+  for (const id of ids || []) {
+    if (!known.includes(id)) throw new Error(`Unknown engine "${id}". Supported: ${known.join(', ')}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Install
+// ---------------------------------------------------------------------------
+
+function simulated(step, failAt) {
+  if (failAt === step) throw new Error(`simulated ${step} failure`);
+}
+
+function writeMeta(dir, extra = {}) {
+  fs.writeFileSync(
+    path.join(dir, META_FILENAME),
+    JSON.stringify({ name: '@fabersep/spec', version: getPackageVersion(), ...extra }, null, 2) + '\n',
+    'utf8',
+  );
+}
+
+// Plans the store step without touching disk: { ownership, backup } or throws a refusal.
+function planStore(userHome, canonicalRoot) {
+  const ownership = storeOwnership(canonicalRoot);
+  if (ownership !== 'absent' && ownership !== 'empty') {
+    const links = escapingLinks(userHome, canonicalRoot);
+    if (links.length > 0) throw escapingError(links, canonicalRoot, 'replacing the store');
+  }
+  return { ownership, backup: ownership === 'unowned' ? uniqueBackupPath(canonicalRoot) : null };
+}
+
+// Stages the new store next to the old one, then swaps it in. The previous store stays in
+// place if staging or moving it aside fails, and is put back if publishing fails.
+export function stageCanonicalInstall({
+  userHome = getUserHome(),
+  sourceRoot = PACKAGE_ROOT,
+  dryRun = false,
+  plan = null,
+  _failAt = null,
+} = {}) {
+  const canonicalRoot = getCanonicalRoot(userHome);
+  const version = getPackageVersion();
+  const storePlan = plan || planStore(userHome, canonicalRoot);
+  if (dryRun) {
+    return { canonicalRoot, version, staged: false, backedUpTo: storePlan.backup };
+  }
+
+  fs.mkdirSync(path.dirname(canonicalRoot), { recursive: true });
+  const staging = `${canonicalRoot}.staging-${process.pid}-${Date.now()}`;
+  let skills;
+  try {
+    simulated('stage', _failAt);
+    fs.mkdirSync(staging);
+    for (const rel of STORE_ITEMS) {
+      const src = path.join(sourceRoot, rel);
+      if (fs.existsSync(src)) copyTree(src, path.join(staging, rel));
+    }
+    skills = getSkillNames(staging);
+    const templatesDir = path.join(staging, 'templates');
+    writeMeta(staging, {
+      version,
+      // The pins this store offered, for the one-time default-on upgrade (06 FR-11).
+      pinsVersion: pinsVersion(shippedPins(loadCatalog(sourceRoot)), version),
+      installedAt: new Date().toISOString(),
+      skills,
+      templates: fs.existsSync(templatesDir) ? fs.readdirSync(templatesDir).sort() : [],
+    });
+  } catch (err) {
+    fs.rmSync(staging, { recursive: true, force: true });
+    throw err;
+  }
+
+  let movedTo = null;
+  if (lexists(canonicalRoot)) {
+    movedTo = storePlan.backup || uniqueBackupPath(`${canonicalRoot}.previous`);
+    try {
+      simulated('backup', _failAt);
+      fs.renameSync(canonicalRoot, movedTo);
+    } catch (err) {
+      fs.rmSync(staging, { recursive: true, force: true });
+      throw new Error(`Could not move ${canonicalRoot} aside (${err.message}); it was left unchanged.`);
+    }
+  }
+  try {
+    simulated('publish', _failAt);
+    fs.renameSync(staging, canonicalRoot);
+  } catch (err) {
+    fs.rmSync(staging, { recursive: true, force: true });
+    if (movedTo) fs.renameSync(movedTo, canonicalRoot);
+    throw new Error(`Could not publish the new store at ${canonicalRoot} (${err.message}); the previous one was restored.`);
+  }
+  if (movedTo && !storePlan.backup) fs.rmSync(movedTo, { recursive: true, force: true });
+
+  return { canonicalRoot, version, staged: true, skills, backedUpTo: storePlan.backup };
+}
+
+// Plans the --link store step (feature 02 FR-02): the checkout is never touched; an
+// unowned store is moved aside whole; an unowned templates entry in an owned store is
+// moved out of it, to ~/.faber/spec-templates.bak.<time>.
+function planLinkStore(userHome, canonicalRoot, checkoutRoot) {
+  const ownership = storeOwnership(canonicalRoot);
+  if (ownership === 'unowned') {
+    const links = escapingLinks(userHome, canonicalRoot);
+    if (links.length > 0) throw escapingError(links, canonicalRoot, 'moving the store aside');
+    return { ownership, backup: uniqueBackupPath(canonicalRoot), templatesBackup: null };
+  }
+  const entry = path.join(canonicalRoot, 'templates');
+  if (ownership !== 'staged' || !lexists(entry) || isManagedTemplatesEntry(entry)) {
+    return { ownership, backup: null, templatesBackup: null };
+  }
+  if (isRealDir(entry)) {
+    // The templates folder of a staged store is ours when it holds only shipped files.
+    // Stores from earlier releases have no templates list: compare with the checkout's.
+    const listed = readJsonObject(path.join(canonicalRoot, META_FILENAME))?.templates;
+    const checkoutTemplates = path.join(checkoutRoot, 'templates');
+    const shipped = Array.isArray(listed)
+      ? listed
+      : isRealDir(checkoutTemplates)
+        ? fs.readdirSync(checkoutTemplates)
+        : [];
+    if (fs.readdirSync(entry).every((n) => shipped.includes(n))) {
+      return { ownership, backup: null, templatesBackup: null };
+    }
+  } else if (isSymlink(entry)) {
+    const literal = literalTarget(entry);
+    const real = realOrNull(entry);
+    const storeReal = realOrNull(canonicalRoot);
+    if (isInside(literal, canonicalRoot) || (real && storeReal && isInside(real, storeReal))) {
+      throw new Error(
+        `${entry} links into ${canonicalRoot}, so it cannot be moved out of the store safely. Nothing was changed. ` +
+          'Move that link or its target out of the store, then run init --link again.',
+      );
+    }
+  }
+  return { ownership, backup: null, templatesBackup: uniqueBackupPath(path.join(path.dirname(canonicalRoot), 'spec-templates')) };
 }
 
 // Template pins name the staged template path (feature 06 FR-13). A --link install stages
 // nothing else, so it points that one folder of the store at the checkout's templates.
-function linkStoreTemplates(checkoutRoot, canonicalRoot, { dryRun = false } = {}) {
+function linkStoreTemplates(checkoutRoot, canonicalRoot, plan) {
   const src = path.join(checkoutRoot, 'templates');
   const dst = path.join(canonicalRoot, 'templates');
-  if (dryRun || !fs.existsSync(src)) return;
-  fs.rmSync(dst, { recursive: true, force: true });
+  if (!fs.existsSync(src)) return;
+  if (plan.backup) fs.renameSync(canonicalRoot, plan.backup);
+  if (plan.templatesBackup) {
+    if (isSymlink(dst)) {
+      // Keep the link usable from its new place: point the backup at the absolute target.
+      fs.symlinkSync(literalTarget(dst), plan.templatesBackup, process.platform === 'win32' ? 'junction' : 'dir');
+      fs.unlinkSync(dst);
+    } else {
+      fs.renameSync(dst, plan.templatesBackup);
+    }
+  } else if (lexists(dst)) {
+    fs.rmSync(dst, { recursive: true, force: true });
+  }
   fs.mkdirSync(canonicalRoot, { recursive: true });
   try {
     fs.symlinkSync(src, dst, process.platform === 'win32' ? 'junction' : 'dir');
   } catch (err) {
     if (!err || !['EPERM', 'EACCES', 'EXDEV'].includes(err.code)) throw err;
     copyTree(src, dst);
+    writeMeta(dst);
   }
 }
 
-function linkTargetOf(p) {
-  return isSymlink(p) ? path.resolve(path.dirname(p), fs.readlinkSync(p)) : null;
-}
+function linkOrCopyDir(src, dst, plan, _failAt = null) {
+  if (plan.action === 'replace') fs.rmSync(dst, { recursive: true, force: true });
+  if (plan.action === 'backup') fs.renameSync(dst, plan.backup);
 
-function linkOrCopyDir(src, dst, { dryRun = false, canonicalRoot } = {}) {
-  let backedUpTo = null;
-  if (isSymlink(dst) || fs.existsSync(dst)) {
-    if (isManagedTarget(dst, { canonicalRoot })) {
-      if (!dryRun) {
-        fs.rmSync(dst, { recursive: true, force: true });
-      }
-    } else {
-      backedUpTo = `${dst}.bak.${Date.now()}`;
-      if (!dryRun) {
-        fs.renameSync(dst, backedUpTo);
-      }
-    }
-  }
-
-  if (dryRun) {
-    return { method: 'symlink', backedUpTo };
-  }
-
-  fs.mkdirSync(path.dirname(dst), { recursive: true });
   try {
-    const type = process.platform === 'win32' ? 'junction' : 'dir';
-    fs.symlinkSync(src, dst, type);
-    return { method: 'symlink', backedUpTo };
-  } catch (err) {
-    if (err && (err.code === 'EPERM' || err.code === 'EACCES' || err.code === 'EXDEV')) {
-      copyTree(src, dst);
-      if (!fs.existsSync(path.join(dst, META_FILENAME))) {
-        fs.writeFileSync(
-          path.join(dst, META_FILENAME),
-          JSON.stringify({ name: '@fabersep/spec', version: getPackageVersion() }, null, 2) + '\n',
-          'utf8',
-        );
+    simulated('link', _failAt);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    try {
+      const type = process.platform === 'win32' ? 'junction' : 'dir';
+      fs.symlinkSync(src, dst, type);
+      return 'symlink';
+    } catch (err) {
+      if (err && (err.code === 'EPERM' || err.code === 'EACCES' || err.code === 'EXDEV')) {
+        copyTree(src, dst);
+        if (!hasSpecMeta(dst)) writeMeta(dst);
+        return 'copy';
       }
-      return { method: 'copy', backedUpTo };
+      throw err;
+    }
+  } catch (err) {
+    // Put a moved-aside user path back (feature 02 FR-02); a partial link or copy goes.
+    if (plan.action === 'backup') {
+      fs.rmSync(dst, { recursive: true, force: true });
+      fs.renameSync(plan.backup, dst);
+      throw new Error(`Could not link ${dst} (${err.message}); the previous one was restored.`);
     }
     throw err;
   }
 }
 
-// Remove faber-* entries in a per-skill tool folder that an earlier FaberSEP Spec
-// install created but the current version no longer ships. Only links into our own
-// store (or linked checkout) and copies carrying our marker are touched, so skills
-// from other packages that share the faber- prefix stay in place.
-function removeStaleSkills(dir, currentSkills, { roots, dryRun }) {
+// What happens to one target path, decided before anything is changed.
+function planTarget(dst, { canonicalRoot, kind }) {
+  if (!lexists(dst)) return { action: 'create', backup: null };
+  if (isManagedTarget(dst, { canonicalRoot, kind })) return { action: 'replace', backup: null };
+  return { action: 'backup', backup: uniqueBackupPath(dst) };
+}
+
+// faber-* entries in a per-skill tool folder that an earlier FaberSEP Spec install
+// created but the current version no longer ships. Backups (name.bak.<time>) and other
+// packages' faber-* skills never match.
+function staleSkills(dir, currentSkills, canonicalRoot) {
   if (!fs.existsSync(dir)) return [];
   const keep = new Set(currentSkills);
-  const removed = [];
-  for (const name of fs.readdirSync(dir)) {
-    if (!name.startsWith('faber-') || keep.has(name)) continue;
-    const p = path.join(dir, name);
-    const target = linkTargetOf(p);
-    const ours = target
-      ? roots.some((root) => isInside(target, path.join(root, 'skills')))
-      : fs.existsSync(path.join(p, META_FILENAME));
-    if (!ours) continue;
-    if (!dryRun) fs.rmSync(p, { recursive: true, force: true });
-    removed.push(p);
-  }
-  return removed;
+  return fs
+    .readdirSync(dir)
+    .filter((name) => SKILL_ENTRY_RE.test(name) && !keep.has(name))
+    .map((name) => path.join(dir, name))
+    .filter((p) => isManagedTarget(p, { canonicalRoot, kind: 'skill' }));
 }
 
 export function installEngines({
@@ -292,99 +510,91 @@ export function installEngines({
   sourceRoot = PACKAGE_ROOT,
   linkDev = false,
   dryRun = false,
+  _failAt = null,
 } = {}) {
   const allDefs = new Map(getEngineDefs(userHome).map((e) => [e.id, e]));
   const selectedIds = engines && engines.length > 0 ? engines : [];
-  for (const id of selectedIds) {
-    if (!allDefs.has(id)) {
-      throw new Error(`Unknown engine "${id}". Supported: ${[...allDefs.keys()].join(', ')}`);
-    }
-  }
+  validateEngineIds(selectedIds, userHome);
 
-  const effectiveRoot = linkDev
-    ? path.resolve(sourceRoot)
-    : stageCanonicalInstall({ userHome, sourceRoot, dryRun }).canonicalRoot;
-
-  const skills = getSkillNames(linkDev ? effectiveRoot : sourceRoot);
   const canonicalRoot = getCanonicalRoot(userHome);
-  const results = [];
-  if (linkDev) linkStoreTemplates(effectiveRoot, canonicalRoot, { dryRun });
+  const effectiveRoot = linkDev ? path.resolve(sourceRoot) : canonicalRoot;
+  const skills = getSkillNames(linkDev ? effectiveRoot : sourceRoot);
 
-  for (const id of selectedIds) {
+  // Every decision is made on the state before this run changes anything.
+  const storePlan = linkDev ? planLinkStore(userHome, canonicalRoot, effectiveRoot) : planStore(userHome, canonicalRoot);
+  const plans = selectedIds.map((id) => {
     const def = allDefs.get(id);
-    if (def.mode === 'plugin') {
-      const outcome = linkOrCopyDir(effectiveRoot, def.targetPath, { dryRun, canonicalRoot });
-      results.push({
-        engine: id,
-        label: def.label,
-        mode: 'plugin',
-        targets: [def.targetPath],
-        method: outcome.method,
-        backedUpTo: outcome.backedUpTo,
-      });
-    } else {
-      const targets = [];
-      let method = 'symlink';
-      const backups = [];
-      for (const skill of skills) {
-        const srcSkill = path.join(effectiveRoot, 'skills', skill);
-        const dstSkill = path.join(def.targetPath, skill);
-        const outcome = linkOrCopyDir(srcSkill, dstSkill, { dryRun, canonicalRoot });
-        targets.push(dstSkill);
-        method = outcome.method;
-        if (outcome.backedUpTo) backups.push(outcome.backedUpTo);
-      }
-      const staleRemoved = removeStaleSkills(def.targetPath, skills, {
-        roots: [canonicalRoot, effectiveRoot],
-        dryRun,
-      });
-      results.push({
-        engine: id,
-        label: def.label,
-        mode: 'skills',
-        targets,
-        method,
-        backedUpTo: backups.length > 0 ? backups : null,
-        staleRemoved,
-      });
-    }
+    const kind = def.mode === 'plugin' ? 'plugin' : 'skill';
+    const targets = targetsOf(def, skills).map((dst) => ({ dst, ...planTarget(dst, { canonicalRoot, kind }) }));
+    const stale = def.mode === 'plugin' ? [] : staleSkills(def.targetPath, skills, canonicalRoot);
+    return { id, def, targets, stale };
+  });
+
+  if (!dryRun) {
+    if (linkDev) linkStoreTemplates(effectiveRoot, canonicalRoot, storePlan);
+    else stageCanonicalInstall({ userHome, sourceRoot, plan: storePlan, _failAt });
   }
+
+  const results = [];
+  for (const { id, def, targets, stale } of plans) {
+    let method = 'symlink';
+    for (const t of targets) {
+      const src = def.mode === 'plugin' ? effectiveRoot : path.join(effectiveRoot, 'skills', path.basename(t.dst));
+      if (!dryRun) method = linkOrCopyDir(src, t.dst, t, _failAt);
+    }
+    if (!dryRun) for (const p of stale) fs.rmSync(p, { recursive: true, force: true });
+    const backups = targets.filter((t) => t.backup).map((t) => ({ from: t.dst, to: t.backup }));
+    results.push({
+      engine: id,
+      label: def.label,
+      mode: def.mode,
+      targets: targets.map((t) => t.dst),
+      method,
+      backups,
+      backedUpTo: def.mode === 'plugin' ? backups[0]?.to || null : backups.length > 0 ? backups.map((b) => b.to) : null,
+      staleRemoved: def.mode === 'plugin' ? undefined : stale,
+    });
+  }
+
+  const storeBackups = [];
+  if (storePlan.backup) storeBackups.push({ from: canonicalRoot, to: storePlan.backup });
+  if (storePlan.templatesBackup) storeBackups.push({ from: path.join(canonicalRoot, 'templates'), to: storePlan.templatesBackup });
 
   return {
     version: getPackageVersion(),
     canonicalRoot: effectiveRoot,
     skills,
     dryRun,
+    storeBackups,
     results,
   };
 }
 
+// ---------------------------------------------------------------------------
+// Status
+// ---------------------------------------------------------------------------
+
 export function getStatus({ userHome = getUserHome() } = {}) {
   const canonicalRoot = getCanonicalRoot(userHome);
-  const metaPath = path.join(canonicalRoot, META_FILENAME);
-  let meta = null;
-  if (fs.existsSync(metaPath)) {
-    try {
-      meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-    } catch {
-      meta = null;
-    }
-  }
+  const ownership = storeOwnership(canonicalRoot);
+  const meta = ownership === 'staged' ? readJsonObject(path.join(canonicalRoot, META_FILENAME)) : null;
 
-  const expectedSkills = meta?.skills || getSkillNames(PACKAGE_ROOT);
-  const owned = (p) => (isSymlink(p) || fs.existsSync(p)) && isManagedTarget(p, { canonicalRoot });
-  const present = (p) => isSymlink(p) || fs.existsSync(p);
+  const expectedSkills = Array.isArray(meta?.skills) ? meta.skills : getSkillNames(PACKAGE_ROOT);
+  const present = (p) => lexists(p);
+  const owned = (p, kind) => present(p) && isManagedTarget(p, { canonicalRoot, kind });
   const linkedRoots = new Set();
   const engines = detectEngines(userHome).map((engine) => {
     if (engine.mode === 'plugin') {
-      const installed = owned(engine.targetPath);
+      const installed = owned(engine.targetPath, 'plugin');
       const linkTarget = linkTargetOf(engine.targetPath);
-      if (installed && linkTarget && !isInside(linkTarget, canonicalRoot)) linkedRoots.add(linkTarget);
+      const linked = Boolean(installed && linkTarget && !isInside(linkTarget, canonicalRoot));
+      if (linked) linkedRoots.add(linkTarget);
       return {
         ...engine,
         installed,
-        linked: Boolean(installed && linkTarget && !isInside(linkTarget, canonicalRoot)),
+        linked,
         unmanaged: !installed && present(engine.targetPath),
+        unmanagedSkills: [],
         linkTarget,
         installedSkills: installed ? expectedSkills : [],
       };
@@ -394,7 +604,7 @@ export function getStatus({ userHome = getUserHome() } = {}) {
     let linked = false;
     for (const skill of expectedSkills) {
       const p = path.join(engine.targetPath, skill);
-      if (owned(p)) {
+      if (owned(p, 'skill')) {
         installedSkills.push(skill);
         const t = linkTargetOf(p);
         if (t && !isInside(t, canonicalRoot)) {
@@ -431,7 +641,8 @@ export function getStatus({ userHome = getUserHome() } = {}) {
   return {
     canonicalRoot,
     // A staged install writes its meta file; a --link install only links templates/ in (06 FR-13).
-    canonicalExists: fs.existsSync(metaPath),
+    canonicalExists: ownership === 'staged',
+    canonicalUnmanaged: ownership === 'unowned',
     installedVersion: meta?.version || null,
     installedPinsVersion: meta?.pinsVersion || meta?.version || null,
     linkedRoot,
@@ -443,21 +654,42 @@ export function getStatus({ userHome = getUserHome() } = {}) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Uninstall
+// ---------------------------------------------------------------------------
+
 export function uninstallEngines({
   engines,
   userHome = getUserHome(),
   removeCanonical = true,
   dryRun = false,
 } = {}) {
+  validateEngineIds(engines, userHome);
   const allDefs = getEngineDefs(userHome);
   const targetIds = engines && engines.length > 0 ? new Set(engines) : new Set(allDefs.map((e) => e.id));
   const canonicalRoot = getCanonicalRoot(userHome);
-  const skillNames = new Set([
-    ...getSkillNames(PACKAGE_ROOT),
-    ...(fs.existsSync(canonicalRoot) ? getSkillNames(canonicalRoot) : []),
-  ]);
+  const ownership = storeOwnership(canonicalRoot);
+  const skillNames = [
+    ...new Set([...getSkillNames(PACKAGE_ROOT), ...(ownership === 'staged' ? getSkillNames(canonicalRoot) : [])]),
+  ];
 
-  const removed = [];
+  // Decide everything on the state before this run changes anything.
+  const toRemove = [];
+  let remainingInstalled = false;
+  for (const def of allDefs) {
+    const kind = def.mode === 'plugin' ? 'plugin' : 'skill';
+    const ours = targetsOf(def, skillNames).filter((p) => lexists(p) && isManagedTarget(p, { canonicalRoot, kind }));
+    if (targetIds.has(def.id)) for (const p of ours) toRemove.push({ engine: def.id, label: def.label, path: p });
+    else if (ours.length > 0) remainingInstalled = true;
+  }
+  const lastTool = removeCanonical && !remainingInstalled;
+  const removeStore = lastTool && (ownership === 'staged' || ownership === 'link-only');
+  const templatesEntry = path.join(canonicalRoot, 'templates');
+  const removeTemplatesOnly = lastTool && ownership === 'unowned' && isManagedTemplatesEntry(templatesEntry);
+  if (removeStore) {
+    const links = escapingLinks(userHome, canonicalRoot);
+    if (links.length > 0) throw escapingError(links, canonicalRoot, 'removing the store');
+  }
 
   // Global pins blocks go first (feature 06 FR-10): if one cannot be removed, the staged
   // store stays so the rules the block points at are still on disk.
@@ -469,45 +701,31 @@ export function uninstallEngines({
   }
   const blockErrors = blocks.filter((b) => b.error);
 
-  for (const def of allDefs) {
-    if (!targetIds.has(def.id)) continue;
-    if (def.mode === 'plugin') {
-      if ((isSymlink(def.targetPath) || fs.existsSync(def.targetPath)) && isManagedTarget(def.targetPath, { canonicalRoot })) {
-        if (!dryRun) {
-          fs.rmSync(def.targetPath, { recursive: true, force: true });
-        }
-        removed.push({ engine: def.id, label: def.label, path: def.targetPath });
-      }
-    } else {
-      for (const skill of skillNames) {
-        const p = path.join(def.targetPath, skill);
-        if ((isSymlink(p) || fs.existsSync(p)) && isManagedTarget(p, { canonicalRoot })) {
-          if (!dryRun) {
-            fs.rmSync(p, { recursive: true, force: true });
-          }
-          removed.push({ engine: def.id, label: def.label, path: p });
-        }
-      }
-    }
+  for (const item of toRemove) {
+    if (!dryRun) fs.rmSync(item.path, { recursive: true, force: true });
   }
 
   let removedCanonical = false;
-  const remainingInstalled =
-    engines && engines.length > 0
-      ? allDefs.some((def) => {
-          if (targetIds.has(def.id)) return false;
-          const ours = (p) => (isSymlink(p) || fs.existsSync(p)) && isManagedTarget(p, { canonicalRoot });
-          if (def.mode === 'plugin') return ours(def.targetPath);
-          return [...skillNames].some((skill) => ours(path.join(def.targetPath, skill)));
-        })
-      : false;
-
-  if (removeCanonical && !remainingInstalled && blockErrors.length === 0 && fs.existsSync(canonicalRoot)) {
-    if (!dryRun) {
-      fs.rmSync(canonicalRoot, { recursive: true, force: true });
+  let removedTemplates = null;
+  if (blockErrors.length === 0) {
+    if (removeStore) {
+      if (!dryRun) fs.rmSync(canonicalRoot, { recursive: true, force: true });
+      removedCanonical = true;
+    } else if (removeTemplatesOnly) {
+      if (!dryRun) fs.rmSync(templatesEntry, { recursive: true, force: true });
+      removedTemplates = templatesEntry;
     }
-    removedCanonical = true;
   }
+  const keptUnownedStore = lastTool && ownership === 'unowned' ? canonicalRoot : null;
 
-  return { removed, removedCanonical, canonicalRoot, dryRun, blocks, blockErrors };
+  return {
+    removed: toRemove,
+    removedCanonical,
+    removedTemplates,
+    keptUnownedStore,
+    canonicalRoot,
+    dryRun,
+    blocks,
+    blockErrors,
+  };
 }

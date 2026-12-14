@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-13
+last_updated: 2026-12-14
 ---
 
 # FaberSEP Spec — Architecture Guide
@@ -121,7 +121,7 @@ sequenceDiagram
 
 | Concern | Status | Implementation / Approach | Location |
 | :--- | :--- | :--- | :--- |
-| **Error Handling** | `Implemented` | Explicit CLI exit codes, unknown-engine validation, Windows symlink-to-copy fallback, non-destructive `.bak` backup for unmanaged directories, ownership check so `uninstall` and update cleanup touch only FaberSEP Spec's own links; structured exit codes (`0,2,3,4,5`) in `discuss_round.py` | `src/cli.mjs`, `src/installer.mjs`, `skills/faber-discuss/discuss_round.py` |
+| **Error Handling** | `Implemented` | Explicit CLI exit codes, unknown-engine validation, Windows symlink-to-copy fallback, non-destructive `.bak` backup for unmanaged directories, positive-evidence ownership check (install marker, plugin manifest, or a link into an owned store or verified checkout; never a `faber-*` name or `SKILL.md` alone) so `init` backs up, and `uninstall` and update cleanup leave alone, anything FaberSEP Spec did not create; staged store swap with restore on failure; engine lists validated before any change; both interactive `init` screens answered before any change; structured exit codes (`0,2,3,4,5`) in `discuss_round.py` | `src/cli.mjs`, `src/installer.mjs`, `skills/faber-discuss/discuss_round.py` |
 | **Configuration & Defaults** | `Implemented` | Zero-config engine auto-detection (`~/.gemini`, `~/.claude`, `~/.codex`, `~/.cursor`) + `FABER_USER_HOME` override for isolated tests and `~/.faber/reviews/` ledger location | `src/installer.mjs`, `skills/faber-pr-review/SKILL.md` |
 | **Caching & Incrementality** | `Implemented` | On-demand skill loading (always-on text is limited to the pins that are on: the default-on pins unless the user turns them off); 7-minute warm prompt-cache tracking in `discuss_round.py` | `skills/`, `skills/faber-discuss/discuss_round.py` |
 | **Security & Privacy** | `Implemented` | 100% local execution, zero telemetry, zero external npm dependencies; strict read-only tool allow/deny lists for external reviewers; base-commit rule/spec trust, temp worktree isolation, untrusted-check gate, and secret redaction in `faber-pr-review` | Entire repo, `skills/faber-discuss/discuss_round.py`, `skills/faber-pr-review/SKILL.md` |
