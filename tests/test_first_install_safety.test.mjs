@@ -1,0 +1,527 @@
+// First-install safety: ownership proof, store protection, cancel safety and pins file bytes
+// (feature 02 AC-56..AC-76, feature 06 PIN-78..PIN-84). Every case runs in its own
+// throwaway home with both HOME and FABER_USER_HOME pointing at it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  PACKAGE_ROOT,
+  getCanonicalRoot,
+  getSkillNames,
+  getStatus,
+  installEngines,
+  uniqueBackupPath,
+  uninstallEngines,
+} from '../src/installer.mjs';
+import { readBlock, spliceBlock } from '../src/pins.mjs';
+
+const CLI = path.join(PACKAGE_ROOT, 'src', 'cli.mjs');
+const PTY = path.join(PACKAGE_ROOT, 'tests', 'pty_drive.py');
+const SKILLS = getSkillNames(PACKAGE_ROOT);
+
+function makeHome() {
+  return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'faber-spec-safety-')));
+}
+
+function envFor(home) {
+  return { ...process.env, HOME: home, FABER_USER_HOME: home, NO_COLOR: '1' };
+}
+
+function runCli(home, args) {
+  const res = spawnSync(process.execPath, [CLI, ...args], { env: envFor(home), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return { code: res.status, out: `${res.stdout}${res.stderr}` };
+}
+
+const hasPty = process.platform !== 'win32' && spawnSync('python3', ['-c', 'import pty'], { stdio: 'ignore' }).status === 0;
+
+function runPty(home, args, steps) {
+  const res = spawnSync('python3', [PTY, JSON.stringify(steps), process.execPath, CLI, ...args], {
+    env: envFor(home),
+    encoding: 'utf8',
+  });
+  return { code: res.status, out: res.stdout + res.stderr };
+}
+
+// Paths, types, link destinations and content hashes of everything under a home.
+function snapshot(root) {
+  const out = {};
+  const walk = (p) => {
+    const st = fs.lstatSync(p);
+    const rel = path.relative(root, p) || '.';
+    if (st.isSymbolicLink()) out[rel] = `link:${fs.readlinkSync(p)}`;
+    else if (st.isDirectory()) {
+      out[rel] = 'dir';
+      for (const e of fs.readdirSync(p)) walk(path.join(p, e));
+    } else out[rel] = `file:${crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')}`;
+  };
+  walk(root);
+  return out;
+}
+
+function withHome(fn) {
+  return () => {
+    const home = makeHome();
+    try {
+      return fn(home);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  };
+}
+
+function customSkill(dir, text = 'My own skill, not FaberSEP.\n') {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'SKILL.md'), text);
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'sibling note\n');
+}
+
+function backupsOf(p) {
+  const dir = path.dirname(p);
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.startsWith(`${path.basename(p)}.bak.`)).map((n) => path.join(dir, n)) : [];
+}
+
+// ---------------------------------------------------------------------------
+// A1: a name or SKILL.md alone never proves ownership
+// ---------------------------------------------------------------------------
+
+test('AC-56 (a): status reports an independent faber-* skill with SKILL.md as not managed', withHome((home) => {
+  customSkill(path.join(home, '.codex', 'skills', 'faber-discuss'));
+  const codex = getStatus({ userHome: home }).engines.find((e) => e.id === 'codex');
+  assert.equal(codex.installed, false);
+  assert.equal(codex.unmanaged, true);
+  assert.deepEqual(codex.unmanagedSkills, ['faber-discuss']);
+  assert.match(runCli(home, ['status']).out, /OpenAI Codex\s+not managed/);
+}));
+
+test('AC-56 (b): status surfaces an unmanaged skill next to managed ones', withHome((home) => {
+  installEngines({ engines: ['codex'], userHome: home });
+  const p = path.join(home, '.codex', 'skills', 'faber-discuss');
+  fs.unlinkSync(p);
+  customSkill(p);
+  const codex = getStatus({ userHome: home }).engines.find((e) => e.id === 'codex');
+  assert.equal(codex.installed, true);
+  assert.equal(codex.installedSkills.includes('faber-discuss'), false);
+  assert.deepEqual(codex.unmanagedSkills, ['faber-discuss']);
+  const out = runCli(home, ['status']).out;
+  assert.match(out, new RegExp(`${SKILLS.length - 1}/${SKILLS.length} skills`));
+  assert.match(out, /not managed: .*faber-discuss/);
+}));
+
+test('AC-61: init --preview names the planned backup of an independent skill and writes nothing', withHome((home) => {
+  const p = path.join(home, '.codex', 'skills', 'faber-discuss');
+  customSkill(p);
+  fs.mkdirSync(path.join(home, '.faber', 'spec'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.faber', 'spec', 'local-note.md'), 'sentinel\n');
+  const before = snapshot(home);
+  const res = runCli(home, ['init', '--engine', 'codex', '--preview']);
+  assert.equal(res.code, 0, res.out);
+  assert.match(res.out, new RegExp(`back up .*${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} -> .*faber-discuss\\.bak\\.`));
+  assert.match(res.out, /back up .*\.faber\/spec -> .*\.faber\/spec\.bak\./);
+  assert.deepEqual(snapshot(home), before);
+}));
+
+test('AC-62: init backs up an independent skill directory and a user link before linking', withHome((home) => {
+  const p = path.join(home, '.codex', 'skills', 'faber-discuss');
+  customSkill(p);
+  const mine = path.join(home, 'mine', 'faber-new-feature');
+  customSkill(mine, 'linked skill\n');
+  fs.symlinkSync(mine, path.join(home, '.codex', 'skills', 'faber-new-feature'));
+
+  const res = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
+  assert.equal(res.code, 0, res.out);
+  const [bak] = backupsOf(p);
+  assert.ok(bak, 'expected a backup of the independent skill');
+  assert.equal(fs.readFileSync(path.join(bak, 'SKILL.md'), 'utf8'), 'My own skill, not FaberSEP.\n');
+  assert.equal(fs.readFileSync(path.join(bak, 'notes.txt'), 'utf8'), 'sibling note\n');
+  const [linkBak] = backupsOf(path.join(home, '.codex', 'skills', 'faber-new-feature'));
+  assert.equal(fs.readlinkSync(linkBak), mine);
+  assert.equal(fs.readFileSync(path.join(mine, 'SKILL.md'), 'utf8'), 'linked skill\n');
+  assert.equal(fs.realpathSync(p), path.join(getCanonicalRoot(home), 'skills', 'faber-discuss'));
+}));
+
+for (const args of [['uninstall', '--engine', 'cursor'], ['uninstall'], ['init', '--undo']]) {
+  test(`AC-63: ${args.join(' ')} leaves an independent skill and a user link in place`, withHome((home) => {
+    customSkill(path.join(home, '.cursor', 'skills', 'faber-new-feature'));
+    const mine = path.join(home, 'mine', 'faber-discuss');
+    customSkill(mine);
+    fs.symlinkSync(mine, path.join(home, '.cursor', 'skills', 'faber-discuss'));
+    // Malformed or unrelated metadata is not proof either.
+    const meta = path.join(home, '.cursor', 'skills', 'faber-init-arch');
+    customSkill(meta);
+    fs.writeFileSync(path.join(meta, '.faber-spec-meta.json'), '{"name":"someone-else"}');
+    const bad = path.join(home, '.cursor', 'skills', 'faber-standards');
+    customSkill(bad);
+    fs.writeFileSync(path.join(bad, '.faber-spec-meta.json'), '{not json');
+    const before = snapshot(home);
+    const res = runCli(home, args);
+    assert.equal(res.code, 0, res.out);
+    assert.deepEqual(snapshot(home), before);
+  }));
+}
+
+test('AC-60: a backup entry is never removed as a stale skill', withHome((home) => {
+  installEngines({ engines: ['codex'], userHome: home });
+  const dir = path.join(home, '.codex', 'skills');
+  fs.symlinkSync(path.join(getCanonicalRoot(home), 'skills', 'faber-discuss'), path.join(dir, 'faber-discuss.bak.1'));
+  fs.mkdirSync(path.join(dir, 'faber-old.bak.2'));
+  fs.writeFileSync(path.join(dir, 'faber-old.bak.2', '.faber-spec-meta.json'), '{"name":"@fabersep/spec"}');
+  const res = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
+  assert.equal(res.code, 0, res.out);
+  assert.equal(fs.lstatSync(path.join(dir, 'faber-discuss.bak.1')).isSymbolicLink(), true);
+  assert.equal(fs.existsSync(path.join(dir, 'faber-old.bak.2', '.faber-spec-meta.json')), true);
+}));
+
+test('A1 control: managed install, repeat install and removal still work', withHome((home) => {
+  fs.mkdirSync(path.join(home, '.codex'));
+  assert.equal(runCli(home, ['init', '--engine', 'codex', '--pins', 'none']).code, 0);
+  assert.equal(runCli(home, ['init', '--engine', 'codex', '--pins', 'none']).code, 0);
+  for (const s of SKILLS) assert.equal(fs.lstatSync(path.join(home, '.codex', 'skills', s)).isSymbolicLink(), true);
+  assert.deepEqual(backupsOf(path.join(home, '.codex', 'skills', 'faber-discuss')), []);
+  const st = getStatus({ userHome: home }).engines.find((e) => e.id === 'codex');
+  assert.equal(st.installedSkills.length, SKILLS.length);
+  assert.equal(runCli(home, ['uninstall']).code, 0);
+  assert.deepEqual(fs.readdirSync(path.join(home, '.codex', 'skills')), []);
+  assert.equal(fs.existsSync(getCanonicalRoot(home)), false);
+}));
+
+// ---------------------------------------------------------------------------
+// A2: engine validation and store ownership
+// ---------------------------------------------------------------------------
+
+function unownedStore(home) {
+  const store = getCanonicalRoot(home);
+  fs.mkdirSync(store, { recursive: true });
+  fs.writeFileSync(path.join(store, 'local-note.md'), 'sentinel\n');
+  return store;
+}
+
+for (const cmd of [['uninstall'], ['init', '--undo']]) {
+  for (const list of ['invalid', 'codex,invalid']) {
+    test(`AC-57: ${cmd.join(' ')} --engine ${list} is rejected before any change`, withHome((home) => {
+      fs.mkdirSync(path.join(home, '.codex'));
+      assert.equal(runCli(home, ['init', '--engine', 'codex', '--pins', 'docs']).code, 0);
+      const before = snapshot(home);
+      const res = runCli(home, [...cmd, '--engine', list]);
+      assert.notEqual(res.code, 0);
+      assert.match(res.out, /Supported: antigravity, claude-code, codex, cursor/);
+      assert.deepEqual(snapshot(home), before);
+    }));
+  }
+}
+
+for (const args of [['uninstall', '--engine', 'invalid'], ['uninstall'], ['uninstall', '--engine', 'codex'], ['init', '--undo']]) {
+  test(`AC-58: ${args.join(' ')} leaves an unowned store untouched`, withHome((home) => {
+    const store = unownedStore(home);
+    runCli(home, args);
+    assert.equal(fs.readFileSync(path.join(store, 'local-note.md'), 'utf8'), 'sentinel\n');
+  }));
+}
+
+test('AC-58: repeated uninstall is harmless', withHome((home) => {
+  fs.mkdirSync(path.join(home, '.codex'));
+  runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
+  assert.equal(runCli(home, ['uninstall']).code, 0);
+  const before = snapshot(home);
+  const res = runCli(home, ['uninstall']);
+  assert.equal(res.code, 0);
+  assert.match(res.out, /Nothing to uninstall/);
+  assert.deepEqual(snapshot(home), before);
+}));
+
+test('AC-64: init backs up an unowned store to a new backup and keeps an existing one', withHome((home) => {
+  const store = unownedStore(home);
+  const old = `${store}.bak.1`;
+  fs.mkdirSync(old);
+  fs.writeFileSync(path.join(old, 'old.md'), 'old\n');
+  const res = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
+  assert.equal(res.code, 0, res.out);
+  const baks = backupsOf(store).filter((b) => b !== old);
+  assert.equal(baks.length, 1);
+  assert.equal(fs.readFileSync(path.join(baks[0], 'local-note.md'), 'utf8'), 'sentinel\n');
+  assert.equal(fs.readFileSync(path.join(old, 'old.md'), 'utf8'), 'old\n');
+  assert.equal(getStatus({ userHome: home }).canonicalExists, true);
+  assert.match(res.out, /backed up .*\.faber\/spec/);
+}));
+
+test('AC-64: uniqueBackupPath never reuses an existing name', withHome((home) => {
+  const base = path.join(home, 'x');
+  assert.equal(uniqueBackupPath(base, 5), `${base}.bak.5`);
+  fs.mkdirSync(`${base}.bak.5`);
+  fs.symlinkSync('/nonexistent', `${base}.bak.5-1`);
+  assert.equal(uniqueBackupPath(base, 5), `${base}.bak.5-2`);
+}));
+
+for (const failAt of ['stage', 'backup', 'publish']) {
+  for (const kind of ['unowned', 'managed']) {
+    test(`AC-68/71/72: a ${failAt} failure leaves the ${kind} store in place`, withHome((home) => {
+      if (kind === 'unowned') unownedStore(home);
+      else installEngines({ engines: ['codex'], userHome: home });
+      if (failAt === 'backup' && kind === 'managed') return; // managed stores are not backed up
+      const store = getCanonicalRoot(home);
+      const before = snapshot(store);
+      assert.throws(() => installEngines({ engines: ['codex'], userHome: home, _failAt: failAt }), /simulated/);
+      assert.deepEqual(snapshot(store), before);
+      assert.deepEqual(fs.readdirSync(path.dirname(store)).sort(), ['spec']);
+    }));
+  }
+}
+
+test('AC-65 (c): a user link escaping through the store blocks replacing or removing it', withHome((home) => {
+  installEngines({ engines: ['codex'], userHome: home });
+  const store = getCanonicalRoot(home);
+  const user = path.join(home, 'user-skill');
+  customSkill(user);
+  const inner = path.join(store, 'skills', 'faber-discuss');
+  fs.rmSync(inner, { recursive: true });
+  fs.symlinkSync(user, inner);
+  const outer = path.join(home, '.codex', 'skills', 'faber-discuss');
+  for (const args of [['init', '--engine', 'claude-code', '--pins', 'none'], ['init', '--engine', 'codex', '--pins', 'none'], ['uninstall']]) {
+    const before = snapshot(home);
+    const res = runCli(home, args);
+    assert.notEqual(res.code, 0, `${args.join(' ')}: ${res.out}`);
+    assert.match(res.out, /points through .*\.faber\/spec/);
+    assert.deepEqual(snapshot(home), before, args.join(' '));
+    assert.equal(fs.realpathSync(outer), user);
+  }
+}));
+
+test('AC-65 (a)/(b): links into an unowned store or dangling outside are not ours', withHome((home) => {
+  const store = unownedStore(home);
+  fs.mkdirSync(path.join(store, 'skills', 'faber-discuss'), { recursive: true });
+  const dir = path.join(home, '.codex', 'skills');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.symlinkSync(path.join(store, 'skills', 'faber-discuss'), path.join(dir, 'faber-discuss'));
+  fs.symlinkSync(path.join(home, 'gone', 'faber-init-arch'), path.join(dir, 'faber-init-arch'));
+  const before = snapshot(home);
+  assert.equal(runCli(home, ['uninstall', '--engine', 'codex']).code, 0);
+  assert.deepEqual(snapshot(home), before);
+  assert.equal(runCli(home, ['init', '--engine', 'codex', '--pins', 'none']).code, 0);
+  assert.equal(backupsOf(path.join(dir, 'faber-discuss')).length, 1);
+  assert.equal(backupsOf(path.join(dir, 'faber-init-arch')).length, 1);
+}));
+
+test('AC-66: init --link backs up an unowned store and leaves the checkout alone', withHome((home) => {
+  const store = getCanonicalRoot(home);
+  fs.mkdirSync(path.join(store, 'templates'), { recursive: true });
+  fs.writeFileSync(path.join(store, 'templates', 'custom.md'), 'custom\n');
+  const checkoutBefore = snapshot(path.join(PACKAGE_ROOT, 'templates'));
+  installEngines({ engines: ['codex'], userHome: home, linkDev: true });
+  const [bak] = backupsOf(store);
+  assert.equal(fs.readFileSync(path.join(bak, 'templates', 'custom.md'), 'utf8'), 'custom\n');
+  assert.equal(fs.realpathSync(path.join(store, 'templates')), fs.realpathSync(path.join(PACKAGE_ROOT, 'templates')));
+  assert.deepEqual(snapshot(path.join(PACKAGE_ROOT, 'templates')), checkoutBefore);
+}));
+
+test('AC-69/AC-74: --link templates stay while a tool remains; the last uninstall keeps sibling files', withHome((home) => {
+  installEngines({ engines: ['claude-code', 'codex'], userHome: home, linkDev: true });
+  const store = getCanonicalRoot(home);
+  uninstallEngines({ engines: ['codex'], userHome: home });
+  assert.equal(fs.lstatSync(path.join(store, 'templates')).isSymbolicLink(), true);
+  fs.writeFileSync(path.join(store, 'local-note.md'), 'sentinel\n');
+  uninstallEngines({ engines: ['claude-code'], userHome: home });
+  assert.equal(fs.existsSync(path.join(store, 'templates')), false);
+  assert.equal(fs.readFileSync(path.join(store, 'local-note.md'), 'utf8'), 'sentinel\n');
+}));
+
+test('AC-70/AC-73/AC-75: --link moves an unowned templates entry out of an owned store and keeps it', withHome((home) => {
+  installEngines({ engines: ['codex'], userHome: home });
+  const store = getCanonicalRoot(home);
+  fs.rmSync(path.join(store, 'templates'), { recursive: true });
+  fs.mkdirSync(path.join(store, 'templates'));
+  fs.writeFileSync(path.join(store, 'templates', 'custom.md'), 'custom\n');
+  const before = snapshot(home);
+  const preview = runCli(home, ['init', '--link', '--engine', 'codex', '--preview']);
+  assert.equal(preview.code, 0, preview.out);
+  assert.match(preview.out, /back up .*\.faber\/spec\/templates -> .*\.faber\/spec-templates\.bak\./);
+  assert.deepEqual(snapshot(home), before);
+
+  installEngines({ engines: ['codex'], userHome: home, linkDev: true });
+  const [bak] = backupsOf(path.join(home, '.faber', 'spec-templates'));
+  assert.equal(fs.readFileSync(path.join(bak, 'custom.md'), 'utf8'), 'custom\n');
+  installEngines({ engines: ['codex'], userHome: home });
+  uninstallEngines({ userHome: home });
+  assert.equal(fs.readFileSync(path.join(bak, 'custom.md'), 'utf8'), 'custom\n');
+}));
+
+test('AC-76: a relative templates link keeps its target when moved; a link into the store refuses', withHome((home) => {
+  const mine = path.join(home, 'my-templates');
+  fs.mkdirSync(mine);
+  fs.writeFileSync(path.join(mine, 'custom.md'), 'mine\n');
+  installEngines({ engines: ['codex'], userHome: home });
+  const store = getCanonicalRoot(home);
+  fs.rmSync(path.join(store, 'templates'), { recursive: true });
+  fs.symlinkSync('../../my-templates', path.join(store, 'templates'));
+  installEngines({ engines: ['codex'], userHome: home, linkDev: true });
+  const [bak] = backupsOf(path.join(home, '.faber', 'spec-templates'));
+  installEngines({ engines: ['codex'], userHome: home });
+  uninstallEngines({ userHome: home });
+  assert.equal(fs.readFileSync(path.join(bak, 'custom.md'), 'utf8'), 'mine\n');
+
+  installEngines({ engines: ['codex'], userHome: home });
+  fs.rmSync(path.join(store, 'templates'), { recursive: true });
+  fs.mkdirSync(path.join(store, 'custom-templates'));
+  fs.symlinkSync(path.join(store, 'custom-templates'), path.join(store, 'templates'));
+  const before = snapshot(home);
+  assert.throws(() => installEngines({ engines: ['codex'], userHome: home, linkDev: true }), /templates/);
+  assert.deepEqual(snapshot(home), before);
+}));
+
+// ---------------------------------------------------------------------------
+// A3: cancelling either interactive screen changes nothing
+// ---------------------------------------------------------------------------
+
+const Q = 'q';
+const ESC = '\x1b';
+const CTRL_C = '\x03';
+const TOOLS = 'Select AI coding tools';
+const PINS = 'Pins: short rules';
+
+for (const [name, key] of [['q', Q], ['Esc', ESC], ['Ctrl-C', CTRL_C]]) {
+  test(`AC-67: ${name} on the pins screen of init --engine codex changes nothing`, { skip: !hasPty }, withHome((home) => {
+    fs.mkdirSync(path.join(home, '.codex'));
+    const before = snapshot(home);
+    const res = runPty(home, ['init', '--engine', 'codex'], [[PINS, key]]);
+    assert.equal(res.code, 0, res.out);
+    assert.match(res.out, /Cancelled\. Nothing was modified\./);
+    assert.doesNotMatch(res.out, /Installed FaberSEP Spec|Next step/);
+    assert.deepEqual(snapshot(home), before);
+  }));
+
+  test(`AC-59: ${name} on the tool screen changes nothing`, { skip: !hasPty }, withHome((home) => {
+    fs.mkdirSync(path.join(home, '.codex'));
+    const before = snapshot(home);
+    const res = runPty(home, ['init'], [[TOOLS, key]]);
+    assert.equal(res.code, 0, res.out);
+    assert.match(res.out, /Cancelled\. Nothing was modified\./);
+    assert.deepEqual(snapshot(home), before);
+  }));
+}
+
+test('AC-67: Enter on tools, then cancel pins, leaves an existing install and a deselected tool untouched', { skip: !hasPty }, withHome((home) => {
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.mkdirSync(path.join(home, '.codex'));
+  assert.equal(runCli(home, ['init', '--yes', '--pins', 'docs']).code, 0);
+  fs.appendFileSync(path.join(home, '.codex', 'AGENTS.md'), '\nhandwritten\n');
+  const before = snapshot(home);
+  // Deselect Claude Code (first row), keep Codex, then cancel the pins screen.
+  const res = runPty(home, ['init'], [[TOOLS, ' '], ['1 selected', '\r'], [PINS, Q]]);
+  assert.equal(res.code, 0, res.out);
+  assert.match(res.out, /Cancelled\. Nothing was modified\./);
+  assert.deepEqual(snapshot(home), before);
+}));
+
+test('A3 control: Enter on both screens installs with default-on pins', { skip: !hasPty }, withHome((home) => {
+  fs.mkdirSync(path.join(home, '.codex'));
+  const res = runPty(home, ['init'], [[TOOLS, '\r'], [PINS, '\r']]);
+  assert.equal(res.code, 0, res.out);
+  assert.match(res.out, /Installed FaberSEP Spec/);
+  assert.match(fs.readFileSync(path.join(home, '.codex', 'AGENTS.md'), 'utf8'), /\[docs\]/);
+}));
+
+test('A3: --engine cursor never shows the pins screen', { skip: !hasPty }, withHome((home) => {
+  const res = runPty(home, ['init', '--engine', 'cursor'], []);
+  assert.equal(res.code, 0, res.out);
+  assert.doesNotMatch(res.out, /Pins: short rules/);
+  assert.equal(fs.existsSync(path.join(home, '.cursor', 'skills', 'faber-discuss')), true);
+}));
+
+// ---------------------------------------------------------------------------
+// Pins related findings
+// ---------------------------------------------------------------------------
+
+test('PIN-78: an unchanged pins checklist keeps distinct per-tool settings and matches preview', { skip: !hasPty }, withHome((home) => {
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.mkdirSync(path.join(home, '.codex'));
+  assert.equal(runCli(home, ['init', '--yes', '--pins', 'none']).code, 0);
+  assert.equal(runCli(home, ['pins', 'on', 'docs', '--engine', 'claude-code']).code, 0);
+  const preview = runCli(home, ['init', '--engine', 'claude-code,codex', '--preview']);
+  assert.doesNotMatch(preview.out, /for codex/);
+  const res = runPty(home, ['init', '--engine', 'claude-code,codex'], [[PINS, '\r']]);
+  assert.equal(res.code, 0, res.out);
+  assert.equal(fs.existsSync(path.join(home, '.codex', 'AGENTS.md')), false);
+  const claude = readBlock(path.join(home, '.claude', 'CLAUDE.md'));
+  assert.deepEqual(claude.entries.map((e) => e.id), ['docs']);
+}));
+
+test('PIN-83: inheritance ignores a tool deselected in the same run', { skip: !hasPty }, withHome((home) => {
+  fs.mkdirSync(path.join(home, '.claude'));
+  assert.equal(runCli(home, ['init', '--engine', 'claude-code', '--pins', 'release']).code, 0);
+  fs.mkdirSync(path.join(home, '.codex'));
+  const res = runPty(home, ['init'], [[TOOLS, ' '], ['1 selected', '\r'], [PINS, '\r']]);
+  assert.equal(res.code, 0, res.out);
+  const ids = readBlock(path.join(home, '.codex', 'AGENTS.md')).entries.map((e) => e.id);
+  assert.equal(ids.includes('release'), false, res.out);
+  assert.ok(ids.includes('docs'));
+}));
+
+const MALFORMED = '# mine\n<!-- faber-spec:pins:start -->\nno end marker\n';
+
+test('PIN-79/PIN-81: a malformed block is left alone, reported as partial, and other tools still get pins', withHome((home) => {
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.mkdirSync(path.join(home, '.codex'));
+  fs.writeFileSync(path.join(home, '.codex', 'AGENTS.md'), MALFORMED);
+  const res = runCli(home, ['init', '--engine', 'claude-code,codex', '--yes']);
+  assert.equal(res.code, 1);
+  assert.equal(fs.readFileSync(path.join(home, '.codex', 'AGENTS.md'), 'utf8'), MALFORMED);
+  assert.match(res.out, /partially/i);
+  assert.match(res.out, /\.codex\/AGENTS\.md/);
+  assert.doesNotMatch(res.out, /Next step|all off/);
+  assert.ok(readBlock(path.join(home, '.claude', 'CLAUDE.md')).entries.length > 0);
+}));
+
+test('PIN-79: a malformed block on the only tool is not reported as all pins off', withHome((home) => {
+  fs.mkdirSync(path.join(home, '.codex'));
+  fs.writeFileSync(path.join(home, '.codex', 'AGENTS.md'), MALFORMED);
+  const res = runCli(home, ['init', '--engine', 'codex', '--yes']);
+  assert.equal(res.code, 1);
+  assert.doesNotMatch(res.out, /Next step|all off/);
+}));
+
+test('PIN-80: init then uninstall or pins off all restores handwritten bytes (LF, CRLF, 0/1/2 newlines)', withHome((home) => {
+  fs.mkdirSync(path.join(home, '.codex'));
+  const file = path.join(home, '.codex', 'AGENTS.md');
+  const variants = [];
+  for (const eol of ['\n', '\r\n']) for (const n of [0, 1, 2]) variants.push(`# My rules${eol}line two${eol.repeat(n)}`);
+  variants.push('handwritten 19 byte'); // the 19-byte case from the audit
+  for (const original of variants) {
+    for (const off of [['uninstall'], ['pins', 'off', 'all']]) {
+      fs.writeFileSync(file, original);
+      assert.equal(runCli(home, ['init', '--engine', 'codex', '--pins', 'docs']).code, 0);
+      assert.notEqual(fs.readFileSync(file, 'utf8'), original);
+      assert.equal(runCli(home, off).code, 0);
+      assert.equal(fs.readFileSync(file, 'utf8'), original, `${JSON.stringify(original)} via ${off.join(' ')}`);
+    }
+  }
+}));
+
+function removeFrom(content) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'faber-splice-'));
+  try {
+    const f = path.join(dir, 'f.md');
+    fs.writeFileSync(f, content);
+    return spliceBlock(readBlock(f), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const BLOCK = '<!-- faber-spec:pins:start -->\nFaberSEP pinned rules (@fabersep/spec 0.9.0)\n- [docs] x\n<!-- faber-spec:pins:end -->';
+
+test('PIN-82: removal leaves exact bytes around a non-EOF block and an EOF block', () => {
+  assert.equal(removeFrom(`# Before\n\n${BLOCK}\n# After\n`), '# Before\n\n# After\n');
+  assert.equal(removeFrom(`# My rules\n\n${BLOCK}\n`), '# My rules\n');
+  assert.equal(removeFrom(`# My rules\n${BLOCK}\n`), '# My rules');
+});
+
+test('PIN-84: a whitespace-only file is deleted when its block is removed', withHome((home) => {
+  fs.mkdirSync(path.join(home, '.codex'));
+  const file = path.join(home, '.codex', 'AGENTS.md');
+  assert.equal(runCli(home, ['init', '--engine', 'codex', '--pins', 'none']).code, 0);
+  fs.writeFileSync(file, `  \n\n${BLOCK}\n`);
+  assert.equal(runCli(home, ['pins', 'off', 'all']).code, 0);
+  assert.equal(fs.existsSync(file), false);
+}));

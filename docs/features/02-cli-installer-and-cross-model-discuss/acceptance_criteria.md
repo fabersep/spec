@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-13
+last_updated: 2026-12-14
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -71,6 +71,27 @@ last_updated: 2026-12-13
 | `AC-53` | `FR-04` | Shared Budget | Spending in both phases can prevent another launch | `Pending` |
 | `AC-54` | `FR-04` | Resume | A continuation can proceed past two additional attempts within the saved allowance | `Pending` |
 | `AC-55` | `FR-04` | Explicit Limits | A requested attempt cap stops another launch | `Pending` |
+| `AC-56` | `FR-03` | Ownership Proof | `status` reports an independent `faber-*` skill with `SKILL.md` as not managed, including in a mixed directory alongside managed skills | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-57` | `FR-03` | Uninstall Validation | `uninstall` and `init --undo` reject empty, unknown, and mixed `--engine` lists before mutating global pin blocks, links, or the store | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-58` | `FR-03` | Store Protection | `uninstall` and `init --undo` leave an unowned `~/.faber/spec/` directory untouched | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-59` | `FR-01` | Cancel Safety | Cancelling on the interactive tool screen (`q`, `Esc`, or `Ctrl+C`) leaves disk completely unchanged | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-60` | `FR-02` | Backup Retention | A timestamped `.bak` backup (including a backed-up symlink or marker-bearing copy) is never removed as stale on a later `init` | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-61` | `FR-01`, `FR-03` | Preview Accuracy | `init --preview` reports planned backups for conflicting unmanaged `faber-*` skills and unowned `~/.faber/spec/` without modifying disk | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-62` | `FR-02`, `FR-03` | Ownership Proof | `init` backs up an independent `faber-*` skill or external user symlink to a `SKILL.md` folder to a collision-safe `.bak` path before linking | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-63` | `FR-03` | Ownership Proof | `uninstall` and `init --undo` leave an independent `faber-*` skill with `SKILL.md` and an external user symlink to a `SKILL.md` folder untouched | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-64` | `FR-02` | Safe Staging | `init` stages the new store before moving an unowned `~/.faber/spec/` to a collision-safe `.bak` backup | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-65` | `FR-02`, `FR-03` | Pre-Mutation Ownership | Pre-mutation canonical ownership distinguishes retired managed links (`AC-11`) from unowned-store links, dangling external links, and symlinks traversing `~/.faber/spec/` to external user content (refusing store replacement when preservation cannot be guaranteed) | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-66` | `FR-02`, `FR-03` | Contributor Link Safety | `init --link` backs up an unowned `~/.faber/spec/` parent directory without modifying the linked checkout and marks copy-fallback ownership | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-67` | `FR-01` | Cancel Safety | Cancelling on the interactive pins screen (`q`, `Esc`, or `Ctrl+C`) leaves disk completely unchanged, preserving existing store, links, pins, and deselected tools | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-68` | `FR-02` | Failure Recovery | A swap/publish failure after moving an existing unowned or managed store restores the original path and exits non-zero | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-69` | `FR-02`, `FR-03` | Contributor Link Lifecycle | Selective `uninstall` retains `--link` shared templates while another managed tool remains installed | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-70` | `FR-01`, `FR-02` | Contributor Link Preview | `init --link --preview` reports the exact planned backup path for both an unowned `~/.faber/spec/` parent and an owned parent with an unowned `templates` entry without modifying disk | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-71` | `FR-02` | Failure Recovery | A staging failure leaves an existing unowned or managed `~/.faber/spec/` intact with no replacement published and exits non-zero | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-72` | `FR-02` | Failure Recovery | A backup failure leaves an existing unowned `~/.faber/spec/` intact with no replacement published and exits non-zero | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-73` | `FR-02`, `FR-03` | Contributor Link Safety | `init --link` backs up an unowned `templates` child inside an owned store outside `~/.faber/spec/` (to `~/.faber/spec-templates.bak.<timestamp>`) without modifying the checkout | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-74` | `FR-02`, `FR-03` | Contributor Link Lifecycle | Final `uninstall` of the last `--link` tool removes only the managed `templates` entry and preserves sibling user files in `~/.faber/spec/` | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-75` | `FR-02` | Backup Retention | A `~/.faber/spec-templates.bak.<timestamp>` backup created by `init --link` survives later ordinary `init` and `uninstall` runs with its original bytes intact | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-76` | `FR-02` | Backup Retention | Relocating an unowned relative `templates` symlink outside `~/.faber/spec/` preserves access to the original templates across later `init`/`uninstall` (or refuses before moving when target preservation cannot be guaranteed) | `Implemented` (`test_first_install_safety.test.mjs`) |
 
 ---
 
@@ -366,3 +387,110 @@ last_updated: 2026-12-13
 - **GIVEN:** A run with an explicit two-attempt cap and reviewer tokens still available
 - **WHEN:** the author reaches the cap and another round would otherwise be needed
 - **THEN:** the run stops at the cap before launching that round.
+
+### Group E: First-Install Ownership, Store & Cancel Safety
+
+#### Scenario AC-56: `status` surfaces independent `faber-*` skills as not managed, including in mixed directories
+- **GIVEN:** A user home with either (a) only a custom `.codex/skills/faber-discuss/` containing a handwritten `SKILL.md` and sibling note, or (b) managed Codex skills alongside one unmanaged `.codex/skills/faber-discuss/` directory
+- **WHEN:** The developer runs `faber-spec status`
+- **THEN:** In case (a) Codex is reported as not managed (not installed), AND in case (b) `status` reports the unmanaged skill alongside the managed skill count rather than hiding it.
+
+#### Scenario AC-57: `uninstall` and `init --undo` validate the complete engine list before any mutation
+- **GIVEN:** A user home with Codex installed (including managed global pins and skill links) and/or an unmarked `.faber/spec/` directory
+- **WHEN:** The developer runs `faber-spec uninstall` or `faber-spec init --undo` with `--engine=`, `--engine invalid`, or `--engine codex,invalid`
+- **THEN:** The command exits non-zero listing the valid engine names AND makes zero changes to global pin blocks (Feature 06 `FR-10`), skill links, or `~/.faber/spec/`.
+
+#### Scenario AC-58: `uninstall` and `init --undo` leave an unowned canonical store untouched
+- **GIVEN:** A user home containing `.faber/spec/local-note.md` with no valid FaberSEP Spec install marker
+- **WHEN:** The developer runs `faber-spec uninstall` or `faber-spec init --undo`
+- **THEN:** `.faber/spec/local-note.md` remains intact on disk with identical content.
+
+#### Scenario AC-59: Cancelling on the interactive tool screen makes zero filesystem changes
+- **GIVEN:** A user home with `.codex` detected (or an existing install with links and pins)
+- **WHEN:** The developer runs interactive `faber-spec init` in a terminal and presses `q`, `Esc`, or `Ctrl+C` on the tool selection screen
+- **THEN:** The command prints a cancellation message with no installation success or next steps AND leaves disk completely unchanged.
+
+#### Scenario AC-60: Backups of unmanaged `faber-*` skills are never removed as stale
+- **GIVEN:** A `.codex/skills/faber-discuss.bak.<timestamp>` backup entry (including a backed-up symlink pointing into the store or a directory carrying an install marker)
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
+- **THEN:** The `.bak` backup entry and all of its contents remain intact.
+
+#### Scenario AC-61: `init --preview` reports planned backups without modifying disk
+- **GIVEN:** A user home with an unmanaged `.codex/skills/faber-discuss/` containing `SKILL.md` (alone or alongside managed skills) and/or an unowned `.faber/spec/local-note.md`
+- **WHEN:** The developer runs `faber-spec init --engine codex --preview`
+- **THEN:** The command exits 0, names each conflicting unmanaged path that would be backed up, AND makes zero filesystem changes.
+
+#### Scenario AC-62: `init` backs up an independent `faber-*` skill or external symlink before linking
+- **GIVEN:** A user home with `.codex/skills/faber-discuss/` containing a handwritten `SKILL.md` and sibling note (or an external user symlink pointing to a folder containing `SKILL.md`)
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
+- **THEN:** The unmanaged directory or symlink is moved to a collision-safe timestamped `.bak` path with all original files/targets intact before the managed skill link is created.
+
+#### Scenario AC-63: `uninstall` and `init --undo` leave independent `faber-*` skills and external symlinks untouched
+- **GIVEN:** A user home with no FaberSEP Spec install and either a custom `.cursor/skills/faber-new-feature/SKILL.md` directory or an external user symlink pointing to a folder containing `SKILL.md`
+- **WHEN:** The developer runs `faber-spec uninstall --engine cursor` or `faber-spec init --undo`
+- **THEN:** The custom directory or external symlink and its target files remain in place unchanged.
+
+#### Scenario AC-64: `init` stages before moving an unowned store to a collision-safe backup
+- **GIVEN:** A user home containing an unowned `.faber/spec/local-note.md` alongside an already-existing `.faber/spec.bak.<timestamp>` name collision
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
+- **THEN:** The new store is staged before moving `.faber/spec` to a non-colliding `.bak` backup containing `local-note.md` AND the existing `.bak` directory is untouched.
+
+#### Scenario AC-65: Pre-mutation canonical ownership blocks unowned, dangling, and escaping symlinks
+- **GIVEN:** A user home with (a) an unowned `.faber/spec/local-note.md` and a user symlink `.codex/skills/faber-discuss` pointing into `.faber/spec/skills/faber-discuss`, (b) a dangling symlink at `.codex/skills/faber-discuss` pointing outside any owned store, or (c) an owned `.faber/spec/` with an intermediate symlink `.faber/spec/skills/faber-discuss` resolving to a user directory outside `.faber/spec/` AND an outer Codex symlink `.codex/skills/faber-discuss -> .faber/spec/skills/faber-discuss` (tested both when Codex is selected and when another tool is targeted)
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none` or `faber-spec uninstall --engine codex` (or `faber-spec uninstall` / `faber-spec init --engine claude-code --pins none` in case (c))
+- **THEN:** In cases (a) and (b) the user symlink is treated as unmanaged (backed up on `init`, untouched on `uninstall`); in case (c) BOTH `init` and `uninstall` refuse before replacing or removing `.faber/spec` (exiting non-zero with recovery guidance) AND `.codex/skills/faber-discuss` still resolves to the original user directory; whereas a dangling retired-skill link whose literal target is `<ownedCanonicalRoot>/skills/<retired-name>` is still cleaned up per `AC-11`.
+
+#### Scenario AC-66: `init --link` backs up an unowned parent store without modifying the checkout
+- **GIVEN:** A user home with an unowned `.faber/spec/` containing `templates/custom.md` (and no valid install marker)
+- **WHEN:** The developer runs `faber-spec init --link --engine codex --pins none`
+- **THEN:** The unowned parent `.faber/spec` is moved to a collision-safe `.faber/spec.bak.<timestamp>` backup before wiring `.faber/spec/templates` (writing the install marker when copy fallback is used) AND the linked checkout directory is untouched.
+
+#### Scenario AC-67: Cancelling on the interactive pins screen makes zero filesystem changes
+- **GIVEN:** A user home with `.codex` detected, OR an existing Claude Code + Codex install where the user deselects Claude Code on screen 1
+- **WHEN:** The developer runs interactive `faber-spec init` (or `faber-spec init --engine codex`) in a terminal and presses `q`, `Esc`, or `Ctrl+C` on the pins checklist screen
+- **THEN:** The command prints a cancellation message with no installation success or next steps AND leaves disk completely identical to the pre-command state (store, links, pins, and the deselected tool are all untouched).
+
+#### Scenario AC-68: Swap failure restores an existing unowned or managed store
+- **GIVEN:** A user home containing either an unowned `.faber/spec/local-note.md` or a previously working managed `.faber/spec/` install, and a simulated failure after moving `.faber/spec` aside while publishing the staged store
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
+- **THEN:** The command exits non-zero AND the original `.faber/spec` directory and its contents are restored intact at `.faber/spec`.
+
+#### Scenario AC-69: Selective `uninstall` retains `--link` shared templates while another tool remains
+- **GIVEN:** Two tools (`claude-code` and `codex`) installed via `faber-spec init --link --pins none`
+- **WHEN:** The developer runs `faber-spec uninstall --engine codex`
+- **THEN:** `.faber/spec/templates` remains wired for `claude-code`.
+
+#### Scenario AC-70: `init --link --preview` reports the exact planned backup path without modifying disk
+- **GIVEN:** Two separate isolated homes: (a) an unowned `.faber/spec/` containing `templates/custom.md` (no install marker), and (b) an owned `.faber/spec/` (valid install marker) whose `templates` child is an unowned directory containing `custom.md`
+- **WHEN:** The developer runs `faber-spec init --link --engine codex --preview` in each home
+- **THEN:** Each run exits 0, reports the exact planned backup destination (`.faber/spec` -> `.faber/spec.bak.<timestamp>` in case (a), `.faber/spec/templates` -> `.faber/spec-templates.bak.<timestamp>` in case (b)), AND makes zero filesystem changes.
+
+#### Scenario AC-71: Staging failure leaves existing store intact
+- **GIVEN:** A user home containing an existing unowned `.faber/spec/local-note.md` (or a previously working managed `.faber/spec/` install) and a simulated failure during temporary store staging
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
+- **THEN:** The command exits non-zero, `.faber/spec` and its original contents remain intact at `.faber/spec`, AND no replacement store is published.
+
+#### Scenario AC-72: Backup failure leaves existing unowned store intact
+- **GIVEN:** A user home containing an unowned `.faber/spec/local-note.md` and a simulated failure when moving `.faber/spec` to its `.bak` backup path
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
+- **THEN:** The command exits non-zero, `.faber/spec/local-note.md` remains intact at `.faber/spec`, AND no replacement store is published.
+
+#### Scenario AC-73: `init --link` backs up an unowned `templates` child outside `~/.faber/spec/`
+- **GIVEN:** A user home with an owned `.faber/spec/` (carrying a valid install marker) whose `templates` child is an unowned directory containing `custom.md`
+- **WHEN:** The developer runs `faber-spec init --link --engine codex --pins none`
+- **THEN:** `.faber/spec/templates` is moved outside the replaceable store to a collision-safe `.faber/spec-templates.bak.<timestamp>` backup before wiring the checkout's templates AND the linked checkout is untouched.
+
+#### Scenario AC-74: Final `uninstall` of the last `--link` tool removes only managed templates and keeps sibling user files
+- **GIVEN:** One tool (`claude-code`) installed via `faber-spec init --link --pins none`, plus an unrelated user file `.faber/spec/local-note.md` beside the managed `.faber/spec/templates` link
+- **WHEN:** The developer runs `faber-spec uninstall --engine claude-code`
+- **THEN:** `.faber/spec/templates` is removed AND `.faber/spec/local-note.md` remains intact inside `.faber/spec/`.
+
+#### Scenario AC-75: Template backup created outside `~/.faber/spec/` survives later `init` and `uninstall`
+- **GIVEN:** A user home where `init --link` moved an unowned `templates` directory containing `custom.md` to `.faber/spec-templates.bak.<timestamp>`
+- **WHEN:** The developer later runs `faber-spec init --engine codex --pins none` and then `faber-spec uninstall`
+- **THEN:** `.faber/spec-templates.bak.<timestamp>/custom.md` remains intact with identical bytes.
+
+#### Scenario AC-76: Relocated unowned `templates` symlink preserves target access or refuses safely
+- **GIVEN:** Two isolated homes with an owned `.faber/spec/`: (a) `.faber/spec/templates` is an unowned relative symlink `../../my-templates` pointing to `~/my-templates/custom.md`, and (b) `.faber/spec/templates` is an unowned symlink pointing into `.faber/spec/custom-templates`
+- **WHEN:** The developer runs `faber-spec init --link --engine codex --pins none` (and in case (a) follows with an ordinary `init` and `uninstall`)
+- **THEN:** In case (a) the relocated `.faber/spec-templates.bak.<timestamp>` backup still resolves to `~/my-templates/custom.md` after subsequent `init` and `uninstall`, AND in case (b) `init --link` refuses non-zero before moving `.faber/spec/templates` so the original link stays intact.

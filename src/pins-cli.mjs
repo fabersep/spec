@@ -352,38 +352,52 @@ export function proposedPins({ engineId, pins, installedBefore, previousVersion,
   return { desired: [...current, ...newDefaults], fromOthers: [], newDefaults };
 }
 
-function unionOfOn(pins, home) {
+// Pins on in the tools that stay installed after this run (a tool deselected in the same
+// run passes nothing on, 06 FR-05).
+function unionOfOn(pins, home, sourceIds) {
   const known = new Set(pins.map((p) => p.id));
-  const states = ['antigravity', 'claude-code', 'codex'].map((id) => globalBlockState(id, home));
+  const states = sourceIds.filter((id) => globalFileFor(id, home)).map((id) => globalBlockState(id, home));
   return [...new Set(states.flatMap((s) => s.ids))].filter((id) => known.has(id));
 }
 
-// Interactive pins checklist for init. Returns the selected IDs, or null to keep each tool's block.
-export async function promptPins(selectedIds, { installedBefore = [], previousVersion = {} } = {}) {
+// True when at least one of these tools has a global instruction file for pins.
+export function hasGlobalPinsTool(selectedIds) {
+  return selectedIds.some((id) => globalFileFor(id, getUserHome()));
+}
+
+// Interactive pins checklist for init. Reads only; init changes nothing before it returns.
+// Returns { cancelled: true }, { selection: null } when the checklist was submitted unchanged
+// (each tool keeps its own proposal, as in --preview), or { selection: [ids] }.
+export async function promptPins(selectedIds, { installedBefore = [], previousVersion = {}, remainingIds = installedBefore } = {}) {
   const { pins } = catalogAndPins();
   const home = getUserHome();
-  const unionOn = unionOfOn(pins, home);
+  const unionOn = unionOfOn(pins, home, remainingIds);
   const onIds = new Set(
     selectedIds
       .filter((id) => globalFileFor(id, home))
       .flatMap((id) => proposedPins({ engineId: id, pins, installedBefore, previousVersion, unionOn, home }).desired),
   );
   console.log('');
-  return promptMultiSelect(initPinsPrompt(pins, onIds));
+  const picked = await promptMultiSelect(initPinsPrompt(pins, onIds));
+  if (picked === null) return { cancelled: true };
+  const unchanged = picked.length === onIds.size && picked.every((id) => onIds.has(id));
+  return { selection: unchanged ? null : picked };
 }
 
 // Applies the pins step of init to every selected tool. `selection` is null for the default
 // (proposedPins); `previousVersion` maps each tool to the pins version it had before this init.
-// Returns { failed, anyOn }.
-export function applyInitPins({ selectedIds, installedBefore, selection, dryRun, previousVersion = {} }) {
+// `remainingIds` are the tools whose pins a newly installed tool inherits. Returns
+// { failed, failedFiles, anyOn }.
+export function applyInitPins({ selectedIds, installedBefore, selection, dryRun, previousVersion = {}, remainingIds = installedBefore }) {
   const { pins } = catalogAndPins();
   const version = pinsVersion(pins, getPackageVersion());
   const home = getUserHome();
   const known = new Set(pins.map((p) => p.id));
   const defaults = new Set(defaultOnIds(pins));
   const written = new Set();
-  const unionOn = unionOfOn(pins, home);
+  const unionOn = unionOfOn(pins, home, remainingIds);
   const defaultsTurnedOn = new Set();
+  const failedFiles = [];
   let failed = false;
   let anyOn = false;
   const prefix = dryRun ? '[dry-run] would ' : '';
@@ -397,6 +411,7 @@ export function applyInitPins({ selectedIds, installedBefore, selection, dryRun,
     if (st.state === 'malformed') {
       console.error(red(`  ✗ ${tilde(file)} has a malformed pins block; left untouched.`));
       failed = true;
+      failedFiles.push(tilde(file));
       continue;
     }
     const proposal = selection
@@ -429,7 +444,7 @@ export function applyInitPins({ selectedIds, installedBefore, selection, dryRun,
       `  ${prefix}Default-on pins on: ${ids.join(', ')} (pins block: ${size.chars} characters, about ${size.tokens} tokens per session). See their text or turn them off: faber-spec pins`,
     );
   }
-  return { failed, anyOn };
+  return { failed, failedFiles, anyOn };
 }
 
 export function staleWarnings(st = getStatus()) {

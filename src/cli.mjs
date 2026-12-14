@@ -4,12 +4,14 @@ import {
   getStatus,
   installEngines,
   uninstallEngines,
+  validateEngineIds,
 } from './installer.mjs';
 import { promptMultiSelect } from './prompt.mjs';
 import {
   PINS_HINT,
   REPO_RESET_HINT,
   applyInitPins,
+  hasGlobalPinsTool,
   parseInitPins,
   promptPins,
   runPins,
@@ -138,6 +140,8 @@ function parseArgs(argv) {
   return { command, flags, positionals };
 }
 
+const CANCELLED = 'Cancelled. Nothing was modified.';
+
 async function runInit(flags) {
   if (flags.undo) {
     return runUninstall(flags);
@@ -145,6 +149,7 @@ async function runInit(flags) {
 
   const version = getPackageVersion();
   const pinSelection = parseInitPins(flags.pins);
+  if (flags.engines) validateEngineIds(flags.engines);
   const statusBefore = getStatus();
   const installedBefore = statusBefore.engines.filter((e) => e.installed).map((e) => e.id);
   // Read before init restages, per tool: the upgrade adds default-on pins shipped after it
@@ -154,11 +159,15 @@ async function runInit(flags) {
   );
   const detectedList = statusBefore.engines;
   const availableList = detectedList.filter((e) => e.detected || e.installed);
+  // --yes, --preview and a non-terminal stdin skip both screens (feature 02 FR-01).
+  const interactive = !flags.yes && !flags.dryRun && Boolean(process.stdin.isTTY);
   let selectedIds = flags.engines;
   let deselectedIds = [];
 
+  // Both screens are answered before anything on disk changes, so cancelling either one
+  // leaves everything as it was (feature 02 FR-01).
   if (!selectedIds) {
-    if (flags.yes || !process.stdin.isTTY) {
+    if (!interactive) {
       selectedIds = detectedList.filter((e) => e.detected).map((e) => e.id);
       if (selectedIds.length === 0) {
         console.log(
@@ -193,7 +202,7 @@ async function runInit(flags) {
       });
 
       if (selectedIds === null) {
-        console.log(dim('Cancelled. Nothing was modified.'));
+        console.log(dim(CANCELLED));
         return 0;
       }
 
@@ -209,9 +218,29 @@ async function runInit(flags) {
     }
   }
 
+  const remainingIds = installedBefore.filter((id) => !deselectedIds.includes(id));
+  let selection = pinSelection;
+  if (selection === null && interactive && selectedIds.length > 0 && hasGlobalPinsTool(selectedIds)) {
+    const answer = await promptPins(selectedIds, { installedBefore, previousVersion, remainingIds });
+    if (answer.cancelled) {
+      console.log(dim(CANCELLED));
+      return 0;
+    }
+    selection = answer.selection;
+  }
+
+  // Plans (and refuses, if a path cannot be kept safe) before the first change.
+  const summary = installEngines({
+    engines: selectedIds,
+    linkDev: flags.link,
+    dryRun: true,
+  });
+
   if (deselectedIds.length > 0) {
     const removed = uninstallEngines({
       engines: deselectedIds,
+      // The store stays when other tools are being installed in this run.
+      removeCanonical: selectedIds.length === 0,
       dryRun: flags.dryRun,
     });
     const prefix = flags.dryRun ? '[dry-run] Would remove' : 'Removed';
@@ -227,47 +256,54 @@ async function runInit(flags) {
     }
   }
 
-  const summary = installEngines({
-    engines: selectedIds,
-    linkDev: flags.link,
-    dryRun: flags.dryRun,
-  });
-
   if (flags.dryRun) {
     console.log(bold(`[dry-run] Would install FaberSEP Spec v${summary.version}`));
     console.log(`  Canonical store: ${summary.canonicalRoot}`);
     console.log(`  Skills (${summary.skills.length}): ${summary.skills.join(', ')}`);
+    for (const b of summary.storeBackups) {
+      console.log(yellow(`  would back up ${b.from} -> ${b.to} (not created by FaberSEP Spec)`));
+    }
     for (const r of summary.results) {
       console.log(`  • ${r.label}: ${r.targets.join(', ')}`);
+      for (const b of r.backups) console.log(yellow(`    would back up ${b.from} -> ${b.to} (not created by FaberSEP Spec)`));
       for (const stale of r.staleRemoved || []) {
         console.log(`    would remove skill no longer shipped: ${stale}`);
       }
     }
-    const pinsPreview = applyInitPins({ selectedIds, installedBefore, selection: pinSelection, dryRun: true, previousVersion });
+    const pinsPreview = applyInitPins({ selectedIds, installedBefore, selection, dryRun: true, previousVersion, remainingIds });
     return pinsPreview.failed ? 1 : 0;
   }
 
-  console.log(green(`✓ Installed FaberSEP Spec v${summary.version}`));
-  console.log(dim(`  Source: ${summary.canonicalRoot}`));
-  console.log(dim(`  Skills (${summary.skills.length}): ${summary.skills.join(', ')}`));
+  const done = installEngines({
+    engines: selectedIds,
+    linkDev: flags.link,
+  });
+
+  console.log(green(`✓ Installed FaberSEP Spec v${done.version}`));
+  console.log(dim(`  Source: ${done.canonicalRoot}`));
+  console.log(dim(`  Skills (${done.skills.length}): ${done.skills.join(', ')}`));
+  for (const b of done.storeBackups) console.log(yellow(`  backed up ${b.from} (not created by FaberSEP Spec) to: ${b.to}`));
   console.log('');
-  for (const r of summary.results) {
+  for (const r of done.results) {
     const targetSummary =
       r.mode === 'plugin' ? r.targets[0] : `${r.targets.length} skills -> ${r.targets[0].replace(/\/faber-[^/]+$/, '')}`;
     console.log(`  ${green('✓')} ${bold(r.label.padEnd(22))} ${targetSummary} ${dim(`(${r.method})`)}`);
-    if (r.backedUpTo) {
-      const backups = Array.isArray(r.backedUpTo) ? r.backedUpTo : [r.backedUpTo];
-      for (const b of backups) console.log(yellow(`    backed up previous directory to: ${b}`));
-    }
+    for (const b of r.backups) console.log(yellow(`    backed up ${b.from} (not created by FaberSEP Spec) to: ${b.to}`));
     for (const stale of r.staleRemoved || []) {
       console.log(dim(`    removed skill no longer shipped: ${stale}`));
     }
   }
-  let selection = pinSelection;
-  if (selection === null && !flags.yes && process.stdin.isTTY) {
-    selection = await promptPins(selectedIds, { installedBefore, previousVersion });
+  const pinsResult = applyInitPins({ selectedIds, installedBefore, selection, dryRun: false, previousVersion, remainingIds });
+  if (pinsResult.failed) {
+    // Skills are linked, but at least one pins block was left as it was (06 FR-06).
+    console.log('');
+    console.error(
+      yellow(
+        `FaberSEP Spec was installed only partially: the pins block in ${pinsResult.failedFiles.join(', ')} was not changed because its markers are malformed. Fix or remove that block, then run init again.`,
+      ),
+    );
+    return 1;
   }
-  const pinsResult = applyInitPins({ selectedIds, installedBefore, selection, dryRun: false, previousVersion });
   if (installedBefore.length === 0 && !pinsResult.anyOn) {
     console.log('');
     console.log(PINS_HINT);
@@ -278,7 +314,7 @@ async function runInit(flags) {
   console.log('  Open any project in your AI coding tool and ask:');
   console.log(dim('  "Run faber-init-arch to document this repository\'s architecture."'));
   console.log('');
-  return pinsResult.failed ? 1 : 0;
+  return 0;
 }
 
 function runStatus() {
@@ -287,7 +323,11 @@ function runStatus() {
   if (st.canonicalExists || !st.linkedRoot) {
     console.log(
       `  Canonical store: ${st.canonicalRoot} ${
-        st.canonicalExists ? green(`(v${st.installedVersion || '?'})`) : yellow('(not installed)')
+        st.canonicalExists
+          ? green(`(v${st.installedVersion || '?'})`)
+          : st.canonicalUnmanaged
+            ? yellow('(not managed: holds files FaberSEP Spec did not create; init backs them up)')
+            : yellow('(not installed)')
       }`,
     );
   }
@@ -312,6 +352,9 @@ function runStatus() {
         ? `${e.targetHint} holds files FaberSEP Spec did not create; init backs them up`
         : e.detectHint;
     console.log(`  ${e.label.padEnd(23)} ${state.padEnd(28)} ${dim(detail)}`);
+    if (e.installed && e.unmanagedSkills.length > 0) {
+      console.log(`  ${''.padEnd(23)} ${yellow(`not managed: ${e.unmanagedSkills.join(', ')} (FaberSEP Spec did not create these; init backs them up)`)}`);
+    }
     if (e.installed) console.log(`  ${''.padEnd(23)} ${dim(statusPinsLine(e.id))}`);
   }
   const warnings = staleWarnings(st);
@@ -326,8 +369,12 @@ function runUninstall(flags) {
     dryRun: flags.dryRun,
   });
 
-  if (res.removed.length === 0 && !res.removedCanonical && res.blocks.length === 0) {
+  const keptNote = res.keptUnownedStore
+    ? `Kept ${res.keptUnownedStore}: it holds files FaberSEP Spec did not create.`
+    : null;
+  if (res.removed.length === 0 && !res.removedCanonical && !res.removedTemplates && res.blocks.length === 0) {
     console.log(dim('Nothing to uninstall — FaberSEP Spec was not installed.'));
+    if (keptNote) console.log(dim(keptNote));
     return 0;
   }
 
@@ -344,6 +391,10 @@ function runUninstall(flags) {
   if (res.removedCanonical) {
     console.log(`  ${green('✓')} ${prefix} canonical store: ${res.canonicalRoot}`);
   }
+  if (res.removedTemplates) {
+    console.log(`  ${green('✓')} ${prefix} linked templates: ${res.removedTemplates}`);
+  }
+  if (keptNote) console.log(yellow(`  ${keptNote}`));
   console.log(dim('\nProject docs/ folders in your repositories were not touched.'));
   console.log(dim(REPO_RESET_HINT));
   return res.blockErrors.length > 0 ? 1 : 0;

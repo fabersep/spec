@@ -2,8 +2,8 @@
 id: feature.pins.prd
 type: prd
 feature: pins
-status: verified
-last_updated: 2026-12-13
+status: in_review
+last_updated: 2026-12-14
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Product Requirements Document (PRD)
@@ -105,7 +105,7 @@ last_updated: 2026-12-13
 ### FR-05: Turning Global Pins On and Off
 - After a first install, only the default-on pins (`FR-11`) are on; every other pin is **off**. Skills stay installed regardless of pin state.
 - After a first install that leaves every pin off, `init` prints one line saying that pins are available and off, naming `faber-spec pins`, followed by the link to the user guide's pins section.
-- Interactive `init` keeps the pins step short: a checklist with one line per pin (its ID and the skill or rule file it comes from), on a first install the default-on pins checked and every other pin unchecked, on later runs each pin in its current global state, and one line pointing to the user guide's pins section on GitHub and to `faber-spec pins` for the full text. It prints no skill descriptions and no pin text (owner feedback after `v0.5.0`, 2026-12-02).
+- Interactive `init` keeps the pins step short: a checklist with one line per pin (its ID and the skill or rule file it comes from), on a first install the default-on pins checked and every other pin unchecked, on later runs each pin in its current global state, and one line pointing to the user guide's pins section on GitHub and to `faber-spec pins` for the full text. Submitting the interactive checklist unchanged (the exact initial checked set) preserves distinct per-tool global pin settings and matches `--preview` for equivalent installation plans, while still applying first-time inheritance for newly installed tools from tools that remain installed (excluding any tool deselected in the same run). It prints no skill descriptions and no pin text (owner feedback after `v0.5.0`, 2026-12-02).
 - Commands (global, on every target tool):
   - `faber-spec pins on <id> [<id> …]` and `faber-spec pins off <id> [<id> …]`
   - `faber-spec pins on all` and `faber-spec pins off all`
@@ -121,7 +121,7 @@ last_updated: 2026-12-13
 - In a **repository** block, the heading is followed by one line per entry, each tagged with its pin ID: a turned-on pin (its full condition and rule) or an override that turns a global pin off ("Ignore the global FaberSEP pin `<id>` in this repository.").
 - The block in each file is the only record of that file's pins; there is no separate state file (`NG-05`).
 - Turning every pin off in a global file removes the block. A repository block is removed only by `faber-spec pins reset` (`FR-07`).
-- All `04-coding-standards` `FR-02` file-handling guarantees apply unchanged: create the file in UTF-8 with `\n` when missing; preserve every byte outside the block, including CRLF or LF line endings; remove only the block; delete a file only if it is empty (whitespace only) after removal; a malformed block (start without end, or more than one block) is reported and left untouched; one file's error never stops other tools or skill linking; the exit status is non-zero if any block operation failed.
+- All `04-coding-standards` `FR-02` file-handling guarantees apply unchanged: create the file in UTF-8 with `\n` when missing; preserve every byte outside the block, including CRLF or LF line endings and files with 0, 1, or 2+ trailing newlines (without adding any separate state file, `NG-05`): adding a block to a non-empty file inserts a single line ending before the block, removing an EOF block strips the block's trailing line ending plus exactly one preceding line ending when present (so newly added EOF blocks round-trip byte-for-byte across 0, 1, or 2+ trailing newlines, and a legacy EOF block preceded by a blank line leaves the user's trailing line ending intact; because `NG-05` forbids a separate state file, a hand-edited EOF block with only a single preceding line ending is byte-identical to a block appended to a no-trailing-newline file and deterministically strips that single separator), and removing a non-EOF block (with user text after it) removes only the block and its trailing line ending without stripping preceding line endings; delete a file only if it is empty (whitespace only) after removal; a malformed block (start without end, or more than one block) is reported and left untouched; one file's error never stops other tools or skill linking; the exit status is non-zero if any block operation failed; and when a malformed block causes `init` to fail, `init` reports partial completion and the affected file accurately instead of printing clean-success "all pins off" or next-step messaging.
 
 ### FR-07: Repository Pins and Overrides
 - `faber-spec pins on <id> --repo <path>` adds that pin to the repository's block (creating the block and, if needed, `AGENTS.md`).
@@ -253,3 +253,5 @@ flowchart TD
 | 2026-12-07 | approval | items of the 2026-12-07 waiver row | Claude Opus 5.5 | none | Approved by the owner | private |
 | 2026-12-07 | discussion | §1 scope row, `NG-10`, `FR-01` (`pin-since`), `FR-11` (`docs` and `standards` default-on in `v0.8`, `pin-since` upgrade wording), §6 upgrade row, §7 token-count note; `PIN-15`, `PIN-21`, `PIN-76`, `PIN-77` | Gemini 4 Neon (medium) | Claude Opus | done | private |
 | 2026-12-07 | approval | items of the 2026-12-07 discussion row (including `0.7` -> `0.8` upgrade adding `docs` and `standards` once) | Gemini 4 Neon (medium) | none | Approved by the owner | private |
+| 2026-12-14 | discussion | `FR-05` (unchanged interactive pins checklist preserving per-tool settings, deselected-tool inheritance exclusion, equivalent-plan preview parity), `FR-06` (malformed-block partial-completion reporting, deterministic single-line-ending EOF/non-EOF block removal under `NG-05`); `PIN-78`–`PIN-84` | Gemini 4 Neon (medium) | Codex gpt-6.2-sol (medium) | done | private |
+| 2026-12-14 | approval | items of the preceding 2026-12-14 discussion row | Claude Opus 5.5 | none | Approved by the owner for implementation | private |

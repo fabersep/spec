@@ -51,22 +51,22 @@ Install once globally with `npm install -g @fabersep/spec` (or prefix any comman
 
 | Command | What it does |
 | :--- | :--- |
-| `faber-spec init` | Finds your AI tools, shows a checklist (found tools pre-ticked) and installs. Unticking an installed tool removes it. |
+| `faber-spec init` | Finds your AI tools, shows a checklist (found tools pre-ticked), then the pins checklist, and installs only after both are answered. Unticking an installed tool removes it. |
 | `faber-spec init --yes` | Installs into every found tool without asking. |
-| `faber-spec init --engine <list>` | Installs into the tools you name: `antigravity`, `claude-code`, `codex`, `cursor` (comma-separated). |
-| `faber-spec init --preview` | Shows what would change and writes nothing. `--dry-run` is the same. |
+| `faber-spec init --engine <list>` | Installs into the tools you name: `antigravity`, `claude-code`, `codex`, `cursor` (comma-separated). Skips only the tools checklist; the pins checklist still appears in a terminal unless you pass `--pins` or `--yes`. |
+| `faber-spec init --preview` | Shows what would change, including every folder or link it would back up, and writes nothing. `--dry-run` is the same. |
 | `faber-spec init --apply` | Same as plain `init` (kept for scripts written for other FaberSEP tools). |
 | `faber-spec init --link` | Links your tools to the current checkout instead of `~/.faber/spec/` (for contributors). |
 | `faber-spec init --pins <ids\|all\|none>` | Sets the global pins without asking (see [Pins](#pins-always-on-rules)). Without it, `init` keeps each tool's pins. |
 | `faber-spec init --undo` | Same as `uninstall`. |
-| `faber-spec status` | Shows the installed version, the skills and each tool's state: `installed`, `detected (not linked)`, `not detected`, or `not managed` when a folder FaberSEP Spec did not create sits at its path. |
+| `faber-spec status` | Shows the installed version, the skills and each tool's state: `installed`, `detected (not linked)`, `not detected`, or `not managed` when a folder FaberSEP Spec did not create sits at its path. An installed tool also lists any `faber-*` skill folders that are not its own. |
 | `faber-spec pins` | Lists every skill and rule file with its pin and whether it is on; `--json` for scripts. |
 | `faber-spec pins on\|off <id…\|all>` | Turns pins on or off in every installed tool's global instruction file (`--engine` narrows, `--preview` shows the change). |
 | `faber-spec pins on\|off\|reset <id…\|all> --repo <path>` | The same for one repository's `AGENTS.md`; `off` there overrides a global pin, `reset` removes the repository's entry. |
-| `faber-spec uninstall [--engine <list>]` | Removes FaberSEP Spec from all tools (or the ones named); removes `~/.faber/spec/` once no tool uses it. |
+| `faber-spec uninstall [--engine <list>]` | Removes FaberSEP Spec from all tools (or the ones named); removes `~/.faber/spec/` once no tool uses it. An unknown tool name stops it before anything changes. |
 | `faber-spec --version` | Prints the version. |
 
-Keys in the checklist: `↑`/`↓` move, `Space` toggles, `a` toggles all, `Enter` installs, `q`/`Esc`/`Ctrl+C` cancels without changes.
+Keys in the checklists: `↑`/`↓` move, `Space` toggles, `a` toggles all, `Enter` confirms, `q`/`Esc`/`Ctrl+C` cancels. Cancelling either checklist changes nothing on disk. Pressing `Enter` on the pins checklist without changing it keeps each tool's own pins.
 
 ## The documents it writes
 
@@ -198,7 +198,8 @@ When a newer version drops a skill, `init` removes its old link from Codex and C
 ## Safety: what it never touches
 
 - **Your repositories.** `init` and `uninstall` never write to or delete anything in a project; `docs/` folders stay as they are. Only an explicit `faber-spec pins … --repo <path>` writes a repository's `AGENTS.md`.
-- **Folders and links that are not its own.** A path counts as FaberSEP Spec's only when it (or the folder a link points to) has the `.faber-spec-meta.json` marker, the `faber-spec` plugin manifest, or a `faber-*` skill. Anything else at a target path is moved to `<path>.bak.<timestamp>` before `init` links, and `uninstall` leaves it alone.
+- **Folders and links that are not its own.** A `faber-*` name or a `SKILL.md` file is not enough: a path counts as FaberSEP Spec's only when it carries the `.faber-spec-meta.json` marker (or, for a plugin folder, the `faber-spec` plugin manifest), or is a link into FaberSEP Spec's own store or a FaberSEP Spec checkout. Anything else at a target path is moved to `<path>.bak.<timestamp>` before `init` links, and `uninstall` leaves it alone. Backups are never removed.
+- **`~/.faber/spec/` when it is not its own.** If that folder holds files FaberSEP Spec did not write, `init` moves it to `~/.faber/spec.bak.<timestamp>` and `uninstall` leaves it alone. A new store is built next to the old one first; if anything fails, the previous one stays in place. If one of your links reaches your own files through `~/.faber/spec/`, `init` and `uninstall` stop and say which link to move.
 - **Other packages' `faber-*` skills.** The update cleanup removes only links into FaberSEP Spec's own store.
 
 ## Working from source
@@ -220,7 +221,8 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rules (specs first, zero depen
 | `No supported AI coding tools were auto-detected` | Name the tool: `faber-spec init --engine claude-code`. |
 | The skills don't show up in your AI tool | Start a new chat (or restart the tool). Then run `faber-spec status`. |
 | `status` says `not managed` | Something else is at that path. Run `init` for that tool: it moves the folder to a `.bak` backup and links FaberSEP Spec. |
-| `backed up previous directory to: …` | `init` found a folder it did not create and kept it there. Look inside; delete it when you no longer need it. |
+| `backed up … (not created by FaberSEP Spec) to: …` | `init` found a folder or link it did not create and kept it there. Look inside; delete it when you no longer need it. |
+| `installed only partially: the pins block in … was not changed` | The skills are linked, but that file has a broken pins block (a start or end marker is missing or repeated). Fix or delete the block, then run `init` again. |
 | `faber-discuss` stops with a quota or sign-in error | Sign in to the reviewer's CLI (`agy`, `claude` or `codex`) and run it again. |
 
 Still stuck? [Open an issue](https://github.com/fabersep/spec/issues).
