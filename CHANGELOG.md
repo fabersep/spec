@@ -2,6 +2,35 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.10.0](https://github.com/fabersep/spec/compare/v0.9.0...v0.10.0) (2026-12-14)
+
+
+### Features
+
+* add evidence-grounded feature spec refresh ([18c6f45](https://github.com/fabersep/spec/commit/18c6f453d29b5bb274eea892eb49c2b27b6a757b))
+* add evidence-grounded feature spec refresh ([18c6f45](https://github.com/fabersep/spec/commit/18c6f453d29b5bb274eea892eb49c2b27b6a757b))
+* add evidence-grounded feature spec refresh ([4d9deac](https://github.com/fabersep/spec/commit/4d9deac040a144c50dd85dc56cd84d19c57445c8))
+* align and rename the Master PRD skill ([dc20b0d](https://github.com/fabersep/spec/commit/dc20b0def8a614bee2c888b03c04f22cf97f75dd))
+* align and rename the Master PRD skill ([dc20b0d](https://github.com/fabersep/spec/commit/dc20b0def8a614bee2c888b03c04f22cf97f75dd))
+* align and rename the Master PRD skill ([8bff9d7](https://github.com/fabersep/spec/commit/8bff9d7c0d7be9e20da3c28e0ee396ece7239564))
+* align discussion and PR review workflows ([fbdeac9](https://github.com/fabersep/spec/commit/fbdeac973f07a3a22d84d6b2edf586547d40683b))
+* align discussion and PR review workflows ([fbdeac9](https://github.com/fabersep/spec/commit/fbdeac973f07a3a22d84d6b2edf586547d40683b))
+* align discussion and PR review workflows ([13e31a1](https://github.com/fabersep/spec/commit/13e31a163ccef169df3a23e9d2eb73368868562f))
+* harden standards resolution and review continuation ([9316fd0](https://github.com/fabersep/spec/commit/9316fd01f0c9199d76580b2821d16462c291ba8c))
+* harden standards resolution and review continuation ([9316fd0](https://github.com/fabersep/spec/commit/9316fd01f0c9199d76580b2821d16462c291ba8c))
+* harden standards resolution and review continuation ([36aea8d](https://github.com/fabersep/spec/commit/36aea8d06010b43ffd16028b96c5c1d82431552f))
+* **skill:** add faber-project-review skill for comprehensive project evaluations ([19d63bd](https://github.com/fabersep/spec/commit/19d63bd5bffc5eeca3d2a062c76073eefede97f0))
+* use a shared reviewer budget for discussions ([ca89d8c](https://github.com/fabersep/spec/commit/ca89d8ce044fa51f7325dbdcaeddeebb7c949d88))
+
+
+### Bug Fixes
+
+* **installer:** protect first-time setup, cancellation and removal ([#70](https://github.com/fabersep/spec/issues/70)) ([ddfbd54](https://github.com/fabersep/spec/commit/ddfbd5495d1689785cf9291734c7e340129224cd))
+* keep extraction preflight and scope prompts read-only ([84730bb](https://github.com/fabersep/spec/commit/84730bbde4b1515adacbf1bb2838efde916cc7b9))
+* preserve Phase 2 discussion review snapshots ([f13ab67](https://github.com/fabersep/spec/commit/f13ab67f346ab167ad556e47755cbdcaaefefe66))
+* preserve the existing Master PRD refresh layout ([8e8973c](https://github.com/fabersep/spec/commit/8e8973cca3202652e076a48f73eca9db9832f19f))
+* record capped discussion outcomes after spec review ([c0c5f33](https://github.com/fabersep/spec/commit/c0c5f33aacabb429c5c5d23af9fd1e353cd300b8))
+
 ## [0.9.0](https://github.com/fabersep/spec/compare/v0.8.0...v0.9.0) (2026-12-12)
 
 
