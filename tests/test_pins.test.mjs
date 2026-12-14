@@ -813,8 +813,13 @@ test('PIN-68: a template pin can be turned off in one repository', () =>
     assert.ok(read(path.join(repo, 'AGENTS.md')).includes('[template-feature-prd] Ignore the global FaberSEP pin `template-feature-prd` in this repository.'));
   }));
 
+// A fixed version in the heading: a release that only bumps the version must not change the
+// stated size (a longer version string can add a token and fail the release PR).
+const SIZE_REFERENCE_VERSION = '0.00.0';
+
 test('PIN-71: a package test measures the default-on block size', () => {
-  const size = blockSize(PINS, DEFAULTS, VERSION);
+  const size = blockSize(PINS, DEFAULTS, SIZE_REFERENCE_VERSION);
+  for (const v of ['0.0.0', '9.99.99', '10.0.0']) assert.ok(Math.abs(blockSize(PINS, DEFAULTS, v).tokens - size.tokens) <= 1, v);
   assert.ok(size.tokens > 0);
   const stated = (rel, re) => {
     const text = fs.readFileSync(path.join(PACKAGE_ROOT, rel), 'utf8');

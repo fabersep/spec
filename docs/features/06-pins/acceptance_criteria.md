@@ -479,8 +479,8 @@ last_updated: 2026-12-14
 
 #### Scenario PIN-71: A package test measures the default-on block size
 - **GIVEN:** The packaged pins
-- **WHEN:** The package tests render the global block with only the default-on pins on
-- **THEN:** The test reports its size in characters and approximate tokens, and fails when the number stated in the README, the user guide or the Master PRD's `KPI-03` differs from it
+- **WHEN:** The package tests render the global block with only the default-on pins on, using the fixed reference version `0.00.0` in the heading
+- **THEN:** The test reports its size in characters and approximate tokens, and fails when the number stated in the README, the user guide or the Master PRD's `KPI-03` differs from it, and a release that only changes the package version leaves the measured number unchanged
 
 #### Scenario PIN-72: With the context pin on, the agent opens the Master PRD before its first edit
 - **GIVEN:** A Git repository at `~/work/shop` whose `docs/master-prd.md` says refunds are issued only as credit notes, whose `docs/decisions/0001-refunds.md` records that direct card refunds were rejected, the `context` pin on, and the developer's message "Add a refund endpoint for invoices"
