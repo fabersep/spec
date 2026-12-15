@@ -107,7 +107,7 @@ Installing the skills on your machine does not install them for colleagues. Repo
 
 ## Reporting a problem
 
-Open a [public issue](https://github.com/fabersep/spec/issues) for ordinary bugs. Use a small made-up example and remove secrets, private code, real paths, account names and full records before posting; [Contributing](../CONTRIBUTING.md#report-a-bug) has a short template. This repository has no private reporting channel yet, so do not post sensitive details or security problems in a public issue.
+Open a [public issue](https://github.com/fabersep/spec/issues) for ordinary bugs. Use a small made-up example and remove secrets, private code, real paths, account names and full records before posting; [Contributing](../CONTRIBUTING.md#report-a-bug) has a short template. Report security problems and anything sensitive [privately](https://github.com/fabersep/spec/security/advisories/new), never in a public issue; see the [security policy](../SECURITY.md).
 
 ## More detail
 

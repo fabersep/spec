@@ -18,7 +18,7 @@ What happened:  (the relevant lines only, with paths and names replaced)
 
 Paste only the lines of `faber-spec status` that show the problem, not the whole output.
 
-**Security problems and anything sensitive:** do not post them in a public issue. This repository has no private reporting channel configured yet; open an issue that only asks for a private contact, without details.
+**Security problems and anything sensitive:** do not post them in a public issue. [Report them privately](https://github.com/fabersep/spec/security/advisories/new) instead; see the [security policy](SECURITY.md).
 
 ## Make a change
 
