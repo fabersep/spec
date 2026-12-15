@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-12
+last_updated: 2026-12-15
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -70,8 +70,8 @@ last_updated: 2026-12-12
 | `AC-34b` | `FR-07` | Ledger & Export | Posting a remote PR comment shows full redacted preview and waits for confirmation | `Pending` |
 | `AC-35` | `FR-08` | Packaging | `npx @fabersep/spec init` installs `faber-pr-review` across supported tools and `status` lists it | `Verified` |
 | `AC-36` | `FR-01` | Target Resolution | An unreadable required target stops before the ledger or reviewer | `Pending` |
-| `AC-37` | `FR-03` | Architecture | A violated binding base architecture rule is cited by concern ID | `Pending` |
-| `AC-38` | `FR-04` | Assumptions | A low-risk default is explained without interrupting review | `Pending` |
+| `AC-37` | `FR-03` | Architecture | A violated binding base architecture rule is cited by concern ID | `Pending` (partial: [PR review live check](../../testing/results/2026-12-12-pr-review-luna-low.md) — the retest cited base `ARC-25` and the violating line but classified the finding under correctness, not architecture) |
+| `AC-38` | `FR-04` | Assumptions | A low-risk default is explained without interrupting review | `Pending` (partial: [PR review live check](../../testing/results/2026-12-12-pr-review-luna-low.md) — the first run failed; the owner-requested retest reported the default, its reason and effect, and unavailable independent review, on a skill revision whose recorded hash differs from the current file) |
 | `AC-39` | `FR-04` | Escalation | An explicit owner decision already in scope is reused | `Pending` |
 | `AC-40` | `FR-04` | Assumptions | Cross-model review records the reviewer's disposition of the default | `Pending` |
 | `AC-41` | `FR-01` | Continuation | A changed target requires fresh evidence | `Pending` |
