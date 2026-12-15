@@ -11,6 +11,8 @@ Run a structured, read-only second-opinion loop with an external reviewer CLI (`
 
 Arguments can be given in **plain natural language** in any order or as **`key=value` parameters**. Before Round 1, the skill confirms the parsed settings in one short line.
 
+> **Before you start:** a second model reads your proposal, constraints and whole spec documents, and can open project files. Discussion has no round cap unless you set one. See [Trust, privacy and cost](../trust-privacy-cost.md).
+
 ### Level 1 — Simplest (Defaults)
 
 Runs both phases (Phase 1 design discussion + Phase 2 PRD & BDD review) with the opposite vendor's default model (`opus` if you are in Antigravity; `gemini-4-neon-medium` if you are in Claude Code) and a shared 500K uncached reviewer token budget. There is no default attempt cap:

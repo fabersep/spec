@@ -47,7 +47,7 @@ Review an explicit commit range:
 
 ### Level 2 — Cross-Model Review (Second Opinion)
 
-Send a secret-masked review packet to a read-only reviewer CLI from the opposite vendor (if you are in Claude Code, it defaults to `agy` / `gemini-4-neon-medium`; if you are in Antigravity, it defaults to `claude` / `opus`; `codex` / `gpt-6-sol` is also supported when requested):
+Send a secret-masked review packet to a read-only reviewer CLI from the opposite vendor (if you are in Claude Code, it defaults to `agy` / `gemini-4-neon-medium`; if you are in Antigravity, it defaults to `claude` / `opus`; `codex` / `gpt-6-sol` is also supported when requested). The reviewer can still open files in the review worktree, and masking does not change those files; see [Trust, privacy and cost](../trust-privacy-cost.md) before choosing it:
 
 - Natural language:
   > *"Run `faber-pr-review` on PR #42 using cross-model."*
