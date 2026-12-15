@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -61,7 +61,7 @@ last_updated: 2026-12-14
 | `AC-43` | `FR-04` | Resume | Replacing the author preserves the reviewer conversation | `Pending` |
 | `AC-44` | `FR-04` | Resume | A spec-only run resumes without Phase 1 decisions | `Pending` |
 | `AC-45` | `FR-04` | Budget | An added allowance includes prior spending | `Pending` |
-| `AC-46` | `FR-04` | Resume | Continued rounds preserve prior attempts | `Pending` |
+| `AC-46` | `FR-04` | Resume | Continued rounds preserve prior attempts | `Pending` (partial: `test_faber_discuss.py` `test_ac46_*` cover the used-tag rejection, preserved attempts and snapshots, and rejection of a changed pair; the [snapshot integrity run](../../testing/results/2026-12-13-discuss-snapshot-integrity.md) exercised continuation on a test relay and ended at its attempt cap; recording the later discussion event is not covered) |
 | `AC-47` | `FR-04` | Reporting | Chosen defaults are reported completely | `Pending` |
 | `AC-48` | `FR-04` | Reporting | Unavailable author cost is not reported as zero | `Pending` |
 | `AC-49` | `FR-04` | Execution Context | The loop author does not recursively delegate | `Pending` |
