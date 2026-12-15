@@ -193,6 +193,8 @@ faber-spec uninstall --engine cursor                           # remove from one
 npm uninstall -g @fabersep/spec                                # remove the global command
 ```
 
+`uninstall` leaves review and discussion records under `~/.faber/reviews/` and `~/.faber/discuss/`, `.bak.<timestamp>` backups and repository pins in place; see [what remains after removal](trust-privacy-cost.md#6-what-remains-after-removal).
+
 When a newer version drops a skill, `init` removes its old link from Codex and Cursor. Start a new chat in your AI tool after updating so it loads the new skills.
 
 ## Safety: what it never touches

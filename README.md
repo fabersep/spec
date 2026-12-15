@@ -163,6 +163,8 @@ In six paired billing tasks, the Master PRD with the context pin raised goal ali
 
 ## Get started (about 2 minutes)
 
+Setup changes settings in the AI tools you select, for every project. Standalone review uses only your current assistant; an optional second reviewer model can read project files and uses its own tokens. [See what changes, what gets shared and how to control costs](docs/trust-privacy-cost.md).
+
 You need **Node.js 20 or newer**. To check, run `node -v` in a terminal.
 
 **1. Install it once**
@@ -236,7 +238,7 @@ Re-running `faber-spec init --yes` refreshes the installed skills, rules, and pi
 No. Talk through the idea in plain chat first; when you say write, the assistant confirms a short outline, writes `prd.md` and `acceptance_criteria.md`, and gives you a summary to approve with yes or no.
 
 **How do I update or remove it?**
-Update with `npm install -g @fabersep/spec@latest && faber-spec init --yes`. Remove from your tools with `faber-spec uninstall` (your `docs/` folders stay untouched) and `npm uninstall -g @fabersep/spec`.
+Update with `npm install -g @fabersep/spec@latest && faber-spec init --yes`. Remove from your tools with `faber-spec uninstall` (your `docs/` folders stay untouched) and `npm uninstall -g @fabersep/spec`. Review and discussion records under `~/.faber/` stay; see [what remains after removal](docs/trust-privacy-cost.md#6-what-remains-after-removal).
 
 **Can I run it without installing globally?**
 Yes — `npx @fabersep/spec init` works for one-off runs. See [Commands and flags](docs/guide.md#commands-and-flags).
@@ -250,6 +252,7 @@ Run `faber-spec status` first. Then check [Troubleshooting](docs/guide.md#troubl
 
 - **[Why FaberSEP Spec?](docs/why-faber-spec.md):** detailed comparisons with plain `AGENTS.md`, heavy spec frameworks, and generic skill packs.
 - **[Per-skill reference docs](docs/skills/README.md):** full invocation examples (simple to advanced), parameters, defaults, and workflow diagrams for all 8 skills.
+- **[Trust, privacy and cost](docs/trust-privacy-cost.md):** who reads your work in each mode, what changes on your machine, how usage is counted, and what stays after removal.
 - **[User guide and reference](docs/guide.md):** what gets installed where, every command and flag, and deep dives into `faber-discuss`, `faber-pr-review`, and `faber-standards`.
 - **[How this project is specified](docs/features/README.md):** FaberSEP Spec is documented with its own standard ([Master PRD](docs/master-prd.md), [architecture](docs/architecture.md)).
 - **[Contributing](CONTRIBUTING.md)** and **[Changelog](CHANGELOG.md)**.

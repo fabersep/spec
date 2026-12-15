@@ -22,7 +22,7 @@ The active agent reviews, drops its own false positives on disk, then fixes and 
 > *"Run `faber-pr-review-and-fix` on this branch, cross-model."*
 > *"/faber-pr-review-and-fix engine_mode=cross-model cli=agy model=gemini-4-neon-medium"*
 
-The external reviewer reviews; findings the active agent disputes are debated on the same reviewer conversation before any edit; each fix is verified by the reviewer in the same review worktree.
+The external reviewer reviews; findings the active agent disputes are debated on the same reviewer conversation before any edit; each fix is verified by the reviewer in the same review worktree. The reviewer can open files there and uses its own account and allowance; see [Trust, privacy and cost](../trust-privacy-cost.md).
 
 ### Level 3 — Tighter limits
 

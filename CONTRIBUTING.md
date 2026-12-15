@@ -4,11 +4,21 @@ Thanks for helping. Bug reports, doc fixes and pull requests are all welcome.
 
 ## Report a bug
 
+Issues are public. Before you post, remove secrets, private code, real file paths, user and account names, and full review or discussion records. Reproduce the problem with a small made-up example where you can.
+
 [Open an issue](https://github.com/fabersep/spec/issues) with:
 
-- what you ran and what you expected;
-- the output of `npx @fabersep/spec --version` and `npx @fabersep/spec status`;
-- which AI coding tool you use, your OS and your Node.js version.
+```text
+Version:        (output of `faber-spec --version`)
+AI tool and OS: (for example: Claude Code on macOS 15, Node.js 22)
+What I ran:     (the command or prompt, with private details replaced)
+Expected:
+What happened:  (the relevant lines only, with paths and names replaced)
+```
+
+Paste only the lines of `faber-spec status` that show the problem, not the whole output.
+
+**Security problems and anything sensitive:** do not post them in a public issue. [Report them privately](https://github.com/fabersep/spec/security/advisories/new) instead; see the [security policy](SECURITY.md).
 
 ## Make a change
 
@@ -16,8 +26,15 @@ Thanks for helping. Bug reports, doc fixes and pull requests are all welcome.
 git clone https://github.com/fabersep/spec.git
 cd spec
 npm test
-node src/cli.mjs init --link   # point your AI tools at this checkout while you work
 ```
+
+To try the installer, run it against a throwaway home folder so your real AI tools are not touched:
+
+```bash
+FABER_USER_HOME="$(mktemp -d)" node src/cli.mjs init --link --engine claude-code --pins none
+```
+
+`node src/cli.mjs init --link` without `FABER_USER_HOME` changes your real setup: it points every selected AI tool at this checkout and writes the pins block into their global instruction files (for example `~/.claude/CLAUDE.md`), for all projects. Preview it first with `--preview`, and undo it with `node src/cli.mjs uninstall`.
 
 - **Specs come first.** This repository uses its own standard: behavior is defined in `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md`. A change in behavior updates its spec in the same pull request; a new capability gets a new feature folder.
 - **Zero runtime dependencies.** The installer uses only Node.js built-ins; the `faber-discuss` helpers use only the Python 3 standard library.
