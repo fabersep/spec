@@ -364,6 +364,8 @@ class TestVerifiedRecord(unittest.TestCase):
         for text in (block, out):
             self.assertIn("Verdict: `REQUEST_CHANGES`", text)
             self.assertIn("F-1 `MAJOR` architecture (92) `src/preview.py:2`", text)
+            self.assertIn("  - Evidence: preview includes archived records that export excludes", text)
+            self.assertIn("  - Fix: filter archived records as export does", text)
             self.assertIn("OQ-1:", text)
         code, out = quiet(review_result.main, ["check", str(self.result)])
         self.assertEqual(code, 0)
@@ -442,6 +444,45 @@ class TestVerifiedRecord(unittest.TestCase):
             review_result.read(self.result)
         review_result.write(self.ledger, self.pinned(), [])
         self.assertEqual(review_result.read(self.result)["verdict"], "REQUEST_CHANGES")
+
+    def test_AC41_a_duplicate_cannot_hide_a_verified_major(self) -> None:
+        major = dict(F1, disposition="actionable")
+        rejected = dict(F1, id="F-2", anchor="src/x.py:1", disposition="rejected")
+        minor = dict(F1, id="F-3", severity="MINOR", disposition="minor")
+        cases = {
+            "duplicate of a rejected candidate": [dict(F1, disposition="duplicate", duplicate_of="F-2"), rejected],
+            "duplicate of a minor": [dict(F1, disposition="duplicate", duplicate_of="F-3"), minor],
+            "duplicate cycle": [dict(F1, disposition="duplicate", duplicate_of="F-4"),
+                                dict(F1, id="F-4", disposition="duplicate", duplicate_of="F-1")],
+        }
+        for name, cands in cases.items():
+            with self.subTest(name), self.assertRaisesRegex(review_result.Invalid, "reported at least as strongly"):
+                self.record(cands)
+        self.record([major, dict(F1, id="F-5", disposition="duplicate", duplicate_of="F-1")])
+        data = review_result.read(review_result.write(self.ledger, self.pinned(), []))
+        self.assertEqual((data["verdict"], _ids(data["actionable_findings"])), ("REQUEST_CHANGES", ["F-1"]))
+
+    def test_AC44_end_of_run_redaction_keeps_the_handoff_trusted(self) -> None:
+        # Raw-text masking can match a value split by an escaped newline that field masking does not.
+        split = dict(F1, evidence="config sets api_key=\nABCDEFGH12345678 in the preview", disposition="actionable")
+        self.record([split], [OQ1])
+        review_result.write(self.ledger, self.pinned(), [])
+        before = (self.ledger / review_result.RECORD_NAME).read_bytes()
+        changed = discuss_log.redact_ledger(self.ledger)
+        self.assertNotIn(review_result.RECORD_NAME, changed)
+        self.assertNotIn("result.json", changed)
+        self.assertEqual((self.ledger / review_result.RECORD_NAME).read_bytes(), before)
+        code, out = quiet(review_result.main, ["check", str(self.result), "--head", "b" * 40])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("ABCDEFGH12345678", self.result.read_text())
+
+    def test_AC44_a_refused_post_fix_publishes_no_handoff(self) -> None:
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        for findings, message in ((["F-1"], "must map finding IDs"), ({"F-1": "DONE"}, "ADDRESSED or NOT_ADDRESSED")):
+            post_fix = {"stop_reason": "clean", "cycles": 1, "findings": findings}
+            with self.subTest(message), self.assertRaisesRegex(review_result.Invalid, message):
+                review_result.write(self.ledger, self.pinned(action="fix", post_fix=post_fix), [])
+            self.assertFalse(self.result.exists(), "a refused write must not leave a handoff that check accepts")
 
     def test_AC45_record_is_private_masked_and_relative(self) -> None:
         worktree = Path(self.tmp.name) / "faber-review-pr-42-x1"

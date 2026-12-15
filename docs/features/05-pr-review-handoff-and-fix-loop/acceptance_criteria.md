@@ -115,13 +115,13 @@ last_updated: 2026-12-15
 
 #### Scenario AC-41: The record follows the rubric and the verdict table
 - **GIVEN:** candidates with dispositions `actionable`, `unconfirmed`, `minor`, `debt`, `rejected`, `below-threshold` and `duplicate`.
-- **WHEN:** a verified `MAJOR` at or above the threshold is recorded as anything but `actionable` (or rejected, debt, duplicate), or a low-confidence `BLOCKER`/`security` item as anything but `unconfirmed`.
+- **WHEN:** a verified `MAJOR` at or above the threshold is recorded as anything but `actionable` (or rejected, debt, duplicate), a low-confidence `BLOCKER`/`security` item as anything but `unconfirmed`, or a `duplicate` points to a rejected candidate, another duplicate, or one reported less strongly than the duplicate itself would be.
 - **THEN:** the record is refused; major-only, question-only, unconfirmed, uncovered, minor-only and clean records yield `REQUEST_CHANGES`, `NEEDS_DECISION`, `NEEDS_DECISION`, `NEEDS_DECISION`, `APPROVE` and `APPROVE`, with minor and debt counts taken from the record.
 
 #### Scenario AC-42: One verified set feeds every presentation
 - **GIVEN:** a recorded set and an author-written `summary.md`, in `standalone` or `cross-model` mode.
 - **WHEN:** the handoff is written.
-- **THEN:** `summary.md` keeps the author's text and gains exactly one generated verified block, the writer prints the same block for the full and compact reports, and `check` reports the same verdict and counts.
+- **THEN:** `summary.md` keeps the author's text and gains exactly one generated verified block (with each finding's evidence and minimal fix), the writer prints the same block for the full and compact reports, and `check` reports the same verdict and counts.
 
 #### Scenario AC-43: Post-fix status stays separate from the initial verdict
 - **GIVEN:** a completed review with `F-1`.
@@ -130,8 +130,8 @@ last_updated: 2026-12-15
 
 #### Scenario AC-44: A stale or unfinished handoff is not trusted
 - **GIVEN:** a ledger with a written handoff.
-- **WHEN:** a new run records a new set and stops before writing, the record is edited after writing, the result lacks the record binding, the record is missing, or a continuation expects a different head.
-- **THEN:** the earlier result is kept as `result.superseded-<time>.json`, and `check` (or the writer) exits `1` with the reason and the recovery step (write again from the record, or review again).
+- **WHEN:** a new run records a new set and stops before writing, the record is edited after writing, the result lacks the record binding, the record is missing, a continuation expects a different head, or a write is refused (for example a `post_fix.findings` that is not a map of `ADDRESSED`/`NOT_ADDRESSED`); and, separately, the end-of-run ledger redaction runs over a record whose evidence splits a secret-like value across lines.
+- **THEN:** the earlier result is kept as `result.superseded-<time>.json`, and `check` (or the writer) exits `1` with the reason and the recovery step (write again from the record, or review again); a refused write publishes no `result.json`; the ledger redaction leaves `verified.json` and `result.json` unchanged, so `check` still accepts the handoff.
 
 #### Scenario AC-45: The verified record keeps the ledger guarantees
 - **GIVEN:** a candidate whose evidence quotes a secret and whose anchor is under the temporary worktree.

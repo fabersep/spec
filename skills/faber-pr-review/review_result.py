@@ -91,6 +91,9 @@ ENUMS = {
 OPTIONAL_FIELDS: dict[str, tuple] = {"verified_record_sha256": (str,)}
 FINDING_KEYS = ("id", "severity", "axis", "confidence", "anchor", "evidence", "proposed_fix")
 RECORD_VERSION = 1
+POST_FIX_MARKS = ("ADDRESSED", "NOT_ADDRESSED")
+# How strongly a disposition is reported; a duplicate may only point to one reported at least as strongly.
+REPORT_RANK = {"actionable": 3, "unconfirmed": 2, "minor": 1, "debt": 1, "below-threshold": 1}
 RECORD_NAME = "verified.json"
 DISPOSITIONS = ("actionable", "unconfirmed", "minor", "debt", "rejected", "below-threshold", "duplicate")
 DERIVED = ("actionable_findings", "unconfirmed_critical", "minor_count", "existing_debt_count",
@@ -173,7 +176,13 @@ def validate(data: dict) -> list[str]:
     if data["action"] == "fix" and isinstance(data["post_fix"], dict):
         known = {f.get("id") for f in data["actionable_findings"] if isinstance(f, dict)}
         marked = data["post_fix"].get("findings") or {}
-        unknown = sorted(set(marked) - known) if isinstance(marked, dict) else []
+        if not isinstance(marked, dict):
+            errors.append("post_fix.findings must map finding IDs to ADDRESSED or NOT_ADDRESSED")
+            marked = {}
+        bad = sorted(k for k, v in marked.items() if v not in POST_FIX_MARKS)
+        if bad:
+            errors.append(f"post_fix.findings must be ADDRESSED or NOT_ADDRESSED: {', '.join(bad)}")
+        unknown = sorted(set(marked) - known)
         if unknown:
             errors.append(f"post_fix.findings names IDs that are not actionable findings: {', '.join(unknown)}")
     errors += _verdict_errors(data)
@@ -276,6 +285,7 @@ def validate_record(rec: dict) -> list[str]:
     if errors:
         return errors
     ids = [c.get("id") for c in rec["candidates"] if isinstance(c, dict)]
+    dispositions = {c.get("id"): c.get("disposition") for c in rec["candidates"] if isinstance(c, dict)}
     for i, cand in enumerate(rec["candidates"]):
         where = f"candidates[{i}]"
         if not isinstance(cand, dict):
@@ -303,10 +313,6 @@ def validate_record(rec: dict) -> list[str]:
             errors.append(problem)
         if disp in ("rejected", "debt"):
             continue
-        if disp == "duplicate":
-            if cand.get("duplicate_of") not in ids or cand.get("duplicate_of") == cand["id"]:
-                errors.append(f"{where}: duplicate_of must name another candidate ID")
-            continue
         critical = sev == "BLOCKER" or axis == "security"
         above = conf >= threshold
         allowed = (
@@ -315,6 +321,18 @@ def validate_record(rec: dict) -> list[str]:
             else "unconfirmed" if critical
             else "below-threshold"
         )
+        if disp == "duplicate":
+            original = cand.get("duplicate_of")
+            if original not in ids or original == cand["id"]:
+                errors.append(f"{where}: duplicate_of must name another candidate ID")
+                continue
+            kept = dispositions.get(original)
+            if REPORT_RANK.get(kept, 0) < REPORT_RANK[allowed]:
+                errors.append(
+                    f"{where}: duplicate_of {original} is {kept}; a duplicate of a {allowed} finding must point "
+                    f"to a candidate reported at least as strongly (not rejected or another duplicate)"
+                )
+            continue
         if disp != allowed:
             errors.append(
                 f"{where}: {sev} {axis} at confidence {conf} (threshold {threshold}) must be {allowed}, not {disp}"
@@ -380,6 +398,27 @@ def _mismatches(data: dict, rec: dict) -> list[str]:
     return errors
 
 
+def _masked_json(obj) -> str:
+    """JSON text that `discuss_log.py redact` leaves byte-for-byte unchanged.
+
+    Fields are masked one by one first; the serialized text is then masked the way the ledger
+    redaction does (it reads raw text, so a value split by an escaped newline can match there and
+    not in the field). Repeating until nothing changes keeps the record hash valid after redaction."""
+    text = json.dumps(mask(obj), indent=2, ensure_ascii=False) + "\n"
+    for _ in range(5):
+        masked, count = redact_text(text)
+        if not count or masked == text:
+            break
+        text = masked
+    else:
+        raise Invalid("secret masking did not settle; remove the secret from the evidence and record again")
+    try:
+        json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise Invalid(f"secret masking broke the JSON structure ({exc}); shorten the quoted evidence") from exc
+    return text
+
+
 def _private_write(path: Path, text: str) -> None:
     tmp = path.with_name(f".{path.name}.tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -406,7 +445,7 @@ def record(ledger: Path, draft: dict, roots: list[str]) -> Path:
         stamp = datetime.now().strftime("%Y%m%dT%H%M%S%f")
         os.replace(old, ledger / f"result.superseded-{stamp}.json")
     target = ledger / RECORD_NAME
-    _private_write(target, json.dumps(rec, indent=2, ensure_ascii=False) + "\n")
+    _private_write(target, _masked_json(rec))
     return target
 
 
@@ -428,16 +467,25 @@ def load_record(ledger: Path) -> tuple[dict, str]:
     return rec, hashlib.sha256(raw).hexdigest()
 
 
+def _finding_detail(finding: dict) -> list[str]:
+    def one_line(value) -> str:
+        return " ".join(str(value).split())
+
+    return [f"  - Evidence: {one_line(finding['evidence'])}", f"  - Fix: {one_line(finding['proposed_fix'])}"]
+
+
 def shared_block(data: dict) -> str:
     """The fields every report shares, rendered from the handoff (never from free-form Markdown)."""
     lines = [SUMMARY_START, "## Verified result (generated)", "", f"- Verdict: `{data['verdict']}`"]
     lines.append(f"- Target: `{data['target']}` base `{data['base_sha']}` head `{data['head_sha']}`")
     for f in data["actionable_findings"]:
         lines.append(f"- {f['id']} `{f['severity']}` {f['axis']} ({f['confidence']}) `{f['anchor']}`")
+        lines += _finding_detail(f)
     if not data["actionable_findings"]:
         lines.append("- Actionable findings: none")
     for f in data["unconfirmed_critical"]:
         lines.append(f"- Unconfirmed {f['id']} `{f['severity']}` {f['axis']} ({f['confidence']}) `{f['anchor']}`")
+        lines += _finding_detail(f)
     for q in data["owner_questions"]:
         lines.append(f"- {q['id']}: {q['text']} (recommended: {q['recommended_default']})")
     for path in data["uncovered_files"]:
@@ -479,10 +527,12 @@ def write(ledger: Path, draft: dict, roots: list[str]) -> Path:
     errors = validate(data)
     if errors:
         raise Invalid("; ".join(errors))
+    text = _masked_json(data)
     _private_ledger(ledger)
+    # The summary first and the handoff last: a failure before this point leaves no new result.json.
+    _refresh_summary(ledger, json.loads(text))
     target = ledger / "result.json"
-    _private_write(target, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-    _refresh_summary(ledger, data)
+    _private_write(target, text)
     return target
 
 
