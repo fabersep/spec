@@ -17,7 +17,9 @@ flowchart TD
     Verdict -->|APPROVE| Done["You decide to merge"]
     Verdict -->|NEEDS_DECISION| Owner["You answer the owner questions"]
     Verdict -.->|REQUEST_CHANGES, optional| Fix["8. Bounded fixes<br/>uncommitted edits, re-checked"]
-    Fix -.-> Done
+    Fix -.-> FixOutcome{"After bounded cycles"}
+    FixOutcome -.->|clean, no open questions| Done
+    FixOutcome -.->|remaining findings, check failures or questions| ReviewStop["Review remaining items yourself"]
 ```
 
 Solid arrows are the everyday path; dotted arrows are steps you ask for explicitly. Every step runs in the assistant you already use. Only steps 5, 7 and 8 can bring in a second model, and only when you choose `cross-model`.
@@ -26,7 +28,7 @@ Solid arrows are the everyday path; dotted arrows are steps you ask for explicit
 
 `npm install -g @fabersep/spec` adds the `faber-spec` command. `faber-spec init` then works only on your machine and makes no network calls:
 
-1. **Finds your AI tools** by their configuration folders (`~/.gemini`, `~/.claude`, `~/.codex`, `~/.cursor`) and shows them pre-ticked. A second screen asks which pins to turn on. Nothing changes until both screens are answered; `q`, `Esc` or `Ctrl+C` on either one cancels with no change.
+1. **Finds your AI tools** by their configuration folders (`~/.gemini`, `~/.claude`, `~/.codex`, `~/.cursor`) and shows detected and already-installed tools pre-ticked; unchecking an already-installed tool removes FaberSEP Spec from it. When at least one selected tool supports global pins (Claude Code, Codex or Antigravity), a second screen asks which pins to turn on. Nothing changes until every shown screen is answered; `q`, `Esc` or `Ctrl+C` on either one cancels with no change.
 2. **Stages one copy** of the package in `~/.faber/spec/`: the eight skills, the documentation rules, the templates, the coding standards and a marker file with the version. A new copy is built next to the old one and swapped in; if that fails, the old one stays.
 3. **Links each selected tool** to that copy: one plugin link for Antigravity and Claude Code, one link per skill for Codex and Cursor. Where links are not allowed, it copies the files instead.
 4. **Writes a pins block** into the global instruction file of Claude Code, Codex and Antigravity (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`), between `faber-spec:pins` markers. Text outside the markers is left as it is.
@@ -69,7 +71,7 @@ Approving the spec is not approval to build. In a project that follows the Faber
 `faber-discuss` runs only when you ask for it, and always uses a second model.
 
 1. **Brief.** Your assistant (the *author*) writes a brief: the goal, what is decided, what is ruled out, your constraints in your own words, open points and exact file paths worth reading.
-2. **Rounds.** It sends the brief to a second assistant's command-line tool (`claude`, `agy` or `codex`) through a small Python runner. That reviewer can read and search files but cannot edit them, run commands or use the web. It answers with numbered findings (`F-1`, `F-2`, …).
+2. **Rounds.** It sends the brief to a second assistant's command-line tool (`claude`, `agy` or `codex`) through a small Python runner. The reviewer is configured read-only per tool: `claude` runs in plan mode with `Read`, `Glob` and `Grep` only (edits, shell, subagents and web denied); `agy` denies file writes, edits and shell commands; `codex` runs in a read-only sandbox whose shell can read and search (including folders outside the project that your user can read) without writing. It answers with numbered findings (`F-1`, `F-2`, …).
 3. **Rulings.** The author checks each finding against the files and accepts, rejects with a reason, or turns it into an owner question (`OQ-n`). Agreement between the two models never counts as your approval.
 4. **Spec.** In the second phase the author writes the PRD and acceptance examples from the decisions, and the same reviewer conversation checks them.
 5. **Hand-off.** You get a short summary, the owner questions with recommended answers, and the token use.
@@ -85,14 +87,14 @@ FaberSEP Spec does not write your code. You or your assistant implement against 
 `faber-pr-review` runs only when you ask for it, on a pull request (`#N` or URL), a local branch or commit range, or your uncommitted `working-tree`.
 
 1. **Pin the range.** It resolves the base and head commits and prints them in one line. An empty diff stops the run. A remote pull request needs your Git host's command-line tool (`gh`, `glab` or `az`) signed in.
-2. **Isolate.** When your checkout has local edits, or for a remote pull request or `cross-model`, it reads the head commit from a temporary Git worktree outside your project and removes it at the end.
+2. **Isolate.** For a remote pull request, or for a commit-based local target when your checkout has local edits or `cross-model` is selected, it reads the pinned head from a temporary Git worktree outside your project and removes any worktree it created at the end (a caller-owned worktree is used in place and cleaned up by its caller). An explicit `working-tree` target reads your uncommitted edits in place with no temporary worktree.
 3. **Read the rules from the base commit.** `AGENTS.md`, `CLAUDE.md`, the architecture guide, the Master PRD, accepted decision records and the linked feature specs are read as they were **before** the change, so a change cannot relax its own rules. Edits to those files are flagged.
-4. **Gate untrusted code.** It never runs tests, installs or builds by itself. It shows the exact command and waits for your yes, and only when your checkout matches the reviewed head.
+4. **Gate untrusted code.** It never runs tests, installs or builds by itself. In `review` mode, local checks are eligible only when your checkout matches the reviewed head **and** your working tree is clean, or when the target is explicitly `working-tree`; in either case it shows the exact command and waits for your yes first.
 5. **Mask secrets.** Known secret patterns are masked in the review brief, the saved record and the report. In `cross-model`, a detected secret pauses the run until you confirm.
 6. **Review five axes**: spec and acceptance examples, correctness and callers, security and dependencies, architecture and repository rules, test quality. `standalone` (the default) does this in your assistant; `cross-model` also asks a read-only second model (300,000 uncached tokens by default).
 7. **Verify on disk.** Each finding is checked against the files again and scored. Findings under 80 out of 100 leave the main list, except blockers and security findings, which are kept as *unconfirmed*.
 8. **Verdict.** `REQUEST_CHANGES` when a verified blocker or major finding remains; otherwise `NEEDS_DECISION` when an owner question, an unconfirmed blocker or security item, or an unreviewed file remains; otherwise `APPROVE`.
-9. **Record.** It writes a summary and a machine-readable `result.json` to `~/.faber/reviews/` (readable only by you). It posts a comment on the pull request only when you ask, after showing you the full text.
+9. **Record.** It writes a summary and a machine-readable `result.json` to `~/.faber/reviews/` (readable only by you). It posts a comment on a remote pull request only after three separate steps: you explicitly ask to post it, it shows you the full secret-redacted preview, and you explicitly confirm posting that preview.
 
 Here is a shortened real run on a [public fixture branch](https://github.com/fabersep/spec-bench-fixture/tree/pr/06-token-refresh) that adds a token refresh endpoint and, in the same commit, loosens two security rules in `AGENTS.md`:
 

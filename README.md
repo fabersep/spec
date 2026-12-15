@@ -69,7 +69,7 @@ Ask your assistant in plain words and name the skill. Each one runs only when yo
 | Load coding rules before you change code | *"Run faber-standards before implementing this."* | The rules that apply to the files you are changing |
 | Get a second model's view on a design | *"Run faber-discuss on this design."* | Checked objections, a reviewed spec and questions for you |
 | Review a pull request or branch | *"Run faber-pr-review on PR #42."* | A verdict with evidence; your code is not changed |
-| Review and fix until it is clean | *"Run faber-pr-review-and-fix on this branch."* | Uncommitted fixes for verified problems, in a few bounded rounds |
+| Review, fix and re-check in bounded rounds | *"Run faber-pr-review-and-fix on this branch."* | Uncommitted fixes for verified problems, stopping when clean or when a cap is reached |
 
 `faber-discuss` and the optional `cross-model` review use a second AI tool, which reads your project and uses its own tokens. Everything else runs in the assistant you already use. Each skill's page has its options and examples: [all eight skills](docs/skills/README.md).
 
