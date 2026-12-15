@@ -2,7 +2,7 @@
 
 ## Setup
 
-This re-run checked whether the fixed `faber-extract-features` skill, documentation rules and feature templates resolve the defects measured in [the published 1C baseline](../../2026-12-07-1c-extract-features/SUMMARY.md). It used the same medium TypeScript billing fixture at commit `f7f8ad4`, with its existing `docs/features/` removed and its Master PRD and architecture retained.
+This re-run checked whether the fixed `faber-extract-features` skill, documentation rules and feature templates resolve the defects measured in [the published 1C baseline](../2026-12-07-1c-extract-features/SUMMARY.md). It used the same medium TypeScript billing fixture at commit `f7f8ad4`, with its existing `docs/features/` removed and its Master PRD and architecture retained.
 
 The arm was `faber-extract-features` with the fixed skill materials. The case was one medium TypeScript billing service. The subject was Codex `gpt-6-luna` at low reasoning effort. The prompt was rebuilt from the restored 1C prompt structure with only the four supplied skill, rules and template materials changed. Its SHA-256 was `796f828e8289082d94e4771fbceb95d604204c850153f4745c2b1b85307f3f45`, matching the expected R1 prompt. The run used the same CLI, model, effort and answer key as 1C. It ran in a fresh session, throwaway home and single-commit clone without remotes. Preflight passed and confirmed the subject could not read the source checkout or private scoring materials; the answer-key directory was locked during execution.
 
