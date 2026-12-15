@@ -51,8 +51,17 @@ Releases are automatic (`.github/workflows/release.yml`):
 
 - PR titles and commit subjects are [Conventional Commits](https://www.conventionalcommits.org/): `feat:` for a new capability, `fix:` for a bug fix, `perf:` for a performance improvement, `docs:`, `test:`, `ci:` or `chore:` for the rest; a breaking change adds `!` (`feat!:`). Only `feat:`, `fix:`, and `perf:` lead to a release.
 - After a `feat:`, `fix:`, or `perf:` lands on `main`, release-please opens or updates a `chore(main): release x.y.z` PR that bumps the version and writes the `CHANGELOG.md` entry. Do not edit the version or `CHANGELOG.md` by hand.
-- Merging that PR publishes the version to npm (Trusted Publishing, with provenance) and creates the `vX.Y.Z` tag and GitHub release.
-- If the version in `package.json` is ever not on npm, the next push to `main` publishes it.
+- Merging that PR is the release. release-please creates the `vX.Y.Z` tag and GitHub release on the merge commit (the *release commit*), and the publish job runs the tests and publishes that commit to npm (Trusted Publishing, with provenance).
+- Merge pull requests with **squash**. release-please reads every Conventional Commits line in a commit body as a separate change, and a merge commit also brings in its branch commits, so a merge commit that repeats its subject in the body lists the same change two or three times in the changelog.
+
+### When a release is incomplete
+
+The publish job (`.github/scripts/release-state.mjs`) reads npm, the tag and the GitHub release on every push to `main`. A lookup that fails (timeout, rate limit, access error, server error, unexpected answer) stops the job and changes nothing; it is never read as "not published". The job publishes only from the release commit, never republishes a version, never moves a tag and never rewrites release notes. Its error message names what is missing.
+
+- **Lookup failed:** re-run the failed job once the registry or GitHub answers again.
+- **Version not on npm** (for example the tests failed in the release run): if the cause was temporary, re-run that release run (**Actions → release → the run for the release commit → Re-run jobs**); it runs at the release commit. If the release commit itself is broken, land a `fix:` and release the next version; the broken version stays unpublished. Until then, pushes to `main` fail the publish job with this message.
+- **On npm, but the tag or GitHub release is missing:** when npm records the release commit as its source, the next push to `main` (or **Re-run jobs** on the latest release run) creates only what is missing, at the release commit, with that version's `CHANGELOG.md` section as notes.
+- **Tag on another commit, release without a tag, or npm built from another commit with something missing:** the job stops for a person to decide. Compare `npm view <package>@<version> gitHead`, `git rev-parse v<version>^{commit}` and the commit of `chore(main): release <version>`; do not move or delete a published tag without agreeing on it first.
 
 ## License
 
