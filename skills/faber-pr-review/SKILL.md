@@ -41,7 +41,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 | `output` | `full` | `full` (the nine-section report of Step 7) or `compact` (actionable-only report of Step 7); both write the same ledger and `result.json` |
 | `confidence` | `80` | Minimum final confidence score (`0–100`) for primary actionable findings |
 | `cli` / `model` / `budget` | Opposite vendor CLI (`claude` or `agy`; `codex` when the user names it), default model (`opus` / `gemini-4-neon-medium` / `gpt-6-sol`), `300000` uncached tokens | Used only when `engine_mode=cross-model`; `--test` restricts to cheapest test models |
-| `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Out-of-repo (`0700` permissions), outside `~/.faber/spec/` so it survives `init`/`uninstall`; in-repo path only on explicit user request. A caller (such as `faber-pr-review-and-fix`) may pass its own ledger. |
+| `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Out-of-repo, outside `~/.faber/spec/` so it survives `init`/`uninstall`; in-repo path only on explicit user request. A caller (such as `faber-pr-review-and-fix`) may pass its own ledger. Before the first write in either mode, run `python3 <discuss_log_path> prepare <ledger> --kind pr-review` (creates it owner-only, or accepts a caller's review ledger; refuses an unrelated folder unchanged, exit `3`). When explicitly continuing a review started before ledger markers existed, add `--target <target> --base <sha> --head <sha>`. |
 | `worktree` | none | Caller-owned review worktree already at the pinned head. When given, use it as the review root and **do not** create or remove a worktree or temporary ref; the caller cleans up. |
 
 ### Target Resolution
@@ -124,13 +124,13 @@ Evaluate the change across all five axes:
 
 - **`standalone` mode (default):** Run the five-axis review directly with zero external CLI calls.
 - **`cross-model` mode:**
-  1. Create the ledger directory with `0700` permissions and write the secret-masked packet to `<ledger>/p1-r1-prompt.md` (read-only role, base/head pins, delimited PR data, relevant base rules/spec excerpts with references, five axes, structured findings, `OQ-n`, final `VERDICT: APPROVE | REQUEST_CHANGES | NEEDS_DECISION`). Include proposed low-risk assumptions, their reasons and effects, and ask the reviewer for a disposition.
+  1. Prepare the ledger (see `ledger` above) and write the secret-masked packet to `<ledger>/p1-r1-prompt.md` (read-only role, base/head pins, delimited PR data, relevant base rules/spec excerpts with references, five axes, structured findings, `OQ-n`, final `VERDICT: APPROVE | REQUEST_CHANGES | NEEDS_DECISION`). Include proposed low-risk assumptions, their reasons and effects, and ask the reviewer for a disposition.
   2. Run the shared read-only runner rooted at the PR head worktree:
      ```bash
      python3 <runner_path> <ledger> p1-r1 \
        --cli <cli> --model <model> \
        --cwd <worktree_path> --add-dir <ledger> \
-       --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION \
+       --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION --caller pr-review \
        [--timeout 540] [--test]
      ```
   3. Clean `VERDICT: APPROVE` replies with zero findings return exit code `0` with no retry.
@@ -190,7 +190,7 @@ Evaluate the change across all five axes:
 ## Step 7: Cleanup, Ledger, Handoff File & Explicit PR Comment Export
 
 1. On a controlled pause, save the pinned target (including a diff fingerprint for `working-tree`), checked scope, uncovered files, pending decisions, pass count and available reviewer session details in the redacted ledger. On explicit continuation, verify the target before reusing evidence; if changed, preserve the ledger and inspect anew. Reuse the author session where supported and any usable reviewer session subject to cache rules. Report an incomplete run honestly; do not emit a completed handoff for unverified work.
-2. Clean up any temporary worktree and namespaced temporary ref this run created (never a caller-owned `worktree`), reporting any leftover path or ref if cleanup fails. Write the secret-redacted `<ledger>/summary.md` in the `0700` ledger with findings, debt, assumptions, missing context and rule conflicts, whatever `output` is.
+2. Clean up any temporary worktree and namespaced temporary ref this run created (never a caller-owned `worktree`), reporting any leftover path or ref if cleanup fails. Write the secret-redacted `<ledger>/summary.md` in the owner-only ledger with findings, debt, assumptions, missing context and rule conflicts, whatever `output` is, then run `python3 <discuss_log_path> protect <ledger>`.
 3. **Handoff file `result.json` (completed reviews, both engines, outputs and actions):** write a draft to `<ledger>/result.draft.json`, then run
    ```bash
    python3 <review_result_path> write <ledger> <ledger>/result.draft.json \

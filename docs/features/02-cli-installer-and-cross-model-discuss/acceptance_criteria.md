@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -77,6 +77,47 @@ last_updated: 2026-12-14
 | `AC-59` | `FR-01` | Cancel Safety | Cancelling on the interactive tool screen (`q`, `Esc`, or `Ctrl+C`) leaves disk completely unchanged | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-60` | `FR-02` | Backup Retention | A timestamped `.bak` backup (including a backed-up symlink or marker-bearing copy) is never removed as stale on a later `init` | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-61` | `FR-01`, `FR-03` | Preview Accuracy | `init --preview` reports planned backups for conflicting unmanaged `faber-*` skills and unowned `~/.faber/spec/` without modifying disk | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-77` | `FR-04` | Private Records | The first discussion write creates an owner-only directory and run record, under an ordinary and a restrictive file-creation mask | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-78` | `FR-04` | Private Records | Missing parent directories created for a ledger are owner-only | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-79` | `FR-04` | Private Records | Records written by the helpers are owner-only and sealed snapshots stay read-only | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-80` | `FR-04` | Private Records | Records written by the author are tightened before the reviewer starts | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-81` | `FR-04` | Private Records | An interrupted round leaves the ledger owner-only | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-82` | `FR-04` | Private Records | The final protect step tightens the summary written after statistics | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-83` | `FR-04` | Private Records | A symbolic link, a file, a non-empty unrelated directory or an existing run is refused before any write | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-84` | `FR-04` | Private Records | An unsafe parent, grandparent or linked ancestor is refused; a sticky shared ancestor is accepted | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-85` | `FR-04` | Private Records | Another user's directory is refused; the user's own empty directory is accepted and only it is tightened | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-86` | `FR-04` | Private Records | A link, hard-linked file or special file inside a ledger stops the helper and its target is unchanged | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-87` | `FR-04` | Private Records | Continuing an older ledger tightens permissions without changing any record | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-88` | `FR-04` | Private Records | A new and a caller-provided pull request review ledger are owner-only before the first record is written, in both modes | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-89` | `FR-04` | Private Records | Unconfirmable owner-only access on a POSIX system stops before the first record | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-90` | `FR-04` | Unknown Usage | A reserved unknown attempt blocks a launch whose estimate does not fit, without dispatch or marker | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-91` | `FR-04` | Unknown Usage | The same launch is blocked after a continuation that adds no allowance | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-92` | `FR-04` | Unknown Usage | A launch whose estimate equals the remaining allowance is dispatched | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-93` | `FR-04` | Unknown Usage | A measured amount recorded later replaces the reservation | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-94` | `FR-04` | Unknown Usage | Recording the same measurement twice counts it once | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-95` | `FR-04` | Unknown Usage | A provider-reported zero counts as measured zero | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-96` | `FR-04` | Unknown Usage | A missing reviewer program is recorded as not dispatched and counts as zero | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-97` | `FR-04` | Unknown Usage | A reply without usage counters is recorded as unknown | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-98` | `FR-04` | Unknown Usage | An unknown attempt without a saved estimate stops further launches with a recovery step | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-99` | `FR-04` | Unknown Usage | A discussion launch without a positive estimate, or with an allowance different from the saved total, is refused | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-100` | `FR-04` | Unknown Usage | Of two concurrent launches that fit only one at a time, only one is dispatched | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-101` | `FR-04` | Unknown Usage | A verified cumulative measurement of the same conversation releases the reservation it includes | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-102` | `FR-04` | Unknown Usage | A new conversation or a counter reset keeps the reservation | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-103` | `FR-04` | Unknown Usage | Reserved unknown attempts count toward a phase ceiling | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-104` | `FR-04` | Unknown Usage | Totals, a stopped launch and statistics show measured and reserved usage separately | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-105` | `FR-04` | Unknown Usage | The review-and-fix loop's launch is reserved once | `Implemented` (`test_fix_state.py`) |
+| `AC-106` | `FR-04` | Private Records | An interrupted initialization leaves only owner-only entries | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-107` | `FR-04` | Private Records | An entry replaced between check and use is refused | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-108` | `FR-04` | Unknown Usage | A partial or unreadable attempt marker or accounting record stops spending | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-109` | `FR-04` | Unknown Usage | An interruption while reserving leaves either no marker and no dispatch, or a complete reservation | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-110` | `FR-04` | Unknown Usage | A covered attempt cannot be charged again | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-111` | `FR-04` | Unknown Usage | Coverage across phases keeps the reservation | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-112` | `FR-04` | Unknown Usage | A saved continuation increment raises the allowance | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-113` | `FR-04` | Unknown Usage | Unknown attempts count toward an attempt cap | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-114` | `FR-04` | Unknown Usage | A direct measurement recorded before a covering cumulative round is not charged twice | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-115` | `FR-04` | Unknown Usage | A discussion launch with a missing run record is refused even with saved reservations | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-116` | `FR-04` | Private Records | A caller-provided non-empty directory without review-ledger evidence is refused unchanged | `Implemented` (`test_ledger_privacy_usage.py`) |
+| `AC-117` | `FR-04` | Private Records | An explicitly continued legacy pull request review ledger is accepted after its saved state matches, and gains a marker without rewriting records | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-62` | `FR-02`, `FR-03` | Ownership Proof | `init` backs up an independent `faber-*` skill or external user symlink to a `SKILL.md` folder to a collision-safe `.bak` path before linking | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-63` | `FR-03` | Ownership Proof | `uninstall` and `init --undo` leave an independent `faber-*` skill with `SKILL.md` and an external user symlink to a `SKILL.md` folder untouched | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-64` | `FR-02` | Safe Staging | `init` stages the new store before moving an unowned `~/.faber/spec/` to a collision-safe `.bak` backup | `Implemented` (`test_first_install_safety.test.mjs`) |
@@ -494,3 +535,212 @@ last_updated: 2026-12-14
 - **GIVEN:** Two isolated homes with an owned `.faber/spec/`: (a) `.faber/spec/templates` is an unowned relative symlink `../../my-templates` pointing to `~/my-templates/custom.md`, and (b) `.faber/spec/templates` is an unowned symlink pointing into `.faber/spec/custom-templates`
 - **WHEN:** The developer runs `faber-spec init --link --engine codex --pins none` (and in case (a) follows with an ordinary `init` and `uninstall`)
 - **THEN:** In case (a) the relocated `.faber/spec-templates.bak.<timestamp>` backup still resolves to `~/my-templates/custom.md` after subsequent `init` and `uninstall`, AND in case (b) `init --link` refuses non-zero before moving `.faber/spec/templates` so the original link stays intact.
+
+### Group F: Private Discussion Records
+
+#### Scenario AC-77: First discussion write is owner-only
+- **GIVEN:** An unused ledger path under a safe existing parent, with the file-creation mask set once to `022` and once to `077`
+- **WHEN:** the author initializes the run record
+- **THEN:** at the moment it returns, the ledger directory is owner-only (`0700`), the run record is no broader than `0600`, AND the run record is the only entry in the directory.
+
+#### Scenario AC-78: Created parent directories are owner-only
+- **GIVEN:** A ledger path two levels below an existing safe directory, with a `022` file-creation mask
+- **WHEN:** the author initializes the run record
+- **THEN:** both directories the helper created are owner-only.
+
+#### Scenario AC-79: Helper records and snapshots
+- **GIVEN:** An initialized discussion ledger, a `022` file-creation mask and a fake reviewer that returns a valid reply with usage counters
+- **WHEN:** a Phase 2 snapshot is sealed, a round runs, a ruling is logged and statistics are written
+- **THEN:** every file the helpers created is no broader than `0600`, the snapshots directory is owner-only, AND each sealed snapshot is read-only (`0400`).
+
+#### Scenario AC-80: Author records are tightened before the reviewer starts
+- **GIVEN:** An initialized discussion ledger holding a readme, a brief and a prompt written with group and other read access
+- **WHEN:** the round runner starts a fake reviewer that records the ledger's permissions when it starts
+- **THEN:** the recorded permissions show those three files no broader than `0600`.
+
+#### Scenario AC-81: Interruption leaves the ledger owner-only
+- **GIVEN:** An initialized discussion ledger and a fake reviewer that is interrupted mid-reply
+- **WHEN:** the round runner is interrupted before redaction or statistics run
+- **THEN:** the ledger directory and every file in it have no group or other access.
+
+#### Scenario AC-82: Final protect step covers the summary
+- **GIVEN:** A discussion ledger whose statistics are written, followed by a summary written with group and other read access
+- **WHEN:** the author runs the final protect step
+- **THEN:** the summary is no broader than `0600` AND its bytes are unchanged.
+
+#### Scenario AC-83: Unsafe ledger paths are refused
+- **GIVEN:** Four separate paths for a new run: a symbolic link to a directory, a regular file, a directory holding an unrelated file, and a directory already holding a run record
+- **WHEN:** the author initializes a run at each path
+- **THEN:** each initialization exits non-zero naming a recovery step, AND no entry is created and no existing file, link target or permission changes.
+
+#### Scenario AC-84: Path component safety
+- **GIVEN:** Four ledger paths: one whose parent is writable by other users without the sticky bit, one whose grandparent is, one reached through a symbolic link that sits in a directory other users can write to, and one whose parent is writable by other users with the sticky bit
+- **WHEN:** the author initializes a run at each path
+- **THEN:** the first three exit non-zero naming the unsafe component without creating anything, AND the fourth succeeds with an owner-only ledger.
+
+#### Scenario AC-85: Ownership of an existing directory
+- **GIVEN:** An empty directory reported as owned by another user, and an empty directory of the current user with mode `0755` inside a parent with mode `0755`
+- **WHEN:** the author initializes a run at each directory
+- **THEN:** the first is refused before any write, AND the second becomes owner-only while its parent keeps mode `0755`.
+
+#### Scenario AC-86: Links and special files inside a ledger
+- **GIVEN:** Three separate ledgers containing, respectively, a symbolic link to a readable file outside the ledger, a hard link to a readable file outside it, and a named pipe
+- **WHEN:** a helper call runs its tightening pass
+- **THEN:** the helper exits non-zero naming the entry, AND each outside file keeps its permissions and bytes.
+
+#### Scenario AC-87: Older ledger tightened without rewriting
+- **GIVEN:** An older discussion ledger of the current user with a `0755` directory and `0644` round records
+- **WHEN:** the author starts a continuation, before any new record is written
+- **THEN:** the directory and records have no group or other access, AND every existing record has identical bytes.
+
+#### Scenario AC-88: Pull request review ledgers
+- **GIVEN:** A `022` file-creation mask, a new pull request review ledger path, and separately a caller-provided ledger with mode `0755`
+- **WHEN:** a standalone review and a cross-model review with a fake reviewer each prepare their ledger and write their first record
+- **THEN:** each ledger is owner-only when the first record is created, AND every record the run wrote is no broader than `0600`.
+
+#### Scenario AC-89: Unconfirmable owner-only access stops
+- **GIVEN:** A POSIX system where the ledger's permissions read back broader than owner-only after tightening
+- **WHEN:** the author initializes a run there
+- **THEN:** the helper exits non-zero before writing the run record AND asks for a local path.
+
+#### Scenario AC-106: Interrupted initialization
+- **GIVEN:** A `022` file-creation mask and a ledger path with one missing parent
+- **WHEN:** initialization is interrupted right after it creates the parent, separately right after it creates the ledger directory, and separately right after it creates the run record
+- **THEN:** in each case every entry that exists is owner-only (directories `0700`, the run record no broader than `0600`).
+
+#### Scenario AC-107: Replaced entry
+- **GIVEN:** A discussion ledger whose prompt is replaced by a symbolic link to an outside file after the ledger is validated and before the runner reads the prompt
+- **WHEN:** the round runner continues
+- **THEN:** it exits non-zero naming the entry without dispatching, AND the outside file keeps its permissions and bytes.
+
+### Group G: Unknown Reviewer Usage
+
+#### Scenario AC-90: A reservation blocks an estimate that does not fit
+- **GIVEN:** A discussion ledger with an allowance of 100,000 tokens and one attempt that timed out after dispatch with a saved estimate of 55,000
+- **WHEN:** the next round is launched with an estimate of 45,001
+- **THEN:** the runner exits without dispatching, reports 0 measured, 55,000 reserved and 45,000 remaining, AND no new attempt marker exists.
+
+#### Scenario AC-91: The block survives continuation
+- **GIVEN:** A discussion ledger with an allowance of 100,000 tokens and one timed-out attempt reserved at 55,000, continued with no added allowance
+- **WHEN:** the next round is launched with an estimate of 45,001
+- **THEN:** the runner exits without dispatching the reviewer.
+
+#### Scenario AC-92: Equality fits
+- **GIVEN:** A discussion ledger with an allowance of 100,000 tokens and one timed-out attempt reserved at 55,000
+- **WHEN:** the next round is launched with an estimate of 45,000
+- **THEN:** the reviewer is dispatched under a new attempt tag.
+
+#### Scenario AC-93: Late measurement replaces the reservation
+- **GIVEN:** A discussion ledger with an allowance of 100,000 tokens and one timed-out attempt reserved at 55,000
+- **WHEN:** the author records a measured 40,000 for that attempt and checks the budget with an estimate of 60,000 and then 60,001
+- **THEN:** the check reports 40,000 measured and 0 reserved, AND 60,000 fits while 60,001 does not.
+
+#### Scenario AC-94: Repeated measurement counts once
+- **GIVEN:** A discussion ledger with an allowance of 100,000 tokens and one timed-out attempt reserved at 55,000
+- **WHEN:** the author records a measured 40,000 for that attempt twice and checks the budget
+- **THEN:** the check reports 40,000 measured.
+
+#### Scenario AC-95: Provider-reported zero
+- **GIVEN:** A discussion ledger and a fake reviewer that returns a valid reply with usage counters of zero
+- **WHEN:** the round runs and the author checks the budget
+- **THEN:** the attempt is recorded as measured with zero usage AND nothing is reported as unknown.
+
+#### Scenario AC-96: Missing reviewer program
+- **GIVEN:** A discussion ledger and a reviewer program that is not installed
+- **WHEN:** the round is launched
+- **THEN:** the attempt is recorded as not dispatched, AND the budget check counts it as zero and not as unknown.
+
+#### Scenario AC-97: Reply without usage counters
+- **GIVEN:** A discussion ledger and a fake reviewer that returns a valid reply with no usage counters, launched with an estimate of 30,000
+- **WHEN:** the round runs and the author checks the budget
+- **THEN:** the attempt is recorded as unknown AND 30,000 is reported as reserved.
+
+#### Scenario AC-98: Unknown attempt without an estimate stops spending
+- **GIVEN:** Separately, a ledger with an attempt marker that holds no estimate and no result, and a ledger with an older timed-out round and no reservation
+- **WHEN:** the author checks the budget or launches another round
+- **THEN:** each exits non-zero naming the attempt tag and the command that records a reservation or measured amount, AND no reviewer is dispatched.
+
+#### Scenario AC-99: Launch arguments cannot bypass accounting
+- **GIVEN:** A discussion ledger with a saved allowance of 100,000 tokens and nothing spent
+- **WHEN:** a round is launched with neither allowance nor estimate, with an estimate of zero, and with an allowance of 200,000 and an estimate of 10,000
+- **THEN:** each launch is refused before any marker or dispatch.
+
+#### Scenario AC-100: Concurrent launches
+- **GIVEN:** A discussion ledger with 50,000 tokens remaining and two launches with different tags, each with an estimate of 30,000, started at the same time against a slow fake reviewer
+- **WHEN:** both runners finish
+- **THEN:** exactly one reviewer was dispatched AND the other runner reports the budget stop.
+
+#### Scenario AC-101: Cumulative measurement releases the included reservation
+- **GIVEN:** A conversation on a reviewer that reports cumulative session usage: a measured round, then a timed-out round of the same conversation reserved at 50,000, then a round whose counters rose by 70,000 from the first round's baseline
+- **WHEN:** the author checks the budget
+- **THEN:** the timed-out attempt shows no reservation AND spent equals the first round plus 70,000.
+
+#### Scenario AC-102: New conversation or reset counters keep the reservation
+- **GIVEN:** A timed-out attempt reserved at 50,000, followed separately by a measured round in a new conversation and by a measured round of the same conversation whose counters decreased
+- **WHEN:** the author checks the budget in each case
+- **THEN:** 50,000 remains reserved in both cases.
+
+#### Scenario AC-103: Phase ceiling includes reservations
+- **GIVEN:** A run with an allowance of 500,000, a Phase 1 ceiling of 60,000 and no attempt cap, one measured Phase 1 attempt of 20,000 and one timed-out Phase 1 attempt reserved at 30,000
+- **WHEN:** the author checks another Phase 1 round with an estimate of 10,001, and then with 10,000
+- **THEN:** 10,001 stops at the Phase 1 ceiling while 10,000 fits, AND the Phase 1 total is reported as 20,000 measured plus 30,000 reserved.
+
+#### Scenario AC-104: Separate reporting
+- **GIVEN:** A ledger with a measured attempt of 20,000 and an unknown attempt reserved at 30,000
+- **WHEN:** a launch is stopped by the budget and statistics are written
+- **THEN:** both outputs show 20,000 measured, 30,000 reserved and the remaining allowance on separate labelled lines, AND the reserved line calls the amount an estimate.
+
+#### Scenario AC-105: Review-and-fix launches are reserved once
+- **GIVEN:** A review-and-fix ledger and a fake reviewer that times out
+- **WHEN:** the fix loop reserves and launches one reviewer attempt with an estimate of 40,000
+- **THEN:** the ledger holds exactly one reservation of 40,000 for that attempt AND the fix loop's usage report shows 40,000 reserved.
+
+#### Scenario AC-108: Partial records fail closed
+- **GIVEN:** Separately, a discussion ledger with a truncated attempt marker, and one whose round log ends with a truncated line
+- **WHEN:** the author checks the budget or launches another round
+- **THEN:** each exits non-zero naming the file and a recovery step, AND no reviewer is dispatched.
+
+#### Scenario AC-109: Interrupted reservation
+- **GIVEN:** A discussion ledger with available allowance
+- **WHEN:** the runner is interrupted while publishing the attempt marker
+- **THEN:** either no marker exists and no reviewer was dispatched, or a complete marker holding the estimate exists.
+
+#### Scenario AC-110: Covered attempt cannot be charged twice
+- **GIVEN:** The ledger of `AC-101` after the timed-out attempt was covered
+- **WHEN:** the author records a measured 40,000 for the timed-out attempt
+- **THEN:** the record is refused naming the covering round, AND the spent total is unchanged.
+
+#### Scenario AC-111: Cross-phase coverage keeps the reservation
+- **GIVEN:** A conversation on a reviewer that reports cumulative session usage with a timed-out Phase 1 attempt reserved at 50,000, followed by a measured Phase 2 round in the same conversation
+- **WHEN:** the author checks the budget
+- **THEN:** 50,000 remains reserved for the Phase 1 attempt.
+
+#### Scenario AC-112: Saved continuation increment
+- **GIVEN:** A discussion ledger with an allowance of 100,000, 55,000 reserved, and a continuation that saved an increment of 20,000
+- **WHEN:** the next round is launched with an estimate of 65,000, and then with 65,001
+- **THEN:** 65,000 is dispatched AND 65,001 is refused before dispatch.
+
+#### Scenario AC-113: Attempt cap counts unknown attempts
+- **GIVEN:** A run with an allowance of 500,000, a Phase 1 attempt cap of two and no phase ceiling, one measured Phase 1 attempt and one timed-out Phase 1 attempt with a reservation
+- **WHEN:** the author checks another Phase 1 round
+- **THEN:** the launch stops at the attempt cap.
+
+#### Scenario AC-114: Measurement before coverage is not double-counted
+- **GIVEN:** A conversation on a reviewer that reports cumulative session usage: a measured round, then a timed-out round of the same conversation and phase for which a measured 40,000 was recorded, then a round whose counters rose by 70,000 from the first round's baseline
+- **WHEN:** the author checks the budget
+- **THEN:** spent equals the first round plus 70,000 AND the timed-out attempt counts as zero.
+
+#### Scenario AC-115: Missing run record stops a discussion launch
+- **GIVEN:** A discussion ledger directory with prompts and one saved reservation of 55,000 but no run record
+- **WHEN:** a round is launched without a caller mode
+- **THEN:** the runner exits non-zero naming the missing run record and a recovery step, AND no marker is created and no reviewer is dispatched.
+
+#### Scenario AC-116: Unrelated caller directory
+- **GIVEN:** A non-empty directory of the current user with mode `0755` holding a `0644` unrelated file and no review-ledger evidence
+- **WHEN:** a pull request review is given that directory as its ledger
+- **THEN:** the review stops before its first record with a recovery step, AND the directory and file keep their modes and bytes.
+
+#### Scenario AC-117: Legacy pull request review ledger on continuation
+- **GIVEN:** A markerless pull request review ledger with mode `0755` holding a saved packet and review state for target `T` at pinned commits `B..H`, and separately a markerless directory whose saved review state names another target
+- **WHEN:** the review of `T` at `B..H` is explicitly continued with each directory as its ledger
+- **THEN:** the first ledger becomes owner-only, gains the ledger marker and keeps every existing record's bytes, AND the second is refused before any permission or content changes.

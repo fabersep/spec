@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "skills" / "faber-pr-review"))
 
 import discuss_log  # noqa: E402
 import discuss_round  # noqa: E402
+import ledger_safety  # noqa: E402
 import review_result  # noqa: E402
 
 TOKEN = "ghp_" + "Z" * 36
@@ -283,7 +284,8 @@ class TestLoggerExtensions(unittest.TestCase):
             (ledger / "snapshots" / "key.md").write_text(
                 "-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----\n"
             )
-            code, out = quiet(discuss_log.cmd_redact, argparse.Namespace(ledger=tmp))
+            with mock.patch.object(sys, "argv", ["discuss_log.py", "redact", tmp]):
+                code, out = quiet(discuss_log.main)
             self.assertEqual(code, 0)
             for path in ledger.rglob("*"):
                 if path.is_file():
@@ -311,12 +313,14 @@ def fake_claude(result: str, session: str = "sess-1", is_error: bool = False):
 class TestReviewerRounds(unittest.TestCase):
     def run_round(self, ledger: Path, tag: str, reply, *extra: str) -> int:
         with mock.patch("discuss_round.subprocess.run", return_value=reply):
-            code, _ = quiet(discuss_round.main, [str(ledger), tag, "--cli", "claude", "--test", *extra])
+            code, _ = quiet(discuss_round.main, [str(ledger), tag, "--cli", "claude", "--test", "--caller", "pr-review",
+                                                 *extra])
         return code
 
     def test_AC26_secret_quoted_by_the_reviewer_is_masked_when_saved(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp)
+            ledger_safety.prepare(ledger, "pr-review", new_run=False)
             (ledger / "p1-r1-prompt.md").write_text("Review.")
             reply = fake_claude(f"F-1 [BLOCKER] hardcoded {TOKEN}\nVERDICT: REQUEST_CHANGES")
             code = self.run_round(ledger, "p1-r1", reply, "--verdicts", "APPROVE,REQUEST_CHANGES,NEEDS_DECISION")
@@ -328,6 +332,7 @@ class TestReviewerRounds(unittest.TestCase):
     def test_AC34_a_malformed_reply_is_retried_and_both_attempts_are_logged(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp)
+            ledger_safety.prepare(ledger, "pr-review", new_run=False)
             (ledger / "p2-r1-prompt.md").write_text("Disputed F-2.")
             self.assertEqual(self.run_round(ledger, "p2-r1", fake_claude("I looked at it.")), 4)
             (ledger / "p2-r1-prompt.md").write_text("Disputed F-2. Answer format: F-n lines, then VERDICT.")
@@ -339,6 +344,7 @@ class TestReviewerRounds(unittest.TestCase):
     def test_AC24_quota_error_stops_with_exit_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp)
+            ledger_safety.prepare(ledger, "pr-review", new_run=False)
             (ledger / "p2-r1-prompt.md").write_text("Disputed F-2.")
             reply = fake_claude("Quota exceeded: resource exhausted", is_error=True)
             self.assertEqual(self.run_round(ledger, "p2-r1", reply), 2)
@@ -346,6 +352,7 @@ class TestReviewerRounds(unittest.TestCase):
     def test_AC25_new_conversation_is_reported_and_recorded(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp)
+            ledger_safety.prepare(ledger, "pr-review", new_run=False)
             (ledger / "p3-r1-prompt.md").write_text("Verify cycle 1.")
             reply = fake_claude("F-1 [MAJOR] [CLOSED]\nVERDICT: APPROVE", session="sess-new")
             code = self.run_round(
