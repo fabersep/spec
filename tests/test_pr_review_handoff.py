@@ -500,10 +500,10 @@ class TestVerifiedRecord(unittest.TestCase):
 
     def test_AC45_record_is_private_masked_and_relative(self) -> None:
         worktree = Path(self.tmp.name) / "faber-review-pr-42-x1"
-        secret = dict(F1, anchor=f"{worktree}/src/preview.py:2", evidence=f'TOKEN = "{TOKEN}"',
-                      disposition="actionable")
+        candidate = dict(F1, anchor=f"{worktree}/src/preview.py:2", evidence=f'TOKEN = "{TOKEN}"',
+                         disposition="actionable")
         rec = {"record_version": 1, "target": "#42", "base_sha": "a" * 40, "head_sha": "b" * 40,
-               "diff_fingerprint": None, "confidence_threshold": 80, "candidates": [secret],
+               "diff_fingerprint": None, "confidence_threshold": 80, "candidates": [candidate],
                "owner_questions": [], "uncovered_files": []}
         self.ledger.mkdir(parents=True)
         path = self.ledger / "verified.draft.json"
