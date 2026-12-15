@@ -4,7 +4,7 @@ Run an evidence-verified, five-axis review of a pull request, local branch, comm
 
 - **Invocation:** Runs **only** when you explicitly ask for `faber-pr-review` or `/faber-pr-review` (never unprompted).
 - **Prerequisites:**
-  - `standalone` mode: Git only (no external CLI or extra account).
+  - `standalone` mode: Git and Python 3 (the review saves its `result.json` and masks secrets with bundled Python scripts); no external CLI or extra account.
   - `cross-model` mode: Python 3 and a signed-in external reviewer CLI (`claude`, `agy`, or `codex`).
   - Remote PR targets (`#42` or URL): the matching Git host CLI (`gh`, `glab`, or `az`) installed and authenticated.
 
