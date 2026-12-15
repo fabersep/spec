@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-13
+last_updated: 2026-12-15
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -57,6 +57,7 @@ last_updated: 2026-12-13
 | `AC-39` | `FR-03` | Boundary | Missing Node uses scoped manual resolution | `Pending` (partial: live skill response to simulated tool and file availability) |
 | `AC-40` | `FR-04` | Boundary | Archetype guidance names its applicable scope | `Verified` ([live standards fixture](../../testing/results/2026-12-13-skill-rollout-verification.md#coding-standards)) |
 | `AC-41` | `FR-03` | Boundary | Resume resolves the original input again | `Verified` ([live standards fixture](../../testing/results/2026-12-13-skill-rollout-verification.md#coding-standards)) |
+| `AC-42` | `FR-04` | Boundary | A directory exception scope matches the directory itself as a target | `Verified` (`test_coding_standards.test.mjs: AC-42`) |
 
 ---
 
@@ -290,3 +291,9 @@ last_updated: 2026-12-13
 - **GIVEN:** a task stopped during resolution and still has its original root, target paths and topic
 - **WHEN:** the caller resumes it
 - **THEN:** the completed checklist is resolved from those same inputs.
+
+#### Scenario AC-42: A directory exception scope matches the directory itself as a target
+
+- **GIVEN:** the root architecture guide excepts a valid active rule for scope `src/`
+- **WHEN:** the resolver is run with target `src`, `src/` or a file below `src/`
+- **THEN:** the exception is reported for that target, and it is not reported for a sibling target `srcx`.

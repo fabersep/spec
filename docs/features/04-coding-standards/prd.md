@@ -3,7 +3,7 @@ id: feature.coding-standards.prd
 type: prd
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-13
+last_updated: 2026-12-15
 ---
 
 # Coding Standards — Product Requirements Document (PRD)
@@ -121,7 +121,7 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 - **Normative Project Exceptions:**
   - Only the repository-root `docs/architecture.md` is normative for rule exceptions.
   - Exceptions are declared under a fixed section heading `## Coding Standard Exceptions` containing a Markdown table with three columns: `Rule ID | Scope | Reason`. `templates/architecture.md` must include this section as an optional block.
-  - `Scope` patterns are relative to the repository root and use gitignore-style glob syntax (`**` crosses directory boundaries, `*` matches within a single path segment; `*` or `**` matches the entire repository).
+  - `Scope` patterns are relative to the repository root and use gitignore-style glob syntax (`**` crosses directory boundaries, `*` matches within a single path segment; `*` or `**` matches the entire repository). A pattern ending in `/` (for example, `src/`) matches that directory itself, whether the target is given as `src` or `src/`, and every path below it; it does not match a sibling whose name only begins with the same characters (for example, `srcx`).
   - **Validation:** Every exception's `Rule ID` is validated against **all shipped files under `standards/`** (including deprecated IDs), regardless of which stack packs are active for the current target path. An exception whose ID is valid across `standards/` but not active for the current path is ignored silently with zero warnings. Truly unknown rule IDs, duplicate rows, or malformed table rows are reported as warnings and ignored rather than crashing resolution.
   - When valid exceptions match the target path(s), `faber-standards` (and future review consumers) annotate those rule IDs as excepted with their scope and reason and skip enforcing them within that scope.
   - External memory tools (if used by a developer) are treated as **non-normative** hints and are not guaranteed to be reproducible by automated PR review.
@@ -241,3 +241,5 @@ When Feature 04 is implemented, the following repository docs and tests must be 
 | 2026-12-07 | approval | items of the 2026-12-07 discussion row | Gemini 4 Neon (medium) | none | Approved by the owner | private |
 | 2026-12-13 | waiver | `FR-03` resolution diagnostics and resume, `FR-04` scoped advisory, `FR-05` explicit root and fallback, `AC-36`–`AC-41` | Codex | none | Owner directed direct implementation of the approved draft | private |
 | 2026-12-13 | approval | items of the 2026-12-13 waiver row | Codex | none | Approved by the owner | private |
+| 2026-12-15 | waiver | `FR-04` directory exception scope matches the directory itself, `AC-42` | Claude Opus 5.5 | none | Owner chose "Waive and approve": bug fix found in the 2026-12-15 live standards check | private |
+| 2026-12-15 | approval | items of the 2026-12-15 waiver row | Claude Opus 5.5 | none | Approved by the owner | private |

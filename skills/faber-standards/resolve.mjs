@@ -263,13 +263,17 @@ function matchesDetect(entries, detectAlternatives) {
 
 export function matchScopeGlob(pattern, targetRelPath) {
   let normPattern = pattern.trim().replace(/^`+|`+$/g, '').replace(/^\.\//, '');
-  const normTarget = targetRelPath.replace(/\\/g, '/').replace(/^\.\//, '');
+  const normTarget = targetRelPath.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
 
   if (normPattern === '*' || normPattern === '**' || normPattern === '.') {
     return true;
   }
-  if (normPattern.endsWith('/')) {
-    normPattern = `${normPattern}**`;
+  // Gitignore semantics: a trailing `/` names a directory, which matches the
+  // directory itself (`src` or `src/`) and every path below it, never a
+  // sibling such as `srcx`.
+  const matchesDirectory = normPattern.endsWith('/');
+  if (matchesDirectory) {
+    normPattern = normPattern.replace(/\/+$/, '');
   }
 
   // Convert gitignore-style glob to RegExp:
@@ -302,7 +306,7 @@ export function matchScopeGlob(pattern, targetRelPath) {
       i += 1;
     }
   }
-  regexStr += '$';
+  regexStr += matchesDirectory ? '(?:/.*)?$' : '$';
   return new RegExp(regexStr).test(normTarget);
 }
 
