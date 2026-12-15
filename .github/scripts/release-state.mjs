@@ -44,7 +44,7 @@ function describe(res) {
 
 // npm: present (with gitHead), absent, or unknown.
 export async function lookupNpm({ name, version, fetch: fetchImpl }) {
-  const url = `${NPM_REGISTRY}/${name.replace('/', '%2f')}`;
+  const url = `${NPM_REGISTRY}/${name.replaceAll('/', '%2f')}`;
   const res = await request(fetchImpl, url, { headers: { accept: 'application/json', 'cache-control': 'no-cache' } });
   if (res.status === 404) {
     return { state: 'unknown', detail: `the registry returned 404 for the whole package ${name}; a missing package is not trusted as proof that ${version} is unpublished` };
