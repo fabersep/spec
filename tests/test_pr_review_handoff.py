@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "skills" / "faber-pr-review"))
 
 import discuss_log  # noqa: E402
 import discuss_round  # noqa: E402
+import ledger_safety  # noqa: E402
 import review_result  # noqa: E402
 
 TOKEN = "ghp_" + "Z" * 36
@@ -63,6 +64,35 @@ def draft(**overrides) -> dict:
     return base
 
 
+def record_for(data: dict, threshold: int = 80, extra: list | None = None) -> dict:
+    """The verified record a handoff draft was derived from (minor and debt counts as candidates)."""
+    def cand(finding: dict, disposition: str) -> dict:
+        return dict(finding, disposition=disposition)
+
+    filler = {"axis": "tests", "anchor": "src/app.py:1", "evidence": "-", "proposed_fix": "-"}
+    candidates = [cand(f, "actionable") for f in data["actionable_findings"]]
+    candidates += [cand(f, "unconfirmed") for f in data["unconfirmed_critical"]]
+    candidates += [
+        dict(filler, id=f"M-{i}", severity="MINOR", confidence=90, disposition="minor")
+        for i in range(data["minor_count"])
+    ]
+    candidates += [
+        dict(filler, id=f"D-{i}", severity="MAJOR", confidence=90, disposition="debt")
+        for i in range(data["existing_debt_count"])
+    ]
+    return {
+        "record_version": 1,
+        "target": data["target"],
+        "base_sha": data["base_sha"],
+        "head_sha": data["head_sha"],
+        "diff_fingerprint": None if data["head_sha"] else "sha256:" + "c" * 64,
+        "confidence_threshold": threshold,
+        "candidates": candidates + (extra or []),
+        "owner_questions": data["owner_questions"],
+        "uncovered_files": data["uncovered_files"],
+    }
+
+
 def quiet(func, *args):
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -81,9 +111,14 @@ class TestHandoffFile(unittest.TestCase):
 
     def write_draft(self, data: dict) -> Path:
         self.ledger.mkdir(parents=True, exist_ok=True)
+        review_result.record(self.ledger, record_for(data), [])
         path = self.ledger / "result.draft.json"
         path.write_text(json.dumps(data))
         return path
+
+    def handoff(self, data: dict, roots: list | None = None) -> Path:
+        review_result.record(self.ledger, record_for(data), roots or [])
+        return review_result.write(self.ledger, data, roots or [])
 
     def test_AC03_every_review_writes_versioned_handoff_file_private_to_the_user(self) -> None:
         path = self.write_draft(draft())
@@ -92,7 +127,7 @@ class TestHandoffFile(unittest.TestCase):
         result = self.ledger / "result.json"
         data = json.loads(result.read_text())
         self.assertEqual(data["schema_version"], 1)
-        self.assertEqual(set(review_result.FIELDS), set(data))
+        self.assertEqual(set(review_result.FIELDS) | {"verified_record_sha256"}, set(data))
         self.assertEqual(stat.S_IMODE(os.stat(self.ledger).st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(os.stat(result).st_mode), 0o600)
         self.assertFalse(path.exists(), "the unmasked draft must not stay in the ledger")
@@ -103,7 +138,7 @@ class TestHandoffFile(unittest.TestCase):
         minor = dict(draft()["actionable_findings"][0], id="F-2", severity="MINOR")
         bad = draft(actionable_findings=draft()["actionable_findings"] + [minor])
         self.assertTrue(any("only BLOCKER and MAJOR" in e for e in review_result.validate(bad)))
-        target = review_result.write(self.ledger, draft(), [])
+        target = self.handoff(draft())
         data = json.loads(target.read_text())
         self.assertEqual([f["id"] for f in data["actionable_findings"]], ["F-1"])
         self.assertEqual((data["minor_count"], data["existing_debt_count"]), (2, 3))
@@ -114,17 +149,17 @@ class TestHandoffFile(unittest.TestCase):
         finding = dict(draft()["actionable_findings"][0], anchor=f"{worktree}/src/app.py:12")
         finding["evidence"] = f"see {worktree}/src/app.py"
         data = draft(actionable_findings=[finding], uncovered_files=[])
-        target = review_result.write(self.ledger, data, [str(worktree)])
+        target = self.handoff(data, [str(worktree)])
         text = target.read_text()
         self.assertNotIn(str(worktree), text)
         self.assertEqual(json.loads(text)["actionable_findings"][0]["anchor"], "src/app.py:12")
         outside = dict(finding, anchor="/elsewhere/app.py:3")
         with self.assertRaises(review_result.Invalid):
-            review_result.write(self.ledger, draft(actionable_findings=[outside]), [str(worktree)])
+            self.handoff(draft(actionable_findings=[outside]), [str(worktree)])
 
     def test_AC06_secrets_are_masked_in_the_handoff_file(self) -> None:
         finding = dict(draft()["actionable_findings"][0], evidence=f'GITHUB_TOKEN = "{TOKEN}"')
-        target = review_result.write(self.ledger, draft(actionable_findings=[finding]), [])
+        target = self.handoff(draft(actionable_findings=[finding]))
         text = target.read_text()
         self.assertNotIn(TOKEN, text)
         self.assertIn("[REDACTED:", text)
@@ -140,9 +175,9 @@ class TestHandoffFile(unittest.TestCase):
     def test_feature03_ac20_major_and_owner_question_both_survive_handoff(self) -> None:
         question = {"id": "OQ-1", "text": "Keep the original records?", "recommended_default": "Keep them."}
         mixed = draft(owner_questions=[question])
-        with self.assertRaisesRegex(review_result.Invalid, "expected REQUEST_CHANGES"):
-            review_result.write(self.ledger, dict(mixed, verdict="NEEDS_DECISION"), [])
-        target = review_result.write(self.ledger, mixed, [])
+        with self.assertRaisesRegex(review_result.Invalid, "verdict 'NEEDS_DECISION' does not match"):
+            self.handoff(dict(mixed, verdict="NEEDS_DECISION"))
+        target = self.handoff(mixed)
         result = json.loads(target.read_text())
         self.assertEqual(result["verdict"], "REQUEST_CHANGES")
         self.assertEqual(result["actionable_findings"], mixed["actionable_findings"])
@@ -164,7 +199,7 @@ class TestHandoffFile(unittest.TestCase):
 
     def test_feature03_ac43_counts_measured_failures_and_preserves_legacy_drafts(self) -> None:
         handoff = draft(engine_mode="cross-model", uncached_tokens=300)
-        target = review_result.write(self.ledger, handoff, [])
+        target = self.handoff(handoff)
         self.assertEqual(review_result.read(target)["uncached_tokens"], 300)
         rows = [
             {"tag": "p1-r1", "exit_code": 4, "usage": {"total_tokens": 40}},
@@ -174,7 +209,7 @@ class TestHandoffFile(unittest.TestCase):
         (self.ledger / "rounds.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
         target = review_result.write(self.ledger, handoff, [])
         self.assertEqual(review_result.read(target)["uncached_tokens"], 120)
-        target = review_result.write(self.ledger, draft(), [])
+        target = self.handoff(draft())
         self.assertEqual(review_result.read(target)["uncached_tokens"], 0)
 
     def test_reader_rejects_a_newer_schema_version(self) -> None:
@@ -197,8 +232,295 @@ class TestHandoffFile(unittest.TestCase):
     def test_AC33_declined_checks_are_recorded_after_a_fix_run(self) -> None:
         post_fix = {"stop_reason": "clean", "cycles": 1, "findings": {"F-1": "ADDRESSED"}}
         data = draft(action="fix", checks_status="declined", post_fix=post_fix)
-        target = review_result.write(self.ledger, data, [])
+        target = self.handoff(data)
         self.assertEqual(json.loads(target.read_text())["checks_status"], "declined")
+
+
+F1 = {
+    "id": "F-1",
+    "severity": "MAJOR",
+    "axis": "architecture",
+    "confidence": 92,
+    "anchor": "src/preview.py:2",
+    "evidence": "preview includes archived records that export excludes",
+    "proposed_fix": "filter archived records as export does",
+}
+OQ1 = {"id": "OQ-1", "text": "Keep archived records for 30 or 90 days?", "recommended_default": "90 days"}
+
+
+class TestVerifiedRecord(unittest.TestCase):
+    """Feature 05 FR-02: the handoff is derived from and checked against the verified set."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ledger = Path(self.tmp.name) / "reviews" / "demo" / "2026-12-15-feature-preview"
+        self.result = self.ledger / "result.json"
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def record(self, candidates: list, questions=(), uncovered=(), head="b" * 40, threshold=80) -> None:
+        rec = {
+            "record_version": 1,
+            "target": "#42",
+            "base_sha": "a" * 40,
+            "head_sha": head,
+            "diff_fingerprint": None,
+            "confidence_threshold": threshold,
+            "candidates": candidates,
+            "owner_questions": list(questions),
+            "uncovered_files": list(uncovered),
+        }
+        review_result.record(self.ledger, rec, [])
+
+    def pinned(self, **overrides) -> dict:
+        """A draft carrying only the run metadata; the verified fields come from the record."""
+        data = draft(**overrides)
+        for field in review_result.DERIVED:
+            if field not in overrides:
+                del data[field]
+        return data
+
+    def test_AC40_known_major_and_owner_question_give_request_changes(self) -> None:
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        data = review_result.read(review_result.write(self.ledger, self.pinned(), []))
+        self.assertEqual(data["verdict"], "REQUEST_CHANGES")
+        self.assertEqual(_ids(data["actionable_findings"]), ["F-1"])
+        self.assertEqual(data["owner_questions"], [OQ1])
+
+    def test_AC40_a_draft_that_omits_the_verified_major_is_refused(self) -> None:
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        # Self-consistent on its own: no finding, one question, NEEDS_DECISION.
+        omitted = self.pinned(actionable_findings=[], owner_questions=[OQ1], verdict="NEEDS_DECISION")
+        self.assertEqual(review_result.validate(dict(omitted, minor_count=0, existing_debt_count=0,
+                                                     unconfirmed_critical=[], uncovered_files=[],
+                                                     ledger_path="")), [])
+        with self.assertRaisesRegex(review_result.Invalid, "actionable_findings: missing F-1"):
+            review_result.write(self.ledger, omitted, [])
+        self.assertFalse(self.result.exists(), "no trusted handoff may exist after a refused write")
+        with self.assertRaisesRegex(review_result.Invalid, "no handoff"):
+            review_result.read(self.result)
+
+    def test_AC40_an_invented_finding_is_refused(self) -> None:
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        invented = dict(F1, id="F-9", anchor="src/other.py:7")
+        with self.assertRaisesRegex(review_result.Invalid, "not in the verified record F-9"):
+            review_result.write(self.ledger, self.pinned(actionable_findings=[F1, invented]), [])
+        changed = dict(F1, severity="BLOCKER")
+        with self.assertRaisesRegex(review_result.Invalid, "entries differ"):
+            review_result.write(self.ledger, self.pinned(actionable_findings=[changed]), [])
+
+    def test_AC41_the_record_cannot_downgrade_a_verified_major(self) -> None:
+        cases = [
+            (dict(F1, disposition="minor"), "must be actionable"),
+            (dict(F1, disposition="below-threshold"), "must be actionable"),
+            (dict(F1, severity="BLOCKER", confidence=60, disposition="below-threshold"), "must be unconfirmed"),
+            (dict(F1, axis="security", confidence=60, disposition="below-threshold"), "must be unconfirmed"),
+            (dict(F1, disposition="duplicate", duplicate_of="F-7"), "duplicate_of"),
+        ]
+        for cand, message in cases:
+            with self.subTest(message), self.assertRaisesRegex(review_result.Invalid, message):
+                self.record([cand])
+
+    def test_AC41_controls_keep_the_existing_verdict_precedence(self) -> None:
+        minor = dict(F1, id="F-2", severity="MINOR", disposition="minor")
+        low = dict(F1, id="F-3", confidence=60, disposition="below-threshold")
+        unconfirmed = dict(F1, id="F-4", severity="BLOCKER", confidence=60, disposition="unconfirmed")
+        rejected = dict(F1, id="F-5", anchor="/tmp/x/nowhere.py:1", disposition="rejected")
+        debt = dict(F1, id="F-6", disposition="debt")
+        repeat = dict(F1, id="F-7", disposition="duplicate", duplicate_of="F-1")
+        cases = {
+            "major only": ([dict(F1, disposition="actionable"), repeat], [], [], "REQUEST_CHANGES"),
+            "question only": ([], [OQ1], [], "NEEDS_DECISION"),
+            "unconfirmed": ([unconfirmed], [], [], "NEEDS_DECISION"),
+            "uncovered": ([], [], ["src/big.py"], "NEEDS_DECISION"),
+            "minor only": ([minor, low, rejected, debt], [], [], "APPROVE"),
+            "clean": ([], [], [], "APPROVE"),
+        }
+        for name, (cands, questions, uncovered, verdict) in cases.items():
+            with self.subTest(name):
+                self.record(cands, questions, uncovered)
+                data = review_result.read(review_result.write(self.ledger, self.pinned(), []))
+                self.assertEqual(data["verdict"], verdict)
+        data = review_result.read(self.result)
+        self.assertEqual((data["minor_count"], data["existing_debt_count"]), (0, 0))
+        self.record([minor, low, rejected, debt])
+        data = review_result.read(review_result.write(self.ledger, self.pinned(), []))
+        self.assertEqual((data["minor_count"], data["existing_debt_count"], data["actionable_findings"]), (1, 1, []))
+
+    def test_AC42_summary_json_and_check_share_the_verified_fields(self) -> None:
+        (self.ledger).mkdir(parents=True)
+        (self.ledger / "summary.md").write_text("# Review\n\nNarrative written by the author.\n")
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        path = self.ledger / "result.draft.json"
+        path.write_text(json.dumps(self.pinned()))
+        code, out = quiet(review_result.main, ["write", str(self.ledger), str(path)])
+        self.assertEqual(code, 0, out)
+        data = review_result.read(self.result)
+        block = review_result.shared_block(data)
+        summary_md = (self.ledger / "summary.md").read_text()
+        self.assertIn("Narrative written by the author.", summary_md)
+        self.assertIn(block, summary_md)
+        self.assertIn(block, out, "write prints the block both report formats copy")
+        for text in (block, out):
+            self.assertIn("Verdict: `REQUEST_CHANGES`", text)
+            self.assertIn("F-1 `MAJOR` architecture (92) `src/preview.py:2`", text)
+            self.assertIn("  - Evidence: preview includes archived records that export excludes", text)
+            self.assertIn("  - Fix: filter archived records as export does", text)
+            self.assertIn("OQ-1:", text)
+        code, out = quiet(review_result.main, ["check", str(self.result)])
+        self.assertEqual(code, 0)
+        self.assertIn("verdict REQUEST_CHANGES; actionable 1;", out)
+        self.assertIn("owner questions 1", out)
+        # A second write replaces the generated block instead of adding another.
+        review_result.write(self.ledger, self.pinned(), [])
+        self.assertEqual((self.ledger / "summary.md").read_text().count(review_result.SUMMARY_START), 1)
+
+    def test_AC42_cross_model_run_derives_the_same_set(self) -> None:
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        row = {"tag": "p1-r1", "exit_code": 0, "usage": {"total_tokens": 5000}}
+        (self.ledger / "rounds.jsonl").write_text(json.dumps(row) + "\n")
+        meta = self.pinned(engine_mode="cross-model", reviewer_cli="claude", reviewer_model="haiku",
+                           reviewer_conversation_id="c-1", last_round_timestamp="2026-12-15T10:00:00Z")
+        data = review_result.read(review_result.write(self.ledger, meta, []))
+        self.assertEqual((data["verdict"], _ids(data["actionable_findings"]), data["uncached_tokens"]),
+                         ("REQUEST_CHANGES", ["F-1"], 5000))
+
+    def test_AC43_post_fix_keeps_the_initial_verdict_and_known_ids(self) -> None:
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        review_result.write(self.ledger, self.pinned(), [])
+        post_fix = {"stop_reason": "clean", "cycles": 1, "findings": {"F-1": "ADDRESSED"}}
+        fixed = review_result.read(review_result.write(self.ledger, self.pinned(action="fix", post_fix=post_fix), []))
+        self.assertEqual((fixed["verdict"], fixed["post_fix"]["findings"]), ("REQUEST_CHANGES", {"F-1": "ADDRESSED"}))
+        self.assertIn("Post-fix working tree (initial verdict unchanged): F-1 ADDRESSED",
+                      (self.ledger / "summary.md").read_text())
+        with self.assertRaisesRegex(review_result.Invalid, "verdict 'APPROVE' does not match"):
+            review_result.write(self.ledger, self.pinned(action="fix", post_fix=post_fix, verdict="APPROVE"), [])
+        unknown = dict(post_fix, findings={"F-1": "ADDRESSED", "F-9": "ADDRESSED"})
+        with self.assertRaisesRegex(review_result.Invalid, "not actionable findings: F-9"):
+            review_result.write(self.ledger, self.pinned(action="fix", post_fix=unknown), [])
+
+    def test_AC44_a_stale_result_cannot_stand_in_for_a_new_run(self) -> None:
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        review_result.write(self.ledger, self.pinned(), [])
+        # A new run on a newer head records a clean set but is interrupted before writing.
+        self.record([], head="d" * 40)
+        superseded = list(self.ledger.glob("result.superseded-*.json"))
+        self.assertEqual(len(superseded), 1, "the earlier result is kept, not deleted")
+        self.assertEqual(stat.S_IMODE(os.stat(superseded[0]).st_mode), 0o600)
+        code, out = quiet(review_result.main, ["check", str(self.result)])
+        self.assertEqual(code, 1)
+        self.assertIn("no handoff", out)
+        # Writing the old run's metadata against the new record is refused by the pins.
+        with self.assertRaisesRegex(review_result.Invalid, "head_sha"):
+            review_result.write(self.ledger, self.pinned(), [])
+        review_result.write(self.ledger, self.pinned(head_sha="d" * 40), [])
+        self.assertEqual(quiet(review_result.main, ["check", str(self.result), "--head", "d" * 40])[0], 0)
+        code, out = quiet(review_result.main, ["check", str(self.result), "--head", "b" * 40])
+        self.assertEqual(code, 1)
+        self.assertIn("not the expected", out)
+
+    def test_AC44_an_edited_record_or_unbound_result_is_not_trusted(self) -> None:
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        review_result.write(self.ledger, self.pinned(), [])
+        rec_path = self.ledger / review_result.RECORD_NAME
+        rec = json.loads(rec_path.read_text())
+        rec["candidates"] = []
+        rec_path.write_text(json.dumps(rec))
+        with self.assertRaisesRegex(review_result.Invalid, "stale"):
+            review_result.read(self.result)
+        data = json.loads(self.result.read_text())
+        del data["verified_record_sha256"]
+        self.result.write_text(json.dumps(data))
+        with self.assertRaisesRegex(review_result.Invalid, "no verified record binding"):
+            review_result.read(self.result)
+        rec_path.unlink()
+        with self.assertRaisesRegex(review_result.Invalid, "no verified record"):
+            review_result.write(self.ledger, self.pinned(), [])
+
+    def test_AC44_interrupted_write_leaves_no_trusted_handoff(self) -> None:
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        (self.ledger / ".result.json.tmp").write_text("{")
+        with self.assertRaisesRegex(review_result.Invalid, "no handoff"):
+            review_result.read(self.result)
+        review_result.write(self.ledger, self.pinned(), [])
+        self.assertEqual(review_result.read(self.result)["verdict"], "REQUEST_CHANGES")
+
+    def test_AC41_a_duplicate_cannot_hide_a_verified_major(self) -> None:
+        major = dict(F1, disposition="actionable")
+        rejected = dict(F1, id="F-2", anchor="src/x.py:1", disposition="rejected")
+        minor = dict(F1, id="F-3", severity="MINOR", disposition="minor")
+        cases = {
+            "duplicate of a rejected candidate": [dict(F1, disposition="duplicate", duplicate_of="F-2"), rejected],
+            "duplicate of a minor": [dict(F1, disposition="duplicate", duplicate_of="F-3"), minor],
+            "duplicate cycle": [dict(F1, disposition="duplicate", duplicate_of="F-4"),
+                                dict(F1, id="F-4", disposition="duplicate", duplicate_of="F-1")],
+        }
+        for name, cands in cases.items():
+            with self.subTest(name), self.assertRaisesRegex(review_result.Invalid, "reported at least as strongly"):
+                self.record(cands)
+        self.record([major, dict(F1, id="F-5", disposition="duplicate", duplicate_of="F-1")])
+        data = review_result.read(review_result.write(self.ledger, self.pinned(), []))
+        self.assertEqual((data["verdict"], _ids(data["actionable_findings"])), ("REQUEST_CHANGES", ["F-1"]))
+
+    def test_AC44_end_of_run_redaction_keeps_the_handoff_trusted(self) -> None:
+        # Raw-text masking can match a value split by an escaped newline that field masking does not.
+        split = dict(F1, evidence="config sets api_key=\nABCDEFGH12345678 in the preview", disposition="actionable")
+        self.record([split], [OQ1])
+        review_result.write(self.ledger, self.pinned(), [])
+        before = (self.ledger / review_result.RECORD_NAME).read_bytes()
+        changed = discuss_log.redact_ledger(self.ledger)
+        self.assertNotIn(review_result.RECORD_NAME, changed)
+        self.assertNotIn("result.json", changed)
+        self.assertEqual((self.ledger / review_result.RECORD_NAME).read_bytes(), before)
+        code, out = quiet(review_result.main, ["check", str(self.result), "--head", "b" * 40])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("ABCDEFGH12345678", self.result.read_text())
+
+    def test_AC44_a_refused_post_fix_publishes_no_handoff(self) -> None:
+        self.record([dict(F1, disposition="actionable")], [OQ1])
+        for findings, message in ((["F-1"], "must map finding IDs"), ([], "must map finding IDs"),
+                                  ({"F-1": "DONE"}, "ADDRESSED or NOT_ADDRESSED")):
+            post_fix = {"stop_reason": "clean", "cycles": 1, "findings": findings}
+            with self.subTest(message), self.assertRaisesRegex(review_result.Invalid, message):
+                review_result.write(self.ledger, self.pinned(action="fix", post_fix=post_fix), [])
+            self.assertFalse(self.result.exists(), "a refused write must not leave a handoff that check accepts")
+
+    def test_AC42_evidence_quoting_the_block_markers_does_not_split_the_block(self) -> None:
+        quoted = dict(F1, evidence=f"code writes {review_result.SUMMARY_END} after the block", disposition="actionable")
+        self.record([quoted], [OQ1])
+        review_result.write(self.ledger, self.pinned(), [])
+        for mark in ("NOT_ADDRESSED", "ADDRESSED"):
+            post_fix = {"stop_reason": "cap", "cycles": 1, "findings": {"F-1": mark}}
+            review_result.write(self.ledger, self.pinned(action="fix", post_fix=post_fix), [])
+        text = (self.ledger / "summary.md").read_text()
+        self.assertEqual(text.count("## Verified result (generated)"), 1)
+        self.assertIn("F-1 ADDRESSED", text)
+        self.assertNotIn("F-1 NOT_ADDRESSED", text)
+
+    def test_AC45_record_is_private_masked_and_relative(self) -> None:
+        worktree = Path(self.tmp.name) / "faber-review-pr-42-x1"
+        candidate = dict(F1, anchor=f"{worktree}/src/preview.py:2", evidence=f'TOKEN = "{TOKEN}"',
+                         disposition="actionable")
+        rec = {"record_version": 1, "target": "#42", "base_sha": "a" * 40, "head_sha": "b" * 40,
+               "diff_fingerprint": None, "confidence_threshold": 80, "candidates": [candidate],
+               "owner_questions": [], "uncovered_files": []}
+        self.ledger.mkdir(parents=True)
+        path = self.ledger / "verified.draft.json"
+        path.write_text(json.dumps(rec))
+        code, out = quiet(review_result.main, ["record", str(self.ledger), str(path), "--root", str(worktree)])
+        self.assertEqual(code, 0, out)
+        self.assertFalse(path.exists(), "the unmasked draft must not stay in the ledger")
+        saved = self.ledger / review_result.RECORD_NAME
+        text = saved.read_text()
+        self.assertNotIn(TOKEN, text)
+        self.assertNotIn(str(worktree), text)
+        self.assertEqual(stat.S_IMODE(os.stat(saved).st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(os.stat(self.ledger).st_mode), 0o700)
+
+
+def _ids(items: list) -> list:
+    return [item["id"] for item in items]
 
 
 class TestFixLoopDecision(unittest.TestCase):
@@ -283,7 +605,8 @@ class TestLoggerExtensions(unittest.TestCase):
             (ledger / "snapshots" / "key.md").write_text(
                 "-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----\n"
             )
-            code, out = quiet(discuss_log.cmd_redact, argparse.Namespace(ledger=tmp))
+            with mock.patch.object(sys, "argv", ["discuss_log.py", "redact", tmp]):
+                code, out = quiet(discuss_log.main)
             self.assertEqual(code, 0)
             for path in ledger.rglob("*"):
                 if path.is_file():
@@ -311,12 +634,14 @@ def fake_claude(result: str, session: str = "sess-1", is_error: bool = False):
 class TestReviewerRounds(unittest.TestCase):
     def run_round(self, ledger: Path, tag: str, reply, *extra: str) -> int:
         with mock.patch("discuss_round.subprocess.run", return_value=reply):
-            code, _ = quiet(discuss_round.main, [str(ledger), tag, "--cli", "claude", "--test", *extra])
+            code, _ = quiet(discuss_round.main, [str(ledger), tag, "--cli", "claude", "--test", "--caller", "pr-review",
+                                                 *extra])
         return code
 
     def test_AC26_secret_quoted_by_the_reviewer_is_masked_when_saved(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp)
+            ledger_safety.prepare(ledger, "pr-review", new_run=False)
             (ledger / "p1-r1-prompt.md").write_text("Review.")
             reply = fake_claude(f"F-1 [BLOCKER] hardcoded {TOKEN}\nVERDICT: REQUEST_CHANGES")
             code = self.run_round(ledger, "p1-r1", reply, "--verdicts", "APPROVE,REQUEST_CHANGES,NEEDS_DECISION")
@@ -328,6 +653,7 @@ class TestReviewerRounds(unittest.TestCase):
     def test_AC34_a_malformed_reply_is_retried_and_both_attempts_are_logged(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp)
+            ledger_safety.prepare(ledger, "pr-review", new_run=False)
             (ledger / "p2-r1-prompt.md").write_text("Disputed F-2.")
             self.assertEqual(self.run_round(ledger, "p2-r1", fake_claude("I looked at it.")), 4)
             (ledger / "p2-r1-prompt.md").write_text("Disputed F-2. Answer format: F-n lines, then VERDICT.")
@@ -339,6 +665,7 @@ class TestReviewerRounds(unittest.TestCase):
     def test_AC24_quota_error_stops_with_exit_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp)
+            ledger_safety.prepare(ledger, "pr-review", new_run=False)
             (ledger / "p2-r1-prompt.md").write_text("Disputed F-2.")
             reply = fake_claude("Quota exceeded: resource exhausted", is_error=True)
             self.assertEqual(self.run_round(ledger, "p2-r1", reply), 2)
@@ -346,6 +673,7 @@ class TestReviewerRounds(unittest.TestCase):
     def test_AC25_new_conversation_is_reported_and_recorded(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp)
+            ledger_safety.prepare(ledger, "pr-review", new_run=False)
             (ledger / "p3-r1-prompt.md").write_text("Verify cycle 1.")
             reply = fake_claude("F-1 [MAJOR] [CLOSED]\nVERDICT: APPROVE", session="sess-new")
             code = self.run_round(

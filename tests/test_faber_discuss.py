@@ -12,6 +12,24 @@ sys.path.insert(0, str(SKILL_DIR))
 
 import discuss_log  # noqa: E402
 import discuss_round  # noqa: E402
+import ledger_safety  # noqa: E402
+
+EST = ["--estimate", "1000"]
+PR = ["--caller", "pr-review"]
+
+
+def discussion(ledger: Path, budget: int = 500_000, phase: str = "discuss", rounds: int | None = None) -> Path:
+    """An initialized discussion ledger, created owner-only before any other record."""
+    ledger_safety.prepare(ledger, "discuss", new_run=True)
+    run = {"topic": "t", "budget": budget, "rounds_per_phase": rounds, "phase": phase}
+    ledger_safety.write_record(ledger / "run.json", json.dumps(run).encode(), exclusive=True)
+    return ledger
+
+
+def review(ledger: Path) -> Path:
+    """A pull request review ledger prepared before its first record."""
+    ledger_safety.prepare(ledger, "pr-review", new_run=False)
+    return ledger
 
 
 class TestDiscussRound(unittest.TestCase):
@@ -70,7 +88,7 @@ class TestDiscussRound(unittest.TestCase):
             ("claude", claude, {**claude, "input_tokens": 140, "cache_read_input_tokens": 200}, (140, 200, 160)),
         ):
             with self.subTest(cli=cli), tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
-                ledger = Path(tmp)
+                ledger = discussion(Path(tmp))
                 for index, usage in enumerate((first, second), 1):
                     tag = f"p1-r{index}"
                     (ledger / f"{tag}-prompt.md").write_text("Review")
@@ -81,7 +99,7 @@ class TestDiscussRound(unittest.TestCase):
                     result = mock.Mock(stdout=json.dumps(payload), stderr="")
                     resume = ["--conversation", "example"] if index > 1 else []
                     with mock.patch.object(discuss_round.subprocess, "run", return_value=result):
-                        self.assertEqual(discuss_round.main([tmp, tag, "--cli", cli, "--test", *resume]), 0)
+                        self.assertEqual(discuss_round.main([tmp, tag, "--cli", cli, "--test", *resume, *EST]), 0)
                 usage = json.loads((ledger / "rounds.jsonl").read_text().splitlines()[-1])["usage"]
                 self.assertEqual((usage["input_tokens"], usage["cache_read_tokens"], usage["total_tokens"]), expected)
 
@@ -106,7 +124,7 @@ class TestDiscussRound(unittest.TestCase):
             root = Path(tmp)
             ledger = root / "ledger"
             worktree = root / "worktree"
-            ledger.mkdir()
+            review(ledger)
             worktree.mkdir()
             (ledger / "p1-r1-prompt.md").write_text("Review PR diff.")
 
@@ -135,6 +153,7 @@ class TestDiscussRound(unittest.TestCase):
                         str(ledger),
                         "--verdicts",
                         "APPROVE,REQUEST_CHANGES,NEEDS_DECISION",
+                        *PR,
                     ]
                 )
 
@@ -162,22 +181,23 @@ class TestDiscussRound(unittest.TestCase):
 
     def test_main_missing_cli_returns_exit_code_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ledger = Path(tmp) / "ledger"
-            ledger.mkdir()
+            ledger = discussion(Path(tmp) / "ledger")
             (ledger / "p1-r1-prompt.md").write_text("Prompt")
 
             with mock.patch("discuss_round.subprocess.run", side_effect=FileNotFoundError("not found")):
-                code = discuss_round.main([str(ledger), "p1-r1", "--cli", "claude", "--test"])
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    code = discuss_round.main([str(ledger), "p1-r1", "--cli", "claude", "--test", *EST])
 
             self.assertEqual(code, 2)
             row = json.loads((ledger / "rounds.jsonl").read_text().strip())
             self.assertEqual(row["exit_code"], 2)
+            self.assertEqual(row["usage_state"], "not-dispatched")
 
     def test_ac46_failed_attempt_requires_new_tag_and_preserves_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ledger = Path(tmp)
-            original = [tmp, "p1-r1", "--unique-tag", "--cli", "claude", "--test"]
-            retry = [tmp, "p1-r2", "--unique-tag", "--cli", "claude", "--test"]
+            ledger = discussion(Path(tmp))
+            original = [tmp, "p1-r1", "--unique-tag", "--cli", "claude", "--test", *EST]
+            retry = [tmp, "p1-r2", "--unique-tag", "--cli", "claude", "--test", *EST]
             (ledger / "p1-r1-prompt.md").write_text("Review the design.")
             (ledger / "p1-r2-prompt.md").write_text("Review the design again.")
             failure = mock.Mock(stdout="", stderr="Failed to initialize CLI state", returncode=1)
@@ -247,7 +267,7 @@ class TestDiscussRound(unittest.TestCase):
 
     def test_ac46_snapshot_replaced_during_review_cannot_supply_a_verdict(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ledger = Path(tmp)
+            ledger = discussion(Path(tmp))
             prd, bdd = ledger / "prd.md", ledger / "bdd.md"
             prd.write_text("# Spec")
             bdd.write_text("# Scenarios")
@@ -266,7 +286,7 @@ class TestDiscussRound(unittest.TestCase):
 
             with mock.patch("discuss_round.subprocess.run", side_effect=mocked_review):
                 with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
-                    args = [tmp, "p2-r1", "--spec-snapshots", "--cli", "claude", "--test"]
+                    args = [tmp, "p2-r1", "--spec-snapshots", "--cli", "claude", "--test", *EST]
                     self.assertEqual(discuss_round.main(args), 6)
                     self.assertNotIn("verdict: DONE", output.getvalue())
             row, = discuss_log._jsonl(ledger / "rounds.jsonl")
@@ -287,23 +307,24 @@ class TestDiscussRound(unittest.TestCase):
         }
         for name, contents in earlier_attempts.items():
             with self.subTest(artifact=name), tempfile.TemporaryDirectory() as tmp:
-                ledger = Path(tmp)
+                ledger = discussion(Path(tmp))
                 (ledger / "p1-r1-prompt.md").write_text("Review the design.")
                 (ledger / name).write_text(contents)
                 with mock.patch("discuss_round.subprocess.run") as run_mock, redirect_stderr(io.StringIO()):
-                    args = [tmp, "p1-r1", "--unique-tag", "--cli", "codex", "--test"]
+                    args = [tmp, "p1-r1", "--unique-tag", "--cli", "codex", "--test", *EST]
                     self.assertEqual(discuss_round.main(args), 4)
                 run_mock.assert_not_called()
                 self.assertEqual((ledger / name).read_text(), contents)
 
     def test_ac19_codex_test_uses_low_effort(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ledger = Path(tmp)
+            ledger = discussion(Path(tmp))
             (ledger / "p1-r1-prompt.md").write_text("Review the design.")
-            args = [tmp, "p1-r1", "--cli", "codex", "--test"]
+            args = [tmp, "p1-r1", "--cli", "codex", "--test", *EST]
             with (
                 mock.patch("discuss_round.subprocess.run", side_effect=FileNotFoundError("not found")) as run_mock,
                 redirect_stderr(io.StringIO()),
+                redirect_stdout(io.StringIO()),
             ):
                 self.assertEqual(discuss_round.main([*args, "--effort", "medium"]), 2)
                 run_mock.assert_not_called()
@@ -317,7 +338,8 @@ class TestDiscussRound(unittest.TestCase):
             caller_dir = root / "caller"
             rel_ledger = caller_dir / "rel-ledger"
             worktree = root / "worktree"
-            rel_ledger.mkdir(parents=True)
+            caller_dir.mkdir()
+            review(rel_ledger)
             worktree.mkdir()
             (rel_ledger / "p1-r1-prompt.md").write_text("Review PR diff.")
 
@@ -349,6 +371,7 @@ class TestDiscussRound(unittest.TestCase):
                             "rel-ledger",
                             "--verdicts",
                             "APPROVE,REQUEST_CHANGES,NEEDS_DECISION",
+                            *PR,
                         ]
                     )
             finally:
@@ -511,13 +534,13 @@ class TestCodexReviewer(unittest.TestCase):
         output = io.StringIO()
         resume = ["--conversation", conversation] if conversation else []
         with mock.patch.object(discuss_round.subprocess, "run", return_value=done), redirect_stdout(output):
-            code = discuss_round.main([str(ledger), tag, "--cli", "codex", "--test", *resume])
+            code = discuss_round.main([str(ledger), tag, "--cli", "codex", "--test", *resume, *EST])
         self.assertEqual(code, 5 if conversation and conversation != "th-1" else 0)
         return output.getvalue()
 
     def test_resume_uses_per_round_deltas_in_reports_and_budget(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ledger = Path(tmp)
+            ledger = discussion(Path(tmp))
             self.run_round(ledger, "p1-r1", (1000, 600, 50, 20))
             self.run_round(ledger, "p1-r2", (1900, 1300, 80, 31), "th-1")
             with mock.patch.object(discuss_round, "_minutes_since_last", return_value=10):
@@ -546,7 +569,7 @@ class TestCodexReviewer(unittest.TestCase):
 
     def test_resume_from_old_ledger_flags_fallback_and_records_next_baseline(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ledger = Path(tmp)
+            ledger = discussion(Path(tmp))
             log = ledger / "rounds.jsonl"
             log.write_text(json.dumps({"tag": "p1-r1", "cli": "codex", "conversation_id": "th-1",
                                        "usage": {"total_tokens": 450}}) + "\n")
@@ -561,7 +584,7 @@ class TestCodexReviewer(unittest.TestCase):
 
     def test_unexpected_conversation_uses_fresh_usage(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ledger = Path(tmp)
+            ledger = discussion(Path(tmp))
             self.run_round(ledger, "p1-r1", (1000, 600, 50, 20))
             output = self.run_round(ledger, "p1-r2", (1200, 600, 60, 25), "other-thread")
             self.assertIn("NEW CONVERSATION", output)

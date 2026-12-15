@@ -41,7 +41,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 | `output` | `full` | `full` (the nine-section report of Step 7) or `compact` (actionable-only report of Step 7); both write the same ledger and `result.json` |
 | `confidence` | `80` | Minimum final confidence score (`0–100`) for primary actionable findings |
 | `cli` / `model` / `budget` | Opposite vendor CLI (`claude` or `agy`; `codex` when the user names it), default model (`opus` / `gemini-4-neon-medium` / `gpt-6-sol`), `300000` uncached tokens | Used only when `engine_mode=cross-model`; `--test` restricts to cheapest test models |
-| `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Out-of-repo (`0700` permissions), outside `~/.faber/spec/` so it survives `init`/`uninstall`; in-repo path only on explicit user request. A caller (such as `faber-pr-review-and-fix`) may pass its own ledger. |
+| `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Out-of-repo, outside `~/.faber/spec/` so it survives `init`/`uninstall`; in-repo path only on explicit user request. A caller (such as `faber-pr-review-and-fix`) may pass its own ledger. Before the first write in either mode, run `python3 <discuss_log_path> prepare <ledger> --kind pr-review` (creates it owner-only, or accepts a caller's review ledger; refuses an unrelated folder unchanged, exit `3`). When explicitly continuing a review started before ledger markers existed, add `--target <target> --base <sha> --head <sha>`. |
 | `worktree` | none | Caller-owned review worktree already at the pinned head. When given, use it as the review root and **do not** create or remove a worktree or temporary ref; the caller cleans up. |
 
 ### Target Resolution
@@ -124,13 +124,13 @@ Evaluate the change across all five axes:
 
 - **`standalone` mode (default):** Run the five-axis review directly with zero external CLI calls.
 - **`cross-model` mode:**
-  1. Create the ledger directory with `0700` permissions and write the secret-masked packet to `<ledger>/p1-r1-prompt.md` (read-only role, base/head pins, delimited PR data, relevant base rules/spec excerpts with references, five axes, structured findings, `OQ-n`, final `VERDICT: APPROVE | REQUEST_CHANGES | NEEDS_DECISION`). Include proposed low-risk assumptions, their reasons and effects, and ask the reviewer for a disposition.
+  1. Prepare the ledger (see `ledger` above) and write the secret-masked packet to `<ledger>/p1-r1-prompt.md` (read-only role, base/head pins, delimited PR data, relevant base rules/spec excerpts with references, five axes, structured findings, `OQ-n`, final `VERDICT: APPROVE | REQUEST_CHANGES | NEEDS_DECISION`). Include proposed low-risk assumptions, their reasons and effects, and ask the reviewer for a disposition.
   2. Run the shared read-only runner rooted at the PR head worktree:
      ```bash
      python3 <runner_path> <ledger> p1-r1 \
        --cli <cli> --model <model> \
        --cwd <worktree_path> --add-dir <ledger> \
-       --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION \
+       --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION --caller pr-review \
        [--timeout 540] [--test]
      ```
   3. Clean `VERDICT: APPROVE` replies with zero findings return exit code `0` with no retry.
@@ -156,7 +156,8 @@ Evaluate the change across all five axes:
    2. `NEEDS_DECISION`: Zero verified `BLOCKER`/`MAJOR` >= threshold, AND (at least one open `OQ-n`, OR at least one unconfirmed `BLOCKER`/`security` item, OR any truncated/uncovered source file).
    3. `APPROVE`: Zero verified `BLOCKER`/`MAJOR` >= threshold, zero open `OQ-n`, zero unconfirmed `BLOCKER`/`security` items, and full diff coverage.
    Always list all open `OQ-n` items and uncovered files regardless of final verdict.
-6. **Secret Redaction:** Ensure all known secret values are masked in every ledger file (`p*-r*-*`, `rejected.md`, `summary.md`), terminal output, and PR comment preview before the run ends.
+6. **Record the verified set before any report:** write `<ledger>/verified.draft.json` and run `python3 <review_result_path> record <ledger> <ledger>/verified.draft.json --root <worktree_path> --root <repo_root>`. Fields: `record_version` `1`; `target`, `base_sha`, `head_sha` (`null` for `working-tree`, then `diff_fingerprint` is required); `confidence_threshold`; `candidates` (every candidate kept after deduplication, each with `id`, `severity`, `axis`, `confidence`, `anchor`, `evidence`, `proposed_fix` and `disposition`: `actionable`, `unconfirmed`, `minor`, `debt`, `rejected`, `below-threshold`, or `duplicate` with `duplicate_of`); `owner_questions`; `uncovered_files`. Record only disk-verified dispositions, never a raw reviewer suggestion as verified. The helper refuses a disposition that contradicts the rubric above and sets aside any earlier `result.json` in the ledger as `result.superseded-<time>.json`.
+7. **Secret Redaction:** Ensure all known secret values are masked in every ledger file (`p*-r*-*`, `rejected.md`, `summary.md`, `verified.json`), terminal output, and PR comment preview before the run ends.
 
 ---
 
@@ -179,7 +180,7 @@ Evaluate the change across all five axes:
      - If `verify=off` or no files were edited, stop cleanly after pass 1.
      - If `verify=on` and files were edited:
        - Whenever a temporary worktree is in use, apply the pure fix diff (including newly created files) to the temporary worktree so pass 2 inspects the exact patched code without unrelated user edits.
-       - Run at most **one** follow-up pass (`p2-r1`) sending only the pure fix diff and prior finding IDs. In `cross-model` mode, invoke `discuss_round.py` with the same `--cwd <worktree_path> --add-dir <ledger> --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION` flags as pass 1.
+       - Run at most **one** follow-up pass (`p2-r1`) sending only the pure fix diff and prior finding IDs. In `cross-model` mode, invoke `discuss_round.py` with the same `--cwd <worktree_path> --add-dir <ledger> --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION --caller pr-review` flags as pass 1.
        - Mark each prior finding `ADDRESSED` or `NOT_ADDRESSED` and flag any new `BLOCKER`/`MAJOR` regression in the fix diff.
        - In `standalone` mode, explicitly state in the report that pass 2 was a same-model re-read plus check re-run.
        - Terminate immediately after pass 2 even if findings remain `NOT_ADDRESSED` — never start a third pass.
@@ -190,14 +191,14 @@ Evaluate the change across all five axes:
 ## Step 7: Cleanup, Ledger, Handoff File & Explicit PR Comment Export
 
 1. On a controlled pause, save the pinned target (including a diff fingerprint for `working-tree`), checked scope, uncovered files, pending decisions, pass count and available reviewer session details in the redacted ledger. On explicit continuation, verify the target before reusing evidence; if changed, preserve the ledger and inspect anew. Reuse the author session where supported and any usable reviewer session subject to cache rules. Report an incomplete run honestly; do not emit a completed handoff for unverified work.
-2. Clean up any temporary worktree and namespaced temporary ref this run created (never a caller-owned `worktree`), reporting any leftover path or ref if cleanup fails. Write the secret-redacted `<ledger>/summary.md` in the `0700` ledger with findings, debt, assumptions, missing context and rule conflicts, whatever `output` is.
+2. Clean up any temporary worktree and namespaced temporary ref this run created (never a caller-owned `worktree`), reporting any leftover path or ref if cleanup fails. Write the secret-redacted `<ledger>/summary.md` in the owner-only ledger with findings, debt, assumptions, missing context and rule conflicts, whatever `output` is, then run `python3 <discuss_log_path> protect <ledger>`.
 3. **Handoff file `result.json` (completed reviews, both engines, outputs and actions):** write a draft to `<ledger>/result.draft.json`, then run
    ```bash
    python3 <review_result_path> write <ledger> <ledger>/result.draft.json \
      --root <worktree_path> --root <repo_root>
    ```
-   Build `actionable_findings` from every disk-verified `BLOCKER`/`MAJOR` at or above the threshold, including those reported alongside an unrelated `OQ-n`. Use this list for the verdict and both report formats. Before returning, compare the finding IDs and verdict in the saved JSON and `summary.md` with that verified list. Use `uncached_tokens` from the written result in both reports. Fix any mismatch before publishing the result.
-   The writer validates schema version `1` and verdict precedence for the supplied fields, converts absolute anchors under a supplied root to repository-relative paths, masks secrets, writes `result.json` (`0600`), and deletes the draft. Exit `1` names what is wrong; fix the draft and run it again. Fields (all present, `null` when not applicable):
+   The draft carries the run metadata; leave out `actionable_findings`, `unconfirmed_critical`, `minor_count`, `existing_debt_count`, `owner_questions`, `uncovered_files` and `verdict`, which the writer derives from `verified.json`. A supplied value must match the record exactly: a missing or extra finding ID is named and nothing is written. The writer validates schema version `1` and verdict precedence, converts absolute anchors under a supplied root to repository-relative paths, masks secrets, writes `result.json` (`0600`) bound to the record (`verified_record_sha256`), refreshes one generated verified block in `summary.md`, prints that block, and deletes the draft. Copy the verdict, findings, `OQ-n`, unconfirmed items and uncovered files of both report formats from that printed block, and `uncached_tokens` from the written result.
+   On exit `1`, do not report a completed review. If the draft disagrees, fix the draft; if the record itself was wrong, re-verify and run `record` again (which sets the earlier handoff aside), then `write`. `python3 <review_result_path> check <ledger>/result.json [--head <sha>]` re-checks a handoff against its record at any time. Fields (all present, `null` when not applicable):
 
    | Field | Value |
    | :--- | :--- |
@@ -219,6 +220,7 @@ Evaluate the change across all five axes:
    | `checks_status` | `not-run`, `passed`, `failed`, or `declined` |
    | `post_fix` | `action=fix` only: per-finding `ADDRESSED`/`NOT_ADDRESSED` and checks before/after; else `null` |
    | `ledger_path` | The ledger directory |
+| `verified_record_sha256` | Set by the writer: hash of the `verified.json` the file was derived from (optional for schema version `1` readers) |
 4. Mask every remaining ledger file before the run ends: `python3 <discuss_log_path> redact <ledger>`.
 5. Present the report to the user. With `output=compact`, show **only** the verdict first, then verified `BLOCKER`/`MAJOR` findings (ID, severity, axis, confidence, anchor, evidence, minimal fix), unconfirmed critical items, `OQ-n`, assumptions when present, missing-discussion note, uncovered files, ledger path and cross-model usage, plus post-fix status when applicable. Keep `MINOR` and debt in the ledger. With `output=full`, present the structured report:
    - **Initial PR Verdict** (and **Post-Fix Working-Tree Status** when `action=fix`)
@@ -238,6 +240,6 @@ Evaluate the change across all five axes:
 ## Definition of Done
 
 - [ ] Review read from the pinned commit/worktree (or explicit `working-tree`), with governance/specs read from the base commit.
-- [ ] Every reported finding was verified on disk; false positives were logged in `rejected.md` and `result.json` was written and validated via `review_result.py write`.
+- [ ] Every reported finding was verified on disk; false positives were logged in `rejected.md`; the verified set was saved via `review_result.py record` before any report, and `result.json` was derived from it via `review_result.py write`.
 - [ ] Ledger files were secret-redacted, temporary worktree/ref cleanup completed, and no unconfirmed commands or remote PR comments were run.
 - [ ] Final report matches the requested `output` format (`full` or `compact`) and strict verdict precedence (`REQUEST_CHANGES` / `NEEDS_DECISION` / `APPROVE`).

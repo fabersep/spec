@@ -3,7 +3,7 @@ id: feature.pr-review.prd
 type: prd
 feature: pr-review
 status: in_review
-last_updated: 2026-12-13
+last_updated: 2026-12-15
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
@@ -146,6 +146,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 ### FR-07: Out-of-Repo Run Ledger & Explicit PR Comment Export
 - Always writes a structured run ledger by default in **both** `standalone` and `cross-model` modes outside both the target repository and the managed `~/.faber/spec/` install directory—under `~/.faber/reviews/` organized by repository slug and dated PR/branch target (supporting `FABER_USER_HOME` override for isolated tests, created with owner-only `0700` permissions)—so target repositories stay clean and ledgers survive `npx @fabersep/spec init` updates and `uninstall` (`OQ-04`).
 - Writes a ledger inside the target repository only when explicitly requested by the user (and always excludes ledger paths from fix diffs).
+- Saves the verified set (`verified.json`) right after evidence verification (`FR-04`) and derives the handoff, the summary's verified block and both report formats from it, so a verified `BLOCKER`/`MAJOR` cannot be dropped between verification and reporting (Feature 05 `FR-02`).
 - Can render a copy-ready, secret-redacted Markdown PR comment summary. Posts a comment to a remote Git host (`gh` / `glab` / `az`) **only** after showing the full preview to the user and receiving explicit confirmation.
 
 ### FR-08: Multi-Agent Packaging, Installer & Documentation Sync
@@ -226,3 +227,5 @@ flowchart TD
 | 2026-12-12 | approval | Scope of the preceding waiver | Codex | none | Approved by the owner for implementation and testing | private |
 | 2026-12-12 | waiver | `FR-04` (reviewer usage in the handoff); `AC-43` | Codex | none | Owner authorized the direct reviewer-usage fix and deterministic verification | private |
 | 2026-12-12 | approval | Scope of the preceding waiver | Codex | none | Approved by the owner for implementation and testing | private |
+| 2026-12-15 | waiver | `FR-07` verified record before reporting (Feature 05 `FR-02`, `AC-40`–`AC-45`) | Claude | none | Owner chose direct implementation without a separate discussion | private |
+| 2026-12-15 | approval | Scope of the preceding waiver | Claude | none | Approved by the owner | private |
