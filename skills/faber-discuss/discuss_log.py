@@ -55,7 +55,7 @@ from ledger_safety import (  # noqa: E402
 )
 from usage_ledger import (  # noqa: E402
     CONTINUATIONS, USAGE_RECORDS, AccountingError, attempt_usage, check_launch, markers, phase_cap, read_jsonl,
-    report_lines, row_state, saved_limits,
+    phase_attempts, recorded_tags, report_lines, row_state, saved_limits,
 )
 
 RULINGS = ("ACCEPT", "REJECT", "PARTIAL", "OWNER", "SETTLED", "STALEMATE")
@@ -331,7 +331,7 @@ def cmd_reconcile(args: argparse.Namespace) -> int:
         return 2
     with ledger_lock(ledger):
         rows = {row.get("tag"): row for row in read_jsonl(ledger / "rounds.jsonl")}
-        if args.tag not in rows and args.tag not in markers(ledger):
+        if args.tag not in recorded_tags(ledger):
             raise AccountingError(f"{args.tag} is not a recorded attempt in this ledger")
         covering = {tag: row["tag"] for row in rows.values() for tag in row.get("covers") or []}
         if args.tag in covering:
@@ -357,12 +357,16 @@ def cmd_continue(args: argparse.Namespace) -> int:
         print("ERROR: --add-rounds needs --phase", file=sys.stderr)
         return 2
     with ledger_lock(ledger):
-        allowance, _, _ = saved_limits(ledger)
+        allowance, cap, _ = saved_limits(ledger)
         run = json.loads((ledger / "run.json").read_text())
-        _append(ledger / CONTINUATIONS, {
+        row = {
             "at": time.time(), "prior_end_reason": run.get("end_reason", ""), "note": args.note,
             "phase": args.phase or "", "budget_increment": args.add_budget, "rounds_increment": args.add_rounds,
-        })
+        }
+        if cap is None and args.add_rounds:
+            # An uncapped run gets a cap for this continuation segment only.
+            row["segment_start_attempts"] = phase_attempts(ledger, args.phase)
+        _append(ledger / CONTINUATIONS, row)
     print(f"continuation recorded; allowance now {allowance + args.add_budget} uncached tokens")
     return 0
 

@@ -21,6 +21,8 @@ class FixStateTests(unittest.TestCase):
         self.repo.mkdir()
         self.ledger = self.repo / ".review"
         self.ledger.mkdir()
+        # The loop's run record (written by discuss_log.py init) is the ledger's ownership evidence.
+        (self.ledger / "run.json").write_text(json.dumps({"phase": "review-fix"}))
         self.prompt = self.ledger / "safe-prompt.md"
         self.prompt.write_text("Review the proposed change.")
         self.code = self.repo / "example.txt"

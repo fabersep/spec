@@ -35,7 +35,8 @@ from ledger_safety import (  # noqa: E402
     LedgerError, ledger_lock, publish_record, read_record, require_kind, secure_existing, write_record,
 )
 from usage_ledger import (  # noqa: E402
-    AccountingError, attempt_usage, check_launch, phase_cap, read_jsonl, report_lines, row_state, saved_limits,
+    AccountingError, attempt_usage, check_launch, phase_cap, recorded_tags, report_lines, row_state,
+    saved_limits,
 )
 
 AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
@@ -59,6 +60,7 @@ CHEAPEST_TEST_MODELS = {
 }
 AGY_WARM_MINUTES = 7
 DEFAULT_VERDICTS = ("CONTINUE", "DONE")
+TAG = re.compile(r"p\d+-r[1-9]\d*")
 USAGE_KEYS = ("input_tokens", "output_tokens", "thinking_tokens", "cache_read_tokens", "total_tokens")
 STOP_WORDS = re.compile(
     r"quota|resource.?exhausted|rate.?limit|usage limit|hit your limit|not logged in|login|unauthenticated|unauthori[sz]ed|oauth|credit balance",
@@ -319,6 +321,23 @@ def _parse_stdout(stdout: str, stderr: str) -> dict:
         return {"status": "ERROR", "is_error": True, "response": "", "raw": stdout[-4000:], "stderr": stderr[-4000:]}
 
 
+COUNTER_KEYS = (
+    "input_tokens", "output_tokens", "cached_input_tokens", "reasoning_output_tokens", "cache_creation_input_tokens",
+    "cache_read_input_tokens", "thinking_tokens", "cache_read_tokens", "total_tokens",
+)
+
+
+def _has_counters(usage) -> bool:
+    """Provider usage counts as measured only when a known token counter holds a whole number."""
+    if not isinstance(usage, dict):
+        return False
+    for key in COUNTER_KEYS:
+        value = usage.get(key)
+        if (type(value) is int and value >= 0) or (isinstance(value, str) and value.strip().isdigit()):
+            return True
+    return False
+
+
 def _covered_attempts(rounds: list[dict], baseline: dict, conversation: str, tag: str, started: float) -> list[str]:
     """Unknown attempts that a cumulative difference from `baseline` provably includes."""
     phase = tag.split("-")[0]
@@ -331,6 +350,7 @@ def _covered_attempts(rounds: list[dict], baseline: dict, conversation: str, tag
             row_state(row) == "unknown"
             and row.get("tag", "").split("-")[0] == phase
             and row.get("conversation_requested") == conversation
+            and row.get("conversation_id", "") in ("", conversation)
             and isinstance(row.get("started_at"), (int, float)) and row["started_at"] > since
             and isinstance(row.get("finished_at"), (int, float)) and row["finished_at"] < started
         ):
@@ -359,7 +379,9 @@ def _account_usage(reply: dict, rounds: list[dict], conversation: str, tag: str 
         reply["usage_fallback"] = "cumulative counters decreased"
         return
     reply["usage"] = {key: reported[key] - prior[key] for key in USAGE_KEYS}
-    covered = _covered_attempts(rounds, previous, conversation, tag, started) if tag else []
+    # Only a measured round with a measured baseline can release earlier reservations.
+    measured = reply.get("usage_state") == "measured" and row_state(previous) == "measured"
+    covered = _covered_attempts(rounds, previous, conversation, tag, started) if tag and measured else []
     if covered:
         reply["covers"] = covered
 
@@ -502,7 +524,7 @@ def _parse(argv: list[str] | None = None) -> argparse.Namespace:
 def _tag_used(ledger: Path, tag: str) -> bool:
     if any(os.path.lexists(ledger / f"{tag}-{suffix}") for suffix in ("attempt", "reply.json", "reply.md", "attempt.json")):
         return True
-    return any(row.get("tag") == tag for row in read_jsonl(ledger / "rounds.jsonl"))
+    return tag in recorded_tags(ledger)
 
 
 def _reserve_attempt(ledger: Path, tag: str, estimate: int | None = None, conversation: str = "") -> bool:
@@ -567,6 +589,10 @@ def is_spec_round(ledger: Path, tag: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse(argv)
+    if not TAG.fullmatch(args.tag):
+        print(f"ERROR: round tag {args.tag!r} must look like p<phase>-r<n> (n >= 1); nothing was dispatched",
+              file=sys.stderr)
+        return 8
     try:
         cli, model = resolve_cli_and_model(args.cli, args.model, args.effort, args.test)
         verdicts = parse_verdicts(args.verdicts)
@@ -651,7 +677,7 @@ def main(argv: list[str] | None = None) -> int:
 
     raw = parse_codex_events(done.stdout) if cli == "codex" else _parse_stdout(done.stdout, done.stderr)
     reply = normalize_reply(cli, raw, done.stderr)
-    reply["usage_state"] = "measured" if isinstance(raw.get("usage"), dict) and raw["usage"] else "unknown"
+    reply["usage_state"] = "measured" if _has_counters(raw.get("usage")) else "unknown"
     rounds = _jsonl(ledger / "rounds.jsonl")
     _account_usage(reply, rounds, args.conversation, args.tag, started)
     reply["finished_at"] = time.time()

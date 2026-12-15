@@ -14,9 +14,14 @@ from pathlib import Path
 
 from ledger_safety import LedgerError, read_record
 
+ATTEMPT_TAG = re.compile(r"p\d+-r[1-9]\d*")
 ATTEMPT_MARKER = re.compile(r"^(p\d+-r[1-9]\d*)-attempt(?:\.json)?$")
 STATES = ("measured", "not-dispatched", "unknown")
 USAGE_RECORDS = "usage.jsonl"
+MARKER_RECOVERY = (
+    "record a reservation or the measured amount for its tag with discuss_log.py reconcile, then restore the "
+    "marker from an intact copy or remove it"
+)
 CONTINUATIONS = "continuations.jsonl"
 
 
@@ -74,20 +79,25 @@ def marker_estimate(path: Path) -> int | None:
     try:
         value = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise AccountingError(f"{path} is incomplete; record a reservation for this attempt with reconcile") from error
+        raise AccountingError(f"{path} is incomplete; {MARKER_RECOVERY}") from error
     estimate = value.get("estimate") if isinstance(value, dict) else None
     if type(estimate) is not int or estimate <= 0:
-        raise AccountingError(f"{path} holds no usable estimate; record a reservation with reconcile")
+        raise AccountingError(f"{path} holds no usable estimate; {MARKER_RECOVERY}")
     return estimate
 
 
-def markers(ledger: Path) -> dict[str, Path]:
-    found: dict[str, Path] = {}
+def marker_paths(ledger: Path) -> list[tuple[str, Path]]:
+    """Every attempt marker with its tag; an attempt can have both an older and a newer marker name."""
+    found = []
     for path in sorted(ledger.iterdir()):
         match = ATTEMPT_MARKER.match(path.name)
         if match:
-            found[match[1]] = path
+            found.append((match[1], path))
     return found
+
+
+def markers(ledger: Path) -> dict[str, Path]:
+    return dict(marker_paths(ledger))
 
 
 def _run(ledger: Path) -> dict:
@@ -122,9 +132,30 @@ def saved_limits(ledger: Path) -> tuple[int, int | None, list[dict]]:
 
 
 def phase_cap(cap: int | None, continuations: list[dict], phase: str) -> int | None:
-    if cap is None:
+    """Attempt cap of a phase: a saved cap plus its increments, or, for an uncapped run, the continuation
+    segment an explicit increment opened (attempts at that continuation plus the increment)."""
+    rows = [row for row in continuations if row.get("phase") == phase and (row.get("rounds_increment") or 0) > 0]
+    if cap is not None:
+        return cap + sum(row["rounds_increment"] for row in rows)
+    segments = [row for row in rows if type(row.get("segment_start_attempts")) is int]
+    if not segments:
         return None
-    return cap + sum(row.get("rounds_increment", 0) or 0 for row in continuations if row.get("phase") == phase)
+    latest = segments[-1]
+    return latest["segment_start_attempts"] + latest["rounds_increment"]
+
+
+def recorded_tags(ledger: Path) -> set[str]:
+    """Every attempt tag the ledger knows: rounds, markers and reconciliation records."""
+    tags = {row["tag"] for row in read_jsonl(ledger / "rounds.jsonl") if isinstance(row.get("tag"), str)}
+    tags |= set(markers(ledger))
+    tags |= {row["tag"] for row in read_jsonl(ledger / USAGE_RECORDS)
+             if isinstance(row.get("tag"), str) and ATTEMPT_TAG.fullmatch(row["tag"])}
+    return tags
+
+
+def phase_attempts(ledger: Path, phase: str) -> int:
+    """Attempt tags of a phase saved so far, without reading their usage."""
+    return sum(1 for tag in recorded_tags(ledger) if _phase(tag) == phase)
 
 
 def attempt_usage(ledger: Path) -> dict:
@@ -135,10 +166,17 @@ def attempt_usage(ledger: Path) -> dict:
     for record in read_jsonl(ledger / USAGE_RECORDS):
         records[record.get("tag", "")] = record
     found = markers(ledger)
+    # Every marker must be readable, whichever record later decides its usage.
+    estimates: dict[str, int] = {}
+    for tag, path in marker_paths(ledger):
+        estimate = marker_estimate(path)
+        if estimate is not None:
+            estimates[tag] = estimate
     covered = {tag: row["tag"] for row in rows for tag in row.get("covers") or []}
     result = {"measured": 0, "reserved": 0, "unknown": [], "covered": covered, "phases": {}, "states": {}}
     missing = []
-    for tag in sorted(set(by_tag) | set(found)):
+    # A reconciled tag whose damaged marker was removed still counts once.
+    for tag in sorted(set(by_tag) | set(found) | {tag for tag in records if ATTEMPT_TAG.fullmatch(tag)}):
         phase = result["phases"].setdefault(_phase(tag), {"measured": 0, "reserved": 0, "attempts": 0})
         phase["attempts"] += 1
         row = by_tag.get(tag)
@@ -162,7 +200,7 @@ def attempt_usage(ledger: Path) -> dict:
         if record and record.get("kind") == "reserve":
             amount = _whole(record.get("amount"), "reservation", ledger / USAGE_RECORDS)
         else:
-            amount = marker_estimate(found[tag]) if tag in found else None
+            amount = estimates.get(tag)
         if not amount:
             missing.append(tag)
             continue

@@ -289,8 +289,15 @@ class PrivateRecords(Base):
             fresh = self.root / "reviews" / "pr-1"
             caller = self.root / "caller"
             caller.mkdir()
-            (caller / "fix-checkpoint.json").write_text("{}")
+            (caller / "run.json").write_text(json.dumps({"phase": "review-fix"}))
             caller.chmod(0o755)
+            checkpoint_only = self.root / "checkpoint-only"
+            checkpoint_only.mkdir()
+            (checkpoint_only / "fix-checkpoint.json").write_text("{}")
+            checkpoint_only.chmod(0o755)
+            before = snapshot_tree(checkpoint_only)
+            self.assertEqual(log("prepare", checkpoint_only, "--kind", "pr-review")[0], 3)
+            self.assertEqual(snapshot_tree(checkpoint_only), before)
             for ledger in (fresh, caller):
                 with self.subTest(ledger=ledger.name):
                     self.assertEqual(log("prepare", ledger, "--kind", "pr-review")[0], 0)
@@ -374,14 +381,18 @@ class PrivateRecords(Base):
 
     def test_ac117_legacy_review_ledger_on_continuation(self) -> None:
         base, head = "a" * 40, "b" * 40
-        matching, other = self.root / "legacy", self.root / "other"
-        for folder, target in ((matching, "pr/7"), (other, "pr/8")):
+        matching, other, prompt_only = self.root / "legacy", self.root / "other", self.root / "prompt-only"
+        for folder, target in ((matching, "pr/7"), (other, "pr/70"), (prompt_only, "pr/7")):
             folder.mkdir()
-            (folder / "p1-r1-prompt.md").write_text(f"Target {target}\nBase {base}\nHead {head}\n")
+            (folder / "p1-r1-prompt.md").write_text(f"Target {target} (see pr/7)\nBase {base}\nHead {head}\n")
             (folder / "p1-r1-prompt.md").chmod(0o644)
+            if folder is not prompt_only:
+                state = {"target": target, "base_sha": base, "head_sha": head}
+                (folder / "result.json").write_text(json.dumps(state))
             folder.chmod(0o755)
         records = (matching / "p1-r1-prompt.md").read_bytes()
         before_other = snapshot_tree(other)
+        before_prompt_only = snapshot_tree(prompt_only)
         args = ("--kind", "pr-review", "--target", "pr/7", "--base", base, "--head", head)
         self.assertEqual(log("prepare", matching, *args)[0], 0)
         self.assertEqual(mode(matching), 0o700)
@@ -389,6 +400,37 @@ class PrivateRecords(Base):
         self.assertEqual((matching / "p1-r1-prompt.md").read_bytes(), records)
         self.assertEqual(log("prepare", other, *args)[0], 3)
         self.assertEqual(snapshot_tree(other), before_other)
+        # Prompt text alone is not saved review state, even when it names the target and both commits.
+        self.assertEqual(log("prepare", prompt_only, *args)[0], 3)
+        self.assertEqual(snapshot_tree(prompt_only), before_prompt_only)
+
+    def test_tag_outside_the_attempt_pattern_is_refused(self) -> None:
+        ledger = self.discussion()
+        for tag in ("p1-r0", "x1", "../p1-r1", "p1-r1/extra"):
+            with self.subTest(tag=tag):
+                output = io.StringIO()
+                with mock.patch.object(discuss_round.subprocess, "run") as run, \
+                        redirect_stdout(output), redirect_stderr(output):
+                    code = discuss_round.main([str(ledger), tag, "--cli", "claude", "--test", "--estimate", "1"])
+                self.assertEqual(code, 8)
+                run.assert_not_called()
+        self.assertEqual(usage_ledger.markers(ledger), {})
+
+    def test_hard_linked_record_is_not_truncated(self) -> None:
+        ledger = self.discussion()
+        outside = self.root / "outside.txt"
+        outside.write_text("keep")
+        os.link(outside, ledger / "stats.md")
+        with self.assertRaises(ledger_safety.LedgerError):
+            ledger_safety.write_record(ledger / "stats.md", b"new")
+        self.assertEqual(outside.read_text(), "keep")
+
+    def test_special_lock_file_is_refused_without_blocking(self) -> None:
+        ledger = self.discussion()
+        os.mkfifo(ledger / ledger_safety.LOCK_NAME, 0o600)
+        with self.assertRaises(ledger_safety.LedgerError):
+            with ledger_safety.ledger_lock(ledger):
+                pass
 
 
 class UnknownUsage(Base):
@@ -456,6 +498,51 @@ class UnknownUsage(Base):
         self.assertEqual(launch(ledger, "p1-r1", claude_reply(None), "--estimate", "30000")[0], 0)
         usage = usage_ledger.attempt_usage(ledger)
         self.assertEqual((usage["states"], usage["reserved"]), ({"p1-r1": "unknown"}, 30_000))
+
+    def test_reply_with_null_counters_is_unknown(self) -> None:
+        ledger = self.discussion()
+        for tag, counters in (("p1-r1", {"input_tokens": None, "output_tokens": None}), ("p1-r2", {"metadata": 1})):
+            payload = {"session_id": "s-1", "result": "VERDICT: DONE", "is_error": False, "usage": counters}
+            reply = mock.Mock(stdout=json.dumps(payload), stderr="", returncode=0)
+            self.assertEqual(launch(ledger, tag, reply, "--estimate", "30000")[0], 0)
+        usage = usage_ledger.attempt_usage(ledger)
+        self.assertEqual((usage["states"], usage["reserved"]), ({"p1-r1": "unknown", "p1-r2": "unknown"}, 60_000))
+
+    def test_partial_marker_stops_accounting_even_when_measured(self) -> None:
+        ledger = self.discussion()
+        self.assertEqual(launch(ledger, "p1-r1", claude_reply(10), "--estimate", "10")[0], 0)
+        marker = ledger / "p1-r1-attempt"
+        marker.chmod(0o600)
+        marker.write_text('{"estimate":')
+        code, output = log("budget", ledger, "--estimate", "1")
+        self.assertEqual(code, 3)
+        self.assertIn("p1-r1-attempt", output)
+        # The named recovery works: reconcile, then remove the damaged marker; the tag still counts once.
+        self.assertEqual(log("reconcile", ledger, "p1-r1", "--measured", "10", "--source", "console")[0], 3)
+        marker.unlink()
+        self.assertEqual(log("budget", ledger, "--estimate", "1")[0], 0)
+        self.assertEqual(usage_ledger.attempt_usage(ledger)["measured"], 10)
+
+    def test_reconciled_unknown_attempt_counts_after_marker_removal(self) -> None:
+        ledger = self.discussion()
+        self.assertEqual(launch(ledger, "p1-r1", "timeout", "--estimate", "500")[0], 3)
+        marker = ledger / "p1-r1-attempt"
+        marker.chmod(0o600)
+        marker.write_text('{"estimate":')
+        self.assertEqual(log("reconcile", ledger, "p1-r1", "--reserve", "700", "--source", "estimate")[0], 0)
+        marker.unlink()
+        self.assertEqual(usage_ledger.attempt_usage(ledger)["reserved"], 700)
+        # The reconciled tag stays used: a new launch cannot reuse it.
+        code, _, run = launch(ledger, "p1-r1", claude_reply(1), "--estimate", "1")
+        self.assertEqual(code, 4)
+        run.assert_not_called()
+
+    def test_duplicate_marker_names_are_all_validated(self) -> None:
+        ledger = self.discussion()
+        (ledger / "p1-r1-attempt").write_text('{"estimate":')
+        (ledger / "p1-r1-attempt.json").write_text(json.dumps({"estimate": 5}))
+        with self.assertRaises(usage_ledger.AccountingError):
+            usage_ledger.attempt_usage(ledger)
 
     def test_ac98_unknown_attempt_without_estimate_stops_spending(self) -> None:
         empty_marker = self.discussion()
@@ -628,6 +715,15 @@ class UnknownUsage(Base):
         self.assertEqual(code, 1)
         self.assertIn("attempt cap 2", output)
         code, _, run = launch(ledger, "p1-r3", None, "--estimate", "1")
+        self.assertEqual(code, 7)
+        run.assert_not_called()
+
+    def test_continuation_rounds_cap_an_uncapped_run_segment(self) -> None:
+        ledger = self.discussion(500_000)
+        self.assertEqual(launch(ledger, "p1-r1", claude_reply(10), "--estimate", "10")[0], 0)
+        self.assertEqual(log("continue", ledger, "--note", "one more", "--add-rounds", "1", "--phase", "p1")[0], 0)
+        self.assertEqual(launch(ledger, "p1-r2", claude_reply(10), "--estimate", "10")[0], 0)
+        code, _, run = launch(ledger, "p1-r3", None, "--estimate", "10")
         self.assertEqual(code, 7)
         run.assert_not_called()
 

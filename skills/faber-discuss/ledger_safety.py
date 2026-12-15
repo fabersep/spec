@@ -105,6 +105,14 @@ def _confirm_private(path: Path) -> None:
         )
 
 
+def _confirm_fd_private(handle: int, path: Path) -> None:
+    if os.fstat(handle).st_mode & 0o077:
+        raise LedgerError(
+            f"owner-only access to {path} could not be confirmed (the file system may ignore permissions); "
+            "choose a ledger path on a local disk"
+        )
+
+
 def _make_private_dirs(ledger: Path) -> None:
     missing = []
     current = Path(os.path.abspath(ledger))
@@ -148,6 +156,7 @@ def _tighten_entry(dir_fd: int, name: str, where: Path) -> None:
         if (opened.st_dev, opened.st_ino) != (info.st_dev, info.st_ino):
             raise LedgerError(f"{path} changed while it was checked; inspect the ledger")
         os.fchmod(handle, stat.S_IMODE(opened.st_mode) & ~0o077)
+        _confirm_fd_private(handle, path)
     finally:
         os.close(handle)
 
@@ -158,6 +167,7 @@ def _tighten_dir(dir_fd: int, where: Path) -> None:
         raise LedgerError(f"{where} belongs to another user; choose a new ledger")
     if info.st_mode & 0o077:
         os.fchmod(dir_fd, stat.S_IMODE(info.st_mode) & ~0o077)
+        _confirm_fd_private(dir_fd, where)
     for name in sorted(os.listdir(dir_fd)):
         _tighten_entry(dir_fd, name, where)
 
@@ -216,23 +226,15 @@ def ledger_kind(ledger: Path) -> str | None:
         if run.get("phase") in DISCUSS_PHASES:
             return "discuss"
         raise LedgerError(f"{ledger / 'run.json'} has an unknown phase; inspect the run record")
-    if (ledger / "fix-checkpoint.json").exists():
-        return "review-fix"
     return None
 
 
 def _legacy_review_matches(ledger: Path, target: str, base: str, head: str) -> bool:
+    # Only the saved review state identifies the review; prompt text can quote other targets.
     result = _read_json(ledger / "result.json")
-    if result is not None:
-        return (result.get("target"), result.get("base_sha"), result.get("head_sha")) == (target, base, head)
-    for prompt in sorted(ledger.glob("p*-r*-prompt.md")):
-        info = prompt.lstat()
-        if not stat.S_ISREG(info.st_mode):
-            continue
-        text = prompt.read_text(encoding="utf-8", errors="replace")
-        if target in text and base in text and head in text:
-            return True
-    return False
+    if result is None:
+        return False
+    return (result.get("target"), result.get("base_sha"), result.get("head_sha")) == (target, base, head)
 
 
 def prepare(ledger: Path, kind: str, *, new_run: bool, legacy: tuple[str, str, str] | None = None) -> None:
@@ -293,7 +295,8 @@ def open_record(path: Path, flags: int, mode: int = 0o600):
             if info.st_uid != _uid() or info.st_mode & 0o077:
                 raise LedgerError(f"{path.parent} is not an owner-only folder; run discuss_log.py protect")
         try:
-            handle = os.open(path.name if folder is not None else path, flags | NOFOLLOW, mode, dir_fd=folder)
+            handle = os.open(path.name if folder is not None else path, (flags & ~os.O_TRUNC) | NOFOLLOW, mode,
+                             dir_fd=folder)
         except OSError as error:
             if error.errno in (errno.ELOOP, errno.EMLINK):
                 raise LedgerError(f"{path} is a link inside the ledger; remove it or choose a new ledger") from error
@@ -302,6 +305,8 @@ def open_record(path: Path, flags: int, mode: int = 0o600):
         if not stat.S_ISREG(info.st_mode) or info.st_nlink > 1:
             os.close(handle)
             raise LedgerError(f"{path} is not a single regular file; inspect the ledger")
+        if flags & os.O_TRUNC:
+            os.ftruncate(handle, 0)
         if not flags & (os.O_WRONLY | os.O_RDWR):
             kind = "rb"
         else:
@@ -342,6 +347,12 @@ def publish_record(path: Path, data: bytes) -> bool:
         return False
     finally:
         os.unlink(temporary)
+    if POSIX:  # Make the published name itself durable, not only the file contents.
+        folder = os.open(path.parent, os.O_RDONLY | DIRECTORY | NOFOLLOW)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
     return True
 
 
@@ -354,7 +365,11 @@ def ledger_lock(ledger: Path):
         yield
         return
     # The lock is taken before an older ledger is tightened, so only the lock file itself must not be a link.
-    handle = os.open(ledger / LOCK_NAME, os.O_WRONLY | os.O_CREAT | os.O_APPEND | NOFOLLOW, 0o600)
+    try:
+        handle = os.open(ledger / LOCK_NAME, os.O_WRONLY | os.O_CREAT | os.O_APPEND | NOFOLLOW
+                         | getattr(os, "O_NONBLOCK", 0), 0o600)
+    except OSError as error:
+        raise LedgerError(f"{ledger / LOCK_NAME} is not this ledger's lock file ({error.strerror}); remove it") from error
     try:
         info = os.fstat(handle)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink > 1 or (POSIX and info.st_uid != _uid()):
