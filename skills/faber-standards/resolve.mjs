@@ -261,30 +261,38 @@ function matchesDetect(entries, detectAlternatives) {
   );
 }
 
-export function matchScopeGlob(pattern, targetRelPath) {
-  let normPattern = pattern.trim().replace(/^`+|`+$/g, '').replace(/^\.\//, '');
-  const normTarget = targetRelPath.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+export function matchScopeGlob(pattern, targetRelPath, { isDirectory = true } = {}) {
+  const normPattern = pattern.trim().replace(/^`+|`+$/g, '').replace(/^\.\//, '');
+  const slashTarget = targetRelPath.replace(/\\/g, '/');
+  const normTarget = slashTarget.replace(/^\.\//, '').replace(/\/+$/, '');
 
   if (normPattern === '*' || normPattern === '**' || normPattern === '.') {
     return true;
   }
-  // Gitignore semantics: a trailing `/` names a directory, which matches the
-  // directory itself (`src` or `src/`) and every path below it, never a
-  // sibling such as `srcx`.
-  const matchesDirectory = normPattern.endsWith('/');
-  if (matchesDirectory) {
-    normPattern = normPattern.replace(/\/+$/, '');
+  if (!normPattern.endsWith('/')) {
+    return globToRegExp(normPattern).test(normTarget);
   }
+  // Gitignore semantics: a trailing `/` names a directory. It matches every
+  // path below it and the directory itself (`src` or `src/`), but never a
+  // sibling such as `srcx`, a regular file named `src`, or the repository root.
+  if (globToRegExp(`${normPattern}**`).test(normTarget)) {
+    return true;
+  }
+  const targetIsDirectory = isDirectory || slashTarget.endsWith('/');
+  const isRoot = normTarget === '' || normTarget === '.';
+  return targetIsDirectory && !isRoot && globToRegExp(normPattern.replace(/\/+$/, '')).test(normTarget);
+}
 
-  // Convert gitignore-style glob to RegExp:
-  // ** crosses path boundaries; * matches within a single path segment.
+// Convert a gitignore-style glob to an anchored RegExp:
+// ** crosses path boundaries; * matches within a single path segment.
+function globToRegExp(glob) {
   let regexStr = '^';
   let i = 0;
-  while (i < normPattern.length) {
-    const ch = normPattern[i];
+  while (i < glob.length) {
+    const ch = glob[i];
     if (ch === '*') {
-      if (normPattern[i + 1] === '*') {
-        if (normPattern[i + 2] === '/') {
+      if (glob[i + 1] === '*') {
+        if (glob[i + 2] === '/') {
           regexStr += '(?:.+/)?';
           i += 3;
         } else {
@@ -306,8 +314,7 @@ export function matchScopeGlob(pattern, targetRelPath) {
       i += 1;
     }
   }
-  regexStr += matchesDirectory ? '(?:/.*)?$' : '$';
-  return new RegExp(regexStr).test(normTarget);
+  return new RegExp(`${regexStr}$`);
 }
 
 function stripCell(cell) {
@@ -447,15 +454,20 @@ export function resolveStandards({
 
   const rawTargets = targets.length > 0 ? targets : ['.'];
   const normalizedTargets = [];
+  const directoryTargets = new Set();
   const stackScopes = new Map(); // packId -> Set<scope>
 
   for (const t of rawTargets) {
     const absTarget = path.isAbsolute(t) ? path.resolve(t) : path.resolve(repoRoot, t);
     const relTarget = path.relative(repoRoot, absTarget).split(path.sep).join('/') || '.';
     normalizedTargets.push(relTarget);
+    const targetIsDirectory = fs.existsSync(absTarget) && fs.statSync(absTarget).isDirectory();
+    if (targetIsDirectory || /[\\/]$/.test(t)) {
+      directoryTargets.add(relTarget);
+    }
 
     let startDir;
-    if (fs.existsSync(absTarget) && fs.statSync(absTarget).isDirectory()) {
+    if (targetIsDirectory) {
       startDir = absTarget;
     } else {
       startDir = path.dirname(absTarget);
@@ -577,7 +589,9 @@ export function resolveStandards({
       continue;
     }
 
-    const matchedPaths = normalizedTargets.filter((t) => matchScopeGlob(row.scope, t));
+    const matchedPaths = normalizedTargets.filter((t) =>
+      matchScopeGlob(row.scope, t, { isDirectory: directoryTargets.has(t) }),
+    );
     if (matchedPaths.length > 0) {
       matchedExceptions.push({
         id: row.ruleId,
