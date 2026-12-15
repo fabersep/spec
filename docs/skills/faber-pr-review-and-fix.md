@@ -89,6 +89,7 @@ flowchart TD
 
 ```text
 ~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>-fix/
+├── verified.json       # Verified set the handoff is derived from
 ├── result.json         # Handoff file; after a fix phase, action=fix with post_fix
 ├── summary.md          # Secret-masked final report
 ├── run.json            # Options, phase review-fix, end reason
