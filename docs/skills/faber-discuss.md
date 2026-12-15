@@ -99,6 +99,10 @@ For the current revision, use the [live smoke-check procedure](../testing/faber-
 
 ## How the Two-Phase Loop Works
 
+<p align="center">
+  <img src="../assets/faber-discuss.svg" alt="faber-discuss cross-model loop: the author agent briefs a strictly read-only external reviewer model on numbered findings F-1 to F-n, drafts the PRD and BDD from closed decisions, and hands you a short summary with numbered owner questions OQ-n." width="920">
+</p>
+
 ```mermaid
 flowchart TD
     A["Parse args, initialize ledger and write brief"] --> A1{"Known critical choice?"}
