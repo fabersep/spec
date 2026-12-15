@@ -2,6 +2,13 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.1](https://github.com/fabersep/spec/compare/v0.11.0...v0.11.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **standards:** match a directory exception scope against the directory itself ([#82](https://github.com/fabersep/spec/issues/82)) ([02e3a39](https://github.com/fabersep/spec/commit/02e3a395dc08c9e6ceffa6e921dbc11b9d5a4c50))
+
 ## [0.11.0](https://github.com/fabersep/spec/compare/v0.10.0...v0.11.0) (2026-12-15)
 
 
