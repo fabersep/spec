@@ -40,7 +40,7 @@ Resolve relative to this `SKILL.md` (`../..`), falling back to `~/.faber/spec/` 
 | `confidence` | `80` | As in `faber-pr-review` |
 | `cli` / `model` | Opposite vendor CLI (`codex` when the user names it); `opus` / `gemini-4-neon-medium` / `gpt-6-sol` | `cross-model` only; `--test` restricts to cheapest models |
 | `budget` | `500000` uncached tokens | One budget for review, debate, and verification together |
-| `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>-fix/` | One `0700` directory for the whole run |
+| `ledger` | `${FABER_USER_HOME:-~}/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>-fix/` | One owner-only directory for the whole run, created by `init` |
 
 For an explicit continuation, accept `faber-pr-review-and-fix continue <ledger>` and use the saved target and options. Arguments may come in any order or as natural language. Before starting, print **one line**: resolved target, base/head SHAs (or `working-tree (no head commit hash)`), and every option above.
 
@@ -49,7 +49,7 @@ For an explicit continuation, accept `faber-pr-review-and-fix continue <ledger>`
 ## Step 3: Set Up the Run (Pin, Ledger, Owned Worktree)
 
 1. Resolve and pin `base` and `head` exactly as `faber-pr-review` Step 2 does (host CLI checks, PR state, namespaced temporary ref `refs/faber-review/pr-<id>-<uniq>`, empty-diff exit).
-2. Create the ledger (`mkdir -p` then `chmod 700`) and open the run record:
+2. Open the run record; `init` is the run's first write and creates the ledger owner-only (exit `3` with a recovery step for an unsafe or non-empty path):
    ```bash
    python3 <discuss_log_path> init <ledger> --topic <target-slug> --scenario pr-review-and-fix \
      --author-model <your-model> --reviewer-cli <cli|-> --reviewer-model <model|none> \
@@ -116,6 +116,7 @@ Every later step reads the findings, verdict, `reviewer_conversation_id`, and `l
 | `3` timeout, `4` no findings and no verdict | Retry the same logical step once with a short format reminder through the attempt helper. Keep both attempt tags, prompts, replies, and usage records. Resume uses the same retry count. A second failure is handled like exit `2`. |
 | `5` new conversation | Tell the user the old and new conversation IDs and that history was lost; discard that reply; send the same logical round as a compact cold packet through the helper under a new tag; use and record the new conversation ID for every later round. Save the retry state before dispatch. |
 | `10` budget | Stop before dispatch with reason `budget`. Report measured usage and estimates reserved for unknown usage. |
+| `8` unsafe or unreadable ledger | Stop before dispatch, keep all edits, and report the runner diagnostic and its recovery step. |
 | `11` unsafe checkpoint or unknown usage without an estimate | Stop before dispatch, keep all edits, and report the helper diagnostic. |
 
 ---

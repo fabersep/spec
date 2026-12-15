@@ -21,6 +21,8 @@ class FixStateTests(unittest.TestCase):
         self.repo.mkdir()
         self.ledger = self.repo / ".review"
         self.ledger.mkdir()
+        # The loop's run record (written by discuss_log.py init) is the ledger's ownership evidence.
+        (self.ledger / "run.json").write_text(json.dumps({"phase": "review-fix"}))
         self.prompt = self.ledger / "safe-prompt.md"
         self.prompt.write_text("Review the proposed change.")
         self.code = self.repo / "example.txt"
@@ -150,6 +152,19 @@ class FixStateTests(unittest.TestCase):
         self.assertIn("p1-r2", self.attempt(1, 40).stdout)
         self.assertEqual(partial.read_bytes(), b'{"usage":')
         self.assertIn('"measured": 25', self.cli("usage").stdout)
+
+    def test_ac_105_launch_without_usage_is_reserved_once(self):
+        self.save("review")
+        response = {"result": "VERDICT: APPROVE", "session_id": "fixture"}
+        self.reviewer.write_text(f"#!/bin/sh\nprintf '%s\\n' '{json.dumps(response)}'\n")
+        self.assertIn("p1-r1", self.attempt(1, 40).stdout)
+        self.assertEqual(sorted(path.name for path in self.ledger.glob("p1-r1-attempt*")), ["p1-r1-attempt.json"])
+        row = json.loads((self.ledger / "rounds.jsonl").read_text())
+        self.assertEqual(row["usage_state"], "unknown")
+        usage = json.loads(self.cli("usage").stdout)
+        self.assertEqual(usage, {"measured": 0, "reserved_unknown": 40, "unknown": ["p1-r1"], "budget": 100})
+        for path in self.ledger.iterdir():
+            self.assertEqual(path.stat().st_mode & 0o077, 0, path)
 
     def test_ac_39_completed_round_usage_survives_truncated_reply(self):
         self.save("review")

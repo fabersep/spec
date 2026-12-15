@@ -15,6 +15,7 @@ import tempfile
 DISCUSS = Path(__file__).resolve().parent.parent / "faber-discuss"
 sys.path.insert(0, str(DISCUSS))
 from discuss_log import redact_text  # noqa: E402
+from ledger_safety import LedgerError, secure_existing, write_record  # noqa: E402
 
 
 CHECKPOINT = "fix-checkpoint.json"
@@ -239,8 +240,7 @@ def reserve_attempt(ledger, phase, estimate, budget):
     used.update(int(tag.split("-r")[1]) for tag in attempts if tag.startswith(f"p{phase}-r"))
     tag = f"p{phase}-r{max(used, default=0) + 1}"
     # Exclusive creation is the reservation. A partial record fails closed on retry.
-    with (ledger / f"{tag}-attempt.json").open("x", encoding="utf-8") as output:
-        json.dump({"estimate": estimate}, output)
+    write_record(ledger / f"{tag}-attempt.json", json.dumps({"estimate": estimate}).encode("utf-8"), exclusive=True)
     return tag
 
 
@@ -258,11 +258,10 @@ def launch(args, ledger):
     tag = reserve_attempt(ledger, args.phase, args.estimate, saved_budget(options))
     if tag is None:
         return 10
-    with (ledger / f"{tag}-prompt.md").open("xb") as output:
-        output.write(prompt)
+    write_record(ledger / f"{tag}-prompt.md", prompt, exclusive=True)
     print(f"Reviewer attempt: {tag}", flush=True)
     command = [sys.executable, str(runner), str(ledger), tag, "--cli", options["cli"],
-               "--model", options["model"], "--cwd", args.review_root, "--add-dir", str(ledger)]
+               "--model", options["model"], "--cwd", args.review_root, "--add-dir", str(ledger), "--caller", "fix"]
     if args.conversation:
         command.extend(["--conversation", args.conversation])
     if args.phase in (1, 3):
@@ -296,6 +295,7 @@ def main():
     args = parser.parse_args()
     ledger = Path(args.ledger).resolve()
     try:
+        secure_existing(ledger)
         if args.command == "attempt":
             return launch(args, ledger)
         if args.command == "usage":

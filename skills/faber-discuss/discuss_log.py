@@ -4,13 +4,23 @@
   discuss_log.py init <ledger> --topic T --scenario S --author-model M --author-effort E
                        --reviewer-cli CLI --reviewer-model R [--budget N] [--rounds N]
                        [--phase both|discuss|spec|review-fix] [--repo PATH ...]
+                       the first write of a run: creates the owner-only ledger and run.json
+  discuss_log.py prepare <ledger> --kind pr-review [--target T --base SHA --head SHA]
+                       create or accept an owner-only pull request review ledger before its first write
+  discuss_log.py protect <ledger>
+                       remove group and other access from the ledger without following links
   discuss_log.py rule <ledger> <round-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|SETTLED|STALEMATE
                        [--reason wrong-claim|out-of-scope|already-covered|owner-decides|valid] [--note TEXT]
   discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate|zero-progress [--author-tokens N]
                        [--author-context N] [--plan-5h PCT]
   discuss_log.py outcome <ledger> F-n --was right|wrong [--note TEXT]
-  discuss_log.py budget <ledger> --budget N [--estimate N]
-                       exit 0 when the round fits, 1 when out of budget, 2 for an invalid estimate
+  discuss_log.py budget <ledger> [--budget N] [--estimate N] [--phase pN --phase-ceiling N]
+                       exit 0 when the round fits, 1 when out of budget, 2 for an invalid estimate,
+                       3 when the ledger or its usage cannot be established
+  discuss_log.py reconcile <ledger> <tag> (--reserve N | --measured N) --source TEXT
+                       record a reservation or a measured amount for an attempt with unknown usage
+  discuss_log.py continue <ledger> --note TEXT [--add-budget N] [--add-rounds N --phase pN]
+                       record a continuation and its explicit increments
   discuss_log.py cycle <ledger> <k> --open-before N --open-after N [--new-failing-checks N]
                        [--open-owner N] --max-cycles N
                        record one fix cycle and print the loop decision (continue|clean|zero-progress|cap)
@@ -21,7 +31,9 @@
   discuss_log.py stats <ledger>
 
 Files in the ledger: run.json, rounds.jsonl, rulings.jsonl, outcomes.jsonl, cycles.jsonl, stats.md,
-transcript.md, and per-round p<phase>-r<n>-prompt.md / -reply.json / -reply.md."""
+transcript.md, usage.jsonl, continuations.jsonl, and per-round p<phase>-r<n>-prompt.md / -reply.json /
+-reply.md / -attempt. Every helper validates and tightens the ledger before it reads or writes it; ledger and
+helper errors exit 3 with a recovery step."""
 
 from __future__ import annotations
 
@@ -36,6 +48,15 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ledger_safety import (  # noqa: E402
+    NOFOLLOW, LedgerError, append_record, ledger_kind, ledger_lock, prepare, secure_existing, write_record,
+)
+from usage_ledger import (  # noqa: E402
+    CONTINUATIONS, USAGE_RECORDS, AccountingError, attempt_usage, check_launch, markers, phase_cap, read_jsonl,
+    phase_attempts, recorded_tags, report_lines, row_state, saved_limits,
+)
 
 RULINGS = ("ACCEPT", "REJECT", "PARTIAL", "OWNER", "SETTLED", "STALEMATE")
 REASONS = ("valid", "wrong-claim", "out-of-scope", "already-covered", "owner-decides")
@@ -84,12 +105,12 @@ def redact_ledger(ledger: Path) -> dict[str, int]:
     """Mask secrets in place in every text file under the ledger; return {relative path: masked values}."""
     changed: dict[str, int] = {}
     for path in sorted(ledger.rglob("*")):
-        if not path.is_file() or path.suffix not in TEXT_SUFFIXES:
+        if path.is_symlink() or not path.is_file() or path.suffix not in TEXT_SUFFIXES:
             continue
         original = path.read_text(errors="replace")
         masked, count = redact_text(original)
         if count and masked != original:
-            path.write_text(masked)
+            write_record(path, masked.encode("utf-8"))
             changed[str(path.relative_to(ledger))] = count
     return changed
 def snapshot_paths(ledger: Path, tag: str) -> tuple[Path, Path, Path]:
@@ -110,7 +131,7 @@ def frozen_file_info(path: Path) -> dict:
 
 def write_frozen(path: Path, contents: bytes) -> None:
     # The creating descriptor can write; later opens, including cp over this path, cannot.
-    with open(path, "xb", opener=lambda name, flags: os.open(name, flags, 0o400)) as output:
+    with open(path, "xb", opener=lambda name, flags: os.open(name, flags | NOFOLLOW, 0o400)) as output:
         output.write(contents)
 
 
@@ -126,7 +147,7 @@ def seal_snapshot(ledger: Path, tag: str, prd: Path, bdd: Path) -> None:
         if path.exists() or path.is_symlink():
             raise ValueError(f"{path.name} already exists; choose an unused round tag.")
 
-    seal.parent.mkdir(exist_ok=True)
+    seal.parent.mkdir(mode=0o700, exist_ok=True)
     for path, contents in zip((prd_copy, bdd_copy), sources):
         write_frozen(path, contents)
     manifest = {path.name: frozen_file_info(path) for path in (prd_copy, bdd_copy)}
@@ -183,9 +204,7 @@ def _jsonl(path: Path) -> list[dict]:
 
 
 def _append(path: Path, row: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as handle:
-        handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    append_record(path, (json.dumps(row, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
 def _commit(path: str) -> str:
@@ -195,7 +214,7 @@ def _commit(path: str) -> str:
 
 def cmd_init(args: argparse.Namespace) -> int:
     ledger = Path(args.ledger)
-    ledger.mkdir(parents=True, exist_ok=True)
+    prepare(ledger, "review-fix" if args.phase == "review-fix" else "discuss", new_run=True)
     run = {
         "topic": args.topic,
         "scenario": args.scenario,
@@ -211,7 +230,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         run["author"]["context_start"] = args.author_context
     if args.plan_5h is not None:
         run["author"]["plan_5h_start"] = args.plan_5h
-    (ledger / "run.json").write_text(json.dumps(run, indent=2, ensure_ascii=False))
+    write_record(ledger / "run.json", json.dumps(run, indent=2, ensure_ascii=False).encode("utf-8"), exclusive=True)
     print(f"run.json written: {ledger / 'run.json'}")
     return 0
 
@@ -244,32 +263,127 @@ def cmd_end(args: argparse.Namespace) -> int:
         author["context_end"] = args.author_context
     if args.plan_5h is not None:
         author["plan_5h_end"] = args.plan_5h
-    path.write_text(json.dumps(run, indent=2, ensure_ascii=False))
+    write_record(path, json.dumps(run, indent=2, ensure_ascii=False).encode("utf-8"))
     print(f"run ended: {args.reason}")
     return 0
 
 
-def budget_check(ledger: Path, budget: int, estimate: int | None = None) -> tuple[bool, int, int]:
-    """Check the next round against total usage, including retries in both phases.
+def _last_measured(ledger: Path) -> int:
+    rows = read_jsonl(ledger / "rounds.jsonl")
+    measured = [row for row in rows if row_state(row) == "measured"]
+    return int((measured[-1].get("usage") or {}).get("total_tokens", 0) or 0) if measured else 0
 
-    When no estimate is supplied, use the most recently logged attempt.
-    """
-    rows = _jsonl(ledger / "rounds.jsonl")
-    spent = sum(int((row.get("usage") or {}).get("total_tokens", 0) or 0) for row in rows)
+
+def budget_check(ledger: Path, budget: int, estimate: int | None = None) -> tuple[bool, int, int]:
+    """Check the next round against measured usage plus reservations for unknown attempts in every phase.
+
+    When no estimate is supplied, use the most recent measured attempt."""
+    usage = attempt_usage(ledger)
+    spent = usage["measured"] + usage["reserved"]
     if estimate is None:
-        estimate = int((rows[-1].get("usage") or {}).get("total_tokens", 0) or 0) if rows else 0
-    return spent < budget and spent + estimate <= budget, spent, estimate
+        estimate = _last_measured(ledger)
+    return not check_launch(usage, budget, estimate, ""), spent, estimate
 
 
 def cmd_budget(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
     estimate = getattr(args, "estimate", None)
     if estimate is not None and estimate < 0:
         print("ERROR: --estimate must be non-negative", file=sys.stderr)
         return 2
-    fits, spent, estimate = budget_check(Path(args.ledger), args.budget, estimate)
-    state = "ok" if fits else "over: do not send the round, stop with reason budget"
-    print(f"spent {spent} of {args.budget} uncached tokens; next round estimate {estimate}; {state}")
-    return 0 if fits else 1
+    cap = None
+    continuations: list[dict] = []
+    if ledger_kind(ledger) == "discuss":
+        allowance, cap, continuations = saved_limits(ledger)
+        if args.budget is not None and args.budget != allowance:
+            raise AccountingError(
+                f"the saved allowance is {allowance}, not {args.budget}; record an increment with "
+                "discuss_log.py continue --add-budget N"
+            )
+    elif args.budget is None:
+        print("ERROR: --budget is required for a ledger without a discussion run record", file=sys.stderr)
+        return 2
+    else:
+        allowance = args.budget
+    usage = attempt_usage(ledger)
+    if estimate is None:
+        estimate = _last_measured(ledger)
+    phase = getattr(args, "phase", None) or ""
+    reason = check_launch(usage, allowance, estimate, phase, getattr(args, "phase_ceiling", None),
+                          phase_cap(cap, continuations, phase) if phase else None)
+    spent = usage["measured"] + usage["reserved"]
+    state = "ok" if not reason else f"over ({reason}): do not send the round, stop with reason budget"
+    print(f"spent {spent} of {allowance} uncached tokens; next round estimate {estimate}; {state}")
+    for line in report_lines(usage, allowance):
+        print(line)
+    if phase:
+        current = usage["phases"].get(phase, {"measured": 0, "reserved": 0, "attempts": 0})
+        print(f"{phase}: measured {current['measured']}, reserved {current['reserved']} (estimate), "
+              f"attempts {current['attempts']}")
+    return 0 if not reason else 1
+
+
+def cmd_reconcile(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    kind, amount = ("reserve", args.reserve) if args.reserve is not None else ("measured", args.measured)
+    if amount < 0 or (kind == "reserve" and amount == 0):
+        print("ERROR: a reservation must be positive and a measured amount non-negative", file=sys.stderr)
+        return 2
+    with ledger_lock(ledger):
+        rows = {row.get("tag"): row for row in read_jsonl(ledger / "rounds.jsonl")}
+        if args.tag not in recorded_tags(ledger):
+            raise AccountingError(f"{args.tag} is not a recorded attempt in this ledger")
+        covering = {tag: row["tag"] for row in rows.values() for tag in row.get("covers") or []}
+        if args.tag in covering:
+            raise AccountingError(
+                f"{args.tag} is already included in the cumulative measurement of {covering[args.tag]}; "
+                "nothing to record"
+            )
+        if args.tag in rows and row_state(rows[args.tag]) in ("measured", "not-dispatched"):
+            raise AccountingError(f"{args.tag} already has recorded usage; nothing to record")
+        _append(ledger / USAGE_RECORDS, {"at": time.time(), "tag": args.tag, "kind": kind, "amount": amount,
+                                         "source": args.source})
+    print(f"{args.tag}: {kind} {amount} recorded")
+    return 0
+
+
+def cmd_continue(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    for name, value in (("--add-budget", args.add_budget), ("--add-rounds", args.add_rounds)):
+        if value < 0:
+            print(f"ERROR: {name} must be non-negative", file=sys.stderr)
+            return 2
+    if args.add_rounds and not args.phase:
+        print("ERROR: --add-rounds needs --phase", file=sys.stderr)
+        return 2
+    with ledger_lock(ledger):
+        allowance, cap, _ = saved_limits(ledger)
+        run = json.loads((ledger / "run.json").read_text())
+        row = {
+            "at": time.time(), "prior_end_reason": run.get("end_reason", ""), "note": args.note,
+            "phase": args.phase or "", "budget_increment": args.add_budget, "rounds_increment": args.add_rounds,
+        }
+        if cap is None and args.add_rounds:
+            # An uncapped run gets a cap for this continuation segment only.
+            row["segment_start_attempts"] = phase_attempts(ledger, args.phase)
+        _append(ledger / CONTINUATIONS, row)
+    print(f"continuation recorded; allowance now {allowance + args.add_budget} uncached tokens")
+    return 0
+
+
+def cmd_prepare(args: argparse.Namespace) -> int:
+    legacy = (args.target, args.base, args.head) if args.target else None
+    if legacy and not (args.base and args.head):
+        print("ERROR: --target needs --base and --head", file=sys.stderr)
+        return 2
+    prepare(Path(args.ledger), args.kind, new_run=False, legacy=legacy)
+    print(f"ledger ready: {args.ledger}")
+    return 0
+
+
+def cmd_protect(args: argparse.Namespace) -> int:
+    print(f"ledger protected: {args.ledger}")
+    return 0
 
 
 def cycle_decision(open_before: int, open_after: int, new_failing: int, cycle: int, max_cycles: int) -> str:
@@ -420,6 +534,11 @@ def stats(ledger: Path) -> str:
         f"- Owner questions raised: {len(owner_qs)}",
         f"- Findings with no ruling: {', '.join(unruled) or 'none'}",
     ]
+    try:
+        allowance = saved_limits(ledger)[0] if ledger_kind(ledger) == "discuss" else None
+        lines += [f"- {line[0].upper()}{line[1:]}" for line in report_lines(attempt_usage(ledger), allowance)]
+    except LedgerError as error:
+        lines.append(f"- Reviewer usage accounting unavailable: {error}")
     return "\n".join(lines) + "\n"
 
 
@@ -437,8 +556,8 @@ def transcript(ledger: Path) -> str:
 def cmd_stats(args: argparse.Namespace) -> int:
     ledger = Path(args.ledger)
     text = redact_text(stats(ledger))[0]
-    (ledger / "stats.md").write_text(text)
-    (ledger / "transcript.md").write_text(redact_text(transcript(ledger))[0])
+    write_record(ledger / "stats.md", text.encode("utf-8"))
+    write_record(ledger / "transcript.md", redact_text(transcript(ledger))[0].encode("utf-8"))
     print(text)
     return 0
 
@@ -489,9 +608,40 @@ def main() -> int:
 
     bud = sub.add_parser("budget")
     bud.add_argument("ledger")
-    bud.add_argument("--budget", type=int, required=True)
+    bud.add_argument("--budget", type=int, help="total allowance; must match the saved one for a discussion")
     bud.add_argument("--estimate", type=int, help="next reviewer round estimate in uncached tokens")
+    bud.add_argument("--phase", help="phase of the next round (p1, p2) for its ceiling and attempt cap")
+    bud.add_argument("--phase-ceiling", type=int, help="explicit token ceiling of that phase")
     bud.set_defaults(func=cmd_budget)
+
+    rec = sub.add_parser("reconcile")
+    rec.add_argument("ledger")
+    rec.add_argument("tag")
+    amount = rec.add_mutually_exclusive_group(required=True)
+    amount.add_argument("--reserve", type=int, help="conservative estimate for an attempt with unknown usage")
+    amount.add_argument("--measured", type=int, help="measured uncached tokens for the attempt")
+    rec.add_argument("--source", required=True, help="where the amount comes from")
+    rec.set_defaults(func=cmd_reconcile)
+
+    cont = sub.add_parser("continue")
+    cont.add_argument("ledger")
+    cont.add_argument("--note", default="")
+    cont.add_argument("--add-budget", type=int, default=0)
+    cont.add_argument("--add-rounds", type=int, default=0)
+    cont.add_argument("--phase", default="")
+    cont.set_defaults(func=cmd_continue)
+
+    prep = sub.add_parser("prepare")
+    prep.add_argument("ledger")
+    prep.add_argument("--kind", required=True, choices=("pr-review",))
+    prep.add_argument("--target", help="continuing a review started before ledger markers: its target")
+    prep.add_argument("--base", help="the pinned base commit of that review")
+    prep.add_argument("--head", help="the pinned head commit of that review")
+    prep.set_defaults(func=cmd_prepare)
+
+    prot = sub.add_parser("protect")
+    prot.add_argument("ledger")
+    prot.set_defaults(func=cmd_protect)
 
     cyc = sub.add_parser("cycle")
     cyc.add_argument("ledger")
@@ -524,7 +674,13 @@ def main() -> int:
     stat.set_defaults(func=cmd_stats)
 
     args = parser.parse_args()
-    return args.func(args)
+    try:
+        if args.command not in ("init", "prepare"):
+            secure_existing(Path(args.ledger))
+        return args.func(args)
+    except LedgerError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 3
 
 
 if __name__ == "__main__":

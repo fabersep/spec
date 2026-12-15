@@ -8,13 +8,21 @@ Exit codes:
   3  timeout
   4  reply missing findings and VERDICT, CLI error, or reused tag with --unique-tag
   5  reviewer did not resume --conversation and opened a new conversation
-  6  required Phase 2 snapshot pair did not pass its integrity check"""
+  6  required Phase 2 snapshot pair did not pass its integrity check
+  7  discussion budget: the estimate does not fit the saved limits; nothing was dispatched
+  8  the ledger, its run record or its usage records are unsafe, missing or unreadable, or the launch lacks
+     a positive estimate; nothing was dispatched and the message names the recovery
+
+A discussion launch (the default caller) reserves its estimate under the ledger lock before dispatch.
+faber-pr-review passes --caller pr-review and the review-and-fix loop --caller fix; both keep their own
+dispatch and reservation behavior."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import re
+import os
 import shutil
 import subprocess
 import sys
@@ -23,6 +31,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discuss_log import _append, _jsonl, check_snapshot, parse_findings, redact_text  # noqa: E402
+from ledger_safety import (  # noqa: E402
+    LedgerError, ledger_lock, publish_record, read_record, require_kind, secure_existing, write_record,
+)
+from usage_ledger import (  # noqa: E402
+    AccountingError, attempt_usage, check_launch, phase_cap, recorded_tags, report_lines, row_state,
+    saved_limits,
+)
 
 AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
 CLAUDE_READONLY_TOOLS = "Read,Glob,Grep"
@@ -45,6 +60,7 @@ CHEAPEST_TEST_MODELS = {
 }
 AGY_WARM_MINUTES = 7
 DEFAULT_VERDICTS = ("CONTINUE", "DONE")
+TAG = re.compile(r"p\d+-r[1-9]\d*")
 USAGE_KEYS = ("input_tokens", "output_tokens", "thinking_tokens", "cache_read_tokens", "total_tokens")
 STOP_WORDS = re.compile(
     r"quota|resource.?exhausted|rate.?limit|usage limit|hit your limit|not logged in|login|unauthenticated|unauthori[sz]ed|oauth|credit balance",
@@ -305,7 +321,44 @@ def _parse_stdout(stdout: str, stderr: str) -> dict:
         return {"status": "ERROR", "is_error": True, "response": "", "raw": stdout[-4000:], "stderr": stderr[-4000:]}
 
 
-def _account_usage(reply: dict, rounds: list[dict], conversation: str) -> None:
+COUNTER_KEYS = (
+    "input_tokens", "output_tokens", "cached_input_tokens", "reasoning_output_tokens", "cache_creation_input_tokens",
+    "cache_read_input_tokens", "thinking_tokens", "cache_read_tokens", "total_tokens",
+)
+
+
+def _has_counters(usage) -> bool:
+    """Provider usage counts as measured only when a known token counter holds a whole number."""
+    if not isinstance(usage, dict):
+        return False
+    for key in COUNTER_KEYS:
+        value = usage.get(key)
+        if (type(value) is int and value >= 0) or (isinstance(value, str) and value.strip().isdigit()):
+            return True
+    return False
+
+
+def _covered_attempts(rounds: list[dict], baseline: dict, conversation: str, tag: str, started: float) -> list[str]:
+    """Unknown attempts that a cumulative difference from `baseline` provably includes."""
+    phase = tag.split("-")[0]
+    since = baseline.get("finished_at")
+    if not isinstance(since, (int, float)):
+        return []
+    covered = []
+    for row in rounds:
+        if (
+            row_state(row) == "unknown"
+            and row.get("tag", "").split("-")[0] == phase
+            and row.get("conversation_requested") == conversation
+            and row.get("conversation_id", "") in ("", conversation)
+            and isinstance(row.get("started_at"), (int, float)) and row["started_at"] > since
+            and isinstance(row.get("finished_at"), (int, float)) and row["finished_at"] < started
+        ):
+            covered.append(row["tag"])
+    return covered
+
+
+def _account_usage(reply: dict, rounds: list[dict], conversation: str, tag: str = "", started: float = 0.0) -> None:
     """Keep provider totals and use the prior observation of this session for the round cost."""
     raw = reply.get("raw_provider") or {}
     reported = reply["usage"]
@@ -326,6 +379,11 @@ def _account_usage(reply: dict, rounds: list[dict], conversation: str) -> None:
         reply["usage_fallback"] = "cumulative counters decreased"
         return
     reply["usage"] = {key: reported[key] - prior[key] for key in USAGE_KEYS}
+    # Only a measured round with a measured baseline can release earlier reservations.
+    measured = reply.get("usage_state") == "measured" and row_state(previous) == "measured"
+    covered = _covered_attempts(rounds, previous, conversation, tag, started) if tag and measured else []
+    if covered:
+        reply["covers"] = covered
 
 
 def _totals(rounds: list[dict]) -> dict[str, int]:
@@ -387,7 +445,10 @@ def _log_round(
         "owner_questions": sorted(set(re.findall(r"\bOQ-\d+\b", evidence))),
         "add_dir": add_dir,
         "timeout": timeout,
+        "usage_state": reply.get("usage_state", "unknown"),
     }
+    if reply.get("covers"):
+        row["covers"] = reply["covers"]
     if cwd:
         row["cwd"] = cwd
     raw = reply.get("raw_provider") or {}
@@ -452,20 +513,66 @@ def _parse(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--unique-tag", action="store_true", help="reject previously used attempt tags")
     parser.add_argument("--spec-snapshots", action="store_true", help="require a sealed Phase 2 pair")
     parser.add_argument("--test", action="store_true", help="enforce cheapest model for testing the skill itself")
+    parser.add_argument("--caller", choices=("discuss", "pr-review", "fix"), default="discuss",
+                        help="flow that owns the ledger (default: discuss, which reserves its estimate)")
+    parser.add_argument("--estimate", type=int, help="discussion: uncached tokens reserved for this attempt")
+    parser.add_argument("--budget", type=int, help="discussion: must equal the saved allowance when given")
+    parser.add_argument("--phase-ceiling", type=int, help="discussion: explicit token ceiling of this phase")
     return parser.parse_args(argv)
 
 
-def _reserve_attempt(ledger: Path, tag: str) -> bool:
-    """Claim the tag even if the helper is interrupted before it logs the result."""
-    if any(row.get("tag") == tag for row in _jsonl(ledger / "rounds.jsonl")):
+def _tag_used(ledger: Path, tag: str) -> bool:
+    if any(os.path.lexists(ledger / f"{tag}-{suffix}") for suffix in ("attempt", "reply.json", "reply.md", "attempt.json")):
+        return True
+    return tag in recorded_tags(ledger)
+
+
+def _reserve_attempt(ledger: Path, tag: str, estimate: int | None = None, conversation: str = "") -> bool:
+    """Claim the tag, with the reserved estimate, even if the helper is interrupted before it logs the result."""
+    if _tag_used(ledger, tag):
         return False
-    if any((ledger / f"{tag}-reply.{ext}").exists() for ext in ("json", "md")):
-        return False
+    content = b""
+    if estimate is not None:
+        content = json.dumps({"estimate": estimate, "conversation": conversation, "at": time.time()}).encode()
+    return publish_record(ledger / f"{tag}-attempt", content)
+
+
+def _print_usage(ledger: Path) -> None:
     try:
-        (ledger / f"{tag}-attempt").touch(exist_ok=False)
-    except FileExistsError:
-        return False
-    return True
+        for line in report_lines(attempt_usage(ledger), saved_limits(ledger)[0]):
+            print(line)
+    except LedgerError as error:
+        print(f"usage accounting: {error}")
+
+
+def _reserve_discussion(ledger: Path, args: argparse.Namespace) -> int:
+    """Check the saved limits and publish the reservation as one locked step; 0 when the launch may proceed."""
+    if args.estimate is None or args.estimate <= 0:
+        print("ERROR: a discussion launch needs a positive --estimate; nothing was dispatched", file=sys.stderr)
+        return 8
+    phase = args.tag.split("-")[0]
+    with ledger_lock(ledger):
+        if _tag_used(ledger, args.tag):
+            print(f"ERROR: round tag {args.tag} already used; choose an unused round tag", file=sys.stderr)
+            return 4
+        allowance, cap, continuations = saved_limits(ledger)
+        if args.budget is not None and args.budget != allowance:
+            raise AccountingError(
+                f"the saved allowance is {allowance}, not {args.budget}; record an increment with "
+                "discuss_log.py continue --add-budget N"
+            )
+        usage = attempt_usage(ledger)
+        reason = check_launch(usage, allowance, args.estimate, phase, args.phase_ceiling,
+                              phase_cap(cap, continuations, phase))
+        if reason:
+            print(f"BUDGET: {reason}; nothing was dispatched (next estimate {args.estimate})")
+            for line in report_lines(usage, allowance):
+                print(line)
+            return 7
+        if not _reserve_attempt(ledger, args.tag, args.estimate, args.conversation):
+            print(f"ERROR: round tag {args.tag} already used; choose an unused round tag", file=sys.stderr)
+            return 4
+    return 0
 
 
 def is_spec_round(ledger: Path, tag: str) -> bool:
@@ -482,6 +589,10 @@ def is_spec_round(ledger: Path, tag: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse(argv)
+    if not TAG.fullmatch(args.tag):
+        print(f"ERROR: round tag {args.tag!r} must look like p<phase>-r<n> (n >= 1); nothing was dispatched",
+              file=sys.stderr)
+        return 8
     try:
         cli, model = resolve_cli_and_model(args.cli, args.model, args.effort, args.test)
         verdicts = parse_verdicts(args.verdicts)
@@ -500,7 +611,13 @@ def main(argv: list[str] | None = None) -> int:
     resolved_add_dirs = [str(Path(d).resolve()) for d in args.add_dir] if run_cwd else list(args.add_dir)
 
     ledger = Path(args.ledger)
-    prompt = (ledger / f"{args.tag}-prompt.md").read_text()
+    try:
+        secure_existing(ledger)
+        require_kind(ledger, args.caller)
+        prompt = read_record(ledger / f"{args.tag}-prompt.md").decode("utf-8")
+    except (LedgerError, FileNotFoundError, UnicodeDecodeError) as error:
+        print(f"ERROR: {error}; nothing was dispatched", file=sys.stderr)
+        return 8
     command, stdin_text = build_command(
         cli=cli,
         model=model,
@@ -517,9 +634,17 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as error:
         print(f"ERROR: snapshot {args.tag}: {error}", file=sys.stderr)
         return 6
-    if (args.unique_tag or spec_snapshots) and not _reserve_attempt(ledger, args.tag):
-        print(f"ERROR: round tag {args.tag} already used; choose an unused round tag", file=sys.stderr)
-        return 4
+    try:
+        if args.caller == "discuss":
+            code = _reserve_discussion(ledger, args)
+            if code:
+                return code
+        elif (args.unique_tag or spec_snapshots) and not _reserve_attempt(ledger, args.tag):
+            print(f"ERROR: round tag {args.tag} already used; choose an unused round tag", file=sys.stderr)
+            return 4
+    except LedgerError as error:
+        print(f"ERROR: {error}; nothing was dispatched", file=sys.stderr)
+        return 8
 
     started = time.time()
     try:
@@ -536,22 +661,25 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: reviewer CLI '{cli}' not found on PATH", file=sys.stderr)
         _log_round(
             ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
-            args.timeout, started, {"status": "ERROR", "error": f"{cli} not found"}, 2,
-            len(prompt), verdicts=verdicts, cwd=run_cwd or "",
+            args.timeout, started, {"status": "ERROR", "error": f"{cli} not found", "usage_state": "not-dispatched"},
+            2, len(prompt), verdicts=verdicts, cwd=run_cwd or "",
         )
         return 2
     except subprocess.TimeoutExpired:
         print("TIMEOUT: no answer within the limit")
         _log_round(
             ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
-            args.timeout, started, {}, 3, len(prompt), verdicts=verdicts, cwd=run_cwd or "",
+            args.timeout, started, {"usage_state": "unknown"}, 3, len(prompt), verdicts=verdicts, cwd=run_cwd or "",
         )
+        if args.caller == "discuss":
+            _print_usage(ledger)
         return 3
 
     raw = parse_codex_events(done.stdout) if cli == "codex" else _parse_stdout(done.stdout, done.stderr)
     reply = normalize_reply(cli, raw, done.stderr)
+    reply["usage_state"] = "measured" if _has_counters(raw.get("usage")) else "unknown"
     rounds = _jsonl(ledger / "rounds.jsonl")
-    _account_usage(reply, rounds, args.conversation)
+    _account_usage(reply, rounds, args.conversation, args.tag, started)
     reply["finished_at"] = time.time()
     if args.conversation:
         gap = _minutes_since_last(ledger, args.conversation, started)
@@ -561,7 +689,7 @@ def main(argv: list[str] | None = None) -> int:
     # Secrets the reviewer quotes are masked before anything is saved.
     reply["response"] = redact_text(reply.get("response", "") or "")[0]
     text = reply["response"]
-    (ledger / f"{args.tag}-reply.md").write_text(text)
+    write_record(ledger / f"{args.tag}-reply.md", text.encode("utf-8"))
 
     if spec_snapshots:
         try:
@@ -573,11 +701,17 @@ def main(argv: list[str] | None = None) -> int:
     if code == 0 and args.conversation and reply.get("conversation_id") != args.conversation:
         print(f"NEW CONVERSATION: asked to resume {args.conversation}, reviewer answered in {reply.get('conversation_id')}")
         code = 5
-    (ledger / f"{args.tag}-reply.json").write_text(redact_text(json.dumps(reply, indent=2, ensure_ascii=False))[0])
-    _log_round(
-        ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
-        args.timeout, started, reply, code, len(prompt), verdicts=verdicts, cwd=run_cwd or "",
+    write_record(
+        ledger / f"{args.tag}-reply.json",
+        redact_text(json.dumps(reply, indent=2, ensure_ascii=False))[0].encode("utf-8"),
     )
+    with ledger_lock(ledger):
+        _log_round(
+            ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
+            args.timeout, started, reply, code, len(prompt), verdicts=verdicts, cwd=run_cwd or "",
+        )
+    if args.caller == "discuss":
+        _print_usage(ledger)
     return code
 
 

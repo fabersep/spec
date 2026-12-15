@@ -123,7 +123,7 @@ Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 | `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy`, `codex` | Used only when `engine_mode=cross-model` (`codex` when named or when a `gpt-6-*` model is chosen). |
 | `model` | `opus` (`claude`), `gemini-4-neon-medium` (`agy`) or `gpt-6-sol` (`codex`) | Any model accepted by the chosen CLI | Used only when `engine_mode=cross-model`. With `--test`, only `haiku` / `gemini-4-hydrogen-low` / `gpt-6-luna` are allowed. |
 | `budget` | `300000` | Positive integer (uncached tokens) | Used only when `engine_mode=cross-model`. Tracks uncached token usage against the cap. |
-| `ledger` | `~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Any filesystem path | Out-of-repo (`0700` permissions) by default, respecting `FABER_USER_HOME`. In-repo path is used only when explicitly requested. |
+| `ledger` | `~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Any filesystem path | Out-of-repo (`0700` permissions) by default, respecting `FABER_USER_HOME`. In-repo path is used only when explicitly requested. The ledger is prepared owner-only before the first record; an unrelated non-empty folder is refused unchanged. |
 | `worktree` | none | Path of an existing worktree at the pinned head | For callers such as `faber-pr-review-and-fix`: review there and leave its cleanup to the caller. |
 
 ---
@@ -198,7 +198,7 @@ flowchart TD
 
 ## Outputs & Ledger Location
 
-By default, every run (both `standalone` and `cross-model`) writes a `0700`-permission ledger outside your repository and outside `~/.faber/spec/`:
+By default, every run (both `standalone` and `cross-model`) writes a `0700`-permission ledger outside your repository and outside `~/.faber/spec/`. It is prepared before the first record (`discuss_log.py prepare --kind pr-review`), which also leaves a small `.faber-ledger.json` marker; the same privacy rules and limits as `faber-discuss` records apply:
 
 ```text
 ~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/
