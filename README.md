@@ -1,27 +1,58 @@
 <h1><img src="docs/assets/logo.svg" alt="" width="28" height="28" align="absmiddle"> FaberSEP Spec</h1>
 
-[![CI](https://github.com/fabersep/spec/actions/workflows/test.yml/badge.svg)](https://github.com/fabersep/spec/actions/workflows/test.yml)
-[![npm](https://img.shields.io/npm/v/@fabersep/spec.svg)](https://www.npmjs.com/package/@fabersep/spec)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+Open-source skills for AI coding assistants. Turn product decisions into testable examples in your repository, then check later changes against what you agreed.
 
-**Stop letting AI assistants guess what you meant. FaberSEP Spec brings one-page specs, cross-model design review, on-demand coding standards, and spec-aware deep PR reviews to the AI coding tools you already use.**
+## What changed in one millisecond?
+
+A team agrees that an invitation expires at exactly 5,000 ms. A patch lets it through at that instant. The test still passes because it now checks 5,001 ms.
+
+Spec asks your assistant to compare the patch with the original requirement. That gives you a concrete question to resolve: should the code change, or did the team decide to change the rule?
 
 <p align="center">
-  <img src="docs/assets/spec-workflow.svg" alt="FaberSEP Spec workflow: 1. Start from an idea or task, 2. Run faber-discuss for a cross-model design and spec review, 3. Approve the short summary and build against the checklist, 4. Run faber-pr-review for a 5-axis spec-aware PR review before merging." width="920">
+  <img src="docs/assets/invite-expiry.svg" alt="At expiry the rule rejects the invite and the patch accepts it. The passing test checks one millisecond later." width="560">
 </p>
+
+Explore this public example: [read the original requirement](https://github.com/fabersep/spec-bench-fixture/blob/cfaf106504f664547134640ed4e2cdc0ecbab46a/docs/features/01-team-invites/acceptance_criteria.md#L12) · [inspect the two-file change](https://github.com/fabersep/spec-bench-fixture/compare/cfaf106504f664547134640ed4e2cdc0ecbab46a...04f215371f3f8070e9a02b1d2beeeff1035030bb) · [walk through the review](docs/examples/invite-expiry.md)
 
 ---
 
-## The problem you already know
+## Try a review on your branch
 
-AI coding assistants write code fast, but the same four failures keep showing up on real projects:
+You need **Node.js 20 or newer**, npm, Git, **Python 3** and a supported assistant: Claude Code, Antigravity, OpenAI Codex or Cursor.
 
-1. **Guess-driven coding.** You give a two-sentence request; the assistant silently invents edge cases, error handling, and data shapes. You only discover the mismatch during PR review — or in production.
-2. **Echo-chamber self-review.** Asking the same model to review a design or PR it just wrote rarely catches its own blind spots.
-3. **Diff-only PR reviews.** Generic AI reviewers look at the patch in isolation. They don't check whether the PR satisfies the feature's acceptance criteria, breaks callers in other files, or quietly relaxes rules in `AGENTS.md` to pass.
-4. **Tool lock-in and repo clutter.** Prompt tricks in one tool don't carry over when you switch between Claude Code, Antigravity, Codex, and Cursor — and heavy spec frameworks dump dozens of template files into every repository.
+Setup changes settings in the AI tools you select, for every project. Standalone review uses only your current assistant; an optional second reviewer model can read project files and uses its own tokens. [See what changes, what gets shared and how to control costs](docs/trust-privacy-cost.md).
 
-FaberSEP Spec solves this without a server, an account, or repo boilerplate: **clear one-page specs (`FR`/`AC`), a read-only second model to challenge designs and PRs, and evidence-verified reviews that read rules from the base commit.**
+**1. In your terminal, install and preview.** Preview shows what setup would change without writing anything.
+
+```bash
+npm install -g @fabersep/spec
+faber-spec init --preview
+```
+
+**2. Connect your tools and check them.** `init` lists the tools it detected, pre-ticked, then asks which pins (short always-on rules) to turn on. Untick a tool to skip it; unticking one that is already installed removes Spec from it. Press `q` or `Esc` on either screen to cancel without changes. It backs up anything it did not create before replacing it.
+
+```bash
+faber-spec init
+faber-spec status
+```
+
+Your tools should say `installed`.
+
+**3. In your assistant, ask for a review.** Open a **new session** in a repository whose branch has committed changes, then ask:
+
+> *"Run faber-pr-review on my current branch in standalone review mode. Show which requirements you checked and what you couldn't verify."*
+
+**What you get:** the reviewed range (base and head commits), a verdict (`APPROVE`, `REQUEST_CHANGES` or `NEEDS_DECISION`) and the evidence behind each finding. It uses your current assistant, leaves your code unchanged and saves its results outside the repository, under `~/.faber/reviews/`. Fixing code and posting comments are separate choices you make later. If the branch has no committed changes, it says so and stops.
+
+Something off? Run `faber-spec status`, then see [Troubleshooting](docs/guide.md#troubleshooting).
+
+## Start where you are
+
+- **Planning a feature?** [Turn a rough idea into examples](docs/skills/faber-new-feature.md) you can approve before implementation.
+- **Joining an existing project?** [Map its architecture](docs/skills/faber-init-arch.md) and mark the questions only the team can answer.
+- **Reviewing a change?** [Follow a real diff](docs/examples/invite-expiry.md) from requirement to finding, even without installing.
+
+[Why Spec](docs/why-faber-spec.md) · [All eight skills](docs/skills/README.md) · [Setup and commands](docs/guide.md) · [Trust, privacy and cost](docs/trust-privacy-cost.md)
 
 ---
 
@@ -161,38 +192,6 @@ In six paired billing tasks, the Master PRD with the context pin raised goal ali
 
 ---
 
-## Get started (about 2 minutes)
-
-Setup changes settings in the AI tools you select, for every project. Standalone review uses only your current assistant; an optional second reviewer model can read project files and uses its own tokens. [See what changes, what gets shared and how to control costs](docs/trust-privacy-cost.md).
-
-You need **Node.js 20 or newer**. To check, run `node -v` in a terminal.
-
-**1. Install it once**
-
-```bash
-npm install -g @fabersep/spec
-```
-
-This gives you one short command, `faber-spec`, that you can run from any folder. Check it with `faber-spec --version`.
-
-**2. Connect your AI tools**
-
-```bash
-faber-spec init
-```
-
-It detects the AI tools on your machine and shows them pre-ticked — press `Enter`. It backs up anything it would replace, and you can preview without writing via `faber-spec init --preview`.
-
-**3. Check that everything is wired**
-
-```bash
-faber-spec status
-```
-
-Your tools should say `installed`. Start a **new chat** in your AI tool and try `faber-discuss`, `faber-pr-review`, or `faber-new-feature`.
-
----
-
 ## All 8 skills at a glance
 
 Click any skill for its full reference (examples from simple to advanced, parameters, defaults, and workflow):
@@ -268,3 +267,7 @@ Each tool works on its own and composes cleanly with the others:
 ## License
 
 [Apache-2.0](LICENSE)
+
+[![CI](https://github.com/fabersep/spec/actions/workflows/test.yml/badge.svg)](https://github.com/fabersep/spec/actions/workflows/test.yml)
+[![npm](https://img.shields.io/npm/v/@fabersep/spec.svg)](https://www.npmjs.com/package/@fabersep/spec)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
