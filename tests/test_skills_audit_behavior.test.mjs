@@ -168,7 +168,7 @@ test('02 AC-51..55: discuss uses the shared budget without default attempt or ph
   const text = read('skills/faber-discuss/SKILL.md');
   for (const phrase of ['| `rounds` | No cap |', '| `phase1` | No separate ceiling |',
     'Continue past five attempts', 'leaves an uncapped run uncapped',
-    '--budget <cumulative-total> --estimate <next-round-uncached-tokens>',
+    '--estimate <uncached-tokens>', 'previews the same check against the saved allowance in both phases',
     'cap attempts per phase, including retries', 'including limits in legacy ledgers']) {
     assert.ok(text.includes(phrase), phrase);
   }

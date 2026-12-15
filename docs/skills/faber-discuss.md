@@ -81,7 +81,7 @@ For the current revision, use the [live smoke-check procedure](../testing/faber-
 | `phase1` | None | Positive integer | Optional Phase 1 token ceiling. This reserves the rest of the allowance for Phase 2. |
 | `phase` | `both` | `both`, `discuss`, `spec` | `discuss`: Phase 1 only. `spec`: Phase 2 only (uses prior `decisions.md` or runs directly on an existing spec path handed off from `faber-new-feature`). `both`: Phase 1 then Phase 2. |
 | `topic` | Short slug from current subject | Slug string | Used to name the ledger directory. |
-| `ledger` | `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | Directory path | Out-of-repo default (outside `~/.faber/spec/`); appends `-2`, `-3` on collision; in-repo path only on explicit user request. |
+| `ledger` | `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | Directory path | Out-of-repo default (outside `~/.faber/spec/`); appends `-2`, `-3` on collision; in-repo path only on explicit user request. Created readable only by you; see **Private records** below. |
 
 ### Resume Run (`/faber-discuss continue`)
 
@@ -130,7 +130,8 @@ flowchart TD
 - **Execution context:** A fresh task-only session runs directly. A busy session uses a fresh author subagent of the same model/effort, without inherited chat history. No recursive author delegation; unsupported isolation produces a context-growth warning. `brief.md` has fixed headings for goal, scope, decisions, alternatives, owner constraints, assumptions, files/review scope, settings/limits and resume state.
 - **Questions and continuation:** A critical choice known from the brief is checkpointed before the first reviewer call. If review reveals the choice, checkpoint it before another round. Resume the same author and any existing reviewer session where supported. Cache retention is not guaranteed. Direct spec-only runs can continue without Phase 1 decisions. Continue appends rounds and events, preserves old snapshots, and counts any explicit additional allowance cumulatively.
 - **Cache & cost discipline:** Apply the measured seven-minute / 30K cold-cache rule to `agy`. Codex and Claude resume their reviewer conversation after short gaps; longer gaps use the CLI-specific policy. Fresh reviewer conversations receive a compact packet. Report reviewer usage, author usage and main-context growth separately; unavailable measurements are unknown.
-- **Retry handling:** Exit code `2` stops the run on quota, auth or missing CLI. Exit code `5` reports the lost reviewer conversation and switches to a cold packet. A recoverable `3`/`4` failure can be retried once with a fresh tag within the attempt and token limits. The runner rejects reused tags before launching the reviewer.
+- **Retry handling:** Exit code `2` stops the run on quota, auth or missing CLI. Exit code `5` reports the lost reviewer conversation and switches to a cold packet. A recoverable `3`/`4` failure can be retried once with a fresh tag within the attempt and token limits. The runner rejects reused tags before launching the reviewer. Exit code `7` is a budget stop before dispatch; exit code `8` means the ledger, its run record or its usage records need the recovery step it prints, also before dispatch.
+- **Unknown reviewer usage:** Every launch passes an estimate, and the runner checks it against the saved allowance and reserves it under a per-ledger lock before the reviewer starts, so two launches cannot spend the same remainder. A call that times out, is interrupted or replies without usage keeps its estimate reserved: unknown usage is never counted as zero. Record the real amount later with `discuss_log.py reconcile <ledger> <tag> --measured N --source "..."`; an older attempt with no estimate stops further launches until you record a reservation or a measured amount. On Codex and agy, a later resumed round of the same conversation and phase that already includes the unknown work releases the reservation instead of counting it twice. Reports show measured usage, reserved estimates and the remaining allowance on separate lines; reserved amounts are estimates, not provider charges, and the allowance is not a spending cap.
 
 ---
 
@@ -141,15 +142,22 @@ flowchart TD
 ├── README.md           # Arguments, start time, author/reviewer pair, conversation IDs
 ├── brief.md            # Standard input header, scope, constraints and limits
 ├── checkpoint.md       # Saved phase, caps, open IDs and session handles
-├── continuations.jsonl # Append-only continuation events and allowance increments
+├── continuations.jsonl # Continuation events and allowance increments (discuss_log.py continue)
+├── usage.jsonl         # Reservations or measured amounts recorded later (discuss_log.py reconcile)
 ├── decisions.md        # Closed decisions, assumptions (A-n), owner questions, stalemates
 ├── summary.md          # Final English summary
 ├── stats.md            # Token and round statistics from discuss_log.py
 ├── p1-r1-prompt.md     # Exact prompt sent to reviewer
-├── p1-r1-attempt       # Reserved tag, including if the runner is interrupted
+├── p1-r1-attempt       # Reserved tag and its estimate, kept if the runner is interrupted
 ├── p1-r1-reply.md      # Raw reviewer reply
 └── snapshots/          # Phase 2 PRD & BDD snapshots before each round
 ```
+
+### Private records
+
+Records hold prompts, your constraints verbatim, spec snapshots, file excerpts and reviewer replies, so the ledger is private from its first write: `discuss_log.py init` creates the folder readable only by you (`0700`, files `0600`) before any other record, and every helper call removes group and other access from files written later. It refuses, without writing anything, a path that is a link or a file, belongs to another user, sits under a folder other users can change (unless it has the sticky bit, like `/tmp`), or already holds other content. Links, hard links or special files inside a ledger stop the helpers. Continuing an older ledger tightens its permissions without changing its records. `faber-pr-review` ledgers follow the same rules.
+
+Limits: only POSIX permission bits are checked, so access control lists that grant more access are not detected; Windows and some network or synced folders do not enforce these permissions (on Windows the helper continues with a note; elsewhere it stops when owner-only access cannot be confirmed); administrators can still read the files; backup and sync tools keep their own copies; and an in-repo ledger can be committed unless the repository ignores it. To remove a record, delete that run's folder.
 
 In Phase 2 (`spec` / `both`), the skill also writes new `docs/features/<NN>-<slug>/prd.md` and `acceptance_criteria.md` (`status: draft`) — or updates an existing spec (moving a `verified` spec with a behavior change to `in_review`) — and updates `docs/features/README.md`.
 

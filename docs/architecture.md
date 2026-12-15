@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 ---
 
 # FaberSEP Spec — Architecture Guide
@@ -16,7 +16,7 @@ last_updated: 2026-12-14
 FaberSEP Spec (`v0.4.0`) combines:
 1. **A pure-Markdown spec & standards kit** (`rules/`, `standards/`, `templates/`, `skills/faber-*/`) plus native plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code / Desktop).
 2. **A zero-dependency Node.js (>=20) CLI installer & standards resolver** (`src/cli.mjs`, `src/installer.mjs`, `src/pins.mjs`, `src/pins-cli.mjs`, `src/prompt.mjs`, `skills/faber-standards/resolve.mjs`) distributed as `@fabersep/spec` on npm. It stages a single canonical copy under `~/.faber/spec/` and links it into whichever AI coding tools the user selects (Antigravity, Claude Code / Desktop, OpenAI Codex, Cursor).
-3. **A Python 3 read-only reviewer runner** (`skills/faber-discuss/discuss_round.py`, `discuss_log.py`) used when the user explicitly invokes `faber-discuss` or `faber-pr-review` in `cross-model` mode. `faber-pr-review` reuses the sibling runner at `../faber-discuss/discuss_round.py` (with `--cwd` for temporary PR-head worktrees and `--verdicts` for PR review verdicts) so no non-`faber-*` shared skill directory is introduced, and writes its default out-of-repo run ledgers under `~/.faber/reviews/` (`0700`) so they survive `init` updates and `uninstall`.
+3. **A Python 3 read-only reviewer runner** (`skills/faber-discuss/discuss_round.py`, `discuss_log.py`, with `ledger_safety.py` for owner-only ledgers and `usage_ledger.py` for reviewer usage accounting) used when the user explicitly invokes `faber-discuss` or `faber-pr-review` in `cross-model` mode. `faber-pr-review` reuses the sibling runner at `../faber-discuss/discuss_round.py` (with `--cwd` for temporary PR-head worktrees and `--verdicts` for PR review verdicts) so no non-`faber-*` shared skill directory is introduced, and writes its default out-of-repo run ledgers under `~/.faber/reviews/` (`0700`) so they survive `init` updates and `uninstall`.
 
 No background daemon, database, build step, or runtime npm dependencies are required.
 
@@ -112,7 +112,7 @@ sequenceDiagram
 - **Cross-Model Runner (`skills/faber-discuss/discuss_round.py`):**
   - Shared by `faber-discuss`, `faber-pr-review`, and `faber-pr-review-and-fix` (`cross-model` mode). Masks known secret patterns in every saved reply (`discuss_log.redact_text`).
   - Supports `--cwd <dir>` to execute the external read-only CLI rooted at a temporary PR-head worktree and `--verdicts <csv>` (default `CONTINUE,DONE`) so PR reviews accept `APPROVE,REQUEST_CHANGES,NEEDS_DECISION` (including zero-finding `APPROVE` replies without format-error retries).
-  - Enforces `--test` cheapest-model guard and structured exit codes (`0, 2, 3, 4, 5`).
+  - Enforces `--test` cheapest-model guard and structured exit codes (`0, 2`–`8`; `7` budget stop and `8` unsafe ledger or unknown usage, both before dispatch). A discussion launch reserves its estimate under a per-ledger lock before dispatch; `--caller pr-review|fix` keeps those flows' own dispatch and reservation.
 - **Generated Document Frontmatter Contract:** Every generated document starts with YAML frontmatter containing `id`, `type`, `status`, and `last_updated`.
 
 ---
@@ -121,10 +121,10 @@ sequenceDiagram
 
 | Concern | Status | Implementation / Approach | Location |
 | :--- | :--- | :--- | :--- |
-| **Error Handling** | `Implemented` | Explicit CLI exit codes, unknown-engine validation, Windows symlink-to-copy fallback, non-destructive `.bak` backup for unmanaged directories, positive-evidence ownership check (install marker, plugin manifest, or a link into an owned store or verified checkout; never a `faber-*` name or `SKILL.md` alone) so `init` backs up, and `uninstall` and update cleanup leave alone, anything FaberSEP Spec did not create; staged store swap with restore on failure; engine lists validated before any change; both interactive `init` screens answered before any change; structured exit codes (`0,2,3,4,5`) in `discuss_round.py` | `src/cli.mjs`, `src/installer.mjs`, `skills/faber-discuss/discuss_round.py` |
+| **Error Handling** | `Implemented` | Explicit CLI exit codes, unknown-engine validation, Windows symlink-to-copy fallback, non-destructive `.bak` backup for unmanaged directories, positive-evidence ownership check (install marker, plugin manifest, or a link into an owned store or verified checkout; never a `faber-*` name or `SKILL.md` alone) so `init` backs up, and `uninstall` and update cleanup leave alone, anything FaberSEP Spec did not create; staged store swap with restore on failure; engine lists validated before any change; both interactive `init` screens answered before any change; structured exit codes (`0,2`–`8`) in `discuss_round.py` | `src/cli.mjs`, `src/installer.mjs`, `skills/faber-discuss/discuss_round.py` |
 | **Configuration & Defaults** | `Implemented` | Zero-config engine auto-detection (`~/.gemini`, `~/.claude`, `~/.codex`, `~/.cursor`) + `FABER_USER_HOME` override for isolated tests and `~/.faber/reviews/` ledger location | `src/installer.mjs`, `skills/faber-pr-review/SKILL.md` |
 | **Caching & Incrementality** | `Implemented` | On-demand skill loading (always-on text is limited to the pins that are on: the default-on pins unless the user turns them off); 7-minute warm prompt-cache tracking in `discuss_round.py` | `skills/`, `skills/faber-discuss/discuss_round.py` |
-| **Security & Privacy** | `Implemented` | 100% local execution, zero telemetry, zero external npm dependencies; strict read-only tool allow/deny lists for external reviewers; base-commit rule/spec trust, temp worktree isolation, untrusted-check gate, and secret redaction in `faber-pr-review` | Entire repo, `skills/faber-discuss/discuss_round.py`, `skills/faber-pr-review/SKILL.md` |
+| **Security & Privacy** | `Implemented` | 100% local execution, zero telemetry, zero external npm dependencies; owner-only run ledgers from the first write (`ledger_safety.py`: validated path components, `0700`/`0600`, no-follow tightening); strict read-only tool allow/deny lists for external reviewers; base-commit rule/spec trust, temp worktree isolation, untrusted-check gate, and secret redaction in `faber-pr-review` | Entire repo, `skills/faber-discuss/discuss_round.py`, `skills/faber-pr-review/SKILL.md` |
 | **Logging & Diagnostics** | `Implemented` | Structured per-run JSONL ledger (`run.json`, `rounds.jsonl`, `rulings.jsonl`, `cycles.jsonl`, `stats.md`) for `faber-discuss` and `faber-pr-review-and-fix`; out-of-repo `0700` review ledgers under `~/.faber/reviews/` with `result.json` for `faber-pr-review`; `faber-spec status` for install diagnostics | `skills/faber-discuss/discuss_log.py`, `skills/faber-pr-review/SKILL.md`, `src/cli.mjs` |
 | **Testing & Quality Gates** | `Implemented` | Built-in Node.js test suite (`tests/test_installer.test.mjs`) + Python unittest suite (`tests/test_faber_discuss.py`) run via `npm test` | `tests/` |
 
