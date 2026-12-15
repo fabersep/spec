@@ -85,7 +85,7 @@ faber-spec pins off lesson # turn one off; `faber-spec pins on <id>` turns one o
 
 ## Measured
 
-On a [public six-branch fixture](https://github.com/fabersep/spec-bench-fixture), standalone `faber-pr-review` caught all 10 seeded defects with no false alarms; so did a plain review prompt. What it added was a repeatable record: rules read from the base commit, masked secrets and a machine-readable result, at about 2.2× the tokens. [Benchmark summary](bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md)
+In the maintainers' own work, a second model reviewed 27 real feature specs before any code was written. It raised 479 findings and 160 questions for the owner. The authoring model accepted almost all of the findings, which shows the two models agreed, not that every finding was right. [What each skill did in tests and real use, what people still did, and what is not measured yet](docs/benchmarks.md)
 
 ## Updating and removing
 
@@ -121,6 +121,7 @@ Run `faber-spec status`, then see [Troubleshooting](docs/guide.md#troubleshootin
 - **[Trust, privacy and cost](docs/trust-privacy-cost.md):** who reads your work, what changes on your machine and how usage is counted.
 - **[User guide](docs/guide.md):** every command and flag, pins, updating, troubleshooting.
 - **[Skill reference](docs/skills/README.md):** options, defaults and examples for all eight skills.
+- **[What has been measured](docs/benchmarks.md):** one checked example per skill, real-use counts and the limits of each result.
 - **[How this project is specified](docs/features/README.md):** FaberSEP Spec is documented with its own standard.
 - **[Contributing](CONTRIBUTING.md)** and **[Changelog](CHANGELOG.md)**.
 
