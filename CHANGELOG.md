@@ -2,6 +2,18 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.0](https://github.com/fabersep/spec/compare/v0.10.0...v0.11.0) (2026-12-15)
+
+
+### Features
+
+* **discuss:** private run records from the first write and reserved unknown reviewer usage ([#77](https://github.com/fabersep/spec/issues/77)) ([61ecd86](https://github.com/fabersep/spec/commit/61ecd86b15cb3786e32b812a26fa61d3d8c0ec77))
+
+
+### Bug Fixes
+
+* **pr-review:** derive the handoff from a verified record and refuse omissions ([#75](https://github.com/fabersep/spec/issues/75)) ([13a283a](https://github.com/fabersep/spec/commit/13a283a96a50c85a1d7467dc38d4b8b8b123277a))
+
 ## [0.10.0](https://github.com/fabersep/spec/compare/v0.9.0...v0.10.0) (2026-12-14)
 
 
