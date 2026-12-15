@@ -362,6 +362,76 @@ test('AC-18: normative Coding Standard Exceptions table in repo-root docs/archit
   }
 });
 
+test('AC-42: a directory exception scope matches the directory itself as a target', () => {
+  const repo = makeTempDir('faber-ac42-repo-');
+  try {
+    writeFile(
+      path.join(repo, 'docs', 'architecture.md'),
+      `# Sample Architecture
+
+## Coding Standard Exceptions
+
+| Rule ID | Scope | Reason |
+| :--- | :--- | :--- |
+| \`DATA-04\` | \`src/\` | Source tree uses an approved batch pattern. |
+`,
+    );
+    fs.mkdirSync(path.join(repo, 'src', 'invoices'), { recursive: true });
+    fs.mkdirSync(path.join(repo, 'srcx'), { recursive: true });
+
+    for (const target of ['src', 'src/', 'src/invoices/routes.ts']) {
+      const res = resolveStandards({ root: repo, targets: [target], standardsRoot: STANDARDS_DIR });
+      assert.equal(res.exceptions.length, 1, `exception expected for target ${target}`);
+      assert.equal(res.exceptions[0].id, 'DATA-04');
+      assert.equal(res.exceptions[0].scope, 'src/');
+      assert.equal(res.active_ids.includes('DATA-04'), false, `DATA-04 excepted for ${target}`);
+      assert.equal(res.warnings.length, 0);
+    }
+
+    for (const target of ['srcx', 'srcx/file.ts']) {
+      const res = resolveStandards({ root: repo, targets: [target], standardsRoot: STANDARDS_DIR });
+      assert.equal(res.exceptions.length, 0, `no exception expected for sibling ${target}`);
+      assert.equal(res.active_ids.includes('DATA-04'), true);
+    }
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('AC-42: a directory exception scope skips a regular file of the same name and the repository root', () => {
+  const repo = makeTempDir('faber-ac42-edges-');
+  try {
+    writeFile(
+      path.join(repo, 'docs', 'architecture.md'),
+      `# Sample Architecture
+
+## Coding Standard Exceptions
+
+| Rule ID | Scope | Reason |
+| :--- | :--- | :--- |
+| \`DATA-04\` | \`src/\` | Source tree uses an approved batch pattern. |
+| \`DATA-03\` | \`*/\` | Every top-level directory scans in batches. |
+`,
+    );
+    writeFile(path.join(repo, 'src'), 'a regular file, not a directory\n');
+    fs.mkdirSync(path.join(repo, 'lib'), { recursive: true });
+
+    const fileRes = resolveStandards({ root: repo, targets: ['src'], standardsRoot: STANDARDS_DIR });
+    assert.equal(fileRes.exceptions.some((e) => e.id === 'DATA-04'), false);
+    assert.equal(fileRes.active_ids.includes('DATA-04'), true);
+
+    const rootRes = resolveStandards({ root: repo, targets: [], standardsRoot: STANDARDS_DIR });
+    assert.equal(rootRes.exceptions.length, 0);
+    assert.equal(rootRes.active_ids.includes('DATA-03'), true);
+
+    const dirRes = resolveStandards({ root: repo, targets: ['lib'], standardsRoot: STANDARDS_DIR });
+    assert.deepEqual(dirRes.exceptions.map((e) => e.id), ['DATA-03']);
+    assert.equal(dirRes.active_ids.includes('DATA-03'), false);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test('AC-18: the architecture template preserves the resolver-visible Coding Standard Exceptions heading', () => {
   const repo = makeTempDir('faber-template-exceptions-');
   try {
