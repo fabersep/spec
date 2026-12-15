@@ -175,7 +175,8 @@ def validate(data: dict) -> list[str]:
             errors.append(f"uncovered_files: {path!r} must be a repository-relative path")
     if data["action"] == "fix" and isinstance(data["post_fix"], dict):
         known = {f.get("id") for f in data["actionable_findings"] if isinstance(f, dict)}
-        marked = data["post_fix"].get("findings") or {}
+        marked = data["post_fix"].get("findings")
+        marked = {} if marked is None else marked
         if not isinstance(marked, dict):
             errors.append("post_fix.findings must map finding IDs to ADDRESSED or NOT_ADDRESSED")
             marked = {}
@@ -502,11 +503,17 @@ def shared_block(data: dict) -> str:
 def _refresh_summary(ledger: Path, data: dict) -> None:
     path = ledger / "summary.md"
     block = shared_block(data)
-    text = path.read_text() if path.exists() else ""
-    if SUMMARY_START in text and SUMMARY_END in text:
-        head, rest = text.split(SUMMARY_START, 1)
-        text = head + block + rest.split(SUMMARY_END, 1)[1].lstrip("\n")
+    lines = path.read_text().splitlines(keepends=True) if path.exists() else []
+    # Markers count only as whole lines: quoted evidence inside the block may contain the marker text.
+    start = next((i for i, line in enumerate(lines) if line.rstrip("\n") == SUMMARY_START), None)
+    end = None if start is None else next(
+        (i for i in range(start + 1, len(lines)) if lines[i].rstrip("\n") == SUMMARY_END), None
+    )
+    if end is not None:
+        rest = "".join(lines[end + 1:]).lstrip("\n")
+        text = "".join(lines[:start]) + block + rest
     else:
+        text = "".join(lines)
         text = (text.rstrip("\n") + "\n\n" if text else "") + block
     _private_write(path, text)
 

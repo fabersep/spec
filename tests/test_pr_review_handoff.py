@@ -478,11 +478,24 @@ class TestVerifiedRecord(unittest.TestCase):
 
     def test_AC44_a_refused_post_fix_publishes_no_handoff(self) -> None:
         self.record([dict(F1, disposition="actionable")], [OQ1])
-        for findings, message in ((["F-1"], "must map finding IDs"), ({"F-1": "DONE"}, "ADDRESSED or NOT_ADDRESSED")):
+        for findings, message in ((["F-1"], "must map finding IDs"), ([], "must map finding IDs"),
+                                  ({"F-1": "DONE"}, "ADDRESSED or NOT_ADDRESSED")):
             post_fix = {"stop_reason": "clean", "cycles": 1, "findings": findings}
             with self.subTest(message), self.assertRaisesRegex(review_result.Invalid, message):
                 review_result.write(self.ledger, self.pinned(action="fix", post_fix=post_fix), [])
             self.assertFalse(self.result.exists(), "a refused write must not leave a handoff that check accepts")
+
+    def test_AC42_evidence_quoting_the_block_markers_does_not_split_the_block(self) -> None:
+        quoted = dict(F1, evidence=f"code writes {review_result.SUMMARY_END} after the block", disposition="actionable")
+        self.record([quoted], [OQ1])
+        review_result.write(self.ledger, self.pinned(), [])
+        for mark in ("NOT_ADDRESSED", "ADDRESSED"):
+            post_fix = {"stop_reason": "cap", "cycles": 1, "findings": {"F-1": mark}}
+            review_result.write(self.ledger, self.pinned(action="fix", post_fix=post_fix), [])
+        text = (self.ledger / "summary.md").read_text()
+        self.assertEqual(text.count("## Verified result (generated)"), 1)
+        self.assertIn("F-1 ADDRESSED", text)
+        self.assertNotIn("F-1 NOT_ADDRESSED", text)
 
     def test_AC45_record_is_private_masked_and_relative(self) -> None:
         worktree = Path(self.tmp.name) / "faber-review-pr-42-x1"
