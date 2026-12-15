@@ -209,9 +209,10 @@ test('03 AC-36, AC-41..42: review preflights targets and preserves pinned eviden
 
 test('03 AC-20: the ledger and compact report use the same verified actionables', () => {
   const review = read('skills/faber-pr-review/SKILL.md');
-  assert.match(review, /Build `actionable_findings` from every disk-verified `BLOCKER`\/`MAJOR` at or above the threshold/);
-  assert.match(review, /including those reported alongside an unrelated `OQ-n`/);
-  assert.match(review, /compare the finding IDs and verdict in the saved JSON and `summary\.md` with that verified list/);
+  // The agreement itself is checked with fixtures in tests/test_pr_review_handoff.py (Feature 05 AC-40..AC-45).
+  assert.match(review, /<review_result_path> record <ledger>/);
+  assert.match(review, /which the writer derives from `verified\.json`/);
+  assert.match(review, /Copy the verdict, findings, `OQ-n`, unconfirmed items and uncovered files of both report formats from that printed block/);
 });
 
 test('Feature 01 AC-139: extraction resume checks the exact bundled rules separately', () => {

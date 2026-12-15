@@ -203,7 +203,9 @@ By default, every run (both `standalone` and `cross-model`) writes a `0700`-perm
 ```text
 ~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/
 ├── summary.md          # Secret-redacted final report (always full detail)
-├── result.json         # Secret-redacted machine-readable handoff (schema version 1, 0600)
+├── verified.json       # Verified set saved before any report: target pins and every candidate's disposition (0600)
+├── result.json         # Secret-redacted machine-readable handoff derived from verified.json (schema version 1, 0600)
+├── result.superseded-<time>.json  # An earlier handoff set aside when a new review records its verified set
 ├── rejected.md         # Candidate findings dropped during disk verification
 ├── p1-r1-prompt.md     # (cross-model) Secret-masked pass 1 review packet
 ├── p1-r1-reply.md      # (cross-model) Secret-redacted reviewer reply
@@ -213,7 +215,9 @@ By default, every run (both `standalone` and `cross-model`) writes a `0700`-perm
 
 ### `result.json` handoff
 
-Every run writes `result.json` next to `summary.md`, through `skills/faber-pr-review/review_result.py`, which checks the fields, rewrites temporary worktree paths as repository-relative `path:line` anchors, and masks secrets. `schema_version` is `1`; adding an optional field keeps the version, and removing, renaming, or changing the meaning of one raises it. Readers reject a newer version (`review_result.py check` exits `3`).
+Right after disk verification, before any report, the review saves the verified set in `verified.json` (`review_result.py record`): the pinned target and every candidate finding with its disposition (`actionable`, `unconfirmed`, `minor`, `debt`, `rejected`, `below-threshold`, `duplicate`), the owner questions and the uncovered files. A disposition that contradicts the confidence rubric is refused.
+
+Every completed run then writes `result.json` next to `summary.md`, through `skills/faber-pr-review/review_result.py write`. The findings, counts, owner questions, uncovered files and verdict are derived from `verified.json`; a draft that drops a verified finding or adds an unknown one is refused, naming the IDs, and no handoff is written. The writer also rewrites temporary worktree paths as repository-relative `path:line` anchors, masks secrets, binds the file to the record (`verified_record_sha256`), and adds one generated verified block to `summary.md` that both report formats copy. `schema_version` is `1`; adding an optional field keeps the version, and removing, renaming, or changing the meaning of one raises it. Readers reject a newer version (`review_result.py check` exits `3`).
 
 | Field | Meaning |
 | :--- | :--- |
@@ -230,10 +234,15 @@ Every run writes `result.json` next to `summary.md`, through `skills/faber-pr-re
 | `checks_status` | `not-run`, `passed`, `failed`, or `declined` |
 | `post_fix` | `fix` runs: per-finding `ADDRESSED`/`NOT_ADDRESSED` and checks before/after |
 | `ledger_path` | The ledger directory |
+| `verified_record_sha256` | Hash of the `verified.json` the file was derived from (optional field for older readers) |
 
 ```bash
-python3 ~/.faber/spec/skills/faber-pr-review/review_result.py check ~/.faber/reviews/<repo>/<run>/result.json
+python3 ~/.faber/spec/skills/faber-pr-review/review_result.py check ~/.faber/reviews/<repo>/<run>/result.json [--head <sha>]
 ```
+
+Before acting on a handoff automatically, run `check`. It re-reads `verified.json` and exits `1` when the handoff is missing (the run stopped before writing it), the record changed after it was written, the file has no record binding, or `--head` names a different reviewed head. To recover, run `write` again from the current record, or review again. In a `fix` run, `verdict` stays the initial PR verdict and `post_fix` carries the working-tree status.
+
+**Limit:** the check proves that the handoff and reports match what was verified. It cannot reveal a defect the review never found or never recorded.
 
 The final terminal report (`output=full`) includes: **Initial PR Verdict** (plus **Post-Fix Working-Tree Status** in `fix` mode), **Actionable Findings**, **Unconfirmed (Manual Check)**, **Owner Questions (`OQ-n`)**, **Missing-Discussion Note** (if any), **Existing Debt**, **Uncovered/Truncated Files & Rule Conflicts**, **Checks Status**, and **Ledger Path** (plus model/token stats in `cross-model` mode).
 

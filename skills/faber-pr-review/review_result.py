@@ -1,15 +1,25 @@
 #!/usr/bin/env python3
 """The faber-pr-review handoff file: write and read <ledger>/result.json (schema version 1).
 
+  review_result.py record <ledger> <verified.draft.json> [--root PATH ...]
+      Save the verified set right after disk verification, before any report is written:
+      the pinned target and every candidate finding with its disposition, the owner questions
+      and the uncovered files. Writes <ledger>/verified.json (0600). An earlier result.json in
+      the ledger is kept as result.superseded-<time>.json, so it cannot stand in for this run.
+      Exit 0 saved, 1 invalid record.
   review_result.py write <ledger> <draft.json> [--root PATH ...]
-      Validate a draft, rewrite absolute anchors under each --root (the temporary review worktree,
-      the repository) as repository-relative paths, use recorded reviewer totals when available,
-      mask secrets, and write <ledger>/result.json
-      (directory 0700, file 0600). A draft inside the ledger is deleted once written, so no unmasked
-      copy stays behind. Exit 0 written, 1 invalid draft.
-  review_result.py check <result.json>
-      Validate a handoff file and print a one-line summary. Exit 0 valid, 1 invalid,
-      3 written by a newer schema version than this reader understands.
+      Derive the findings, counts, owner questions, uncovered files and verdict from
+      <ledger>/verified.json; any of these the draft supplies must match it (a missing or extra
+      finding ID is named). Rewrite absolute anchors under each --root (the temporary review
+      worktree, the repository) as repository-relative paths, use recorded reviewer totals when
+      available, mask secrets, write <ledger>/result.json (directory 0700, file 0600) bound to the
+      record by its hash, and refresh the generated verified block in <ledger>/summary.md.
+      A draft inside the ledger is deleted once written, so no unmasked copy stays behind.
+      Exit 0 written, 1 invalid draft or no verified record.
+  review_result.py check <result.json> [--head SHA]
+      Validate a handoff file against the verified record next to it (and, with --head, the
+      expected reviewed head) and print a one-line summary. Exit 0 valid, 1 invalid, incomplete
+      or stale, 3 written by a newer schema version than this reader understands.
 
 The secret masking is the shared one in faber-discuss/discuss_log.py, found next to this skill
 (../faber-discuss) or in the staged copy (~/.faber/spec/skills/faber-discuss)."""
@@ -17,6 +27,7 @@ The secret masking is the shared one in faber-discuss/discuss_log.py, found next
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -76,7 +87,17 @@ ENUMS = {
     "verdict": VERDICTS,
     "checks_status": CHECKS,
 }
+# Added in 0.11: optional for schema version 1 readers, required by this writer and checker.
+OPTIONAL_FIELDS: dict[str, tuple] = {"verified_record_sha256": (str,)}
 FINDING_KEYS = ("id", "severity", "axis", "confidence", "anchor", "evidence", "proposed_fix")
+RECORD_VERSION = 1
+RECORD_NAME = "verified.json"
+DISPOSITIONS = ("actionable", "unconfirmed", "minor", "debt", "rejected", "below-threshold", "duplicate")
+DERIVED = ("actionable_findings", "unconfirmed_critical", "minor_count", "existing_debt_count",
+           "owner_questions", "uncovered_files", "verdict")
+PINS = ("target", "base_sha", "head_sha")
+SUMMARY_START = "<!-- faber-pr-review:verified:start -->"
+SUMMARY_END = "<!-- faber-pr-review:verified:end -->"
 QUESTION_KEYS = ("id", "text", "recommended_default")
 ANCHOR = re.compile(r"^(?P<path>[^:]+?)(?::(?P<line>\d+(?:-\d+)?))?$")
 
@@ -101,6 +122,9 @@ def validate(data: dict) -> list[str]:
         if field not in data:
             errors.append(f"missing field: {field}")
         elif not _is_type(data[field], types):
+            errors.append(f"{field}: wrong type {type(data[field]).__name__}")
+    for field, types in OPTIONAL_FIELDS.items():
+        if field in data and not _is_type(data[field], types):
             errors.append(f"{field}: wrong type {type(data[field]).__name__}")
     if errors:
         return errors
@@ -138,27 +162,37 @@ def validate(data: dict) -> list[str]:
             errors.append(f"{where}: axis {finding['axis']!r} not one of {', '.join(AXES)}")
         if not _is_type(finding["confidence"], (int,)) or not 0 <= finding["confidence"] <= 100:
             errors.append(f"{where}: confidence must be an integer 0-100")
-        anchor = str(finding["anchor"])
-        if anchor.startswith("/") or re.match(r"^[A-Za-z]:[\\/]", anchor) or ".." in Path(anchor).parts:
-            errors.append(f"{where}: anchor must be repository-relative, got {anchor!r}")
+        if problem := _anchor_error(where, finding["anchor"]):
+            errors.append(problem)
     for i, question in enumerate(data["owner_questions"]):
         if not isinstance(question, dict) or any(k not in question for k in QUESTION_KEYS):
             errors.append(f"owner_questions[{i}] needs {', '.join(QUESTION_KEYS)}")
     for path in data["uncovered_files"]:
         if not isinstance(path, str) or path.startswith("/"):
             errors.append(f"uncovered_files: {path!r} must be a repository-relative path")
+    if data["action"] == "fix" and isinstance(data["post_fix"], dict):
+        known = {f.get("id") for f in data["actionable_findings"] if isinstance(f, dict)}
+        marked = data["post_fix"].get("findings") or {}
+        unknown = sorted(set(marked) - known) if isinstance(marked, dict) else []
+        if unknown:
+            errors.append(f"post_fix.findings names IDs that are not actionable findings: {', '.join(unknown)}")
     errors += _verdict_errors(data)
     return errors
 
 
+def expected_verdict(actionable: list, questions: list, unconfirmed: list, uncovered: list) -> str:
+    if actionable:
+        return "REQUEST_CHANGES"
+    if questions or unconfirmed or uncovered:
+        return "NEEDS_DECISION"
+    return "APPROVE"
+
+
 def _verdict_errors(data: dict) -> list[str]:
     """faber-pr-review's strict verdict precedence: REQUEST_CHANGES > NEEDS_DECISION > APPROVE."""
-    if data["actionable_findings"]:
-        expected = "REQUEST_CHANGES"
-    elif data["owner_questions"] or data["unconfirmed_critical"] or data["uncovered_files"]:
-        expected = "NEEDS_DECISION"
-    else:
-        expected = "APPROVE"
+    expected = expected_verdict(
+        data["actionable_findings"], data["owner_questions"], data["unconfirmed_critical"], data["uncovered_files"]
+    )
     if data["verdict"] != expected:
         return [f"verdict {data['verdict']} does not follow the verdict table (expected {expected})"]
     return []
@@ -211,8 +245,232 @@ def _recorded_reviewer_tokens(ledger: Path) -> int | None:
     return sum(totals) if totals else None
 
 
+def _anchor_error(where: str, anchor) -> str | None:
+    anchor = str(anchor)
+    if anchor.startswith("/") or re.match(r"^[A-Za-z]:[\\/]", anchor) or ".." in Path(anchor).parts:
+        return f"{where}: anchor must be repository-relative, got {anchor!r}"
+    return None
+
+
+def validate_record(rec: dict) -> list[str]:
+    """Every problem with a verified record, including a disposition the rubric does not allow."""
+    if not isinstance(rec, dict):
+        return ["verified record must be a JSON object"]
+    errors: list[str] = []
+    if rec.get("record_version") != RECORD_VERSION:
+        errors.append(f"record_version must be {RECORD_VERSION}")
+    if not isinstance(rec.get("target"), str) or not rec["target"]:
+        errors.append("target must be a non-empty string")
+    for field in ("base_sha", "head_sha", "diff_fingerprint"):
+        if not _is_type(rec.get(field), (str, type(None))):
+            errors.append(f"{field} must be a string or null")
+    if rec.get("head_sha") is None and not rec.get("diff_fingerprint"):
+        errors.append("a working-tree record needs diff_fingerprint")
+    threshold = rec.get("confidence_threshold")
+    if not _is_type(threshold, (int,)) or not 0 <= threshold <= 100:
+        errors.append("confidence_threshold must be an integer 0-100")
+        threshold = None
+    for field in ("candidates", "owner_questions", "uncovered_files"):
+        if not isinstance(rec.get(field), list):
+            errors.append(f"{field} must be a list")
+    if errors:
+        return errors
+    ids = [c.get("id") for c in rec["candidates"] if isinstance(c, dict)]
+    for i, cand in enumerate(rec["candidates"]):
+        where = f"candidates[{i}]"
+        if not isinstance(cand, dict):
+            errors.append(f"{where} must be an object")
+            continue
+        missing = [k for k in (*FINDING_KEYS, "disposition") if k not in cand]
+        if missing:
+            errors.append(f"{where} missing {', '.join(missing)}")
+            continue
+        where = f"{where} ({cand['id']})"
+        if ids.count(cand["id"]) > 1:
+            errors.append(f"{where}: duplicate ID; record a repeat with disposition duplicate and a new ID")
+        sev, axis, conf, disp = cand["severity"], cand["axis"], cand["confidence"], cand["disposition"]
+        if sev not in (*SEVERITIES, "MINOR"):
+            errors.append(f"{where}: severity {sev!r} not one of BLOCKER, MAJOR, MINOR")
+        if axis not in AXES:
+            errors.append(f"{where}: axis {axis!r} not one of {', '.join(AXES)}")
+        if not _is_type(conf, (int,)) or not 0 <= conf <= 100:
+            errors.append(f"{where}: confidence must be an integer 0-100")
+            continue
+        if disp not in DISPOSITIONS:
+            errors.append(f"{where}: disposition {disp!r} not one of {', '.join(DISPOSITIONS)}")
+            continue
+        if (problem := _anchor_error(where, cand["anchor"])) and disp != "rejected":
+            errors.append(problem)
+        if disp in ("rejected", "debt"):
+            continue
+        if disp == "duplicate":
+            if cand.get("duplicate_of") not in ids or cand.get("duplicate_of") == cand["id"]:
+                errors.append(f"{where}: duplicate_of must name another candidate ID")
+            continue
+        critical = sev == "BLOCKER" or axis == "security"
+        above = conf >= threshold
+        allowed = (
+            "actionable" if above and sev in SEVERITIES
+            else "minor" if above
+            else "unconfirmed" if critical
+            else "below-threshold"
+        )
+        if disp != allowed:
+            errors.append(
+                f"{where}: {sev} {axis} at confidence {conf} (threshold {threshold}) must be {allowed}, not {disp}"
+            )
+    for i, question in enumerate(rec["owner_questions"]):
+        if not isinstance(question, dict) or any(k not in question for k in QUESTION_KEYS):
+            errors.append(f"owner_questions[{i}] needs {', '.join(QUESTION_KEYS)}")
+    for path in rec["uncovered_files"]:
+        if not isinstance(path, str) or path.startswith("/"):
+            errors.append(f"uncovered_files: {path!r} must be a repository-relative path")
+    return errors
+
+
+def derive(rec: dict) -> dict:
+    """The handoff fields that come from the verified record, in handoff form."""
+    def pick(disp: str) -> list[dict]:
+        return [{k: c[k] for k in FINDING_KEYS} for c in rec["candidates"] if c["disposition"] == disp]
+
+    out = {
+        "actionable_findings": pick("actionable"),
+        "unconfirmed_critical": pick("unconfirmed"),
+        "minor_count": sum(c["disposition"] == "minor" for c in rec["candidates"]),
+        "existing_debt_count": sum(c["disposition"] == "debt" for c in rec["candidates"]),
+        "owner_questions": rec["owner_questions"],
+        "uncovered_files": rec["uncovered_files"],
+    }
+    out["verdict"] = expected_verdict(
+        out["actionable_findings"], out["owner_questions"], out["unconfirmed_critical"], out["uncovered_files"]
+    )
+    return out
+
+
+def _ids(items: list) -> list:
+    return [i.get("id") if isinstance(i, dict) else i for i in items]
+
+
+def _mismatches(data: dict, rec: dict) -> list[str]:
+    """Where a handoff disagrees with its verified record, naming missing and extra IDs."""
+    errors = [
+        f"{pin} {data.get(pin)!r} does not match the verified record ({rec.get(pin)!r})"
+        for pin in PINS
+        if data.get(pin) != rec.get(pin)
+    ]
+    want = derive(rec)
+    for field in DERIVED:
+        if field not in data or data[field] == want[field]:
+            continue
+        if isinstance(want[field], list):
+            have_ids, want_ids = _ids(data[field]), _ids(want[field])
+            missing = [i for i in want_ids if i not in have_ids]
+            extra = [i for i in have_ids if i not in want_ids]
+            detail = "; ".join(
+                part
+                for part in (
+                    missing and f"missing {', '.join(map(str, missing))}",
+                    extra and f"not in the verified record {', '.join(map(str, extra))}",
+                )
+                if part
+            ) or "entries differ (severity, anchor, confidence or text)"
+            errors.append(f"{field}: {detail}")
+        else:
+            errors.append(f"{field} {data[field]!r} does not match the verified record ({want[field]!r})")
+    return errors
+
+
+def _private_write(path: Path, text: str) -> None:
+    tmp = path.with_name(f".{path.name}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as handle:
+        handle.write(text)
+    os.replace(tmp, path)
+    os.chmod(path, 0o600)
+
+
+def _private_ledger(ledger: Path) -> None:
+    ledger.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(ledger, 0o700)
+
+
+def record(ledger: Path, draft: dict, roots: list[str]) -> Path:
+    """Save the verified set; set aside any earlier result.json so it cannot pass as this run's."""
+    rec = mask(relativize(draft, _roots(roots)))
+    errors = validate_record(rec)
+    if errors:
+        raise Invalid("; ".join(errors))
+    _private_ledger(ledger)
+    old = ledger / "result.json"
+    if old.exists():
+        stamp = datetime.now().strftime("%Y%m%dT%H%M%S%f")
+        os.replace(old, ledger / f"result.superseded-{stamp}.json")
+    target = ledger / RECORD_NAME
+    _private_write(target, json.dumps(rec, indent=2, ensure_ascii=False) + "\n")
+    return target
+
+
+def load_record(ledger: Path) -> tuple[dict, str]:
+    path = ledger / RECORD_NAME
+    if not path.exists():
+        raise Invalid(
+            f"no verified record at {path}: save the verified set with `review_result.py record` "
+            "after disk verification, then write the handoff again"
+        )
+    raw = path.read_bytes()
+    try:
+        rec = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise Invalid(f"{path} is not valid JSON: {exc}") from exc
+    errors = validate_record(rec)
+    if errors:
+        raise Invalid(f"{path}: " + "; ".join(errors))
+    return rec, hashlib.sha256(raw).hexdigest()
+
+
+def shared_block(data: dict) -> str:
+    """The fields every report shares, rendered from the handoff (never from free-form Markdown)."""
+    lines = [SUMMARY_START, "## Verified result (generated)", "", f"- Verdict: `{data['verdict']}`"]
+    lines.append(f"- Target: `{data['target']}` base `{data['base_sha']}` head `{data['head_sha']}`")
+    for f in data["actionable_findings"]:
+        lines.append(f"- {f['id']} `{f['severity']}` {f['axis']} ({f['confidence']}) `{f['anchor']}`")
+    if not data["actionable_findings"]:
+        lines.append("- Actionable findings: none")
+    for f in data["unconfirmed_critical"]:
+        lines.append(f"- Unconfirmed {f['id']} `{f['severity']}` {f['axis']} ({f['confidence']}) `{f['anchor']}`")
+    for q in data["owner_questions"]:
+        lines.append(f"- {q['id']}: {q['text']} (recommended: {q['recommended_default']})")
+    for path in data["uncovered_files"]:
+        lines.append(f"- Uncovered: `{path}`")
+    lines.append(f"- Minor: {data['minor_count']}; existing debt: {data['existing_debt_count']}")
+    if data["post_fix"] is not None:
+        marks = data["post_fix"].get("findings") or {}
+        status = ", ".join(f"{k} {v}" for k, v in marks.items()) or "none"
+        lines.append(f"- Post-fix working tree (initial verdict unchanged): {status}")
+    lines.append(SUMMARY_END)
+    return "\n".join(lines) + "\n"
+
+
+def _refresh_summary(ledger: Path, data: dict) -> None:
+    path = ledger / "summary.md"
+    block = shared_block(data)
+    text = path.read_text() if path.exists() else ""
+    if SUMMARY_START in text and SUMMARY_END in text:
+        head, rest = text.split(SUMMARY_START, 1)
+        text = head + block + rest.split(SUMMARY_END, 1)[1].lstrip("\n")
+    else:
+        text = (text.rstrip("\n") + "\n\n" if text else "") + block
+    _private_write(path, text)
+
+
 def write(ledger: Path, draft: dict, roots: list[str]) -> Path:
+    rec, digest = load_record(ledger)
     data = mask(relativize(draft, _roots(roots)))
+    mismatches = _mismatches(data, rec)
+    if mismatches:
+        raise Invalid("handoff disagrees with the verified record: " + "; ".join(mismatches))
+    data.update(derive(rec))
+    data["verified_record_sha256"] = digest
     data.setdefault("ledger_path", str(ledger))
     if data.get("engine_mode") == "cross-model":
         recorded_tokens = _recorded_reviewer_tokens(ledger)
@@ -221,21 +479,22 @@ def write(ledger: Path, draft: dict, roots: list[str]) -> Path:
     errors = validate(data)
     if errors:
         raise Invalid("; ".join(errors))
-    ledger.mkdir(parents=True, exist_ok=True, mode=0o700)
-    os.chmod(ledger, 0o700)
+    _private_ledger(ledger)
     target = ledger / "result.json"
-    tmp = ledger / ".result.json.tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as handle:
-        json.dump(data, handle, indent=2, ensure_ascii=False)
-        handle.write("\n")
-    os.replace(tmp, target)
-    os.chmod(target, 0o600)
+    _private_write(target, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    _refresh_summary(ledger, data)
     return target
 
 
-def read(path: Path) -> dict:
-    """Load and validate a handoff file; raises Invalid, or SystemExit(3) on a newer schema."""
+def read(path: Path, head: str | None = None) -> dict:
+    """Load a handoff file and check it against its verified record (and the expected head).
+
+    Raises Invalid for an invalid, incomplete or stale handoff, or SystemExit(3) on a newer schema."""
+    if not path.exists():
+        raise Invalid(
+            f"no handoff at {path}: the review did not finish writing it; "
+            "run `review_result.py write` again from the verified record, or review again"
+        )
     data = json.loads(path.read_text())
     version = data.get("schema_version") if isinstance(data, dict) else None
     if isinstance(version, int) and not isinstance(version, bool) and version > SCHEMA_VERSION:
@@ -248,6 +507,19 @@ def read(path: Path) -> dict:
     errors = validate(data)
     if errors:
         raise Invalid("; ".join(errors))
+    if not data.get("verified_record_sha256"):
+        raise Invalid(f"{path} has no verified record binding; it cannot be trusted for automated use")
+    rec, digest = load_record(path.parent)
+    if digest != data["verified_record_sha256"]:
+        raise Invalid(
+            f"{path} is stale: the verified record changed after it was written; "
+            "run `review_result.py write` again for the current record"
+        )
+    mismatches = _mismatches(data, rec)
+    if mismatches:
+        raise Invalid("handoff disagrees with the verified record: " + "; ".join(mismatches))
+    if head is not None and data["head_sha"] != head:
+        raise Invalid(f"{path} reviewed head {data['head_sha']}, not the expected {head}; review again")
     return data
 
 
@@ -269,19 +541,33 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("ledger")
     w.add_argument("draft")
     w.add_argument("--root", action="append", default=[], help="absolute prefix to strip from paths (repeatable)")
+    r = sub.add_parser("record")
+    r.add_argument("ledger")
+    r.add_argument("draft")
+    r.add_argument("--root", action="append", default=[], help="absolute prefix to strip from paths (repeatable)")
     c = sub.add_parser("check")
     c.add_argument("result")
+    c.add_argument("--head", help="expected reviewed head SHA (continuation against the same target)")
     args = parser.parse_args(argv)
     try:
+        if args.command == "record":
+            draft = Path(args.draft)
+            target = record(Path(args.ledger), json.loads(draft.read_text()), args.root)
+            if draft.resolve().parent == Path(args.ledger).resolve() and draft.resolve() != target.resolve():
+                draft.unlink()
+            print(f"verified record saved: {target}")
+            return 0
         if args.command == "write":
             draft = Path(args.draft)
             target = write(Path(args.ledger), json.loads(draft.read_text()), args.root)
             if draft.resolve().parent == Path(args.ledger).resolve() and draft.resolve() != target.resolve():
                 draft.unlink()
             print(f"result.json written: {target}")
-            print(summary(read(target)))
+            data = read(target)
+            print(summary(data))
+            print(shared_block(data), end="")
             return 0
-        print(summary(read(Path(args.result))))
+        print(summary(read(Path(args.result), args.head)))
         return 0
     except (Invalid, json.JSONDecodeError) as exc:
         print(f"ERROR: invalid handoff: {exc}", file=sys.stderr)

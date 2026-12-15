@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-13
+last_updated: 2026-12-15
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
@@ -55,6 +55,12 @@ last_updated: 2026-12-13
 | `AC-37` | `FR-06` | Error Handling | Retry preserves the failed attempt | `Verified` (`test_fix_state.py: AC-37`) |
 | `AC-38` | `FR-07` | Boundary | Retry uses the original remaining allowance | `Verified` (`test_fix_state.py: AC-38`) |
 | `AC-39` | `FR-06` | Boundary | Unmeasured interrupted attempt retains its estimated charge | `Verified` (`test_fix_state.py: AC-39`, including truncated replies) |
+| `AC-40` | `FR-02` | Error Handling | A handoff that omits a verified finding or adds an unknown one is refused | `Verified` (`test_pr_review_handoff.py: AC40`) |
+| `AC-41` | `FR-02` | Boundary | The verified record follows the rubric and the controls keep verdict precedence | `Verified` (`test_pr_review_handoff.py: AC41`) |
+| `AC-42` | `FR-01`, `FR-02` | Happy Path | Summary, both report formats and JSON share one verified set in both engines | `Verified` (`test_pr_review_handoff.py: AC42`) |
+| `AC-43` | `FR-02`, `FR-05` | Boundary | A fix run keeps the initial verdict and only known finding IDs | `Verified` (`test_pr_review_handoff.py: AC43`) |
+| `AC-44` | `FR-02`, `FR-03` | Error Handling | A stale, edited, unbound or unfinished handoff is not trusted | `Verified` (`test_pr_review_handoff.py: AC44`) |
+| `AC-45` | `FR-02` | Error Handling | The verified record is private, masked and repository-relative | `Verified` (`test_pr_review_handoff.py: AC45`) |
 
 ---
 
@@ -101,6 +107,36 @@ last_updated: 2026-12-13
 - **THEN:** The file contains the masked token and never the plaintext token.
 
 ---
+
+#### Scenario AC-40: An omitted or invented finding cannot produce a trusted handoff
+- **GIVEN:** the verified record holds `F-1` (verified `MAJOR`, confidence 92, threshold 80) and an independent `OQ-1`.
+- **WHEN:** the author writes a self-consistent draft with no findings, `OQ-1` and `NEEDS_DECISION`, or a draft that adds an `F-9` the record does not hold.
+- **THEN:** the writer exits `1` naming `missing F-1` or the unknown `F-9` and the verdict mismatch, no `result.json` is written, and a metadata-only draft yields `REQUEST_CHANGES` with both `F-1` and `OQ-1`.
+
+#### Scenario AC-41: The record follows the rubric and the verdict table
+- **GIVEN:** candidates with dispositions `actionable`, `unconfirmed`, `minor`, `debt`, `rejected`, `below-threshold` and `duplicate`.
+- **WHEN:** a verified `MAJOR` at or above the threshold is recorded as anything but `actionable` (or rejected, debt, duplicate), or a low-confidence `BLOCKER`/`security` item as anything but `unconfirmed`.
+- **THEN:** the record is refused; major-only, question-only, unconfirmed, uncovered, minor-only and clean records yield `REQUEST_CHANGES`, `NEEDS_DECISION`, `NEEDS_DECISION`, `NEEDS_DECISION`, `APPROVE` and `APPROVE`, with minor and debt counts taken from the record.
+
+#### Scenario AC-42: One verified set feeds every presentation
+- **GIVEN:** a recorded set and an author-written `summary.md`, in `standalone` or `cross-model` mode.
+- **WHEN:** the handoff is written.
+- **THEN:** `summary.md` keeps the author's text and gains exactly one generated verified block, the writer prints the same block for the full and compact reports, and `check` reports the same verdict and counts.
+
+#### Scenario AC-43: Post-fix status stays separate from the initial verdict
+- **GIVEN:** a completed review with `F-1`.
+- **WHEN:** the fix loop rewrites the handoff with `post_fix`.
+- **THEN:** the verdict stays the initial one, a changed verdict or a `post_fix` entry for an ID that is not an actionable finding is refused, and the summary shows post-fix status apart from the verdict.
+
+#### Scenario AC-44: A stale or unfinished handoff is not trusted
+- **GIVEN:** a ledger with a written handoff.
+- **WHEN:** a new run records a new set and stops before writing, the record is edited after writing, the result lacks the record binding, the record is missing, or a continuation expects a different head.
+- **THEN:** the earlier result is kept as `result.superseded-<time>.json`, and `check` (or the writer) exits `1` with the reason and the recovery step (write again from the record, or review again).
+
+#### Scenario AC-45: The verified record keeps the ledger guarantees
+- **GIVEN:** a candidate whose evidence quotes a secret and whose anchor is under the temporary worktree.
+- **WHEN:** the record is saved with `--root <worktree>`.
+- **THEN:** `verified.json` is `0600` in a `0700` ledger, the secret is masked, the anchor is repository-relative, and the unmasked draft inside the ledger is deleted.
 
 ### Group B: Orchestration Entry & Alignment (`FR-03`, `FR-04`)
 
