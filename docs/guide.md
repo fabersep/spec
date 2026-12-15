@@ -1,6 +1,6 @@
 # FaberSEP Spec — User Guide and Reference
 
-The [README](../README.md) tells you what FaberSEP Spec is and how to start. This guide holds the technical detail: what gets installed where, every command and flag, how each skill works, and how to update, remove or hack on it.
+The [README](../README.md) tells you what FaberSEP Spec is and how to start, and [How it works](how-it-works.md) walks through each workflow step by step. This guide is the reference: what gets installed where, every command and flag, the options of each skill, and how to update, remove or hack on it.
 
 - [What gets installed](#what-gets-installed)
 - [Supported AI coding tools](#supported-ai-coding-tools)
@@ -41,7 +41,7 @@ Each skill finds the rules and templates next to itself (`../../rules/`, `../../
 To check that a tool really loads the plugin:
 
 ```bash
-agy plugin list                     # Antigravity: faber-spec (enabled), 8 skills, 1 rule
+agy plugin list                     # Antigravity: faber-spec (enabled, 0.10.0), 8 skills, 4 rules
 claude plugin validate ~/.faber/spec  # Claude Code: lists the 8 faber-spec:* skills
 ```
 
@@ -125,9 +125,9 @@ To except a specific rule within a scope, add a `## Coding Standard Exceptions` 
 
 ## faber-discuss in detail
 
-`faber-discuss` runs only when you ask for it. Your current agent (the **author**) briefs a second model through its CLI (the **reviewer**: `agy` for Gemini models, `claude` for Claude models) and they go through numbered findings (`F-1`, `F-2`, …) round by round.
+`faber-discuss` runs only when you ask for it. Your current agent (the **author**) briefs a second model through its CLI (the **reviewer**: `agy` for Gemini models, `claude` for Claude models, `codex` for OpenAI models) and they go through numbered findings (`F-1`, `F-2`, …) round by round.
 
-- **Read-only reviewer.** The reviewer may read files; writing, editing, shell commands, subagents and web access are denied (`agy`: a permission deny list; `claude`: plan mode with only `Read`, `Glob`, `Grep`).
+- **Read-only reviewer.** The reviewer may read files; writing, editing, shell commands, subagents and web access are denied (`agy`: a permission deny list; `claude`: plan mode with only `Read`, `Glob`, `Grep`; `codex`: a read-only sandbox whose shell can read but not write, and which can read any folder your user can).
 - **Two phases.** Phase 1 discusses the design; phase 2 writes the PRD and BDD and has the reviewer check them against the decisions.
 - **Budgets.** The two phases share 500K uncached reviewer tokens by default. You can specify a different total or an optional attempt cap (`"claude opus, 3 rounds, 300K"`).
 - **Ledger.** Every prompt, reply, ruling and token count is saved outside the repository under `~/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` (with `decisions.md`, `stats.md` and `summary.md`) so owner constraints are never accidentally committed to public repositories; pass an explicit `ledger` path if you want it inside the repo.
@@ -141,7 +141,7 @@ Needs Python 3 and the reviewer's CLI (`agy`, `claude` or `codex`) signed in.
 
 `faber-pr-review` runs only when you ask for it on a PR number/URL, a local branch, or an explicit `working-tree` target.
 
-- **Two engine modes.** `standalone` (default) runs entirely inside your active agent with zero external CLI dependencies. `cross-model` sends a secret-masked review packet to a read-only external reviewer CLI (`agy` or `claude`) via the shared `discuss_round.py` runner rooted at a temporary PR-head worktree (`--cwd`).
+- **Two engine modes.** `standalone` (default) runs entirely inside your active agent; it needs Git and Python 3 (for the `result.json` writer and secret masking), and a remote PR also needs `gh`, `glab` or `az` signed in. `cross-model` also sends a secret-masked review packet to a read-only external reviewer CLI (`claude` or `agy`, or `codex` when you name it) via the shared `discuss_round.py` runner rooted at a temporary PR-head worktree (`--cwd`).
 - **Base-commit trust & five axes.** Governance files (`AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`) and linked feature specs are read from the base commit so a PR cannot relax its own rules. Findings are verified on disk with a `0–100` confidence rubric (`>= 80` by default; low-confidence `BLOCKER` and `security` items are never dropped).
 - **Safe defaults.** Default `action=review` is strictly read-only. Local checks never run automatically without showing the exact command and asking. Remote PR comments are never posted without showing a full secret-redacted preview and getting confirmation.
 - **Surgical `fix` mode (`1+1` cap).** `action=fix` patches only verified technical `BLOCKER`/`MAJOR` findings in your working tree (leaving `MINOR`, `Existing Debt`, and `OQ-n` untouched) and runs at most one short verification pass (`verify=on` default, hard cap 2 passes total).
@@ -187,7 +187,7 @@ faber-spec pins --repo ~/work/shop           # global state, repository entry an
 ## Updating and removing
 
 ```bash
-npm install -g @fabersep/spec@latest && faber-spec init --yes  # update: refreshes ~/.faber/spec/, keeps the links
+npm install -g @fabersep/spec@latest && faber-spec init --yes  # update every detected tool: refreshes ~/.faber/spec/ and the links
 faber-spec uninstall                                           # remove from every tool and delete ~/.faber/spec/
 faber-spec uninstall --engine cursor                           # remove from one tool only
 npm uninstall -g @fabersep/spec                                # remove the global command
@@ -195,7 +195,11 @@ npm uninstall -g @fabersep/spec                                # remove the glob
 
 `uninstall` leaves review and discussion records under `~/.faber/reviews/` and `~/.faber/discuss/`, `.bak.<timestamp>` backups and repository pins in place; see [what remains after removal](trust-privacy-cost.md#6-what-remains-after-removal).
 
-When a newer version drops a skill, `init` removes its old link from Codex and Cursor. Start a new chat in your AI tool after updating so it loads the new skills.
+`init --yes` installs into **every tool it detects**, not only the ones you used before; use `--engine <list>` to name the tools instead. Start a new chat in your AI tool after updating so it loads the new skills.
+
+**Renamed skill.** Up to 0.9.0 the Master PRD skill was `faber-init-prd`; from 0.10.0 it is `faber-init-master-prd`. There is no alias, so ask for the new name after updating.
+
+**Update every tool you use at once.** When a newer version drops or renames a skill, `init` removes the old link only from the Codex and Cursor tools it is installing into. If you update one tool (`--engine codex`) and leave another (`cursor`) on the old setup, the other keeps a link to a skill that no longer exists, and `faber-spec status` shows it with one skill missing (for example `7/8 skills`). Run `faber-spec init --engine <that tool>` (or `init --yes`) to clean it up, then check with `faber-spec status`. Antigravity and Claude Code use one plugin link, so they pick up the change with the shared copy.
 
 ## Safety: what it never touches
 
@@ -225,6 +229,14 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rules (specs first, zero depen
 | `status` says `not managed` | Something else is at that path. Run `init` for that tool: it moves the folder to a `.bak` backup and links FaberSEP Spec. |
 | `backed up … (not created by FaberSEP Spec) to: …` | `init` found a folder or link it did not create and kept it there. Look inside; delete it when you no longer need it. |
 | `installed only partially: the pins block in … was not changed` | The skills are linked, but that file has a broken pins block (a start or end marker is missing or repeated). Fix or delete the block, then run `init` again. |
-| `faber-discuss` stops with a quota or sign-in error | Sign in to the reviewer's CLI (`agy`, `claude` or `codex`) and run it again. |
+| A review says there are no changes to review | The range is empty: the branch has no commits beyond its base. Commit your change, name a commit range, or ask for the `working-tree` target to review uncommitted edits. |
+| `python3` is missing, or a skill says Python 3 is required | Install Python 3. `faber-pr-review` needs it even in standalone mode (result file and masking); `faber-discuss` and `cross-model` need it for the reviewer runner. |
+| A remote PR review stops naming `gh`, `glab` or `az` | Sign in to that command-line tool, or check out the branch and review it locally. |
+| `status` shows a tool with fewer skills than the store (`7/8 skills`) after an update | That tool was not part of the update. Run `faber-spec init --engine <that tool>`; it adds the new skills and removes links to dropped ones. |
+| `faber-discuss` or a `cross-model` run stops with a quota, sign-in or "not found" error | A failure, not a decision: the run stopped and nothing was approved. Install or sign in to the reviewer's CLI (`agy`, `claude` or `codex`), or pick another reviewer, then continue the run (`/faber-discuss continue`). Open findings stay open until then. |
+| A run stops because the token allowance is used up | A planned stop, not an approval: the report lists what is still open. Continue with an extra allowance (`continue budget=200K`) or finish in standalone mode. |
+| A discussion round reports an invalid or changed snapshot | The spec files changed after the round sealed them, so that reply is not used as evidence. Let the skill seal a new pair and run the round again; earlier rounds are kept. |
+| A run asks you a question and waits (owner question, dirty working tree, a detected secret, running checks) | A pause, not a failure. Answer it; the run continues from where it stopped. |
+| A run was interrupted (closed chat, timeout) | Its record stays under `~/.faber/discuss/` or `~/.faber/reviews/`. Ask to continue it (`/faber-discuss continue`, `faber-pr-review-and-fix continue <ledger>`); a review whose target changed meanwhile starts over. |
 
 Still stuck? [Open an issue](https://github.com/fabersep/spec/issues).

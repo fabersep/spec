@@ -130,6 +130,10 @@ Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 
 ## How the Loop Works (Step-by-Step)
 
+<p align="center">
+  <img src="../assets/faber-pr-review.svg" alt="faber-pr-review five-axis review: reads base-commit rules and linked specs as the trust boundary, isolates the PR diff in a temporary worktree with secret masking, runs in standalone or cross-model mode, verifies findings on disk, and optionally applies surgical fixes with a 1+1 verification cap." width="920">
+</p>
+
 `faber-pr-review` is intentionally bounded to **at most 2 passes (`1 + 1`)** — it does **not** run multi-round debate loops like `faber-discuss`.
 
 ```mermaid
