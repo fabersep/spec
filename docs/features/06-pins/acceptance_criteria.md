@@ -3,7 +3,7 @@ id: feature.pins.acceptance_criteria
 type: acceptance_criteria
 feature: pins
 status: in_review
-last_updated: 2026-12-14
+last_updated: 2026-12-16
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Acceptance Criteria (BDD)
@@ -100,6 +100,7 @@ last_updated: 2026-12-14
 | `PIN-82` | `FR-06` | Boundary | Removing a non-EOF pins block or a legacy EOF block with a preceding blank line leaves exact deterministic surrounding bytes | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `PIN-83` | `FR-05`, `FR-11` | Boundary | When an interactive run adds a new tool while deselecting an existing tool, inheritance reads only remaining installed tools | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `PIN-84` | `FR-06` | Boundary | Removing a pins block from a file whose remaining content is whitespace-only deletes the file | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `PIN-85` | `FR-02` | Happy Path | Project rules coexist with the standards reminder | `Pending` |
 
 ---
 
@@ -546,3 +547,9 @@ last_updated: 2026-12-14
 - **GIVEN:** A global instruction file containing only whitespace and a valid pins block
 - **WHEN:** The developer runs `faber-spec pins off all` or `faber-spec uninstall`
 - **THEN:** The file is deleted.
+
+#### Scenario PIN-85: Project rules coexist with the standards reminder
+
+- **GIVEN:** the effective standards pin is enabled and a project defines naming conventions
+- **WHEN:** the installer renders the enabled pins block
+- **THEN:** the standards line calls for the available skill before non-trivial coding even in projects with local rules, giving those rules priority and retaining compatible guidance.

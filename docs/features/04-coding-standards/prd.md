@@ -3,7 +3,7 @@ id: feature.coding-standards.prd
 type: prd
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 ---
 
 # Coding Standards — Product Requirements Document (PRD)
@@ -19,6 +19,8 @@ last_updated: 2026-12-15
 | **Tiered Coding Standards Catalog (`standards/`)** | `v0.3.0` | `P0 (Must Have)` | Developer & AI coding agent | `Implemented` |
 | **Universal Core Standard (`standards/universal.md`)** | `v0.3.0` | `P0 (Must Have)` | Developer & AI coding agent | `Implemented` |
 | **On-Demand Standards Skill (`faber-standards`)** | `v0.3.0` | `P0 (Must Have)` | Developer / AI coding agent before or during implementation | `Implemented` |
+| **Task guidance, individual rule references and change verification** | Next release | P0 | Developers and coding agents | `Planned` |
+| **Separate JavaScript, TypeScript and Node.js guidance** | Next release | P0 | Developers and coding agents | `Planned` |
 | **Deterministic Standards Resolver & Pack/Exception Contract** | `v0.3.0` | `P0 (Must Have)` | Developer, AI coding agent, automated tests, and future PR review / MCP consumers | `Implemented` |
 | **Optional Per-Engine Always-On Opt-In (`init`)** | `v0.3.x` | `P2 (Deferred from v0.3.0)` | Developer who explicitly wants a coding-time trigger active every session | `Superseded by 06-pins` |
 
@@ -64,7 +66,7 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
      - `CODE`: Code clarity and change hygiene (small focused functions with early returns, surgical diffs without unrelated refactors or dead commented code, Rule of Three before abstracting, least-astonishment naming).
      - `API`: Contracts and external integrations (idempotency for retryable state-mutating operations, bounded concurrency, predictable error contracts).
      - `TEST`: Verification discipline (cover empty/error/boundary cases, no mocked-out assertions that hide broken production behavior).
-  2. `standards/stacks/` — stack-specific packs (such as `node-typescript.md`, `flutter.md`, `python.md`, `react.md`) loaded only when working on a project area matching that stack.
+  2. `standards/stacks/` — stack-specific packs (such as `javascript.md`, `typescript.md` and `node.md`) loaded only when working on a project area matching that stack.
   3. `standards/topics/` — optional cross-cutting topic packs (such as `caching.md`, `idempotency.md`, `feature-flags.md`) loaded only when the task touches that concern.
 - `standards/universal.md` must contain zero framework-, ORM-, language-, or vendor-specific rules (verified by an automated denylist test plus human review).
 
@@ -128,11 +130,11 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 
 ### FR-05: Deterministic Machine-Readable Schema, Manifest Resolution & Zero-Dependency Resolver
 - Every Markdown file under `standards/` must start with valid YAML frontmatter declaring:
-  - `id`: unique identifier (e.g., `standard.universal`, `standard.stack.node-typescript`, `standard.topic.caching`)
+  - `id`: unique identifier (e.g., `standard.universal`, `standard.stack.typescript`, `standard.topic.caching`)
   - `type`: `standard` (aligned with the repository document frontmatter contract)
   - `tier`: `universal` | `stack` | `topic`
   - `applies_to`: non-empty list of canonical tokens (`["*"]` for universal, or stack/topic slugs such as `["node", "typescript"]`)
-  - `detect`: *(required for `tier: stack`, omitted otherwise)* non-empty list of **alternatives**, where each alternative is a list of manifest filenames/globs that must **all** be present in the same directory (for example, `[["package.json", "tsconfig.json"]]` for `node-typescript`, or `[["pubspec.yaml"]]` for `flutter`)
+  - `detect`: *(required for `tier: stack`, omitted otherwise)* non-empty list of **alternatives**, where each alternative is a list of manifest filenames/globs that must **all** be present in the same directory (for example, `[["tsconfig.json"], ["tsconfig.*.json"]]` for `typescript`, or `[["pubspec.yaml"]]` for `flutter`)
   - `version`: semantic version string synchronized with the package version
   - `summary`: one-line plain-language description
 - **Rule ID & Heading Grammar (grammar notation below):**
@@ -143,7 +145,7 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
   - **Violation:** Observable violation signal
   - **Deprecated:** true   # optional; retired IDs remain parseable, are never reused, and are excluded from active checklists
   ```
-  - Multi-word stacks and topics use defined short uppercase prefixes (e.g., `NODE` for `node-typescript`, `FLUTTER` for `flutter`, `PY` for `python`, `REACT` for `react`, `CACHE` for `caching`, `IDEMP` for `idempotency`, `FLAG` for `feature-flags`).
+  - Multi-word stacks and topics use defined short uppercase prefixes (e.g., `NODE` for Node.js, `FLUTTER` for `flutter`, `PY` for `python`, `REACT` for `react`, `CACHE` for `caching`, `IDEMP` for `idempotency`, `FLAG` for `feature-flags`).
   - Rule IDs are globally unique across all files under `standards/`.
 - **Deterministic Nearest-Ancestor Monorepo Resolution:**
   - For each target file or directory path in a task or PR diff, walk upward from its directory to the repository root.
@@ -160,6 +162,40 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
   - Reject an explicitly supplied repository root that is missing or is not a directory. Exit nonzero, identify the root in the diagnostic, and emit no checklist JSON. Target paths may refer to files planned within a valid repository.
   - **JSON Output Contract:** Prints a single JSON object to stdout with fixed top-level keys: `packs` (array of `{ id, file, scopes }`), `active_ids`, `deprecated_ids`, `exceptions`, `warnings`, and `standards_root`, and exits `0` even when `warnings` is non-empty (exits non-zero only on fatal errors such as missing `standards/universal.md`).
   - **Manual Fallback (No-Shell Environments / If OQ-06 Is Declined):** When an agent host cannot execute shell commands or Node.js is unavailable (or if OQ-06 is declined), `faber-standards` applies the same nearest-ancestor `detect` and exception rules in prose and labels the output checklist `"resolved manually (not verified)"` (if OQ-06 is declined, `AC-21` is dropped and `AC-18`, `AC-20`, `AC-23`, `AC-26`–`AC-29`, and `AC-34` become manual evaluation checks).
+
+### FR-06: Apply standards to the current change
+
+- For implementation, read the project instructions and the relevant architecture and feature contracts alongside the active rules. Follow explicit project conventions where they overlap, and retain compatible rules elsewhere. A legacy example cannot override a documented requirement. Keep formal exceptions scoped as in FR-04. Surface unresolved conflicts before making the affected decision.
+- For a checklist lookup, finish after FR-03 without loading detailed pages. A reader may also request a rule by ID. This opens its page without starting implementation or activating that rule elsewhere.
+- For implementation, use the compact task guide in FR-08 to identify the changes being made. Combine matches across tasks. A rule is critical when the change directly introduces or alters the behavior that the rule protects. Include each applicable critical rule, even on an unlisted task. Filter per path for active packs, exceptions and applicability before consulting details. Keep other applicable rules in force.
+- Before editing, read the individual pages for those critical rules, even when familiar. Other relevant pages are available on demand. Translate each selected ID into a concrete decision for this change and an observable check. Keep this plan concise. An ID list alone is insufficient. If no rule directly applies, proceed with the compact checklist and explain why no detail was needed.
+- If a page or guide is missing, unreadable or inconsistent with the compact rule, name the affected resource and use the compact rule and project contract. Never claim to have reviewed unavailable guidance. Pause the affected decision if those sources are insufficient. The missing universal pack and resolver failure rules in FR-03 still apply.
+- After editing, inspect the actual change against the selected checks and any new risks it introduced. Revisit applicable packs and exceptions if the changed paths expand. Correct in-scope violations and recheck. Run relevant tests where available. Report brief evidence for each highlighted rule, identifying skipped, failed or blocked checks and why. A passing unrelated suite cannot establish compliance. No extra reviewer or persistent report is required.
+
+### FR-07: Bound list results by default (DATA-03)
+
+- Apply a bounded default and an enforced maximum to ordinary list reads and responses, including in-memory lists. Limit work at the source where possible. A client-supplied size alone provides no ceiling.
+- Follow the requested or documented navigation and response contract. Page numbers with totals, cursors and a simple capped result are all valid where the task permits them. No universal field names, page sizes or totals are required.
+- Only an explicit request or product contract authorizes an uncapped complete result within the caller's permitted scope. A bounded page can naturally contain all matches when the set is small. Preserve existing public contracts. An export may process bounded batches while delivering every matching record. Check behavior with more records than fit in one response.
+
+### FR-08: Explain individual rules on demand
+
+- Keep two levels of guidance. The compact level pairs the existing ID, rule and violation with a short applicability cue and a direct local link per ID in a companion index. Group related IDs by task, including lists, external calls, writes, uploads, fixes and refactoring. For example, a new list points to DATA-03 and a bug fix to TEST-04. These cues aid selection without defining an exhaustive set or overriding scope. Keep the 8 KB universal limit, pack grammar and resolver output unchanged.
+- Ship the index and one addressable English page per active rule inside the standards skill's `references/` directory, separate from the pack catalog. The same local files serve readers and agents offline in both staged and linked installs. No extra service, runtime dependency or target repository copy is required. Neither routine resolution nor task selection loads all pages by default.
+- Open each page with the exact compact ID, title and violation from its pack. Explain the intent, rationale, trade-offs, when it applies, when it does not and any exceptions. Include short incorrect and correct examples of the same task and a concrete verification step. Use technology-neutral examples for universal rules and the relevant language for stack rules. Examples do not prescribe frameworks, response formats or new exemptions. Check index coverage, targets and text agreement on every catalog change.
+
+### FR-09: Compose language and runtime guidance
+
+- Replace the combined pilot with three non-empty stack packs. Keep each rule in exactly one pack. Preserve the ten existing IDs, scoped exceptions and reference links. New rules use the prefix of their own pack. Future framework packs ship when they have applicable rules and tested selection criteria.
+
+| Stack file | Pack ID | Manifest alternatives in the same directory | Retained IDs | New prefix |
+| --- | --- | --- | --- | --- |
+| `javascript.md` | `standard.stack.javascript` | `package.json`, `tsconfig.json` or `tsconfig.*.json` | NODE-04, NODE-06, NODE-10 | JS |
+| `typescript.md` | `standard.stack.typescript` | `tsconfig.json` or `tsconfig.*.json` | NODE-01, NODE-02, NODE-03, NODE-07 | TS |
+| `node.md` | `standard.stack.node` | `package.json` | NODE-05, NODE-08, NODE-09 | NODE |
+
+- Keep FR-05 nearest-directory matching and JSON fields. Manifest matches identify candidate guidance. For both checklist and implementation requests, narrow it per target using project architecture, entry points and build configuration. A package manifest alone cannot establish a Node.js runtime. Apply the Node.js rules to Node.js targets, including tooling in a web project. Mark them inapplicable to browser code. If runtime evidence is missing, report the uncertainty and avoid imposing runtime-specific rules. Apply the same distinction during manual resolution.
+- Keep the universal pack and the exception grammar unchanged by the split. Document replacement pack paths and IDs for consumers. Fresh installations, upgrades and linked installs must expose each shipped ID once. Preserve unrelated files during migration.
 
 ---
 
@@ -181,6 +217,10 @@ flowchart TD
     J --> L["Exclude deprecated IDs & matched exceptions;<br/>apply advisory N/A categories"]
     K --> L
     L --> M["Present concise active checklist<br/>with stable Rule IDs & path scopes"]
+    M --> N{"Implementation task?"}
+    N -->|Yes| O["Use task cues, read critical details and plan checks"]
+    O --> P["Apply rules, inspect the change and report evidence or gaps"]
+    N -->|No| Q["Return the checklist"]
 ```
 
 ---
@@ -195,7 +235,7 @@ flowchart TD
 | **Target global rules file uses CRLF (`\r\n`) line endings** | Detect existing line endings and preserve them when writing or removing the managed block; default to LF (`\n`) when creating a new file. |
 | **User selects Cursor only with `--standards-always-on`** | Install `faber-standards` skill normally, skip global always-on block for Cursor, print a clear notice explaining that Cursor global rules are managed in app settings, and exit `0`. |
 | **Developer runs `init --link --standards-always-on` and later `status` or `init --link --yes`** | Managed block in the engine's global file acts as the source of truth, so `status` reports `on` and subsequent plain `init --link --yes` preserves the opt-in without requiring `~/.faber/spec/` to be staged. |
-| **Plain JS project (`package.json` without `tsconfig.json`)** | `node-typescript` pack (`[["package.json", "tsconfig.json"]]`) does NOT match; `faber-standards` loads `standards/universal.md` alone and states no stack pack matched. |
+| **JavaScript project with only a package manifest** | Select shared JavaScript and Node.js candidates plus universal rules. Apply runtime guidance per target under FR-09. |
 | **Monorepo diff touches multiple stacks (e.g., `mobile/` and `api/`)** | Nearest-ancestor manifest resolution loads both matching stack packs alongside `universal.md` and tags each pack with the path prefix(es) it covers; parent-directory manifests above a match are not added. |
 | **Stateless project with no database or network calls** | `DATA` and `API` categories are marked `N/A` (advisory) with a one-line reason while applicable categories remain active. |
 | **Malformed or unknown row in `## Coding Standard Exceptions`** | Resolver emits a warning naming the offending row or unknown ID and ignores it without aborting resolution. |
@@ -243,3 +283,5 @@ When Feature 04 is implemented, the following repository docs and tests must be 
 | 2026-12-13 | approval | items of the 2026-12-13 waiver row | Codex | none | Approved by the owner | private |
 | 2026-12-15 | waiver | `FR-04` directory exception scope matches the directory itself, `AC-42` | Claude Opus 5.5 | none | Owner chose "Waive and approve": bug fix found in the 2026-12-15 live standards check | private |
 | 2026-12-15 | approval | items of the 2026-12-15 waiver row | Claude Opus 5.5 | none | Approved by the owner | private |
+| 2026-12-16 | discussion | §1 task guidance row, `FR-06`–`FR-08`, §5 implementation branch, `AC-43`–`AC-69` | GPT-6 | Gemini 4 Neon (medium) | done | private |
+| 2026-12-16 | approval | items of the preceding 2026-12-16 discussion row | GPT-6 | none | Approved by the owner for implementation | private |

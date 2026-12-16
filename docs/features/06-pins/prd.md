@@ -3,7 +3,7 @@ id: feature.pins.prd
 type: prd
 feature: pins
 status: in_review
-last_updated: 2026-12-14
+last_updated: 2026-12-16
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Product Requirements Document (PRD)
@@ -83,7 +83,7 @@ last_updated: 2026-12-14
 | Pin ID | Source | Condition | Rule (intent; final wording within `FR-01`) |
 | :--- | :--- | :--- | :--- |
 | `new-feature` | `faber-new-feature` skill | If the `faber-new-feature` skill is available and the repository has `docs/features/` | Before building a new capability, an approved spec must exist there; if none exists, run `faber-new-feature` first. When behavior changes, update that feature's PRD and acceptance criteria in the same change. |
-| `standards` | `faber-standards` skill | If the `faber-standards` skill is available and the repository does not define its own coding standards | Run it once per task before writing or changing non-trivial code. |
+| `standards` | `faber-standards` skill | If the `faber-standards` skill is available | Run it once per task before writing or changing non-trivial code. Follow project standards first and apply compatible rules to the remaining concerns. |
 | `docs` | `rules/documentation-rules.md` | When editing FaberSEP documents (`docs/architecture.md`, `docs/master-prd.md`, `docs/features/`) | Keep frontmatter and IDs stable, update `last_updated`, and never set `status` to `verified` without the owner's approval. |
 | `release` | new `rules/release-rules.md` | In a repository with `release-please-config.json` | Pull request titles and commit subjects follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:` …); never edit the package version or `CHANGELOG.md` by hand. |
 
@@ -257,3 +257,5 @@ flowchart TD
 | 2026-12-14 | approval | items of the preceding 2026-12-14 discussion row | Claude Opus 5.5 | none | Approved by the owner for implementation | private |
 | 2026-12-14 | waiver | `FR-11` package size test (§9 `KPI-03` measurement uses fixed reference version `0.00.0`); `PIN-71` | Claude Opus 5.5 | none | Owner waived discussion: the 0.10.0 release PR failed `PIN-71` only because the longer version string added one token | private |
 | 2026-12-14 | approval | items of the preceding waiver row | Claude Opus 5.5 | none | Approved by the owner for implementation | private |
+| 2026-12-16 | discussion | `FR-02` standards pin condition and rule, `PIN-85` | GPT-6 | Gemini 4 Neon (medium) | done | private |
+| 2026-12-16 | approval | items of the preceding 2026-12-16 discussion row | GPT-6 | none | Approved by the owner for implementation | private |
