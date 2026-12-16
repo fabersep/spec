@@ -306,3 +306,4 @@ For this delivery, update the guide, contributor instructions and relevant proje
 | 2026-12-15 | approval | items of the 2026-12-15 waiver row | Claude Opus 5.5 | none | Approved by the owner | private |
 | 2026-12-16 | discussion | §1 task guidance row, `FR-06`–`FR-08`, §5 implementation branch, `AC-43`–`AC-69` | GPT-6 | Gemini 4 Neon (medium) | done | private |
 | 2026-12-16 | approval | items of the preceding 2026-12-16 discussion row | GPT-6 | none | Approved by the owner for implementation | private |
+| 2026-12-16 | discussion | §1 catalog and split rows, FR-01 catalog, FR-04 applicability, FR-05 stack examples, FR-09–FR-14, §5 install and applicability, §6 pins and target scope, §7 delivery checks, AC-15, AC-25–AC-29, AC-70–AC-121 | GPT-6 | Gemini 4 Neon (medium) | done | private |

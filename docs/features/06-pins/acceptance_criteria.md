@@ -109,6 +109,7 @@ last_updated: 2026-12-16
 | `PIN-91` | `FR-14` | Coding reminder | An upgrade adds coding once | `Pending` |
 | `PIN-92` | `FR-14` | Coding reminder | A later install respects the opt-out | `Pending` |
 | `PIN-93` | `FR-14` | Coding reminder | A local override stays local | `Pending` |
+| `PIN-94` | `FR-14` | Coding reminder | A small fix stays within scope | `Pending` |
 
 ---
 
@@ -603,3 +604,8 @@ last_updated: 2026-12-16
 - **GIVEN:** coding is enabled globally
 - **WHEN:** the developer turns coding off in one repository with `--repo`
 - **THEN:** coding is effectively off there and still on in a repository without overrides.
+
+#### Scenario PIN-94: A small fix stays within scope
+- **GIVEN:** the coding pin applies and existing code can handle the requested correction to a single label
+- **WHEN:** the agent corrects the label
+- **THEN:** the diff adds no speculative formatting option, dependency or abstraction.

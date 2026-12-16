@@ -174,7 +174,7 @@ last_updated: 2026-12-16
 ### FR-14: Independent coding reminder
 
 - Declare `coding` in a separate manual rule file, `rules/coding.md`. Set it default-on from the first version that ships it, under FR-01 and FR-11. Include it in the measured block and published size. Apply existing explicit selections, one-time upgrades, opt-outs and repository overrides.
-- Use this condition and rule within the 500-character limit.
+- Set `pin-condition` to `When writing or changing code,` and `pin-rule` to the remaining text starting with `follow`. Keep the combined line within 500 characters.
 
   > When writing or changing code, follow project rules and inspect similar code first. Reuse suitable components. Make the simplest change that meets the request and preserves unrelated behavior. Avoid speculative features, dependencies and abstractions. Check the result against the request.
 
@@ -272,3 +272,4 @@ flowchart TD
 | 2026-12-14 | approval | items of the preceding waiver row | Claude Opus 5.5 | none | Approved by the owner for implementation | private |
 | 2026-12-16 | discussion | `FR-02` standards pin condition and rule, `PIN-85` | GPT-6 | Gemini 4 Neon (medium) | done | private |
 | 2026-12-16 | approval | items of the preceding 2026-12-16 discussion row | GPT-6 | none | Approved by the owner for implementation | private |
+| 2026-12-16 | discussion | §1 coding reminder, FR-11 coding default, FR-14, §7 coding measurements, PIN-86–PIN-94 | GPT-6 | Gemini 4 Neon (medium) | done | private |

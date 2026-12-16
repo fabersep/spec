@@ -135,6 +135,8 @@ last_updated: 2026-12-16
 | `AC-117` | `FR-14` | Verification | A complete manual check can verify a scenario | `Pending` |
 | `AC-118` | `FR-14` | Verification | Background changes appear in the PR | `Pending` |
 | `AC-119` | `FR-14` | Verification | A project without BDD retains its workflow | `Pending` |
+| `AC-120` | `FR-14` | Verification | A missing test is reported | `Pending` |
+| `AC-121` | `FR-14` | Verification | An ambiguous scenario is reported | `Pending` |
 
 ---
 
@@ -664,9 +666,9 @@ last_updated: 2026-12-16
 - **THEN:** it explains the uncertainty and offers the status check without suggesting a repeat.
 
 #### Scenario AC-94: A terminal failure has one owner
-- **GIVEN:** a failed import propagates through three layers after two attempts
+- **GIVEN:** a failed import propagates through three layers after two attempts and the framework automatically records the terminal failure
 - **WHEN:** the agent inspects diagnostics
-- **THEN:** one terminal failure record contains safe operation context.
+- **THEN:** the automatic record with safe operation context is the only terminal record for that import.
 
 #### Scenario AC-95: A recovered attempt stays separate
 - **GIVEN:** a transient read succeeds on a permitted retry without user impact
@@ -796,3 +798,13 @@ last_updated: 2026-12-16
 - **GIVEN:** a project uses issue requirements and descriptive test names
 - **WHEN:** the agent documents the checks for a fix
 - **THEN:** the evidence refers to the existing requirement and check without creating scenario IDs.
+
+#### Scenario AC-120: A missing test is reported
+- **GIVEN:** a changed matrix entry points to a test that no longer exists
+- **WHEN:** the agent follows the scenario link
+- **THEN:** the agent reports the missing test against that scenario.
+
+#### Scenario AC-121: An ambiguous scenario is reported
+- **GIVEN:** two features define AC-03 and a changed direct test names only AC-03 without feature context
+- **WHEN:** the agent follows the test reference
+- **THEN:** the agent reports both candidate features and the unresolved reference.
