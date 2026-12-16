@@ -40,8 +40,8 @@ last_updated: 2026-12-16
 | `AC-22` | `FR-02` | Edge Case | Symlinked global rules file is updated in place without replacing the symlink | `Deferred (v0.3.x)` |
 | `AC-23` | `FR-03` | Edge Case | Graceful fallback with universal core alone when no stack pack matches | `Passing` |
 | `AC-24` | `FR-03` | Edge Case | No-shell agent host falls back to manual resolution and labels the checklist `"resolved manually (not verified)"` | `Passing` |
-| `AC-25` | `FR-04` | Edge Case | Non-applicable rule categories are marked `N/A` (advisory) by project archetype | `Passing` |
-| `AC-26` | `FR-04` | Edge Case | Valid exception for an inactive stack pack produces zero warnings when resolving another area | `Passing` |
+| `AC-25` | `FR-04` | Edge Case | Exclude a category only when no rule applies | `Pending` |
+| `AC-26` | `FR-04` | Edge Case | Valid exception for an inactive stack pack produces zero warnings when resolving another area | `Pending` |
 | `AC-27` | `FR-05`, `FR-09` | Edge Case | A package manifest alone does not select TypeScript | `Pending` |
 | `AC-28` | `FR-05`, `FR-09` | Edge Case | Nearest matching component excludes parent packs | `Pending` |
 | `AC-29` | `FR-05`, `FR-09` | Edge Case | A multi-area change keeps each stack scoped | `Pending` |
@@ -91,6 +91,50 @@ last_updated: 2026-12-16
 | `AC-73` | `FR-09` | Packaging | Upgrades retain one copy of each pilot rule | `Pending` |
 | `AC-74` | `FR-09` | Boundary | Unknown runtime stays explicit | `Pending` |
 | `AC-75` | `FR-09` | Happy Path | Manual selection respects a browser target | `Pending` |
+| `AC-76` | `FR-09` | Catalog | Upgrades preserve unrelated files | `Pending` |
+| `AC-77` | `FR-09` | Catalog | Release tracking follows the split | `Pending` |
+| `AC-78` | `FR-10` | Catalog | The delivery set preserves existing IDs | `Pending` |
+| `AC-79` | `FR-10` | Catalog | The source guide follows the catalog | `Pending` |
+| `AC-80` | `FR-10` | Catalog | Examples isolate the defect | `Pending` |
+| `AC-81` | `FR-10` | Catalog | A preference alone cannot fail a check | `Pending` |
+| `AC-82` | `FR-04` | Project guidance | A local list still needs bounds | `Pending` |
+| `AC-83` | `FR-04` | Project guidance | A published command has a contract | `Pending` |
+| `AC-84` | `FR-11` | Project guidance | A component rule applies locally | `Pending` |
+| `AC-85` | `FR-11` | Project guidance | A stale observation is advisory | `Pending` |
+| `AC-86` | `FR-11` | Project guidance | A conflict needs resolution | `Pending` |
+| `AC-87` | `FR-11` | Project guidance | Task cues lead to architecture choices | `Pending` |
+| `AC-88` | `FR-12` | Data and errors | Navigation avoids an unnecessary count | `Pending` |
+| `AC-89` | `FR-12` | Data and errors | A migration preserves newer writes | `Pending` |
+| `AC-90` | `FR-12` | Data and errors | Competing writes preserve capacity | `Pending` |
+| `AC-91` | `FR-12` | Data and errors | A partial write across systems has a recovery path | `Pending` |
+| `AC-92` | `FR-12` | Data and errors | An unsafe retry is omitted | `Pending` |
+| `AC-93` | `FR-12` | Data and errors | An uncertain outcome needs safe feedback | `Pending` |
+| `AC-94` | `FR-12` | Data and errors | A terminal failure has one owner | `Pending` |
+| `AC-95` | `FR-12` | Data and errors | A recovered attempt stays separate | `Pending` |
+| `AC-96` | `FR-12` | Security and contracts | A private field stays internal | `Pending` |
+| `AC-97` | `FR-12` | Security and contracts | Login limits follow the account | `Pending` |
+| `AC-98` | `FR-12` | Security and contracts | Concurrent work respects the project quota | `Pending` |
+| `AC-99` | `FR-12` | Security and contracts | A supplied total is untrusted | `Pending` |
+| `AC-100` | `FR-12` | Security and contracts | A workflow cannot skip approval | `Pending` |
+| `AC-101` | `FR-13` | Security and contracts | A local boundary can isolate a provider | `Pending` |
+| `AC-102` | `FR-13` | Security and contracts | Read telemetry is permitted | `Pending` |
+| `AC-103` | `FR-13` | Security and contracts | One business decision can be shared early | `Pending` |
+| `AC-104` | `FR-13` | Security and contracts | A contract promises only supported operations | `Pending` |
+| `AC-105` | `FR-13` | Security and contracts | Concurrent repeats count once | `Pending` |
+| `AC-106` | `FR-13` | Security and contracts | Distinct intents remain possible | `Pending` |
+| `AC-107` | `FR-13` | Security and contracts | Generated clients follow the contract | `Pending` |
+| `AC-108` | `FR-13` | Security and contracts | Cancellation releases resources | `Pending` |
+| `AC-109` | `FR-13` | Security and contracts | Zero remains a valid setting | `Pending` |
+| `AC-110` | `FR-14` | Verification | Adjacent behavior is considered before edits | `Pending` |
+| `AC-111` | `FR-14` | Verification | Critical flows receive adequate checks | `Pending` |
+| `AC-112` | `FR-14` | Verification | A direct test identifies its feature | `Pending` |
+| `AC-113` | `FR-14` | Verification | A renamed test remains discoverable | `Pending` |
+| `AC-114` | `FR-14` | Verification | A label cannot establish full coverage | `Pending` |
+| `AC-115` | `FR-14` | Verification | A blocked run stays visible | `Pending` |
+| `AC-116` | `FR-14` | Verification | An observed failure stays visible | `Pending` |
+| `AC-117` | `FR-14` | Verification | A complete manual check can verify a scenario | `Pending` |
+| `AC-118` | `FR-14` | Verification | Background changes appear in the PR | `Pending` |
+| `AC-119` | `FR-14` | Verification | A project without BDD retains its workflow | `Pending` |
 
 ---
 
@@ -235,15 +279,15 @@ last_updated: 2026-12-16
 - **WHEN:** The agent cannot execute `skills/faber-standards/resolve.mjs`
 - **THEN:** The agent applies the nearest-ancestor `detect` and exception rules by reading files directly and labels the resulting checklist `"resolved manually (not verified)"`.
 
-#### Scenario AC-25: Non-applicable rule categories marked N/A by project archetype
-- **GIVEN:** A stateless local CLI tool with no database and no network endpoints
-- **WHEN:** The developer invokes `faber-standards`
-- **THEN:** The `DATA` and `API` categories are marked `N/A` (advisory) with a one-line reason while applicable categories (`ERR`, `SEC`, `ARCH`, `CODE`, `TEST`) remain active.
+#### Scenario AC-25: Exclude a category only when no rule applies
+- **GIVEN:** an internal pure calculation with no collections, storage, shared state, public interfaces or external calls
+- **WHEN:** the developer requests its checklist
+- **THEN:** the checklist marks DATA and API inapplicable with a reason for each and retains the applicable categories.
 
 #### Scenario AC-26: Valid exception for an inactive stack pack produces no warning
-- **GIVEN:** A monorepo whose root `docs/architecture.md` records a valid exception for `FLUTTER-02` (shipped in `standards/stacks/flutter.md`)
-- **WHEN:** The deterministic resolver runs for `api/src/index.ts` (which does not load the Flutter pack)
-- **THEN:** `FLUTTER-02` is recognized as a valid shipped ID, ignored silently for `api/src/index.ts`, AND `warnings` is empty.
+- **GIVEN:** A monorepo whose root `docs/architecture.md` records a valid exception for `NODE-01` (provided by the TypeScript pack)
+- **WHEN:** The deterministic resolver runs for `api/src/index.js` in a package with only `package.json`
+- **THEN:** the inactive `NODE-01` exception produces no warning.
 
 #### Scenario AC-27: A package manifest alone does not select TypeScript
 - **GIVEN:** a JavaScript project with only `package.json`
@@ -522,3 +566,233 @@ last_updated: 2026-12-16
 - **GIVEN:** a documented browser application with both package and TypeScript manifests and no shell
 - **WHEN:** the agent resolves the checklist manually
 - **THEN:** only universal, JavaScript and TypeScript guidance applies.
+
+### Catalog
+
+#### Scenario AC-76: Upgrades preserve unrelated files
+- **GIVEN:** the staged stack directory contains a managed combined pack and a custom pack
+- **WHEN:** the installer upgrades the catalog
+- **THEN:** the custom pack remains byte-for-byte unchanged.
+
+#### Scenario AC-77: Release tracking follows the split
+- **GIVEN:** the release configuration and published stack files
+- **WHEN:** the release coverage check compares their paths
+- **THEN:** tracking covers all three replacements and excludes the retired combined path.
+
+#### Scenario AC-78: The delivery set preserves existing IDs
+- **GIVEN:** the 50 original rule IDs and the nine additions listed in FR-10
+- **WHEN:** the package check enumerates compact definitions
+- **THEN:** the set matches exactly with 49 universal IDs and ten stack IDs.
+
+#### Scenario AC-79: The source guide follows the catalog
+- **GIVEN:** the delivered catalog and source guide
+- **WHEN:** a reader follows the local guide links and looks up every ID
+- **THEN:** each ID has one source entry with working local targets and a distinct explanation of the project choice.
+
+#### Scenario AC-80: Examples isolate the defect
+- **GIVEN:** a CODE-01 example replaces nested conditions with early returns
+- **WHEN:** a reader compares the two paths on an early exit
+- **THEN:** the same cleanup runs in both versions.
+
+#### Scenario AC-81: A preference alone cannot fail a check
+- **GIVEN:** the runtime supports both import spellings and the project uses bare built-in names
+- **WHEN:** the agent evaluates a conforming import against NODE-08
+- **THEN:** the spelling produces no violation.
+
+### Project guidance
+
+#### Scenario AC-82: A local list still needs bounds
+- **GIVEN:** a local CLI lists an expanding in-memory history without network access
+- **WHEN:** the agent selects applicable rules
+- **THEN:** DATA-03 remains applicable.
+
+#### Scenario AC-83: A published command has a contract
+- **GIVEN:** a public CLI option changes in a project without network endpoints
+- **WHEN:** the agent selects applicable rules
+- **THEN:** API-04 remains applicable.
+
+#### Scenario AC-84: A component rule applies locally
+- **GIVEN:** architecture section 3 links two components to different ARC-35 deadlines
+- **WHEN:** the agent plans a request in the second component
+- **THEN:** the plan uses the second component's linked deadline.
+
+#### Scenario AC-85: A stale observation is advisory
+- **GIVEN:** an architecture observation names a retired test tool and the current project command uses its replacement
+- **WHEN:** the agent selects a test command
+- **THEN:** the plan identifies the stale observation and uses the current command.
+
+#### Scenario AC-86: A conflict needs resolution
+- **GIVEN:** two explicit project requirements prescribe incompatible deadlines for the same call
+- **WHEN:** the agent plans that call
+- **THEN:** the agent surfaces the conflict before choosing a deadline.
+
+#### Scenario AC-87: Task cues lead to architecture choices
+- **GIVEN:** the installed task guide
+- **WHEN:** a reader looks up operational failures
+- **THEN:** the guide points to ARC-49 through ARC-52 without requiring architecture generation.
+
+### Data and errors
+
+#### Scenario AC-88: Navigation avoids an unnecessary count
+- **GIVEN:** a source supports one extra row and the caller only needs Next for two of three authorized matches
+- **WHEN:** the first page is read
+- **THEN:** the response contains only the first two rows and signals another page without computing a total.
+
+#### Scenario AC-89: A migration preserves newer writes
+- **GIVEN:** an old worker writes a newer value after a partial backfill while rollback remains supported
+- **WHEN:** the migration resumes
+- **THEN:** both supported versions read the newer value.
+
+#### Scenario AC-90: Competing writes preserve capacity
+- **GIVEN:** one slot remains and two different reservations compete
+- **WHEN:** both attempts complete
+- **THEN:** only one reservation consumes the slot.
+
+#### Scenario AC-91: A partial write across systems has a recovery path
+- **GIVEN:** the second service fails after a first independent write succeeds
+- **WHEN:** the agent checks the failure path
+- **THEN:** the check demonstrates how the first effect is reconciled.
+
+#### Scenario AC-92: An unsafe retry is omitted
+- **GIVEN:** a submission times out after a possible commit and cannot be deduplicated
+- **WHEN:** the agent checks outbound attempts
+- **THEN:** the operation has a single attempt.
+
+#### Scenario AC-93: An uncertain outcome needs safe feedback
+- **GIVEN:** a submission may have succeeded and a status lookup is available
+- **WHEN:** the user receives the timeout message
+- **THEN:** it explains the uncertainty and offers the status check without suggesting a repeat.
+
+#### Scenario AC-94: A terminal failure has one owner
+- **GIVEN:** a failed import propagates through three layers after two attempts
+- **WHEN:** the agent inspects diagnostics
+- **THEN:** one terminal failure record contains safe operation context.
+
+#### Scenario AC-95: A recovered attempt stays separate
+- **GIVEN:** a transient read succeeds on a permitted retry without user impact
+- **WHEN:** the agent inspects diagnostics
+- **THEN:** no terminal failure is recorded for the operation.
+
+### Security and contracts
+
+#### Scenario AC-96: A private field stays internal
+- **GIVEN:** a summary calculation uses a field the caller cannot read
+- **WHEN:** the caller requests the summary
+- **THEN:** only authorized response fields are returned.
+
+#### Scenario AC-97: Login limits follow the account
+- **GIVEN:** the project limits failed attempts per account and the limit has been reached
+- **WHEN:** another login attempt for that account arrives from a different source
+- **THEN:** the account limit still applies.
+
+#### Scenario AC-98: Concurrent work respects the project quota
+- **GIVEN:** the configured export slots are occupied
+- **WHEN:** another export is requested
+- **THEN:** running exports stay within the quota.
+
+#### Scenario AC-99: A supplied total is untrusted
+- **GIVEN:** the client supplies a different total from the authoritative price
+- **WHEN:** the server accepts the order
+- **THEN:** the stored total matches the authoritative price.
+
+#### Scenario AC-100: A workflow cannot skip approval
+- **GIVEN:** approval is required and the record is still a draft
+- **WHEN:** a caller requests publication directly
+- **THEN:** the record remains unpublished.
+
+#### Scenario AC-101: A local boundary can isolate a provider
+- **GIVEN:** two equivalent providers use a small local adapter
+- **WHEN:** the provider changes
+- **THEN:** the same confirmed business event yields the same result without changes to domain decisions.
+
+#### Scenario AC-102: Read telemetry is permitted
+- **GIVEN:** a query records latency without changing business state
+- **WHEN:** the agent evaluates ARCH-03
+- **THEN:** the metric alone causes no violation.
+
+#### Scenario AC-103: One business decision can be shared early
+- **GIVEN:** two paths apply the same policy that must change as one
+- **WHEN:** the agent evaluates their shared calculation
+- **THEN:** CODE-03 permits the single policy implementation.
+
+#### Scenario AC-104: A contract promises only supported operations
+- **GIVEN:** a read-only implementation advertises an unsupported write operation
+- **WHEN:** the agent checks substitutions under CODE-07
+- **THEN:** the unsupported promise is identified as a violation.
+
+#### Scenario AC-105: Concurrent repeats count once
+- **GIVEN:** two requests carry the same submission intent
+- **WHEN:** the server processes them concurrently
+- **THEN:** only one business effect occurs.
+
+#### Scenario AC-106: Distinct intents remain possible
+- **GIVEN:** two permitted submissions have equal values and distinct intents
+- **WHEN:** the server processes both
+- **THEN:** both effects occur.
+
+#### Scenario AC-107: Generated clients follow the contract
+- **GIVEN:** an API adds a field and a project generates a client from its contract
+- **WHEN:** the agent verifies the change
+- **THEN:** the authoritative contract, documentation and regenerated client agree on the field.
+
+#### Scenario AC-108: Cancellation releases resources
+- **GIVEN:** a task owns a timer and a cancellable stream
+- **WHEN:** the caller cancels the task
+- **THEN:** the stream receives cancellation and the timer is released.
+
+#### Scenario AC-109: Zero remains a valid setting
+- **GIVEN:** zero disables retries and the default is two
+- **WHEN:** the configuration supplies zero
+- **THEN:** no retry occurs.
+
+### Verification
+
+#### Scenario AC-110: Adjacent behavior is considered before edits
+- **GIVEN:** a shared calculation affects two documented flows
+- **WHEN:** the agent prepares to change the calculation
+- **THEN:** the activity shows both affected scenarios were checked before the first edit.
+
+#### Scenario AC-111: Critical flows receive adequate checks
+- **GIVEN:** a required checkout journey crosses the UI and payment integration
+- **WHEN:** the agent selects verification
+- **THEN:** the plan includes the required end-to-end journey alongside unit checks for pricing logic.
+
+#### Scenario AC-112: A direct test identifies its feature
+- **GIVEN:** two features have an AC-03
+- **WHEN:** the agent adds a direct test for only the reports scenario
+- **THEN:** the test or suite identifies reports and AC-03 unambiguously.
+
+#### Scenario AC-113: A renamed test remains discoverable
+- **GIVEN:** a direct scenario test changes name
+- **WHEN:** the agent checks both references in the same change
+- **THEN:** the matrix resolves to the new test and the test resolves to its original feature scenario.
+
+#### Scenario AC-114: A label cannot establish full coverage
+- **GIVEN:** a passing test named for publication checks only a total
+- **WHEN:** the agent records evidence for the published document
+- **THEN:** the scenario stays Pending with the missing publication check identified.
+
+#### Scenario AC-115: A blocked run stays visible
+- **GIVEN:** the only check for a changed scenario cannot start
+- **WHEN:** the agent records the result
+- **THEN:** the scenario stays Pending with the blocker.
+
+#### Scenario AC-116: An observed failure stays visible
+- **GIVEN:** a matching scenario run produced an incorrect result
+- **WHEN:** the agent updates the evidence
+- **THEN:** the scenario is Failed with the observed result.
+
+#### Scenario AC-117: A complete manual check can verify a scenario
+- **GIVEN:** a recorded manual run matches the setup, action and every expected result
+- **WHEN:** the agent records successful verification
+- **THEN:** the Verified row points to the run.
+
+#### Scenario AC-118: Background changes appear in the PR
+- **GIVEN:** a scheduled cleanup changes retention without a UI change
+- **WHEN:** the agent prepares the implementation PR
+- **THEN:** the PR identifies the retention change and its verification result or gap.
+
+#### Scenario AC-119: A project without BDD retains its workflow
+- **GIVEN:** a project uses issue requirements and descriptive test names
+- **WHEN:** the agent documents the checks for a fix
+- **THEN:** the evidence refers to the existing requirement and check without creating scenario IDs.

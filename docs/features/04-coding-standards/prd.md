@@ -20,6 +20,7 @@ last_updated: 2026-12-16
 | **Universal Core Standard (`standards/universal.md`)** | `v0.3.0` | `P0 (Must Have)` | Developer & AI coding agent | `Implemented` |
 | **On-Demand Standards Skill (`faber-standards`)** | `v0.3.0` | `P0 (Must Have)` | Developer / AI coding agent before or during implementation | `Implemented` |
 | **Task guidance, individual rule references and change verification** | Next release | P0 | Developers and coding agents | `Planned` |
+| **49 core rules, project guidance and behavior evidence** | Next release | P0 | Developers and coding agents | `Planned` |
 | **Separate JavaScript, TypeScript and Node.js guidance** | Next release | P0 | Developers and coding agents | `Planned` |
 | **Deterministic Standards Resolver & Pack/Exception Contract** | `v0.3.0` | `P0 (Must Have)` | Developer, AI coding agent, automated tests, and future PR review / MCP consumers | `Implemented` |
 | **Optional Per-Engine Always-On Opt-In (`init`)** | `v0.3.x` | `P2 (Deferred from v0.3.0)` | Developer who explicitly wants a coding-time trigger active every session | `Superseded by 06-pins` |
@@ -59,13 +60,7 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 ### FR-01: Tiered Coding Standards Catalog, Packaging & Stable Rule IDs
 - `@fabersep/spec` must ship a canonical `standards/` directory included in the published npm package file list and staged into `~/.faber/spec/standards/` by `npx @fabersep/spec init`, organized into three tiers:
   1. `standards/universal.md` — a compact, technology-agnostic core containing **35–50 rules** with a hard file size cap of **<= 8 KB** (enforced by automated tests), covering universal engineering invariants across 7 domains:
-     - `DATA`: Data access and query discipline (no queries inside loops / N+1 prevention, push filtering/sorting/aggregation to the data store instead of loading full datasets into memory, bounded list queries/pagination, transactional multi-entity mutations, minimal field projection).
-     - `ERR`: Error handling and resilience (no empty `catch` or silent swallowing, no fake fallback values masking failures, explicit timeouts on outbound calls, no raw stack traces exposed to end users, fail-fast boundary validation).
-     - `SEC`: Security and privacy (no hardcoded secrets, parameterized queries/commands, authorization and ownership checks on protected operations, allowlist input validation, no secrets or PII in logs).
-     - `ARCH`: Architecture and boundaries (inward dependency direction, no business logic in thin transport/UI handlers, command-query separation without hidden read side effects, centralized configuration access).
-     - `CODE`: Code clarity and change hygiene (small focused functions with early returns, surgical diffs without unrelated refactors or dead commented code, Rule of Three before abstracting, least-astonishment naming).
-     - `API`: Contracts and external integrations (idempotency for retryable state-mutating operations, bounded concurrency, predictable error contracts).
-     - `TEST`: Verification discipline (cover empty/error/boundary cases, no mocked-out assertions that hide broken production behavior).
+     - Data, errors, security, architecture, code, APIs and tests. FR-10 specifies the delivery set and FR-11 through FR-14 define its use.
   2. `standards/stacks/` — stack-specific packs (such as `javascript.md`, `typescript.md` and `node.md`) loaded only when working on a project area matching that stack.
   3. `standards/topics/` — optional cross-cutting topic packs (such as `caching.md`, `idempotency.md`, `feature-flags.md`) loaded only when the task touches that concern.
 - `standards/universal.md` must contain zero framework-, ORM-, language-, or vendor-specific rules (verified by an automated denylist test plus human review).
@@ -118,7 +113,7 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 - If a run is interrupted, resolve the original root, targets and requested topic again before presenting the checklist.
 
 ### FR-04: Project Archetype Filtering & Normative Rule Exceptions
-- **Advisory Archetype Filtering:** When a rule category clearly does not apply to the project archetype (for example, `DATA` in a stateless local CLI with no database, or `API` in a pure local library), `faber-standards` marks that category `N/A` with a one-line reason. Archetype `N/A` filtering and implicit topic selection are **advisory** (agent-guided), not part of the deterministic parser contract.
+- **Advisory Archetype Filtering:** When no rule in a category applies to a target, `faber-standards` marks that category `N/A` with a one-line reason. Archetype `N/A` filtering and implicit topic selection are **advisory** (agent-guided), not part of the deterministic parser contract.
 - In a checklist for multiple target paths, identify the applicable scope of each archetype-specific warning or advisory `N/A`.
 - **Normative Project Exceptions:**
   - Only the repository-root `docs/architecture.md` is normative for rule exceptions.
@@ -195,7 +190,45 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 | `node.md` | `standard.stack.node` | `package.json` | NODE-05, NODE-08, NODE-09 | NODE |
 
 - Keep FR-05 nearest-directory matching and JSON fields. Manifest matches identify candidate guidance. For both checklist and implementation requests, narrow it per target using project architecture, entry points and build configuration. A package manifest alone cannot establish a Node.js runtime. Apply the Node.js rules to Node.js targets, including tooling in a web project. Mark them inapplicable to browser code. If runtime evidence is missing, report the uncertainty and avoid imposing runtime-specific rules. Apply the same distinction during manual resolution.
-- Keep the universal pack and the exception grammar unchanged by the split. Document replacement pack paths and IDs for consumers. Fresh installations, upgrades and linked installs must expose each shipped ID once. Preserve unrelated files during migration.
+- Keep the universal pack and the exception grammar unchanged by the split. Document replacement pack paths and IDs for consumers. Fresh installations, upgrades and linked installs must expose each shipped ID once. Remove the obsolete managed `standards/stacks/node-typescript.md` on upgrade. Preserve unrelated files during migration. Track the three replacement files in release automation and keep their versions in sync with the package.
+
+### FR-10: Publish a consistent set of 59 rules
+
+- Deliver 49 universal rules in at most 8192 bytes and ten stack rules under FR-09. Keep the 50 existing IDs. Add DATA-07, ERR-07, SEC-07 through SEC-09, CODE-07, API-06, TEST-06 and TEST-07. Each ID has one compact definition, one local page under FR-08 and one entry in the [source guide](../../standards/SOURCES.md). Keep guide links current when a pack moves. Distinguish the cited idea from the project's choices. The guide is optional reading.
+- Apply the smallest change that meets the required outcome. State which outcome a violation breaks. A preference alone cannot fail a check. Keep paired examples equivalent outside the demonstrated defect, including cleanup, ordering and unrelated results. Preserve the intent of rules unchanged by these requirements.
+
+### FR-11: Use project decisions in scope
+
+- When available, read the relevant Master PRD sections, architecture §3, matching component rows and their linked details. The task guide points to likely rows, including ARC-22, ARC-34–35, ARC-40 and ARC-43–45 for APIs, ARC-49–52 for diagnostics and ARC-61–63 and ARC-66 for UI and tests. Use equivalent local headings where appropriate. No architecture setup is required.
+- Distinguish explicit project constraints from observations and preferences. Check current code, tests and configuration when documentation is absent or appears stale. Report uncertainty. Resolve conflicts as in FR-06 and retain FR-04 exception scopes. Never infer a blanket exception from existing code.
+
+### FR-12: Protect data and operational outcomes
+
+- **DATA-01–03.** Batch avoidable per-item reads. Bound concurrency when individual calls are necessary. Filter, sort and aggregate growing collections at the source where supported. Small bounded data may be processed locally. For previous and next navigation, skip counts unless required. Prefer one extra authorized row in stable order when supported and needed. Return only the page, advance after the last returned row and allow Previous on valid one-based pages above one. Respect FR-07 and source limits.
+- **DATA-04–07.** Make dependent writes atomic within a transaction boundary. Define recovery for partial completion across systems. Fetch needed fields only. Preserve business invariants under competing writes. Protect stored values and supported readers, writers and rollback during shared model changes. When versions overlap, expand, migrate and verify before retiring old representations or provide equivalent compatibility.
+- **ERR-01–03.** Handle failures explicitly or explain a safe intentional ignore. Distinguish failed reads from empty results. Set outbound deadlines and decide whether to retry, including zero retries. Only retry transient failures when repetition is safe within the remaining budget.
+- **ERR-04–07.** For user impact, communicate the known outcome or uncertainty and a safe next step. Preserve safe input and keep internals private. Recovery without user impact needs no error message. Validate prerequisites before effects and retain causes. Record each terminal operational failure once at the handling layer with safe context, accounting for automatic capture. Keep attempt metrics and required audits separate. Project policy owns monitoring, severity, routing and tools.
+- **SEC-01–06.** Protect secrets and sensitive telemetry. Separate data from instructions for each destination. Authorize the action, resource and tenant at the trusted boundary. Allow only permitted input fields and bounded values. Confine effective file access to authorized roots even through links.
+- **SEC-07–09.** Return only explicitly authorized fields. Limit abuse per operation, including account-aware login throttling, verification and reset attempts, cost quotas and concurrent work where relevant. Enforce trusted values and allowed state transitions on the server. Use project thresholds.
+
+### FR-13: Keep boundaries and contracts reliable
+
+- **ARCH-01–03.** Keep provider details, storage, logging and configuration replaceable outside business decisions. Use a local boundary or separate package proportionate to the task. Keep handlers thin. Reads may have technical effects but must avoid unexpected business mutations. Writes can return useful results.
+- **ARCH-04–06.** Validate configuration and keep defaults consistent. Keep test bypasses out of production decisions. Honor explicit product preview modes. Respect dependency direction and avoid module cycles.
+- **CODE-01–07.** Keep the main path clear, favoring guard clauses where useful. Limit edits to the task, keep responsibilities cohesive and use project size limits. Share decisions that must change together. Three similar cases prompt reconsideration without imposing a threshold. Name effects honestly, keep levels of detail readable and prefer composition when useful. Offer narrow contracts whose implementations honor all advertised operations.
+- **API-01–02.** Prevent duplicate effects for retries and simultaneous submissions of the same intent. Give feedback in interactive flows and enforce uniqueness on the server while allowing distinct intents. Bound concurrent calls and coordinate retries across layers within ERR-03 deadlines.
+- **API-03–06.** Follow project request, response and error conventions. Preserve published behavior or provide a migration for authorized breaking changes. Validate and translate provider data at the boundary. Update the authoritative contract, related documentation and affected generated clients in the same change.
+- **NODE-01–03, 07.** Narrow unknown inputs and caught values before use. Validate external data at runtime and localize justified unsafe assumptions. Prefer strict checking for new projects. Preserve existing checks and leave unrelated migrations separate.
+- **NODE-04, 06, 10.** Supervise promises, propagate supported cancellation, release owned resources on every exit and preserve valid falsy values.
+- **NODE-05, 08, 09.** Keep busy request paths responsive. Prefer `node:` imports where supported, following project conventions where both forms work. Use trusted executables and validated, separate arguments when invoking processes. Prefer direct APIs.
+
+### FR-14: Connect changed behavior to evidence
+
+- **TEST-01–05.** Unit test meaningful logic, boundaries and failures. Assert observable results with isolated, repeatable tests. Protect fixes with regression checks, recording reproducible steps and results when automation is impractical. Preserve assertion strength and explain requirement changes or tracked quarantines.
+- **TEST-06.** Follow project gates. Choose the least costly checks that exercise the risk. Include integration, UI and end-to-end checks where critical flows depend on them. Aim to cover all affected behavior without a universal line coverage target or a one-test-per-scenario rule.
+- **TEST-07.** Before coding, read the affected feature PRD, its scenarios and adjacent scenarios at risk. For every changed behavior, including background work, describe the change and evidence or gaps in the implementation PR. Use existing requirements and descriptive checks in projects without BDD.
+- In a spec-driven project, the coding agent maintains the feature's FR → scenario → evidence matrix and searchable reverse references in new or changed direct scenario tests. Use the test name, suite or metadata to disambiguate repeated IDs by feature. Update both directions in the same change when a scenario or test moves, splits, changes name or retires. Follow changed links both ways and report ambiguous or missing targets. Supporting unit tests need no invented scenario. Production source pointers are optional. No external index is required.
+- Record named tests or a recorded manual run. Mark a scenario Verified only when the evidence matches its setup, action and every expected outcome. Keep incomplete or blocked evidence Pending with the gap. An observed failing run is Failed. Respect separate document approval rules.
 
 ---
 
@@ -203,18 +236,15 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 
 ```mermaid
 flowchart TD
-    A["Developer runs npx @fabersep/spec init"] --> B{"Always-on opt-in?"}
-    B -->|Default (06-pins FR-11)| C["Stage ~/.faber/spec/standards/<br/>+ lazy faber-standards skill (+ short standards pin)"]
-    B -->|Yes (--standards-always-on)| D["Stage standards + write managed block<br/>in supported engine global files"]
-    C --> E["Developer starts coding task<br/>(or follows faber-new-feature handoff)"]
-    D --> E
+    A["Developer runs npx @fabersep/spec init"] --> B["Install the catalog and skill with pins selected under Feature 06"]
+    B --> E["Developer starts coding task<br/>(or follows faber-new-feature handoff)"]
     E --> F["Invoke faber-standards"]
     F --> G["3-step lookup for standards/universal.md"]
     G --> H["Run deterministic resolver:<br/>nearest-ancestor detect + root exceptions"]
     H --> I{"Stack pack(s) matched?"}
     I -->|Yes| J["Load universal + matched stack pack(s)<br/>+ requested topic pack(s)"]
     I -->|No| K["Load universal only<br/>(note no stack pack matched)"]
-    J --> L["Exclude deprecated IDs & matched exceptions;<br/>apply advisory N/A categories"]
+    J --> L["Exclude deprecated IDs & matched exceptions;<br/>check target runtime and applicability"]
     K --> L
     L --> M["Present concise active checklist<br/>with stable Rule IDs & path scopes"]
     M --> N{"Implementation task?"}
@@ -233,11 +263,10 @@ flowchart TD
 | **Target global rules file has malformed markers** (unpaired start/end, multiple blocks, or end before start) | Refuse to modify that file, print the offending line numbers, continue linking skills and processing other engines, and exit non-zero overall. `status` reports that engine as `malformed`. During `uninstall`, keep `~/.faber/spec/` intact and name the file to fix. |
 | **Write fails for one engine's global rules file** (read-only file or permission error) | Report the error for that engine, continue linking skills and processing remaining engines, and exit non-zero overall. During `uninstall`, keep `~/.faber/spec/` intact. |
 | **Target global rules file uses CRLF (`\r\n`) line endings** | Detect existing line endings and preserve them when writing or removing the managed block; default to LF (`\n`) when creating a new file. |
-| **User selects Cursor only with `--standards-always-on`** | Install `faber-standards` skill normally, skip global always-on block for Cursor, print a clear notice explaining that Cursor global rules are managed in app settings, and exit `0`. |
-| **Developer runs `init --link --standards-always-on` and later `status` or `init --link --yes`** | Managed block in the engine's global file acts as the source of truth, so `status` reports `on` and subsequent plain `init --link --yes` preserves the opt-in without requiring `~/.faber/spec/` to be staged. |
+| **Global or repository pin selection** | Follow Feature 06. Only `standards` calls the skill. The separate `coding` reminder applies to small edits too. |
 | **JavaScript project with only a package manifest** | Select shared JavaScript and Node.js candidates plus universal rules. Apply runtime guidance per target under FR-09. |
 | **Monorepo diff touches multiple stacks (e.g., `mobile/` and `api/`)** | Nearest-ancestor manifest resolution loads both matching stack packs alongside `universal.md` and tags each pack with the path prefix(es) it covers; parent-directory manifests above a match are not added. |
-| **Stateless project with no database or network calls** | `DATA` and `API` categories are marked `N/A` (advisory) with a one-line reason while applicable categories remain active. |
+| **Local CLI with no database or network** | Check in-memory lists and published CLI contracts before excluding individual DATA or API rules. Explain each category excluded in full. |
 | **Malformed or unknown row in `## Coding Standard Exceptions`** | Resolver emits a warning naming the offending row or unknown ID and ignores it without aborting resolution. |
 | **Standards directory missing across all three lookup paths** | `faber-standards` stops without inventing substitute rules and instructs the user to run `npx @fabersep/spec init`. |
 
@@ -245,15 +274,7 @@ flowchart TD
 
 ## 7. Affected Existing Docs & Tests
 
-When Feature 04 is implemented, the following repository docs and tests must be updated in the same PR:
-- `docs/architecture.md`: Update skill count and list to include `faber-standards`, add `standards/` and the resolver utility to the module table, update the CLI flags (`--standards-always-on`, `--no-standards-always-on`) and `status` states (`on`, `off`, `malformed`, `unsupported`), and restate the zero-idle-tokens invariant as "zero idle tokens by default; explicit opt-in adds one managed trigger line."
-- `docs/master-prd.md`: Add Feature 04 to the Capability Overview table, update skill count, clarify `NG-02` (standards vs code scaffolds/recipes), and update `KPI-03` to verify zero idle tokens on the default install.
-- `CONTRIBUTING.md`: Clarify the "Zero idle tokens" bullet (default-off + explicit managed opt-in) and update the "Versions" bullet so `standards/` frontmatter `version` moves with `package.json`.
-- `CHANGELOG.md` & `docs/guide.md`: Document Feature 04 release entry, CLI flags, `standards/` layout, and `## Coding Standard Exceptions` usage.
-- `templates/architecture.md`: Add optional `## Coding Standard Exceptions` table block.
-- `skills/faber-new-feature/SKILL.md`: Add closing handoff note pointing to `faber-standards` before implementation.
-- `package.json` & installer staging: Include `standards` in published files and staged canonical store.
-- `tests/`: Keep existing plugin-structure test asserting zero `always_on` rules inside `rules/`, and add automated tests for `standards/` schema, byte cap (`<= 8 KB`), rule count (`35–50`), denylist stack-agnosticism, packaging, deterministic resolver, managed-block lifecycle, symlink/malformed-marker/write-failure handling, `--link`, `--dry-run`, `status`, and partial uninstall.
+For this delivery, update the guide, contributor instructions and relevant project documentation with the pack replacements, scoped exceptions and task workflow. Use [Feature 06](../06-pins/prd.md) for all pin commands and installation behavior. Check packaged files, version tracking, staged and linked installs, upgrades, manual resolution, rule coverage, examples and reference links. Verify application on a real change separately from structural checks.
 
 ---
 

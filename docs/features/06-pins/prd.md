@@ -8,7 +8,7 @@ last_updated: 2026-12-16
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, user goals, functional requirements (`FR-01`–`FR-13`), boundaries, and edge cases for **pins**: short, conditional rules that a skill or rule file declares and that the user can turn on so they apply in every agent session, even when the skill itself is never invoked (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`PIN-` prefix). Builds on `02-cli-installer-and-cross-model-discuss` (`init`, `status`, `uninstall`) and generalizes and supersedes `04-coding-standards` `FR-02` (the single-purpose standards always-on block, never built).
+> **Purpose:** Defines the intended behavior, user goals, functional requirements (`FR-01`–`FR-14`), boundaries, and edge cases for **pins**: short, conditional rules that a skill or rule file declares and that the user can turn on so they apply in every agent session, even when the skill itself is never invoked (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`PIN-` prefix). Builds on `02-cli-installer-and-cross-model-discuss` (`init`, `status`, `uninstall`) and generalizes and supersedes `04-coding-standards` `FR-02` (the single-purpose standards always-on block, never built).
 
 ---
 
@@ -25,6 +25,7 @@ last_updated: 2026-12-16
 | **Stale install warning (staged skills or pin text older than the package)** | `v0.5` | `P1 (Should Have)` | Developer who upgrades the package | `Implemented` |
 | **Default-on pins (preselected at install, added once on upgrade)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
 | **Project context pin (Master PRD and architecture as the project's constitution)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
+| **Independent coding reminder for every code change** | Next release | P0 | Developers and coding agents | `Planned` |
 | **Template pins (one per FaberSEP document template)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
 | **Local web page to browse skills and toggle pins** | `v0.6` | `P2 (Later)` | Developer who prefers a visual list | `Planned` |
 
@@ -155,6 +156,7 @@ last_updated: 2026-12-16
 - Repository blocks never change on their own (`NG-04`); default-on applies only to global blocks.
 - After writing default-on pins, `init` prints one line with their IDs, the size of the block (characters and approximate tokens), and the command that lists them with their full text (`faber-spec pins`).
 - The default-on pins (`v0.8`) are the `docs` and `standards` pins (`FR-02`), the project context pin (`FR-12`), the template pins (`FR-13`), and the lesson pin of `09-decision-records-and-lessons`; `new-feature`, `release`, and the decision record pin (`adr`, until its agent check passes per `09` `FR-04`) stay off by default.
+- The next release adds `coding` under FR-14. The other pins keep their existing defaults.
 
 ### FR-12: Project Context Pin
 - A new rule file, `rules/project-context.md`, holds the full rule: the Master PRD (`docs/master-prd.md`) and the architecture document (`docs/architecture.md`) are the project's constitution, written by the people who direct the project; before a task that changes code or specs, the agent reads the parts that bear on the task; before proposing an alternative, it checks the decisions and lessons the project has recorded (`docs/decisions/`, `docs/lessons/`, and the feature PRD's decisions section); the developer's current instructions take precedence over the documents, and when the two conflict the agent says so and asks instead of choosing silently; when a document is missing or plainly out of date, the agent says so and does not invent the missing part.
@@ -168,6 +170,15 @@ last_updated: 2026-12-16
 - The pin applies with or without a skill, so a document written at the end of a normal conversation gets the same shape as one written by `faber-new-feature`. Its effect is checked by asking an agent, with the pin on and no skill invoked, to write a feature PRD, and comparing the result's section headings with the template's.
 - Every install mode (copy or `--link`) makes the templates readable at the path the pins name.
 - A template pin is turned off like any other pin, globally or per repository (`FR-05`, `FR-07`).
+
+### FR-14: Independent coding reminder
+
+- Declare `coding` in a separate manual rule file, `rules/coding.md`. Set it default-on from the first version that ships it, under FR-01 and FR-11. Include it in the measured block and published size. Apply existing explicit selections, one-time upgrades, opt-outs and repository overrides.
+- Use this condition and rule within the 500-character limit.
+
+  > When writing or changing code, follow project rules and inspect similar code first. Reuse suitable components. Make the simplest change that meets the request and preserves unrelated behavior. Avoid speculative features, dependencies and abstractions. Check the result against the request.
+
+- This reminder applies even to trivial edits and projects without skills or project documents. It adds no requirement to install a skill or create documents. A documentation-only task does not trigger it. Keep `context` and `standards` independent, with their own conditions and controls. The installer renders the text. The agent evaluates the condition.
 
 ---
 
@@ -214,6 +225,8 @@ flowchart TD
 ---
 
 ## 7. Docs and Contracts to Update at Implementation
+
+- For FR-14, refresh the measured default block size in the Master PRD, README and guide under the same fixed reference version as PIN-71. Explain how `coding`, `standards` and `context` differ and how to turn them off individually.
 
 - `CONTRIBUTING.md`: the "Zero idle tokens" bullet allows the opt-in pins block (instead of "at most one managed trigger line").
 - `docs/architecture.md`: the always-on opt-in row and invariant point to pins; module table adds the pins command.
