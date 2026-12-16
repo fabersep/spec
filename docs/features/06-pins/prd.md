@@ -25,7 +25,7 @@ last_updated: 2026-12-16
 | **Stale install warning (staged skills or pin text older than the package)** | `v0.5` | `P1 (Should Have)` | Developer who upgrades the package | `Implemented` |
 | **Default-on pins (preselected at install, added once on upgrade)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
 | **Project context pin (Master PRD and architecture as the project's constitution)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
-| **Independent coding reminder for every code change** | Next release | P0 | Developers and coding agents | `Planned` |
+| **Independent coding reminder for every code change** | Next release | P0 | Developers and coding agents | `Implemented` |
 | **Template pins (one per FaberSEP document template)** | `v0.8` | `P0 (Must Have)` | Developer using AI coding agents | `Implemented` |
 | **Local web page to browse skills and toggle pins** | `v0.6` | `P2 (Later)` | Developer who prefers a visual list | `Planned` |
 

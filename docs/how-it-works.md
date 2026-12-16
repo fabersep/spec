@@ -37,7 +37,7 @@ Anything at a target path that FaberSEP Spec did not create is moved to `<path>.
 
 ## 2. What your assistant sees in every session
 
-Only the **pins** that are on. A pin is a short, conditional rule, such as *"when the repository has `docs/master-prd.md`, read the relevant parts before changing code"*. Each one says where it applies, so it stays quiet in other repositories. The default-on pins add an estimated 689 tokens per session; `--pins none` makes it zero. The [pins table in the guide](guide.md#pins-always-on-rules) lists every pin.
+Only the **pins** that are on. A pin is a short, conditional rule, such as *"when the repository has `docs/master-prd.md`, read the relevant parts before changing code"*. Each one says where it applies, so it stays quiet in other repositories. The default-on pins add an estimated 769 tokens per session; `--pins none` makes it zero. The [pins table in the guide](guide.md#pins-always-on-rules) lists every pin.
 
 Skills, rules, templates and standards are **not** loaded until a skill runs. Your tool sees the skill names and short descriptions, and loads a skill's full instructions when you ask for it by name (or when your tool decides it matches your request).
 
@@ -64,7 +64,7 @@ Approving the spec is not approval to build. In a project that follows the Faber
 
 ## 4. Coding standards
 
-`faber-standards` runs a small resolver (`resolve.mjs`, Node only) over the paths you are about to change. It loads 40 universal rules with stable IDs, adds the stack pack whose manifest matches the nearest folder (today one pack: Node.js and TypeScript, detected by `package.json` plus `tsconfig.json`), and applies exceptions recorded in your `docs/architecture.md`. Your repository's own coding standards come first. See the [faber-standards reference](skills/faber-standards.md).
+`faber-standards` runs a small resolver (`resolve.mjs`, Node only) over the paths you are about to change. It combines 49 universal rules with JavaScript, TypeScript and Node.js candidates at the nearest matching folder. The agent checks the runtime per target, honors scoped exceptions, reads relevant [rule pages](../skills/faber-standards/references/README.md) and verifies the change. Your repository's own coding standards come first. See the [faber-standards reference](skills/faber-standards.md).
 
 ## 5. Design discussion (optional)
 

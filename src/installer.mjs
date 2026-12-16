@@ -320,6 +320,33 @@ function planStore(userHome, canonicalRoot) {
   return { ownership, backup: ownership === 'unowned' ? uniqueBackupPath(canonicalRoot) : null };
 }
 
+// Keep local pack files across the store swap. Never follow links from the old store
+// or let a previous managed file replace a shipped definition.
+function preserveLocalPacks(previous, staging) {
+  const standards = path.join(previous, 'standards');
+  if (!isRealDir(standards)) return;
+  for (const tier of ['stacks', 'topics']) {
+    const dir = path.join(standards, tier);
+    if (!isRealDir(dir)) continue;
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    const retired = 'node-typescript.md';
+    const splitting = tier === 'stacks' && entries.some((entry) => entry.name === retired);
+    const target = path.join(staging, 'standards', tier);
+    for (const entry of entries) {
+      if (!entry.isFile() || (splitting && entry.name === retired)) continue;
+      let destination = path.join(target, entry.name);
+      if (lexists(destination)) {
+        if (!splitting) continue;
+        // Before the split, even a file named javascript.md was a local addition.
+        // Keep its bytes outside pack discovery rather than overwriting either file.
+        destination = uniqueBackupPath(destination);
+      }
+      fs.mkdirSync(target, { recursive: true });
+      fs.copyFileSync(path.join(dir, entry.name), destination, fs.constants.COPYFILE_EXCL);
+    }
+  }
+}
+
 // Stages the new store next to the old one, then swaps it in. The previous store stays in
 // place if staging or moving it aside fails, and is put back if publishing fails.
 export function stageCanonicalInstall({
@@ -346,6 +373,7 @@ export function stageCanonicalInstall({
       const src = path.join(sourceRoot, rel);
       if (fs.existsSync(src)) copyTree(src, path.join(staging, rel));
     }
+    if (storePlan.ownership === 'staged') preserveLocalPacks(canonicalRoot, staging);
     skills = getSkillNames(staging);
     const templatesDir = path.join(staging, 'templates');
     writeMeta(staging, {

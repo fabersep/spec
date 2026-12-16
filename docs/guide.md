@@ -103,11 +103,13 @@ Skills load only when you call them, so they cost no tokens in a chat that does 
 
 FaberSEP Spec ships tiered coding standards under `standards/` (staged into `~/.faber/spec/standards/`):
 
-- **`standards/universal.md`** — 40 compact, stack-agnostic engineering invariants (`<= 8 KB`) with stable Rule IDs across seven domains (`DATA`, `ERR`, `SEC`, `ARCH`, `CODE`, `API`, `TEST`).
-- **`standards/stacks/*.md`** — stack-specific packs (starting with `node-typescript.md`) matched deterministically by walking upward from each target path to the nearest ancestor directory whose `detect` manifests match.
+- **`standards/universal.md`** — 49 compact, stack-agnostic engineering invariants (`<= 8 KB`) with stable Rule IDs across seven domains (`DATA`, `ERR`, `SEC`, `ARCH`, `CODE`, `API`, `TEST`).
+- **`standards/stacks/*.md`** — [JavaScript, TypeScript and Node.js packs](standards/packs/README.md) matched deterministically by walking upward from each target path to the nearest ancestor directory whose `detect` manifests match.
 - **`standards/topics/*.md`** — optional cross-cutting topic packs loaded when explicitly requested.
 
 `faber-standards` runs the bundled zero-dependency resolver (`skills/faber-standards/resolve.mjs --root <repo> <paths...>`) to resolve active packs, deprecated IDs, and repository exceptions.
+
+For implementation, the agent reads the relevant project contracts and [critical rule pages](../skills/faber-standards/references/README.md) before editing. It turns each decision into a check, reviews the actual change and reports evidence or gaps. Ask for a checklist to skip the pages, or ask for one ID to read just that rule. See [principles and sources](standards/SOURCES.md).
 
 ### Project-level exceptions
 
@@ -159,12 +161,13 @@ Needs Python 3 and the reviewer's CLI (`agy`, `claude` or `codex`) signed in.
 
 ## Pins (always-on rules)
 
-Skills load only when the agent calls them, so a rule inside a skill is skipped whenever the agent does not think of it. A **pin** is the short part of a skill's, rule file's or template's rules that should hold in every session. The **default-on** pins (`docs`, `standards`, `context`, the `template-*` pins, `lesson`) are on after a first install and cost **689 tokens** per session together; `init --pins none` or `faber-spec pins off <id>` turns them off, and an upgrade never turns a pin back on that you turned off. The other pins are off until you turn them on.
+Skills load only when the agent calls them, so a rule inside a skill is skipped whenever the agent does not think of it. A **pin** is the short part of a skill's, rule file's or template's rules that should hold in every session. The **default-on** pins (`docs`, `coding`, `standards`, `context`, the `template-*` pins, `lesson`) are on after a first install and cost **769 tokens** per session together; `init --pins none` or `faber-spec pins off <id>` turns them off, and an upgrade never turns a pin back on that you turned off. The other pins are off until you turn them on.
 
 | Pin | From | Applies when |
 | :--- | :--- | :--- |
 | `new-feature` | `faber-new-feature` | the repository has `docs/features/`: build a new capability only from an approved spec |
-| `standards` (default-on) | `faber-standards` | the repository has no coding standards of its own: load them before non-trivial code |
+| `coding` (default-on) | `rules/coding.md` | Every code change, even a small fix without project docs or skills. Inspect similar work, reuse what fits, preserve unrelated behavior and check the result. |
+| `standards` (default-on) | `faber-standards` | Before non-trivial code, run the available skill once per task. Project rules take priority where they apply. |
 | `docs` (default-on) | `rules/documentation-rules.md` | editing FaberSEP documents: keep IDs stable, never mark a spec `verified` without the owner |
 | `release` | `rules/release-rules.md` | the repository has `release-please-config.json`: Conventional Commit titles, no hand edits to the version or `CHANGELOG.md` |
 | `context` (default-on) | `rules/project-context.md` | the repository has `docs/master-prd.md` or `docs/architecture.md`: treat them as the constitution, read the relevant parts before changing code or specs, check `docs/decisions/` and `docs/lessons/` before proposing an alternative; your current instructions win |
@@ -175,6 +178,7 @@ Skills load only when the agent calls them, so a rule inside a skill is skipped 
 ```bash
 faber-spec pins                              # every skill, its pin text, on/off, and the block size
 faber-spec pins on docs release              # on in every tool's global instruction file
+faber-spec pins off coding                   # keep standards and context unchanged
 faber-spec pins off standards --repo ~/work/shop   # off in that repository only
 faber-spec pins --repo ~/work/shop           # global state, repository entry and result per pin
 ```

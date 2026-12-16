@@ -67,7 +67,7 @@ You get the reviewed range, a verdict, the findings and a review record in `~/.f
 
 There are three separate kinds of usage. None of them is your bill.
 
-**Background instructions (pins).** The default-on pins add an estimated **689 tokens** to each session in 0.10.0; `--pins none` makes it 0. Run `faber-spec pins` to see the size of your own block. The estimate is the text length divided by four, rounded up; the real count depends on the model. Your assistant's own instructions and project files add to this.
+**Background instructions (pins).** The default-on pins add an estimated **769 tokens** to each session. `--pins none` makes it 0. Run `faber-spec pins` to see the size of your own block. The estimate is the text length divided by four, rounded up; the real count depends on the model. Your assistant's own instructions and project files add to this.
 
 **Active work.** When a skill runs, your assistant uses tokens to read, reason and reply, on its own account. Larger changes, retries, discussion rounds and repeated verification use more. In our [six-branch benchmark](../bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md), standalone review used about 2.2× the tokens of a plain review prompt on a tiny repository; your numbers will differ.
 

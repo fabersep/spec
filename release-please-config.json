@@ -37,7 +37,19 @@
         },
         {
           "type": "generic",
-          "path": "standards/stacks/node-typescript.md"
+          "path": "standards/stacks/javascript.md"
+        },
+        {
+          "type": "generic",
+          "path": "standards/stacks/typescript.md"
+        },
+        {
+          "type": "generic",
+          "path": "standards/stacks/node.md"
+        },
+        {
+          "type": "generic",
+          "path": "rules/coding.md"
         }
       ]
     }

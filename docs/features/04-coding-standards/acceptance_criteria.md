@@ -30,7 +30,7 @@ last_updated: 2026-12-16
 | `AC-12` | `FR-02` | Happy Path | `--dry-run` prints exact managed-block lines without modifying disk | `Deferred (v0.3.x)` |
 | `AC-13` | `FR-02` | Happy Path | `init --link --standards-always-on` persists via the managed block and `status` reports `on` without a staged store | `Deferred (v0.3.x)` |
 | `AC-14` | `FR-02` | Happy Path | Partial `uninstall --engine` removes only the specified engine's managed block | `Deferred (v0.3.x)` |
-| `AC-15` | `FR-03`, `FR-09` | Happy Path | Only applicable packs load in staged and linked installs | `Pending` |
+| `AC-15` | `FR-03`, `FR-09` | Happy Path | Only applicable packs load in staged and linked installs | `Pending` (partial: `test_coding_standards.test.mjs: AC-15`, no agent checklist) |
 | `AC-16` | `FR-03` | Happy Path | `faber-standards` loads an explicitly requested topic pack alongside universal standards | `Passing` |
 | `AC-17` | `FR-03` | Happy Path | `faber-new-feature` includes a closing handoff note pointing to `faber-standards` | `Passing` |
 | `AC-18` | `FR-04` | Happy Path | Normative `## Coding Standard Exceptions` table in repo-root `docs/architecture.md` is honored for matching scope | `Passing` |
@@ -40,11 +40,11 @@ last_updated: 2026-12-16
 | `AC-22` | `FR-02` | Edge Case | Symlinked global rules file is updated in place without replacing the symlink | `Deferred (v0.3.x)` |
 | `AC-23` | `FR-03` | Edge Case | Graceful fallback with universal core alone when no stack pack matches | `Passing` |
 | `AC-24` | `FR-03` | Edge Case | No-shell agent host falls back to manual resolution and labels the checklist `"resolved manually (not verified)"` | `Passing` |
-| `AC-25` | `FR-04` | Edge Case | Exclude a category only when no rule applies | `Pending` |
-| `AC-26` | `FR-04` | Edge Case | Valid exception for an inactive stack pack produces zero warnings when resolving another area | `Pending` |
-| `AC-27` | `FR-05`, `FR-09` | Edge Case | A package manifest alone does not select TypeScript | `Pending` |
-| `AC-28` | `FR-05`, `FR-09` | Edge Case | Nearest matching component excludes parent packs | `Pending` |
-| `AC-29` | `FR-05`, `FR-09` | Edge Case | A multi-area change keeps each stack scoped | `Pending` |
+| `AC-25` | `FR-04` | Edge Case | Exclude a category only when no rule applies | `Pending` (partial: `test_coding_standards.test.mjs: AC-25`, no agent checklist) |
+| `AC-26` | `FR-04` | Edge Case | Valid exception for an inactive stack pack produces zero warnings when resolving another area | `Verified` (`test_coding_standards.test.mjs: AC-26`) |
+| `AC-27` | `FR-05`, `FR-09` | Edge Case | A package manifest alone does not select TypeScript | `Verified` (`test_coding_standards.test.mjs: AC-27`) |
+| `AC-28` | `FR-05`, `FR-09` | Edge Case | Nearest matching component excludes parent packs | `Verified` (`test_coding_standards.test.mjs: AC-28`) |
+| `AC-29` | `FR-05`, `FR-09` | Edge Case | A multi-area change keeps each stack scoped | `Verified` (`test_coding_standards.test.mjs: AC-29`) |
 | `AC-30` | `FR-02` | Error Handling | Malformed managed-block markers refuse edits, report line numbers, continue other engines, exit non-zero, and show `malformed` in `status` | `Deferred (v0.3.x)` |
 | `AC-31` | `FR-02` | Error Handling | Write failure on one engine reports the error, continues remaining engines, and exits non-zero overall | `Deferred (v0.3.x)` |
 | `AC-32` | `FR-02` | Error Handling | `uninstall` keeps `~/.faber/spec/` intact when a managed block cannot be removed | `Deferred (v0.3.x)` |
@@ -68,41 +68,41 @@ last_updated: 2026-12-16
 | `AC-50` | `FR-07` | Boundary | A client cannot remove the maximum | `Pending` |
 | `AC-51` | `FR-07` | Boundary | Cursor navigation follows the local contract | `Pending` |
 | `AC-52` | `FR-07` | Boundary | An explicit complete result is preserved | `Pending` |
-| `AC-53` | `FR-08` | Happy Path | Every active rule has a matching reference | `Pending` |
-| `AC-54` | `FR-08` | Happy Path | A rule explains a practical decision | `Pending` |
-| `AC-55` | `FR-08` | Boundary | Reference pages stay optional | `Pending` |
+| `AC-53` | `FR-08` | Happy Path | Every active rule has a matching reference | `Verified` (`test_coding_standards.test.mjs: AC-53`) |
+| `AC-54` | `FR-08` | Happy Path | A rule explains a practical decision | `Verified` ([manual check](../../testing/results/2026-12-16-standards-delivery.md#manual-checks)) |
+| `AC-55` | `FR-08` | Boundary | Reference pages stay optional | `Verified` (`test_coding_standards.test.mjs: AC-55`) |
 | `AC-56` | `FR-06` | Happy Path | Critical details inform the plan | `Pending` |
 | `AC-57` | `FR-06` | Boundary | Combined tasks retain relevant checks | `Pending` |
 | `AC-58` | `FR-06` | Boundary | A scoped exception stays local | `Pending` |
 | `AC-59` | `FR-06` | Error Handling | Missing detail is disclosed | `Pending` |
 | `AC-60` | `FR-06` | Error Handling | Conflicting guidance cannot settle an ambiguous decision | `Pending` |
 | `AC-61` | `FR-06` | Happy Path | A reader can ask for one rule | `Pending` |
-| `AC-62` | `FR-08` | Happy Path | Task cues link directly to details | `Pending` |
-| `AC-63` | `FR-08` | Packaging | Details are available offline | `Pending` |
+| `AC-62` | `FR-08` | Happy Path | Task cues link directly to details | `Verified` (`test_coding_standards.test.mjs: AC-62`) |
+| `AC-63` | `FR-08` | Packaging | Details are available offline | `Verified` (`test_coding_standards.test.mjs: AC-63`) |
 | `AC-64` | `FR-08` | Boundary | Unrelated reference pages stay unloaded | `Pending` |
 | `AC-65` | `FR-07` | Boundary | A small collection may fit on one page | `Pending` |
 | `AC-66` | `FR-06` | Boundary | No directly affected rule | `Pending` |
 | `AC-67` | `FR-06` | Happy Path | Local numbering retains the compatible upper bound | `Pending` |
 | `AC-68` | `FR-06` | Error Handling | An incorrect example cannot override an unambiguous rule | `Pending` |
 | `AC-69` | `FR-06` | Boundary | A checklist skips detailed pages | `Pending` |
-| `AC-70` | `FR-09` | Boundary | TypeScript without a package manifest | `Pending` |
-| `AC-71` | `FR-09` | Boundary | Browser and tooling targets share a manifest | `Pending` |
-| `AC-72` | `FR-09` | Boundary | An existing exception follows its rule | `Pending` |
-| `AC-73` | `FR-09` | Packaging | Upgrades retain one copy of each pilot rule | `Pending` |
-| `AC-74` | `FR-09` | Boundary | Unknown runtime stays explicit | `Pending` |
-| `AC-75` | `FR-09` | Happy Path | Manual selection respects a browser target | `Pending` |
-| `AC-76` | `FR-09` | Catalog | Upgrades preserve unrelated files | `Pending` |
-| `AC-77` | `FR-09` | Catalog | Release tracking follows the split | `Pending` |
-| `AC-78` | `FR-10` | Catalog | The delivery set preserves existing IDs | `Pending` |
-| `AC-79` | `FR-10` | Catalog | The source guide follows the catalog | `Pending` |
-| `AC-80` | `FR-10` | Catalog | Examples isolate the defect | `Pending` |
-| `AC-81` | `FR-10` | Catalog | A preference alone cannot fail a check | `Pending` |
+| `AC-70` | `FR-09` | Boundary | TypeScript without a package manifest | `Verified` (`test_coding_standards.test.mjs: AC-70`) |
+| `AC-71` | `FR-09` | Boundary | Browser and tooling targets share a manifest | `Pending` (partial: [manual walkthrough](../../testing/results/2026-12-16-standards-delivery.md#manual-checks), no independent agent run) |
+| `AC-72` | `FR-09` | Boundary | An existing exception follows its rule | `Verified` (`test_coding_standards.test.mjs: AC-72`) |
+| `AC-73` | `FR-09` | Packaging | Upgrades retain one copy of each pilot rule | `Verified` (`test_coding_standards.test.mjs: AC-73`) |
+| `AC-74` | `FR-09` | Boundary | Unknown runtime stays explicit | `Pending` (partial: [manual walkthrough](../../testing/results/2026-12-16-standards-delivery.md#manual-checks), no independent agent run) |
+| `AC-75` | `FR-09` | Happy Path | Manual selection respects a browser target | `Pending` (partial: [manual walkthrough](../../testing/results/2026-12-16-standards-delivery.md#manual-checks), no independent agent run) |
+| `AC-76` | `FR-09` | Catalog | Upgrades preserve unrelated files | `Verified` (`test_coding_standards.test.mjs: AC-76`) |
+| `AC-77` | `FR-09` | Catalog | Release tracking follows the split | `Verified` (`test_coding_standards.test.mjs: AC-77`) |
+| `AC-78` | `FR-10` | Catalog | The delivery set preserves existing IDs | `Verified` (`test_coding_standards.test.mjs: AC-78`) |
+| `AC-79` | `FR-10` | Catalog | The source guide follows the catalog | `Verified` (`test_coding_standards.test.mjs: AC-79`) |
+| `AC-80` | `FR-10` | Catalog | Examples isolate the defect | `Verified` ([manual check](../../testing/results/2026-12-16-standards-delivery.md#manual-checks)) |
+| `AC-81` | `FR-10` | Catalog | A preference alone cannot fail a check | `Verified` ([manual check](../../testing/results/2026-12-16-standards-delivery.md#manual-checks)) |
 | `AC-82` | `FR-04` | Project guidance | A local list still needs bounds | `Pending` |
 | `AC-83` | `FR-04` | Project guidance | A published command has a contract | `Pending` |
 | `AC-84` | `FR-11` | Project guidance | A component rule applies locally | `Pending` |
 | `AC-85` | `FR-11` | Project guidance | A stale observation is advisory | `Pending` |
 | `AC-86` | `FR-11` | Project guidance | A conflict needs resolution | `Pending` |
-| `AC-87` | `FR-11` | Project guidance | Task cues lead to architecture choices | `Pending` |
+| `AC-87` | `FR-11` | Project guidance | Task cues lead to architecture choices | `Verified` (`test_coding_standards.test.mjs: AC-87`) |
 | `AC-88` | `FR-12` | Data and errors | Navigation avoids an unnecessary count | `Pending` |
 | `AC-89` | `FR-12` | Data and errors | A migration preserves newer writes | `Pending` |
 | `AC-90` | `FR-12` | Data and errors | Competing writes preserve capacity | `Pending` |

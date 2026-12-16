@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 ---
 
 # FaberSEP Spec — Architecture Guide
@@ -38,7 +38,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | `src/` | Interactive CLI installer, engine detection, staging, status, uninstall, pins (managed always-on blocks, feature 06), terminal styling (`term.mjs`) | Node.js built-ins only (`fs`, `os`, `path`, `readline`, `url`) | Zero runtime dependencies, zero build step |
 | `plugin.json`, `.claude-plugin/plugin.json` | Native plugin manifests for Antigravity and Claude Code/Desktop | None | Versions stay synchronized with `package.json` |
-| `rules/` | Universal documentation invariants and the project context rule, loaded on demand | None | Only their pins load on idle turns, when on |
+| `rules/` | Documentation, release, coding and project context rules, loaded on demand | None | Only their pins load on idle turns, when on |
 | `standards/` | Tiered coding standards (`universal.md`, `stacks/*.md`, `topics/*.md`) with stable Rule IDs | None | Loaded on demand by `faber-standards`; version synced with `package.json` |
 | `templates/` | Canonical Markdown skeletons for generated project docs | None | Project-type agnostic; zero stack-specific hardcoding |
 | `skills/faber-*/` | Procedural instructions for each workflow command (including `faber-standards/resolve.mjs` zero-dep deterministic resolver) | `rules/`, `standards/`, `templates/`, optional Atlas MCP; `resolve.mjs` uses Node built-ins; `faber-discuss` and `faber-pr-review` (`cross-model`) share Python 3 stdlib `../faber-discuss/discuss_round.py` + `agy`/`claude` CLI | All skills prefixed with `faber-`; 3-step lookup (`../../`, symlink-resolved `../../`, `~/.faber/spec/`); no non-`faber-*` shared skill dir |
@@ -111,7 +111,7 @@ sequenceDiagram
   - `faber-discuss` -> runs a read-only cross-model design/spec review loop via `discuss_round.py` and logs structured stats via `discuss_log.py`
   - `faber-pr-review` -> runs a five-axis spec-aware PR/branch review in `standalone` (default) or `cross-model` mode (via sibling `../faber-discuss/discuss_round.py --cwd <worktree> --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION`), writes out-of-repo ledgers under `~/.faber/reviews/` (`0700`) with a schema-versioned, secret-masked `result.json` handoff derived from and checked against a `verified.json` record saved at verification (`skills/faber-pr-review/review_result.py` `record`/`write`/`check`), prints `full` or `compact` output, accepts a caller-owned worktree, and supports optional `fix` mode with bounded `1+1` verification
   - `faber-pr-review-and-fix` -> performs the `faber-pr-review` steps itself (no skill-calls-skill), owns one review worktree and one ledger for the run, debates disputed findings on the same reviewer conversation, and runs bounded fix/verify cycles using `discuss_log.py budget`, `cycle`, and `redact`
-  - `faber-standards` -> loads universal and nearest-ancestor stack coding standards plus repo-root `docs/architecture.md` exceptions via `skills/faber-standards/resolve.mjs`
+  - `faber-standards` -> loads universal and nearest-ancestor stack coding standards plus repo-root `docs/architecture.md` exceptions via `skills/faber-standards/resolve.mjs`. Separates JavaScript, TypeScript and Node.js candidates by target. Uses local `references/` pages for critical decisions and checks the resulting change
 - **Cross-Model Runner (`skills/faber-discuss/discuss_round.py`):**
   - Shared by `faber-discuss`, `faber-pr-review`, and `faber-pr-review-and-fix` (`cross-model` mode). Masks known secret patterns in every saved reply (`discuss_log.redact_text`).
   - Supports `--cwd <dir>` to execute the external read-only CLI rooted at a temporary PR-head worktree and `--verdicts <csv>` (default `CONTINUE,DONE`) so PR reviews accept `APPROVE,REQUEST_CHANGES,NEEDS_DECISION` (including zero-finding `APPROVE` replies without format-error retries).
@@ -141,7 +141,7 @@ sequenceDiagram
 
 ### Invariants (Must Hold)
 - **Zero target-repo pollution:** Skills write only generated project docs under `docs/`; they never copy templates, rules, or plugin manifests into the user's repository.
-- **Small, measured idle footprint:** rules and coding standards load only when a `faber-*` skill runs. The only always-on text FaberSEP Spec adds is pins (feature 06): the default-on pins (an estimated 689 tokens per session; 0 with `--pins none`) plus any the user turns on, in a small managed block between `<!-- faber-spec:pins:start -->` and `<!-- faber-spec:pins:end -->` whose lines each state the condition under which they apply; the blocks are the only record of what is pinned.
+- **Small, measured idle footprint:** rules and coding standards load only when a `faber-*` skill runs. The only always-on text FaberSEP Spec adds is pins (feature 06): the default-on pins (an estimated 769 tokens per session; 0 with `--pins none`) plus any the user turns on, in a small managed block between `<!-- faber-spec:pins:start -->` and `<!-- faber-spec:pins:end -->` whose lines each state the condition under which they apply; the blocks are the only record of what is pinned.
 - **Zero runtime npm dependencies:** `src/` uses only Node.js >=20 standard library modules so `npx @fabersep/spec init` stays fast and auditable.
 - **Collision-safe naming:** Every skill name must start with `faber-`.
 - **Single source of truth:** All four supported agent environments point to the same canonical `~/.faber/spec/` (or local checkout with `--link`) without duplicating content across `rules/` and `templates/`.

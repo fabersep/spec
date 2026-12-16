@@ -19,9 +19,9 @@ last_updated: 2026-12-16
 | **Tiered Coding Standards Catalog (`standards/`)** | `v0.3.0` | `P0 (Must Have)` | Developer & AI coding agent | `Implemented` |
 | **Universal Core Standard (`standards/universal.md`)** | `v0.3.0` | `P0 (Must Have)` | Developer & AI coding agent | `Implemented` |
 | **On-Demand Standards Skill (`faber-standards`)** | `v0.3.0` | `P0 (Must Have)` | Developer / AI coding agent before or during implementation | `Implemented` |
-| **Task guidance, individual rule references and change verification** | Next release | P0 | Developers and coding agents | `Planned` |
-| **49 core rules, project guidance and behavior evidence** | Next release | P0 | Developers and coding agents | `Planned` |
-| **Separate JavaScript, TypeScript and Node.js guidance** | Next release | P0 | Developers and coding agents | `Planned` |
+| **Task guidance, individual rule references and change verification** | Next release | P0 | Developers and coding agents | `Implemented` |
+| **49 core rules, project guidance and behavior evidence** | Next release | P0 | Developers and coding agents | `Implemented` |
+| **Separate JavaScript, TypeScript and Node.js guidance** | Next release | P0 | Developers and coding agents | `Implemented` |
 | **Deterministic Standards Resolver & Pack/Exception Contract** | `v0.3.0` | `P0 (Must Have)` | Developer, AI coding agent, automated tests, and future PR review / MCP consumers | `Implemented` |
 | **Optional Per-Engine Always-On Opt-In (`init`)** | `v0.3.x` | `P2 (Deferred from v0.3.0)` | Developer who explicitly wants a coding-time trigger active every session | `Superseded by 06-pins` |
 

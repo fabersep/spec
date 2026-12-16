@@ -100,15 +100,15 @@ last_updated: 2026-12-16
 | `PIN-82` | `FR-06` | Boundary | Removing a non-EOF pins block or a legacy EOF block with a preceding blank line leaves exact deterministic surrounding bytes | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `PIN-83` | `FR-05`, `FR-11` | Boundary | When an interactive run adds a new tool while deselecting an existing tool, inheritance reads only remaining installed tools | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `PIN-84` | `FR-06` | Boundary | Removing a pins block from a file whose remaining content is whitespace-only deletes the file | `Implemented` (`test_first_install_safety.test.mjs`) |
-| `PIN-85` | `FR-02` | Happy Path | Project rules coexist with the standards reminder | `Pending` |
-| `PIN-86` | `FR-14` | Coding reminder | Coding has its own declaration | `Pending` |
+| `PIN-85` | `FR-02` | Happy Path | Project rules coexist with the standards reminder | `Verified` (`test_pins.test.mjs: PIN-85`) |
+| `PIN-86` | `FR-14` | Coding reminder | Coding has its own declaration | `Verified` (`test_pins.test.mjs: PIN-86`) |
 | `PIN-87` | `FR-14` | Coding reminder | A small edit needs no setup | `Pending` |
 | `PIN-88` | `FR-14` | Coding reminder | A suitable component already exists | `Pending` |
 | `PIN-89` | `FR-14` | Coding reminder | A documentation edit is outside the condition | `Pending` |
-| `PIN-90` | `FR-14` | Coding reminder | Coding can be disabled independently | `Pending` |
-| `PIN-91` | `FR-14` | Coding reminder | An upgrade adds coding once | `Pending` |
-| `PIN-92` | `FR-14` | Coding reminder | A later install respects the opt-out | `Pending` |
-| `PIN-93` | `FR-14` | Coding reminder | A local override stays local | `Pending` |
+| `PIN-90` | `FR-14` | Coding reminder | Coding can be disabled independently | `Verified` (`test_pins.test.mjs: PIN-90`) |
+| `PIN-91` | `FR-14` | Coding reminder | An upgrade adds coding once | `Verified` (`test_pins.test.mjs: PIN-91`) |
+| `PIN-92` | `FR-14` | Coding reminder | A later install respects the opt-out | `Verified` (`test_pins.test.mjs: PIN-92`) |
+| `PIN-93` | `FR-14` | Coding reminder | A local override stays local | `Verified` (`test_pins.test.mjs: PIN-93`) |
 | `PIN-94` | `FR-14` | Coding reminder | A small fix stays within scope | `Pending` |
 
 ---

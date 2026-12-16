@@ -51,11 +51,7 @@ function writeFile(filePath, content) {
 function makeFixtureStandards() {
   const dir = makeTempDir('faber-std-catalog-');
   fs.copyFileSync(path.join(STANDARDS_DIR, 'universal.md'), path.join(dir, 'universal.md'));
-  fs.mkdirSync(path.join(dir, 'stacks'), { recursive: true });
-  fs.copyFileSync(
-    path.join(STANDARDS_DIR, 'stacks', 'node-typescript.md'),
-    path.join(dir, 'stacks', 'node-typescript.md'),
-  );
+  fs.cpSync(path.join(STANDARDS_DIR, 'stacks'), path.join(dir, 'stacks'), { recursive: true });
   writeFile(
     path.join(dir, 'stacks', 'flutter.md'),
     `---
@@ -186,7 +182,9 @@ test('AC-02: package.json files and staged store include standards/universal.md 
 
     const canonical = getCanonicalRoot(home);
     assert.ok(fs.existsSync(path.join(canonical, 'standards', 'universal.md')));
-    assert.ok(fs.existsSync(path.join(canonical, 'standards', 'stacks', 'node-typescript.md')));
+    for (const pack of ['javascript', 'typescript', 'node']) {
+      assert.ok(fs.existsSync(path.join(canonical, 'standards', 'stacks', pack + '.md')));
+    }
     assert.ok(fs.existsSync(path.join(canonical, 'skills', 'faber-standards', 'SKILL.md')));
     assert.ok(fs.existsSync(path.join(canonical, 'skills', 'faber-standards', 'resolve.mjs')));
 
@@ -282,7 +280,7 @@ test('AC-15: resolve.mjs works in staged and --link installs and loads matching 
     const linkedJson = JSON.parse(linkedOut);
     assert.equal(fs.realpathSync(linkedJson.standards_root), fs.realpathSync(STANDARDS_DIR));
 
-    // Verify matching stack pack only (flutter matched, node-typescript not loaded)
+    // Verify matching stack pack only (only the Flutter fixture matches)
     const res = resolveStandards({
       root: repo,
       targets: ['lib/main.dart'],
@@ -461,7 +459,7 @@ test('AC-19: every shipped standard file passes frontmatter, rule-ID regex/width
   const pkgVersion = getPackageVersion();
   const catalog = loadStandardsCatalog(STANDARDS_DIR);
   const allPacks = [catalog.universal, ...catalog.stacks, ...catalog.topics];
-  assert.ok(allPacks.length >= 2, 'expected universal.md and at least node-typescript.md pilot pack');
+  assert.equal(catalog.stacks.length, 3);
 
   const globalIds = new Set();
   const widthByPrefix = new Map();
@@ -545,7 +543,9 @@ test('AC-21: resolve.mjs CLI outputs fixed JSON schema and exits 0 even with war
       Object.keys(json).sort(),
       ['active_ids', 'deprecated_ids', 'exceptions', 'packs', 'standards_root', 'warnings'],
     );
-    assert.ok(Array.isArray(json.packs) && json.packs.length === 2);
+    assert.deepEqual(json.packs.map((p) => p.id), [
+      'standard.universal', 'standard.stack.javascript', 'standard.stack.node', 'standard.stack.typescript',
+    ]);
     for (const pack of json.packs) {
       assert.deepEqual(Object.keys(pack).sort(), ['file', 'id', 'scopes']);
     }
@@ -627,7 +627,6 @@ test('AC-26: valid exception for an inactive stack pack produces zero warnings',
   const repo = makeTempDir('faber-ac26-repo-');
   try {
     writeFile(path.join(repo, 'api', 'package.json'), '{}\n');
-    writeFile(path.join(repo, 'api', 'tsconfig.json'), '{}\n');
     writeFile(
       path.join(repo, 'docs', 'architecture.md'),
       `# Monorepo Architecture
@@ -636,18 +635,18 @@ test('AC-26: valid exception for an inactive stack pack produces zero warnings',
 
 | Rule ID | Scope | Reason |
 | :--- | :--- | :--- |
-| FLUTTER-02 | mobile/** | Small deterministic payload parsed inline. |
+| NODE-01 | api/** | Legacy typing boundary. |
 `,
     );
 
     const res = resolveStandards({
       root: repo,
-      targets: ['api/src/index.ts'],
+      targets: ['api/src/index.js'],
       standardsRoot: stdDir,
     });
     assert.deepEqual(
       res.packs.map((p) => p.id),
-      ['standard.universal', 'standard.stack.node-typescript'],
+      ['standard.universal', 'standard.stack.javascript', 'standard.stack.node'],
     );
     assert.deepEqual(res.warnings, []);
     assert.deepEqual(res.exceptions, []);
@@ -657,14 +656,14 @@ test('AC-26: valid exception for an inactive stack pack produces zero warnings',
   }
 });
 
-test('AC-27: plain JS repo (package.json without tsconfig.json) does not load node-typescript', () => {
+test('AC-27: plain JS repo (package.json without tsconfig.json) selects JavaScript and Node candidates without TypeScript', () => {
   const repo = makeTempDir('faber-ac27-repo-');
   try {
     writeFile(path.join(repo, 'package.json'), '{"name":"plain-js"}\n');
     const res = resolveStandards({ root: repo, targets: ['src/index.js'], standardsRoot: STANDARDS_DIR });
     assert.deepEqual(
       res.packs.map((p) => p.id),
-      ['standard.universal'],
+      ['standard.universal', 'standard.stack.javascript', 'standard.stack.node'],
     );
     assert.equal(res.active_ids.includes('NODE-01'), false);
   } finally {
@@ -716,7 +715,9 @@ test('AC-29: multi-area monorepo diff loads all matched stack packs tagged with 
       [
         { id: 'standard.universal', scopes: ['.'] },
         { id: 'standard.stack.flutter', scopes: ['mobile/'] },
-        { id: 'standard.stack.node-typescript', scopes: ['api/'] },
+        { id: 'standard.stack.javascript', scopes: ['api/'] },
+        { id: 'standard.stack.node', scopes: ['api/'] },
+        { id: 'standard.stack.typescript', scopes: ['api/'] },
       ],
     );
   } finally {
@@ -781,5 +782,170 @@ test('AC-34: unknown rule IDs or malformed rows in Coding Standard Exceptions em
     assert.equal(res.exceptions[0].id, 'DATA-01');
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+const references = path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'references');
+const readText = (file) => fs.readFileSync(file, 'utf8');
+
+function shippedRules() {
+  const { universal, stacks, topics } = loadStandardsCatalog(STANDARDS_DIR);
+  return [universal, ...stacks, ...topics].flatMap((pack) => pack.rules.filter((r) => !r.deprecated));
+}
+
+test('AC-78: the original 50 IDs and nine additions have exactly one home', () => {
+  const counts = { DATA: 7, ERR: 7, SEC: 9, ARCH: 6, CODE: 7, API: 6, TEST: 7 };
+  const core = Object.entries(counts).flatMap(([prefix, count]) =>
+    Array.from({ length: count }, (_, i) => prefix + '-0' + (i + 1)));
+  const catalog = loadStandardsCatalog(STANDARDS_DIR);
+  assert.deepEqual(catalog.universal.rules.map((r) => r.id).sort(), core.sort());
+  assert.deepEqual(Object.fromEntries(catalog.stacks.map((pack) =>
+    [pack.relFile, pack.rules.map((r) => r.id).sort()])), {
+    'stacks/javascript.md': ['NODE-04', 'NODE-06', 'NODE-10'],
+    'stacks/typescript.md': ['NODE-01', 'NODE-02', 'NODE-03', 'NODE-07'],
+    'stacks/node.md': ['NODE-05', 'NODE-08', 'NODE-09'],
+  });
+  assert.equal(shippedRules().length, 59);
+});
+
+test('AC-53, AC-54, AC-62: the task index links to the current rule and worked checks', () => {
+  const index = readText(path.join(references, 'README.md'));
+  assert.match(index, /\[List[^\]]*\]\(DATA-03\.md\)/);
+  assert.match(index, /\[Bug fix\]\(TEST-04\.md\)/);
+  const ids = [...index.matchAll(/^\| \[([A-Z]+-\d+)\]\(([^)]+)\) \| ([^|]+) \|/gm)];
+  assert.deepEqual(ids.map((m) => m[1]).sort(), shippedRules().map((r) => r.id).sort());
+  for (const { id, statement, violation } of shippedRules()) {
+    const [, , file, cue] = ids.find((m) => m[1] === id);
+    assert.equal(file, id + '.md');
+    assert.ok(cue.trim().length > 4, id);
+    const page = readText(path.join(references, file));
+    assert.ok(page.startsWith('# ' + id + ' — ' + statement + '\n\n- **Violation:** ' + violation + '\n'), id);
+    assert.match(page, /## Incorrect example\n[^]+## Correct example\n[^]+## How to check\n[^]+/, id);
+  }
+});
+
+test('AC-79: each rule has a source entry and local links resolve', () => {
+  const guide = path.join(PACKAGE_ROOT, 'docs/standards/SOURCES.md');
+  const rows = [...readText(guide).matchAll(/^\| \[([A-Z]+-\d+)\]\(([^)]+)\) · ([^|]+)\| ([^|]+)\| ([^|]+)\|$/gm)];
+  assert.deepEqual(rows.map((m) => m[1]).sort(), shippedRules().map((r) => r.id).sort());
+  for (const [, id, file, , source, interpretation] of rows) {
+    assert.equal(path.resolve(path.dirname(guide), file), path.join(references, id + '.md'));
+    assert.match(source, /https:\/\//);
+    assert.ok(interpretation.trim().length > 0);
+  }
+  for (const file of [guide, ...fs.readdirSync(references).map((name) => path.join(references, name))]) {
+    for (const [, target] of readText(file).matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/g)) {
+      if (!target.startsWith('https://')) assert.ok(fs.statSync(path.resolve(path.dirname(file), target)).isFile());
+    }
+  }
+});
+
+test('AC-77: release automation tracks all shipped packs and the coding rule', () => {
+  const config = JSON.parse(readText(path.join(PACKAGE_ROOT, 'release-please-config.json')));
+  const paths = config.packages['.']['extra-files'].map((file) => file.path);
+  const { stacks } = loadStandardsCatalog(STANDARDS_DIR);
+  assert.deepEqual(paths.filter((p) => p.startsWith('standards/stacks/')).sort(),
+    stacks.map((pack) => 'standards/' + pack.relFile).sort());
+  assert.ok(paths.includes('rules/coding.md'));
+});
+
+test('AC-70, AC-72: TypeScript config alone selects shared and typed rules with scoped exceptions', (t) => {
+  const root = makeTempDir();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  writeFile(path.join(root, 'tsconfig.app.json'), '{}');
+  writeFile(path.join(root, 'docs/architecture.md'), [
+    '## Coding Standard Exceptions', '| Rule ID | Scope | Reason |',
+    '| --- | --- | --- |', '| NODE-01 | legacy/ | Legacy types. |',
+  ].join('\n'));
+  const result = resolveStandards({ root, targets: ['legacy/a.ts', 'src/b.ts'], standardsRoot: STANDARDS_DIR });
+  assert.deepEqual(result.packs.map((p) => p.id),
+    ['standard.universal', 'standard.stack.javascript', 'standard.stack.typescript']);
+  assert.deepEqual(result.exceptions.map((e) => [e.id, e.matched_paths]), [['NODE-01', ['legacy/a.ts']]]);
+  assert.ok(result.active_ids.includes('NODE-01'));
+});
+
+test('AC-73, AC-76: an upgrade removes the combined pack while keeping local files', (t) => {
+  const userHome = makeTempDir();
+  t.after(() => fs.rmSync(userHome, { recursive: true, force: true }));
+  const install = () => installEngines({ engines: ['codex'], userHome });
+  install();
+  const root = path.join(getCanonicalRoot(userHome), 'standards');
+  const stacks = path.join(root, 'stacks');
+  const old = path.join(stacks, 'node-typescript.md');
+  const original = fs.readdirSync(stacks).map((name) => readText(path.join(stacks, name)));
+  fs.rmSync(stacks, { recursive: true });
+  writeFile(old, original.join('\n'));
+  const custom = path.join(stacks, 'local.md');
+  const fixture = makeFixtureStandards();
+  t.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
+  const contents = readText(path.join(fixture, 'stacks/flutter.md'));
+  writeFile(custom, contents);
+  writeFile(path.join(stacks, 'javascript.md'), 'Local pack with a newly reserved name');
+  install();
+  assert.equal(fs.existsSync(old), false);
+  assert.equal(readText(custom), contents);
+  const backup = fs.readdirSync(stacks).find((name) => name.startsWith('javascript.md.bak.'));
+  assert.ok(backup);
+  assert.equal(readText(path.join(stacks, backup)), 'Local pack with a newly reserved name');
+  const ids = loadStandardsCatalog(root).stacks.flatMap((pack) => pack.rules.map((rule) => rule.id));
+  assert.deepEqual(ids.filter((id) => id.startsWith('NODE-')).sort(),
+    shippedRules().map((r) => r.id).filter((id) => id.startsWith('NODE-')).sort());
+});
+
+test('AC-63, AC-55: offline pages open through both installs and resolution works without pages', (t) => {
+  for (const linkDev of [false, true]) {
+    const userHome = makeTempDir();
+    t.after(() => fs.rmSync(userHome, { recursive: true, force: true }));
+    installEngines({ engines: ['codex'], userHome, linkDev });
+    const skill = path.join(userHome, '.codex/skills/faber-standards');
+    const dir = path.join(skill, 'references');
+    const index = readText(path.join(dir, 'README.md'));
+    for (const [, id, file] of index.matchAll(/\[([A-Z]+-\d+)\]\(([^)]+)\)/g)) {
+      assert.ok(readText(path.join(dir, file)).startsWith('# ' + id + ' — '));
+    }
+    const resolve = () => JSON.parse(execFileSync(process.execPath, [
+      path.join(skill, 'resolve.mjs'), '--root', userHome, 'app.ts',
+    ], { encoding: 'utf8', env: { ...process.env, FABER_USER_HOME: userHome } }));
+    writeFile(path.join(userHome, 'tsconfig.json'), '{}');
+    writeFile(path.join(userHome, 'package.json'), '{}');
+    const before = resolve();
+    assert.equal(before.active_ids.length, 59);
+    if (!linkDev) {
+      assert.equal(fs.realpathSync(dir), fs.realpathSync(path.join(getCanonicalRoot(userHome), 'skills/faber-standards/references')));
+      fs.renameSync(dir, dir + '.offline');
+      assert.deepEqual(resolve(), before);
+    }
+  }
+});
+
+test('AC-26, AC-72: a nested JavaScript component neither receives nor reactivates typed exceptions', (t) => {
+  const root = makeTempDir();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  writeFile(path.join(root, 'tsconfig.json'), '{}');
+  writeFile(path.join(root, 'legacy/browser/package.json'), '{}');
+  writeFile(path.join(root, 'docs/architecture.md'), [
+    '## Coding Standard Exceptions', '| Rule ID | Scope | Reason |',
+    '| --- | --- | --- |', '| NODE-01 | legacy/ | Legacy types. |',
+  ].join('\n'));
+  const result = resolveStandards({
+    root, targets: ['legacy/a.ts', 'legacy/browser/b.js'], standardsRoot: STANDARDS_DIR,
+  });
+  assert.deepEqual(result.exceptions.map((e) => e.matched_paths), [['legacy/a.ts']]);
+  assert.ok(!result.active_ids.includes('NODE-01'));
+  assert.ok(result.active_ids.includes('NODE-02'));
+  assert.deepEqual(result.warnings, []);
+});
+
+test('AC-87: the installed failure cue points to diagnostic architecture rows without setup', (t) => {
+  const userHome = makeTempDir();
+  t.after(() => fs.rmSync(userHome, { recursive: true, force: true }));
+  installEngines({ engines: ['codex'], userHome });
+  const skill = path.join(userHome, '.codex/skills/faber-standards');
+  const guide = readText(path.join(skill, 'references/README.md'));
+  assert.match(guide, /Failure, retry or diagnostics .*ERR-07.*ARC-49–52/);
+  assert.match(guide, /Optional architecture hints/);
+  const architecture = readText(path.join(getCanonicalRoot(userHome), 'templates/architecture.md'));
+  for (const id of [22, 34, 35, 40, 43, 44, 45, 49, 50, 51, 52, 61, 62, 63, 66]) {
+    assert.ok(architecture.includes('ARC-' + id));
   }
 });
