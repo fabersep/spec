@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -137,6 +137,7 @@ last_updated: 2026-12-16
 | `AC-119` | `FR-14` | Verification | A project without BDD retains its workflow | `Pending` |
 | `AC-120` | `FR-14` | Verification | A missing test is reported | `Pending` |
 | `AC-121` | `FR-14` | Verification | An ambiguous scenario is reported | `Pending` |
+| `AC-122` | `FR-06` | Verification | Reused behavior is checked at the relevant operation | `Pending` |
 
 ---
 
@@ -808,3 +809,8 @@ last_updated: 2026-12-16
 - **GIVEN:** two features define AC-03 and a changed direct test names only AC-03 without feature context
 - **WHEN:** the agent follows the test reference
 - **THEN:** the agent reports both candidate features and the unresolved reference.
+
+#### Scenario AC-122: Reused behavior is checked at the relevant operation
+- **GIVEN:** an existing operation reads an entire collection that exceeds the required read limit for a new list
+- **WHEN:** the agent verifies the new list built using that operation
+- **THEN:** the agent's evidence compares the observed number of records read from the source with the required read limit.

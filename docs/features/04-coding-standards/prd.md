@@ -3,7 +3,7 @@ id: feature.coding-standards.prd
 type: prd
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 ---
 
 # Coding Standards — Product Requirements Document (PRD)
@@ -163,9 +163,9 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 - For implementation, read the project instructions and the relevant architecture and feature contracts alongside the active rules. Follow explicit project conventions where they overlap, and retain compatible rules elsewhere. A legacy example cannot override a documented requirement. Keep formal exceptions scoped as in FR-04. Surface unresolved conflicts before making the affected decision.
 - For a checklist lookup, finish after FR-03 without loading detailed pages. A reader may also request a rule by ID. This opens its page without starting implementation or activating that rule elsewhere.
 - For implementation, use the compact task guide in FR-08 to identify the changes being made. Combine matches across tasks. A rule is critical when the change directly introduces or alters the behavior that the rule protects. Include each applicable critical rule, even on an unlisted task. Filter per path for active packs, exceptions and applicability before consulting details. Keep other applicable rules in force.
-- Before editing, read the individual pages for those critical rules, even when familiar. Other relevant pages are available on demand. Translate each selected ID into a concrete decision for this change and an observable check. Keep this plan concise. An ID list alone is insufficient. If no rule directly applies, proceed with the compact checklist and explain why no detail was needed.
+- Before editing, read the individual pages for those critical rules, even when familiar. Other relevant pages are available on demand. Translate each selected ID into a concrete decision for this change, its expected outcome and an observable check. When relying on existing code, trace the relevant path until you find how it enforces that outcome or identify the gap. Keep this plan concise. An ID list alone is insufficient. If no rule directly applies, proceed with the compact checklist and explain why no detail was needed.
 - If a page or guide is missing, unreadable or inconsistent with the compact rule, name the affected resource and use the compact rule and project contract. Never claim to have reviewed unavailable guidance. Pause the affected decision if those sources are insufficient. The missing universal pack and resolver failure rules in FR-03 still apply.
-- After editing, inspect the actual change against the selected checks and any new risks it introduced. Revisit applicable packs and exceptions if the changed paths expand. Correct in-scope violations and recheck. Run relevant tests where available. Report brief evidence for each highlighted rule, identifying skipped, failed or blocked checks and why. A passing unrelated suite cannot establish compliance. No extra reviewer or persistent report is required.
+- After editing, inspect the actual change against the selected checks and any new risks it introduced. Revisit applicable packs and exceptions if the changed paths expand. Correct in-scope violations and recheck. Verify each planned outcome where it must hold, for example what happens when a call stalls or how much data the source reads. Run relevant tests where available. Report brief evidence for each highlighted rule, identifying skipped, failed or blocked checks and why. Cite the source of any claimed project restriction and distinguish it from an environment limitation. A passing unrelated suite cannot establish compliance. No extra reviewer or persistent report is required.
 
 ### FR-07: Bound list results by default (DATA-03)
 
@@ -308,3 +308,5 @@ For this delivery, update the guide, contributor instructions and relevant proje
 | 2026-12-16 | approval | items of the preceding 2026-12-16 discussion row | GPT-6 | none | Approved by the owner for implementation | private |
 | 2026-12-16 | discussion | §1 catalog and split rows, FR-01 catalog, FR-04 applicability, FR-05 stack examples, FR-09–FR-14, §5 install and applicability, §6 pins and target scope, §7 delivery checks, AC-15, AC-25–AC-29, AC-70–AC-121 | GPT-6 | Gemini 4 Neon (medium) | done | private |
 | 2026-12-16 | approval | Items in the immediately preceding 2026-12-16 discussion row | GPT-6 | none | Approved by the owner for implementation | private |
+| 2026-12-17 | discussion | FR-06 (planned outcome traced through reused code, verification where the outcome holds, restriction sources), AC-122 | Claude Opus 5.5 | GPT-6.3 Astra (high) | done | private |
+| 2026-12-17 | approval | Items in the immediately preceding 2026-12-17 discussion row | Claude Opus 5.5 | none | Approved by the owner for implementation | private |
