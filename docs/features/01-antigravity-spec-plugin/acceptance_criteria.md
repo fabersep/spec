@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-13
+last_updated: 2026-12-19
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -154,6 +154,10 @@ last_updated: 2026-12-13
 | `AC-137` | `FR-04` | Feature Refresh | Substantive refresh enters review | `Verified` ([Luna Low refresh rerun](../../testing/results/2026-12-13-extract-features-luna-low.md)) |
 | `AC-138` | `FR-04` | Feature Refresh | Wording correction keeps approval | `Pending` |
 | `AC-139` | `FR-04` | Feature Extraction | Resume uses the original folder | `Pending` |
+| `AC-140` | `FR-08` | Verification Guidance | Client accessibility separates static lint from runtime journey checks | `Pending` |
+| `AC-141` | `FR-08` | Verification Guidance | Testing strategy records per-component levels and harnesses without prescribing tools or coverage | `Pending` |
+| `AC-142` | `FR-08` | Verification Guidance | Quality gates distinguish merge, release, and unverifiable external gates | `Pending` |
+| `AC-143` | `FR-06` | Verification Guidance | Distinct test levels and gates have separate command rows | `Pending` |
 
 ---
 
@@ -871,3 +875,23 @@ last_updated: 2026-12-13
 - **GIVEN:** an interrupted extraction saved the PRD for a clearly identified feature but stopped before saving its acceptance criteria
 - **WHEN:** the developer resumes that extraction
 - **THEN:** the feature is completed under its original number and slug.
+
+#### Scenario AC-140: Client accessibility separates static lint from runtime journey checks
+- **GIVEN:** a client component with static accessibility lint rules in configuration and no automated runtime accessibility tests
+- **WHEN:** `faber-init-arch` documents `ARC-61` for that component
+- **THEN:** the `ARC-61` row records the static lint check with its configuration path and explicitly marks runtime or journey accessibility verification as `Partial` with a `GAP-XX` or `None` with checked locations rather than claiming full accessibility coverage.
+
+#### Scenario AC-141: Testing strategy records per-component levels and harnesses without prescribing tools or coverage
+- **GIVEN:** a multi-component repository with a client and a background worker using different test runners and no configured coverage threshold
+- **WHEN:** `faber-init-arch` documents `ARC-62`
+- **THEN:** each applicable component records its evidenced test levels, existing tools, and UI or background-job test harness setup (and any missing level as `None` or `GAP-XX`) without prescribing a test framework or coverage percentage.
+
+#### Scenario AC-142: Quality gates distinguish merge, release, and unverifiable external gates
+- **GIVEN:** a repository whose CI workflow runs unit tests on pull requests and end-to-end tests only on release, while branch protection is configured outside the repository
+- **WHEN:** `faber-init-arch` documents `ARC-63`
+- **THEN:** the `ARC-63` row separates PR/merge gates from release gates with workflow paths and records the unobservable branch protection as `GAP-XX` with where to verify it.
+
+#### Scenario AC-143: Distinct test levels and gates have separate command rows
+- **GIVEN:** a component defines separate unit, integration, and end-to-end test commands in its manifest or task runner
+- **WHEN:** `faber-init-arch` populates `Build, Run & Test` (`ARC-66`)
+- **THEN:** each distinct test command has its own row with the component, operation name, command, repository-relative working directory, defining file, and underlying tool (or `None` / `GAP-XX` when absent or external-only).

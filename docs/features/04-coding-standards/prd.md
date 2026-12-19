@@ -3,7 +3,7 @@ id: feature.coding-standards.prd
 type: prd
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-17
+last_updated: 2026-12-19
 ---
 
 # Coding Standards — Product Requirements Document (PRD)
@@ -225,10 +225,11 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 ### FR-14: Connect changed behavior to evidence
 
 - **TEST-01–05.** Unit test meaningful logic, boundaries and failures. Assert observable results with isolated, repeatable tests. Protect fixes with regression checks, recording reproducible steps and results when automation is impractical. Preserve assertion strength and explain requirement changes or tracked quarantines.
-- **TEST-06.** Follow project gates. Choose the least costly checks that exercise the risk. Include integration, UI and end-to-end checks where critical flows depend on them. Aim to cover all affected behavior without a universal line coverage target or a one-test-per-scenario rule.
+- **TEST-06.** Follow project gates. Choose the least costly checks that exercise the risk. Include integration, UI and end-to-end checks where critical flows depend on them: use integration checks when a change crosses real internal boundaries (such as persistence, migrations, auth middleware, or a background job's trigger, side effects and idempotency/retry boundary), and use UI or end-to-end checks for multi-step critical user journeys and runtime accessibility behavior (keyboard navigation, focus order, accessible error announcements). Static accessibility lint alone does not verify a runtime UI accessibility scenario. Aim to cover all affected behavior without prescribing a test framework, a universal line coverage target or a one-test-per-scenario rule.
+- **Unverifiable gates.** When a required gate in `ARC-63` is `GAP-XX` or cannot run in the current environment (missing secrets, unavailable browser/device runtime, or external CI), run the strongest verifiable local checks (`ARC-66`), never report the unverifiable gate as passed, keep affected BDD scenarios `Pending` with the blocker unless a complete recorded manual run covers every `THEN`, and report the unverifiable gate explicitly in the PR.
 - **TEST-07.** Before coding, read the affected feature PRD, its scenarios and adjacent scenarios at risk. For every changed behavior, including background work, describe the change and evidence or gaps in the implementation PR. Use existing requirements and descriptive checks in projects without BDD.
 - In a spec-driven project, the coding agent maintains the feature's FR → scenario → evidence matrix and searchable reverse references in new or changed direct scenario tests. Use the test name, suite or metadata to disambiguate repeated IDs by feature. Update both directions in the same change when a scenario or test moves, splits, changes name or retires. Follow changed links both ways and report ambiguous or missing targets. Supporting unit tests need no invented scenario. Production source pointers are optional. No external index is required.
-- Record named tests or a recorded manual run. Mark a scenario Verified only when the evidence matches its setup, action and every expected outcome. Keep incomplete or blocked evidence Pending with the gap. An observed failing run is Failed. Respect separate document approval rules.
+- Record named tests or a recorded manual run (kept flexibly in the PR description or the project's existing test log, with no mandated repository path). Mark a scenario Verified only when the evidence matches its setup, action and every expected outcome. Keep incomplete or blocked evidence Pending with the gap. An observed failing run is Failed. Respect separate document approval rules.
 
 ---
 

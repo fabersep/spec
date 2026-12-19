@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-17
+last_updated: 2026-12-19
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -138,6 +138,10 @@ last_updated: 2026-12-17
 | `AC-120` | `FR-14` | Verification | A missing test is reported | `Pending` |
 | `AC-121` | `FR-14` | Verification | An ambiguous scenario is reported | `Pending` |
 | `AC-122` | `FR-06` | Verification | Reused behavior is checked at the relevant operation | `Pending` (partial: `test_coding_standards.test.mjs: AC-122` checks the wording; [live check](../../testing/results/2026-12-17-standards-verification-luna-low.md#customer-list-pass-with-a-reporting-gap) bounded the reads but reported no measured count) |
+| `AC-123` | `FR-14` | Verification | Static lint alone cannot verify a critical UI accessibility scenario | `Pending` |
+| `AC-124` | `FR-14` | Verification | Background job change verifies trigger, side-effect, and idempotency boundaries | `Pending` |
+| `AC-125` | `FR-14` | Verification | Unverifiable or blocked project gates are never reported as passed | `Pending` |
+| `AC-126` | `FR-14` | Verification | Verification guidance imposes no framework or coverage percentage | `Pending` |
 
 ---
 
@@ -814,3 +818,23 @@ last_updated: 2026-12-17
 - **GIVEN:** an existing operation reads an entire collection that exceeds the required read limit for a new list
 - **WHEN:** the agent verifies the new list built using that operation
 - **THEN:** the agent's evidence compares the observed number of records read from the source with the required read limit.
+
+#### Scenario AC-123: Static lint alone cannot verify a critical UI accessibility scenario
+- **GIVEN:** a changed critical UI journey scenario requires keyboard submission and accessible error announcement, and only unit tests and static accessibility lint pass
+- **WHEN:** the coding agent updates scenario evidence
+- **THEN:** the scenario remains `Pending` with the missing runtime or journey accessibility verification identified unless a matching UI/accessibility test or complete recorded manual run covers every `THEN` outcome.
+
+#### Scenario AC-124: Background job change verifies trigger, side-effect, and idempotency boundaries
+- **GIVEN:** a scheduled or queued background job changes how expired records are purged
+- **WHEN:** the coding agent selects verification and prepares the implementation PR
+- **THEN:** the verification exercises the job's trigger or entry point, persistence or external side effects, and idempotency or retry boundary (or records the specific harness gap), and the PR reports the background change, evidence, and any external scheduler `GAP-XX`.
+
+#### Scenario AC-125: Unverifiable or blocked project gates are never reported as passed
+- **GIVEN:** a component's `ARC-63` lists a release or external gate marked `GAP-XX`, or a required end-to-end gate cannot run in the current environment due to missing runtime or secrets
+- **WHEN:** the coding agent completes verification
+- **THEN:** the agent runs the strongest verifiable local checks, reports the unverifiable gate explicitly as unverified or blocked with the reason, and keeps affected BDD scenarios `Pending` unless a complete recorded manual check satisfies every `THEN`.
+
+#### Scenario AC-126: Verification guidance imposes no framework or coverage percentage
+- **GIVEN:** a repository uses a custom or non-standard test runner and defines no line-coverage threshold
+- **WHEN:** the coding agent applies `TEST-06` and `TEST-07`
+- **THEN:** the verification plan uses the repository's existing tools or recorded manual evidence without requiring a specific framework or universal coverage percentage.

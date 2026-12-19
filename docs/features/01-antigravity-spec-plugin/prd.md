@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.prd
 type: prd
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-13
+last_updated: 2026-12-19
 ---
 
 # Antigravity Spec Plugin — Product Requirements Document (PRD)
@@ -96,7 +96,7 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 ### FR-06: Multi-component architecture coverage
 - `faber-init-arch` first lists every component that is deployed or operated on its own (for example a server, web client, mobile app, background worker or machine-learning service); shared libraries appear under module boundaries, and helper scripts are not components.
 - It then covers each component: its entry point, how it starts, its stack (framework, ORM or driver, and state management or dependency injection where relevant), storage, commands and at least one traced flow. Verify startup modes and coordination such as flags, locks, child processes and worker types against source.
-- The architecture template has a "Build, Run & Test" section with the verified commands to install, build, start and test each component. Each command records its underlying tool, repository-relative working directory (`.` for the root), and defining file. Each row names one component and operation. An operation that shares another row’s command uses `see <Component>/<Operation>` in its Command cell; a component without such a command is marked `None` (with where it was checked) or `N/A` (`FR-05`).
+- The architecture template has a "Build, Run & Test" section with the verified commands to install, build, start and test each component. Each command records its underlying tool, repository-relative working directory (`.` for the root), and defining file. Each row names one component and operation. When a component defines distinct test levels or gate commands (for example unit, integration, end-to-end, accessibility, lint, or typecheck), record one row per distinct command rather than collapsing them into a single `Test` row. An operation that shares another row’s command uses `see <Component>/<Operation>` in its Command cell; a component without such a command is marked `None` (with where it was checked), `GAP-XX` (when CI-only or external and not runnable locally), or `N/A` (`FR-05`).
 - The skill works in explicit stages (list components, cover each, write, then self-check against a short checklist) so that an average model can follow it.
 - The canonical guide remains `docs/architecture.md`. With more than four runtime components, it may be a concise index with one linked file per component under `docs/architecture/`. Keep runtime and command tables and cross-component flows in the index; component files can hold startup, storage and flow details. From `FR-10` on, the split rules of `FR-10` apply and also cover large components and large categories.
 
@@ -142,6 +142,7 @@ Installing `faber-spec` once makes four `faber-*` skills available across every 
 - The implementation updates `rules/documentation-rules.md` in the same change: §2 item 1 names the architecture guide's concern rows as the fixed place for the mark, and §3 describes `docs/architecture/` as the folder for the detail documents of `FR-10`.
 - Catalog IDs are stable: a retired concern keeps its ID and is marked deprecated (`rules/documentation-rules.md` §2.6); a new concern takes the next free ID.
 - The questions are guidance for the writer, not text for the finished guide: the guide holds the answers, never the questions or the "where to look" hints (`FR-02` placeholder invariant).
+- Verification concerns (`ARC-61`, `ARC-62`, `ARC-63`, `ARC-66`) capture per-component evidence without prescribing any test framework or coverage percentage: `ARC-61` separates static accessibility lint from runtime or interactive journey accessibility verification (automated or recorded manual) for client components and marks absent runtime checks `None` (checked locations) or `Partial` with `GAP-XX`; `ARC-62` records each applicable component's evidenced test levels, existing tools, and UI or background-job test harness setup (such as isolated persistence, test doubles, or clock control) and surfaces missing levels as `None` or `GAP-XX`; `ARC-63` separates PR/merge gates, release/deploy gates, and advisory or manual checks evidenced in the repository, records external or unobservable gates (such as branch protection, external CI, staging-only suites, or external QA sign-off) as `GAP-XX`, and records coverage thresholds only when evidenced in repository configuration. (The normative catalog rows in §4.1 and `rules/architecture-concerns.md` are updated together at implementation so `AC-58` stays synchronized.)
 
 ### FR-09: Evidence-based rules for new code
 - The **Rule for New Code** cell of a concern row states, in one sentence, what new code in this repository must do for that concern, naming the helper, base class, module or command to use and, where the code shows a common wrong alternative, what not to use (for example: "Log through `LogHelper` (`src/common/log.ts`); do not call `console.log`").
