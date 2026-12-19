@@ -43,10 +43,10 @@ Load a cross-cutting topic pack (when shipped under `standards/topics/`) alongsi
 The skill runs this zero-dependency script bundled next to `SKILL.md`:
 
 ```bash
-node ~/.faber/spec/skills/faber-standards/resolve.mjs --root <repo-root> [--topic <slug>] <target-paths...>
+node ~/.faber/spec/skills/faber-standards/resolve.mjs --root <repo-root> [--for-implementation] [--topic <slug>] <target-paths...>
 ```
 
-It prints structured JSON containing `packs`, `active_ids`, `deprecated_ids`, `exceptions`, `warnings`, and `standards_root`.
+It prints structured JSON containing `packs`, `active_ids`, `deprecated_ids`, `exceptions`, `warnings`, and `standards_root` (plus `references_index` and compact `implementation_checks` for active critical rules when `--for-implementation` is passed).
 
 ---
 
@@ -55,6 +55,7 @@ It prints structured JSON containing `packs`, `active_ids`, `deprecated_ids`, `e
 | Input | Default | Behavior |
 | :--- | :--- | :--- |
 | `<target-paths...>` | Repository root (`.`) | One or more file/directory paths; stack detection walks upward from each path to the nearest matching manifest. |
+| `--for-implementation` | Off | Includes `references_index` and compact `implementation_checks` for active, unexcepted critical rules without loading full rulebooks. |
 | `--topic <slug>` | None | Optional cross-cutting topic pack from `standards/topics/<slug>.md`. |
 
 ### Shipped Standards

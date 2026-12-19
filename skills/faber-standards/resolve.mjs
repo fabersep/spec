@@ -411,6 +411,68 @@ function isInside(child, parent) {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
+function findReferencesDir({ invokedScriptPath } = {}) {
+  const candidates = [];
+  if (invokedScriptPath) {
+    candidates.push(path.resolve(path.dirname(invokedScriptPath), 'references'));
+  }
+  try {
+    const realDir = path.dirname(fs.realpathSync(__filename));
+    candidates.push(path.resolve(realDir, 'references'));
+  } catch {
+    candidates.push(path.resolve(__dirname, 'references'));
+  }
+
+  const seen = new Set();
+  for (const dir of candidates) {
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    if (fs.existsSync(path.join(dir, 'README.md'))) {
+      return dir;
+    }
+  }
+  return null;
+}
+
+function resolveRulePage(referencesDir, ruleId) {
+  if (!referencesDir) return null;
+  const pagePath = path.join(referencesDir, `${ruleId}.md`);
+  return fs.existsSync(pagePath) ? pagePath : null;
+}
+
+function buildImplementationChecks(activeIds, referencesDir) {
+  const activeSet = new Set(activeIds);
+  const criticalChecks = [];
+
+  if (activeSet.has('DATA-03')) {
+    criticalChecks.push({
+      id: 'DATA-03',
+      page: resolveRulePage(referencesDir, 'DATA-03'),
+      check:
+        'For any list, search, or history surface, trace source reads through reused helpers, enforce a default and maximum cap on reads and responses, and verify with more records than fit in one page (comparing observed source reads against the limit).',
+    });
+  }
+
+  if (activeSet.has('ERR-03')) {
+    const entry = {
+      id: 'ERR-03',
+      page: resolveRulePage(referencesDir, 'ERR-03'),
+      check:
+        'For any outbound call, trace reused helpers to the real transport; if it does not guarantee finishing at a deadline, enforce a bounded timeout, release owned timers on every exit, preserve the project retry and failure contract, and verify with a transport that never settles plus transient versus permanent failure checks.',
+    };
+    if (activeSet.has('NODE-06')) {
+      entry.also_read = [{ id: 'NODE-06', page: resolveRulePage(referencesDir, 'NODE-06') }];
+    }
+    criticalChecks.push(entry);
+  }
+
+  return {
+    next_step:
+      'Resolve only lists active IDs; it does not load rule text or verify code. Before editing, open references_index, read the local page for every critical rule, trace reused helpers to their leaf operation, and verify each critical outcome directly rather than relying on an unrelated passing test suite.',
+    critical_checks: criticalChecks,
+  };
+}
+
 export function resolveStandards({
   root,
   targets = [],
@@ -418,6 +480,7 @@ export function resolveStandards({
   standardsRoot,
   invokedScriptPath,
   userHome = getUserHome(),
+  forImplementation = false,
 } = {}) {
   const repoRoot = root === undefined ? findRepoRoot(process.cwd()) : path.resolve(root);
   if (root !== undefined) {
@@ -619,7 +682,7 @@ export function resolveStandards({
     return [...targetsByRule.get(id)].some((t) => !covered.has(t));
   });
 
-  return {
+  const result = {
     packs: loadedPacks.map(({ pack, scopes }) => ({
       id: pack.frontmatter.id,
       file: pack.relFile,
@@ -631,12 +694,21 @@ export function resolveStandards({
     warnings,
     standards_root: resolvedStandardsRoot,
   };
+
+  if (forImplementation) {
+    const referencesDir = findReferencesDir({ invokedScriptPath });
+    result.references_index = referencesDir ? path.join(referencesDir, 'README.md') : null;
+    result.implementation_checks = buildImplementationChecks(activeIds, referencesDir);
+  }
+
+  return result;
 }
 
 function parseCliArgs(argv) {
   const args = argv.slice(2);
   let root = null;
   let standardsRoot = null;
+  let forImplementation = false;
   const topics = [];
   const targets = [];
 
@@ -652,6 +724,8 @@ function parseCliArgs(argv) {
       if (!standardsRoot) throw new Error('--standards requires a directory path');
     } else if (arg.startsWith('--standards=')) {
       standardsRoot = arg.slice('--standards='.length);
+    } else if (arg === '--for-implementation') {
+      forImplementation = true;
     } else if (arg === '--topic' || arg === '--topics') {
       const val = args[++i];
       if (!val) throw new Error(`${arg} requires a topic slug`);
@@ -673,7 +747,7 @@ function parseCliArgs(argv) {
     }
   }
 
-  return { help: false, root, standardsRoot, topics, targets };
+  return { help: false, root, standardsRoot, forImplementation, topics, targets };
 }
 
 function isMainModule() {
@@ -690,13 +764,14 @@ if (isMainModule()) {
     const parsed = parseCliArgs(process.argv);
     if (parsed.help) {
       console.log(
-        'Usage: node resolve.mjs [--root <dir>] [--topic <slug>[,<slug>...]] [--standards <dir>] [path...]',
+        'Usage: node resolve.mjs [--root <dir>] [--for-implementation] [--topic <slug>[,<slug>...]] [--standards <dir>] [path...]',
       );
       process.exit(0);
     }
     const result = resolveStandards({
       root: parsed.root ?? undefined,
       standardsRoot: parsed.standardsRoot || undefined,
+      forImplementation: parsed.forImplementation,
       topics: parsed.topics,
       targets: parsed.targets,
       invokedScriptPath: process.argv[1],

@@ -997,10 +997,136 @@ test('FR-06, FR-10, FR-12, FR-13: outbound call guidance scopes active rules, bo
 
   for (const [name, content] of [
     ['SKILL.md', skill],
+    ['resolve.mjs', readText(RESOLVE_BIN)],
     ['references/README.md', index],
     ['references/ERR-03.md', err03],
     ['references/NODE-06.md', node06],
   ]) {
     assert.doesNotMatch(content, /WebhookTransport|webhook\.test/i, `${name} must not embed fixture-specific identifiers`);
+  }
+});
+
+test('AC-143: --for-implementation surfaces references_index and active critical-check pointers while default output stays 6 keys', () => {
+  const repo = makeTempDir('faber-spec-ac143-');
+  try {
+    fs.mkdirSync(path.join(repo, '.git'));
+    fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'package.json'), '{"name":"demo"}\n');
+    fs.writeFileSync(path.join(repo, 'tsconfig.json'), '{}\n');
+    fs.writeFileSync(path.join(repo, 'src', 'index.ts'), 'export {};\n');
+
+    const defaultRun = runResolveCli(['--root', repo, 'src/index.ts']);
+    assert.equal(defaultRun.code, 0);
+    const defaultJson = JSON.parse(defaultRun.stdout);
+    assert.deepEqual(
+      Object.keys(defaultJson).sort(),
+      ['active_ids', 'deprecated_ids', 'exceptions', 'packs', 'standards_root', 'warnings'],
+    );
+
+    const implRun = runResolveCli(['--root', repo, '--for-implementation', 'src/index.ts']);
+    assert.equal(implRun.code, 0, implRun.stderr);
+    const implJson = JSON.parse(implRun.stdout);
+    assert.deepEqual(
+      Object.keys(implJson).sort(),
+      [
+        'active_ids',
+        'deprecated_ids',
+        'exceptions',
+        'implementation_checks',
+        'packs',
+        'references_index',
+        'standards_root',
+        'warnings',
+      ],
+    );
+
+    assert.equal(
+      implJson.references_index,
+      path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'references', 'README.md'),
+    );
+    assert.ok(fs.statSync(implJson.references_index).isFile());
+    assert.match(implJson.implementation_checks.next_step, /does not load rule text or verify code/i);
+    assert.match(implJson.implementation_checks.next_step, /trace reused helpers/i);
+    assert.match(implJson.implementation_checks.next_step, /unrelated passing test suite/i);
+
+    const byId = new Map(implJson.implementation_checks.critical_checks.map((c) => [c.id, c]));
+    assert.deepEqual([...byId.keys()].sort(), ['DATA-03', 'ERR-03']);
+
+    const err03 = byId.get('ERR-03');
+    assert.equal(err03.page, path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'references', 'ERR-03.md'));
+    assert.deepEqual(err03.also_read, [
+      {
+        id: 'NODE-06',
+        page: path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'references', 'NODE-06.md'),
+      },
+    ]);
+    assert.match(err03.check, /trace reused helpers to the real transport/i);
+    assert.match(err03.check, /bounded timeout/i);
+    assert.match(err03.check, /release owned timers on every exit/i);
+    assert.match(err03.check, /retry and failure contract/i);
+    assert.match(err03.check, /never settles/i);
+
+    const data03 = byId.get('DATA-03');
+    assert.equal(data03.page, path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'references', 'DATA-03.md'));
+    assert.match(data03.check, /trace source reads through reused helpers/i);
+    assert.match(data03.check, /default and maximum cap/i);
+
+    const skill = readText(path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'SKILL.md'));
+    assert.match(skill, /resolve\.mjs --root <repo-root> \[--for-implementation\]/);
+    assert.match(skill, /Do not edit code after Step 2\./);
+    assert.match(skill, /Reusing an existing helper does not inherit an unchecked guarantee/);
+    assert.match(skill, /Distinguish reusing a helper or passing an existing test suite from observed evidence/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('AC-144: --for-implementation omits excepted rules and inactive companion pages', () => {
+  const repo = makeTempDir('faber-spec-ac144-');
+  try {
+    fs.mkdirSync(path.join(repo, '.git'));
+    fs.mkdirSync(path.join(repo, 'docs'), { recursive: true });
+    fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'src', 'main.rs'), 'fn main() {}\n');
+
+    // Non-JS repo: ERR-03 is active, NODE-06 is inactive -> also_read must be omitted.
+    const rustRes = resolveStandards({
+      root: repo,
+      targets: ['src/main.rs'],
+      standardsRoot: STANDARDS_DIR,
+      forImplementation: true,
+    });
+    const rustErr03 = rustRes.implementation_checks.critical_checks.find((c) => c.id === 'ERR-03');
+    assert.ok(rustErr03);
+    assert.equal('also_read' in rustErr03, false);
+
+    // Except ERR-03 on src/ -> ERR-03 must be omitted from critical_checks.
+    fs.writeFileSync(
+      path.join(repo, 'docs', 'architecture.md'),
+      [
+        '# Architecture',
+        '',
+        '## Coding Standard Exceptions',
+        '',
+        '| Rule ID | Scope | Reason |',
+        '| :--- | :--- | :--- |',
+        '| ERR-03 | src/ | Local CLI with no outbound transport |',
+        '',
+      ].join('\n'),
+    );
+
+    const exceptedRes = resolveStandards({
+      root: repo,
+      targets: ['src/main.rs'],
+      standardsRoot: STANDARDS_DIR,
+      forImplementation: true,
+    });
+    assert.equal(exceptedRes.active_ids.includes('ERR-03'), false);
+    assert.deepEqual(
+      exceptedRes.implementation_checks.critical_checks.map((c) => c.id),
+      ['DATA-03'],
+    );
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
   }
 });

@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-17
+last_updated: 2026-12-19
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -138,6 +138,8 @@ last_updated: 2026-12-17
 | `AC-120` | `FR-14` | Verification | A missing test is reported | `Pending` |
 | `AC-121` | `FR-14` | Verification | An ambiguous scenario is reported | `Pending` |
 | `AC-122` | `FR-06` | Verification | Reused behavior is checked at the relevant operation | `Pending` (partial: `test_coding_standards.test.mjs: AC-122` checks the wording; [live check](../../testing/results/2026-12-17-standards-verification-luna-low.md#customer-list-pass-with-a-reporting-gap) bounded the reads but reported no measured count) |
+| `AC-143` | `FR-05` | Happy Path | Optional `--for-implementation` flag surfaces the local task index and active critical-check pointers while default invocation keeps the six-key JSON contract | `Verified` (`test_coding_standards.test.mjs: AC-143`) |
+| `AC-144` | `FR-05` | Boundary | `--for-implementation` omits critical-check pointers for inactive or fully excepted rules | `Verified` (`test_coding_standards.test.mjs: AC-144`) |
 
 ---
 
@@ -814,3 +816,13 @@ last_updated: 2026-12-17
 - **GIVEN:** an existing operation reads an entire collection that exceeds the required read limit for a new list
 - **WHEN:** the agent verifies the new list built using that operation
 - **THEN:** the agent's evidence compares the observed number of records read from the source with the required read limit.
+
+#### Scenario AC-143: Optional implementation flag surfaces the local index and active critical-check pointers
+- **GIVEN:** a repository where universal and JavaScript rules are active and unexcepted for the target paths
+- **WHEN:** a caller runs `node skills/faber-standards/resolve.mjs --root /path/to/repo --for-implementation src/index.ts`
+- **THEN:** the command exits `0` and prints valid JSON containing the six default keys plus `references_index` pointing to the local task index and `implementation_checks` with a concise next-step reminder and compact pointers for active critical checks (including outbound deadlines with timer cleanup and bounded reads), while running without `--for-implementation` keeps only the six default keys.
+
+#### Scenario AC-144: Implementation guidance omits inactive or fully excepted rules
+- **GIVEN:** a repository where an outbound-deadline rule is excepted across all target paths or a JavaScript cancellation rule is inactive for the resolved stack
+- **WHEN:** a caller runs `node skills/faber-standards/resolve.mjs --root /path/to/repo --for-implementation <target>`
+- **THEN:** `implementation_checks.critical_checks` omits the excepted rule and omits inactive companion page links.

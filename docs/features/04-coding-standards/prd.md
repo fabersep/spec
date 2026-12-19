@@ -3,7 +3,7 @@ id: feature.coding-standards.prd
 type: prd
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-17
+last_updated: 2026-12-19
 ---
 
 # Coding Standards — Product Requirements Document (PRD)
@@ -151,11 +151,11 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
   - `@fabersep/spec` ships a small zero-dependency Node.js resolver at `skills/faber-standards/resolve.mjs` (alongside `SKILL.md`, matching `faber-discuss` so it is automatically staged and linked into all 4 engines, and directly importable by automated tests and the future `@fabersep/spec mcp` server).
   - **CLI Interface & Repo Root (grammar notation):**
     ```text
-    node resolve.mjs --root <dir> <path>...
+    node resolve.mjs --root <dir> [--for-implementation] <path>...
     ```
     When `--root` is omitted, the resolver determines the repository root as the nearest ancestor directory containing `.git`, falling back to the current working directory.
   - Reject an explicitly supplied repository root that is missing or is not a directory. Exit nonzero, identify the root in the diagnostic, and emit no checklist JSON. Target paths may refer to files planned within a valid repository.
-  - **JSON Output Contract:** Prints a single JSON object to stdout with fixed top-level keys: `packs` (array of `{ id, file, scopes }`), `active_ids`, `deprecated_ids`, `exceptions`, `warnings`, and `standards_root`, and exits `0` even when `warnings` is non-empty (exits non-zero only on fatal errors such as missing `standards/universal.md`).
+  - **JSON Output Contract:** Prints a single JSON object to stdout with fixed top-level keys: `packs` (array of `{ id, file, scopes }`), `active_ids`, `deprecated_ids`, `exceptions`, `warnings`, and `standards_root`, and exits `0` even when `warnings` is non-empty (exits non-zero only on fatal errors such as missing `standards/universal.md`). When `--for-implementation` is passed, the JSON object also includes `references_index` (the resolved path to the local task index `references/README.md`, or `null` when unavailable) and `implementation_checks` (`next_step` plus compact `critical_checks` filtered strictly to active, unexcepted rule IDs so critical checks such as bounded reads and outbound deadlines/cleanup surface without blanket rule loading). Without `--for-implementation`, the output stays limited to the six default keys.
   - **Manual Fallback (No-Shell Environments / If OQ-06 Is Declined):** When an agent host cannot execute shell commands or Node.js is unavailable (or if OQ-06 is declined), `faber-standards` applies the same nearest-ancestor `detect` and exception rules in prose and labels the output checklist `"resolved manually (not verified)"` (if OQ-06 is declined, `AC-21` is dropped and `AC-18`, `AC-20`, `AC-23`, `AC-26`–`AC-29`, and `AC-34` become manual evaluation checks).
 
 ### FR-06: Apply standards to the current change
@@ -175,7 +175,7 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 
 ### FR-08: Explain individual rules on demand
 
-- Keep two levels of guidance. The compact level pairs the existing ID, rule and violation with a short applicability cue and a direct local link per ID in a companion index. Group related IDs by task, including lists, external calls, writes, uploads, fixes and refactoring. For example, a new list points to DATA-03 and a bug fix to TEST-04. These cues aid selection without defining an exhaustive set or overriding scope. Keep the 8 KB universal limit, pack grammar and resolver output unchanged.
+- Keep two levels of guidance. The compact level pairs the existing ID, rule and violation with a short applicability cue and a direct local link per ID in a companion index. Group related IDs by task, including lists, external calls, writes, uploads, fixes and refactoring. For example, a new list points to DATA-03 and a bug fix to TEST-04. These cues aid selection without defining an exhaustive set or overriding scope. Keep the 8 KB universal limit, pack grammar and default resolver output unchanged; the optional `--for-implementation` resolver flag may surface the local index path and compact pointers for active critical checks without blanket rule loading.
 - Ship the index and one addressable English page per active rule inside the standards skill's `references/` directory, separate from the pack catalog. The same local files serve readers and agents offline in both staged and linked installs. No extra service, runtime dependency or target repository copy is required. Neither routine resolution nor task selection loads all pages by default.
 - Open each page with the exact compact ID, title and violation from its pack. Explain the intent, rationale, trade-offs, when it applies, when it does not and any exceptions. Include short incorrect and correct examples of the same task and a concrete verification step. Use technology-neutral examples for universal rules and the relevant language for stack rules. Examples do not prescribe frameworks, response formats or new exemptions. Check index coverage, targets and text agreement on every catalog change.
 
@@ -310,3 +310,5 @@ For this delivery, update the guide, contributor instructions and relevant proje
 | 2026-12-16 | approval | Items in the immediately preceding 2026-12-16 discussion row | GPT-6 | none | Approved by the owner for implementation | private |
 | 2026-12-17 | discussion | FR-06 (planned outcome traced through reused code, verification where the outcome holds, restriction sources), AC-122 | Claude Opus 5.5 | GPT-6.3 Astra (high) | done | private |
 | 2026-12-17 | approval | Items in the immediately preceding 2026-12-17 discussion row | Claude Opus 5.5 | none | Approved by the owner for implementation | private |
+| 2026-12-19 | waiver | FR-05 and FR-08 optional `--for-implementation` resolver guidance output, AC-143–AC-144 | Gemini 4 Neon (medium) | none | Owner waived discussion and approved optional resolver critical-check reminders for the 2026-12-19 live standards follow-up | private |
+| 2026-12-19 | approval | Items in the immediately preceding 2026-12-19 waiver row | Gemini 4 Neon (medium) | none | Approved by the owner for implementation | private |
