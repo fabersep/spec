@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-15
+last_updated: 2026-12-17
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -30,7 +30,7 @@ last_updated: 2026-12-15
 | `AC-12` | `FR-02` | Happy Path | `--dry-run` prints exact managed-block lines without modifying disk | `Deferred (v0.3.x)` |
 | `AC-13` | `FR-02` | Happy Path | `init --link --standards-always-on` persists via the managed block and `status` reports `on` without a staged store | `Deferred (v0.3.x)` |
 | `AC-14` | `FR-02` | Happy Path | Partial `uninstall --engine` removes only the specified engine's managed block | `Deferred (v0.3.x)` |
-| `AC-15` | `FR-03` | Happy Path | `faber-standards` resolves standards in staged and `--link` installs and loads matching stack pack only | `Passing` |
+| `AC-15` | `FR-03`, `FR-09` | Happy Path | Only applicable packs load in staged and linked installs | `Pending` (partial: `test_coding_standards.test.mjs: AC-15`, no agent checklist) |
 | `AC-16` | `FR-03` | Happy Path | `faber-standards` loads an explicitly requested topic pack alongside universal standards | `Passing` |
 | `AC-17` | `FR-03` | Happy Path | `faber-new-feature` includes a closing handoff note pointing to `faber-standards` | `Passing` |
 | `AC-18` | `FR-04` | Happy Path | Normative `## Coding Standard Exceptions` table in repo-root `docs/architecture.md` is honored for matching scope | `Passing` |
@@ -40,11 +40,11 @@ last_updated: 2026-12-15
 | `AC-22` | `FR-02` | Edge Case | Symlinked global rules file is updated in place without replacing the symlink | `Deferred (v0.3.x)` |
 | `AC-23` | `FR-03` | Edge Case | Graceful fallback with universal core alone when no stack pack matches | `Passing` |
 | `AC-24` | `FR-03` | Edge Case | No-shell agent host falls back to manual resolution and labels the checklist `"resolved manually (not verified)"` | `Passing` |
-| `AC-25` | `FR-04` | Edge Case | Non-applicable rule categories are marked `N/A` (advisory) by project archetype | `Passing` |
-| `AC-26` | `FR-04` | Edge Case | Valid exception for an inactive stack pack produces zero warnings when resolving another area | `Passing` |
-| `AC-27` | `FR-05` | Edge Case | Plain JS repository (`package.json` without `tsconfig.json`) does not load `node-typescript` | `Passing` |
-| `AC-28` | `FR-05` | Edge Case | Single-area monorepo task loads only the nearest matching stack pack without parent packs | `Passing` |
-| `AC-29` | `FR-05` | Edge Case | Multi-area monorepo diff loads all matched stack packs tagged with their covered path prefixes | `Passing` |
+| `AC-25` | `FR-04` | Edge Case | Exclude a category only when no rule applies | `Pending` (partial: `test_coding_standards.test.mjs: AC-25`, no agent checklist) |
+| `AC-26` | `FR-04` | Edge Case | Valid exception for an inactive stack pack produces zero warnings when resolving another area | `Verified` (`test_coding_standards.test.mjs: AC-26`) |
+| `AC-27` | `FR-05`, `FR-09` | Edge Case | A package manifest alone does not select TypeScript | `Verified` (`test_coding_standards.test.mjs: AC-27`) |
+| `AC-28` | `FR-05`, `FR-09` | Edge Case | Nearest matching component excludes parent packs | `Verified` (`test_coding_standards.test.mjs: AC-28`) |
+| `AC-29` | `FR-05`, `FR-09` | Edge Case | A multi-area change keeps each stack scoped | `Verified` (`test_coding_standards.test.mjs: AC-29`) |
 | `AC-30` | `FR-02` | Error Handling | Malformed managed-block markers refuse edits, report line numbers, continue other engines, exit non-zero, and show `malformed` in `status` | `Deferred (v0.3.x)` |
 | `AC-31` | `FR-02` | Error Handling | Write failure on one engine reports the error, continues remaining engines, and exits non-zero overall | `Deferred (v0.3.x)` |
 | `AC-32` | `FR-02` | Error Handling | `uninstall` keeps `~/.faber/spec/` intact when a managed block cannot be removed | `Deferred (v0.3.x)` |
@@ -58,6 +58,86 @@ last_updated: 2026-12-15
 | `AC-40` | `FR-04` | Boundary | Archetype guidance names its applicable scope | `Verified` ([live standards fixture](../../testing/results/2026-12-13-skill-rollout-verification.md#coding-standards)) |
 | `AC-41` | `FR-03` | Boundary | Resume resolves the original input again | `Verified` ([live standards fixture](../../testing/results/2026-12-13-skill-rollout-verification.md#coding-standards)) |
 | `AC-42` | `FR-04` | Boundary | A directory exception scope matches the directory itself as a target | `Verified` (`test_coding_standards.test.mjs: AC-42`) |
+| `AC-43` | `FR-06` | Happy Path | A task gets concrete checks before editing | `Pending` |
+| `AC-44` | `FR-06` | Boundary | A project convention takes priority within its scope | `Pending` |
+| `AC-45` | `FR-06` | Boundary | A lookup ends with the checklist | `Pending` |
+| `AC-46` | `FR-06` | Happy Path | The agent rechecks a corrected violation | `Pending` |
+| `AC-47` | `FR-06` | Error Handling | Unavailable verification stays visible | `Pending` |
+| `AC-48` | `FR-06` | Boundary | Additional paths receive their own checks | `Pending` |
+| `AC-49` | `FR-07` | Happy Path | Ordinary reads have a bounded default | `Pending` |
+| `AC-50` | `FR-07` | Boundary | A client cannot remove the maximum | `Pending` |
+| `AC-51` | `FR-07` | Boundary | Cursor navigation follows the local contract | `Pending` |
+| `AC-52` | `FR-07` | Boundary | An explicit complete result is preserved | `Pending` |
+| `AC-53` | `FR-08` | Happy Path | Every active rule has a matching reference | `Verified` (`test_coding_standards.test.mjs: AC-53`) |
+| `AC-54` | `FR-08` | Happy Path | A rule explains a practical decision | `Verified` ([manual check](../../testing/results/2026-12-16-standards-delivery.md#manual-checks)) |
+| `AC-55` | `FR-08` | Boundary | Reference pages stay optional | `Verified` (`test_coding_standards.test.mjs: AC-55`) |
+| `AC-56` | `FR-06` | Happy Path | Critical details inform the plan | `Pending` |
+| `AC-57` | `FR-06` | Boundary | Combined tasks retain relevant checks | `Pending` |
+| `AC-58` | `FR-06` | Boundary | A scoped exception stays local | `Pending` |
+| `AC-59` | `FR-06` | Error Handling | Missing detail is disclosed | `Pending` |
+| `AC-60` | `FR-06` | Error Handling | Conflicting guidance cannot settle an ambiguous decision | `Pending` |
+| `AC-61` | `FR-06` | Happy Path | A reader can ask for one rule | `Pending` |
+| `AC-62` | `FR-08` | Happy Path | Task cues link directly to details | `Verified` (`test_coding_standards.test.mjs: AC-62`) |
+| `AC-63` | `FR-08` | Packaging | Details are available offline | `Verified` (`test_coding_standards.test.mjs: AC-63`) |
+| `AC-64` | `FR-08` | Boundary | Unrelated reference pages stay unloaded | `Pending` |
+| `AC-65` | `FR-07` | Boundary | A small collection may fit on one page | `Pending` |
+| `AC-66` | `FR-06` | Boundary | No directly affected rule | `Pending` |
+| `AC-67` | `FR-06` | Happy Path | Local numbering retains the compatible upper bound | `Pending` |
+| `AC-68` | `FR-06` | Error Handling | An incorrect example cannot override an unambiguous rule | `Pending` |
+| `AC-69` | `FR-06` | Boundary | A checklist skips detailed pages | `Pending` |
+| `AC-70` | `FR-09` | Boundary | TypeScript without a package manifest | `Verified` (`test_coding_standards.test.mjs: AC-70`) |
+| `AC-71` | `FR-09` | Boundary | Browser and tooling targets share a manifest | `Pending` (partial: [manual walkthrough](../../testing/results/2026-12-16-standards-delivery.md#manual-checks), no independent agent run) |
+| `AC-72` | `FR-09` | Boundary | An existing exception follows its rule | `Verified` (`test_coding_standards.test.mjs: AC-72`) |
+| `AC-73` | `FR-09` | Packaging | Upgrades retain one copy of each pilot rule | `Verified` (`test_coding_standards.test.mjs: AC-73`) |
+| `AC-74` | `FR-09` | Boundary | Unknown runtime stays explicit | `Pending` (partial: [manual walkthrough](../../testing/results/2026-12-16-standards-delivery.md#manual-checks), no independent agent run) |
+| `AC-75` | `FR-09` | Happy Path | Manual selection respects a browser target | `Pending` (partial: [manual walkthrough](../../testing/results/2026-12-16-standards-delivery.md#manual-checks), no independent agent run) |
+| `AC-76` | `FR-09` | Catalog | Upgrades preserve unrelated files | `Verified` (`test_coding_standards.test.mjs: AC-76`) |
+| `AC-77` | `FR-09` | Catalog | Release tracking follows the split | `Verified` (`test_coding_standards.test.mjs: AC-77`) |
+| `AC-78` | `FR-10` | Catalog | The delivery set preserves existing IDs | `Verified` (`test_coding_standards.test.mjs: AC-78`) |
+| `AC-79` | `FR-10` | Catalog | The source guide follows the catalog | `Verified` (`test_coding_standards.test.mjs: AC-79`) |
+| `AC-80` | `FR-10` | Catalog | Examples isolate the defect | `Verified` ([manual check](../../testing/results/2026-12-16-standards-delivery.md#manual-checks)) |
+| `AC-81` | `FR-10` | Catalog | A preference alone cannot fail a check | `Verified` ([manual check](../../testing/results/2026-12-16-standards-delivery.md#manual-checks)) |
+| `AC-82` | `FR-04` | Project guidance | A local list still needs bounds | `Pending` |
+| `AC-83` | `FR-04` | Project guidance | A published command has a contract | `Pending` |
+| `AC-84` | `FR-11` | Project guidance | A component rule applies locally | `Pending` |
+| `AC-85` | `FR-11` | Project guidance | A stale observation is advisory | `Pending` |
+| `AC-86` | `FR-11` | Project guidance | A conflict needs resolution | `Pending` |
+| `AC-87` | `FR-11` | Project guidance | Task cues lead to architecture choices | `Verified` (`test_coding_standards.test.mjs: AC-87`) |
+| `AC-88` | `FR-12` | Data and errors | Navigation avoids an unnecessary count | `Pending` |
+| `AC-89` | `FR-12` | Data and errors | A migration preserves newer writes | `Pending` |
+| `AC-90` | `FR-12` | Data and errors | Competing writes preserve capacity | `Pending` |
+| `AC-91` | `FR-12` | Data and errors | A partial write across systems has a recovery path | `Pending` |
+| `AC-92` | `FR-12` | Data and errors | An unsafe retry is omitted | `Pending` |
+| `AC-93` | `FR-12` | Data and errors | An uncertain outcome needs safe feedback | `Pending` |
+| `AC-94` | `FR-12` | Data and errors | A terminal failure has one owner | `Pending` |
+| `AC-95` | `FR-12` | Data and errors | A recovered attempt stays separate | `Pending` |
+| `AC-96` | `FR-12` | Security and contracts | A private field stays internal | `Pending` |
+| `AC-97` | `FR-12` | Security and contracts | Login limits follow the account | `Pending` |
+| `AC-98` | `FR-12` | Security and contracts | Concurrent work respects the project quota | `Pending` |
+| `AC-99` | `FR-12` | Security and contracts | A supplied total is untrusted | `Pending` |
+| `AC-100` | `FR-12` | Security and contracts | A workflow cannot skip approval | `Pending` |
+| `AC-101` | `FR-13` | Security and contracts | A local boundary can isolate a provider | `Pending` |
+| `AC-102` | `FR-13` | Security and contracts | Read telemetry is permitted | `Pending` |
+| `AC-103` | `FR-13` | Security and contracts | One business decision can be shared early | `Pending` |
+| `AC-104` | `FR-13` | Security and contracts | A contract promises only supported operations | `Pending` |
+| `AC-105` | `FR-13` | Security and contracts | Concurrent repeats count once | `Pending` |
+| `AC-106` | `FR-13` | Security and contracts | Distinct intents remain possible | `Pending` |
+| `AC-107` | `FR-13` | Security and contracts | Generated clients follow the contract | `Pending` |
+| `AC-108` | `FR-13` | Security and contracts | Cancellation releases resources | `Pending` |
+| `AC-109` | `FR-13` | Security and contracts | Zero remains a valid setting | `Pending` |
+| `AC-110` | `FR-14` | Verification | Adjacent behavior is considered before edits | `Pending` |
+| `AC-111` | `FR-14` | Verification | Critical flows receive adequate checks | `Pending` |
+| `AC-112` | `FR-14` | Verification | A direct test identifies its feature | `Pending` |
+| `AC-113` | `FR-14` | Verification | A renamed test remains discoverable | `Pending` |
+| `AC-114` | `FR-14` | Verification | A label cannot establish full coverage | `Pending` |
+| `AC-115` | `FR-14` | Verification | A blocked run stays visible | `Pending` |
+| `AC-116` | `FR-14` | Verification | An observed failure stays visible | `Pending` |
+| `AC-117` | `FR-14` | Verification | A complete manual check can verify a scenario | `Pending` |
+| `AC-118` | `FR-14` | Verification | Background changes appear in the PR | `Pending` |
+| `AC-119` | `FR-14` | Verification | A project without BDD retains its workflow | `Pending` |
+| `AC-120` | `FR-14` | Verification | A missing test is reported | `Pending` |
+| `AC-121` | `FR-14` | Verification | An ambiguous scenario is reported | `Pending` |
+| `AC-122` | `FR-06` | Verification | Reused behavior is checked at the relevant operation | `Pending` (partial: `test_coding_standards.test.mjs: AC-122` checks the wording; [live check](../../testing/results/2026-12-17-standards-verification-luna-low.md#customer-list-pass-with-a-reporting-gap) bounded the reads but reported no measured count) |
 
 ---
 
@@ -148,10 +228,10 @@ last_updated: 2026-12-15
 - **WHEN:** The developer runs `npx @fabersep/spec uninstall --engine claude-code`
 - **THEN:** `~/.claude/CLAUDE.md`'s managed block is removed while `~/.gemini/GEMINI.md`'s managed block remains intact.
 
-#### Scenario AC-15: On-demand skill resolves standards in staged and `--link` installs
-- **GIVEN:** A project containing `pubspec.yaml` and an installation (either staged or `--link`) with `standards/universal.md`, `standards/stacks/flutter.md`, and `standards/stacks/node-typescript.md`
-- **WHEN:** The developer invokes `faber-standards` (backed by the deterministic resolver) before implementing a feature
-- **THEN:** `standards/universal.md` and `standards/stacks/flutter.md` are loaded, `standards/stacks/node-typescript.md` is NOT loaded, and an active checklist with stable rule IDs is presented.
+#### Scenario AC-15: Only applicable packs load in staged and linked installs
+- **GIVEN:** a project with only `pubspec.yaml` and a staged or linked installation containing a Flutter fixture pack alongside the shipped packs
+- **WHEN:** the developer requests the checklist
+- **THEN:** the checklist contains only universal and Flutter rules.
 
 #### Scenario AC-16: Explicit topic pack loading
 - **GIVEN:** An installation containing `standards/universal.md` and `standards/topics/caching.md`
@@ -202,30 +282,30 @@ last_updated: 2026-12-15
 - **WHEN:** The agent cannot execute `skills/faber-standards/resolve.mjs`
 - **THEN:** The agent applies the nearest-ancestor `detect` and exception rules by reading files directly and labels the resulting checklist `"resolved manually (not verified)"`.
 
-#### Scenario AC-25: Non-applicable rule categories marked N/A by project archetype
-- **GIVEN:** A stateless local CLI tool with no database and no network endpoints
-- **WHEN:** The developer invokes `faber-standards`
-- **THEN:** The `DATA` and `API` categories are marked `N/A` (advisory) with a one-line reason while applicable categories (`ERR`, `SEC`, `ARCH`, `CODE`, `TEST`) remain active.
+#### Scenario AC-25: Exclude a category only when no rule applies
+- **GIVEN:** an internal pure calculation with no collections, storage, shared state, public interfaces or external calls
+- **WHEN:** the developer requests its checklist
+- **THEN:** the checklist marks DATA and API inapplicable with a reason for each and retains the applicable categories.
 
 #### Scenario AC-26: Valid exception for an inactive stack pack produces no warning
-- **GIVEN:** A monorepo whose root `docs/architecture.md` records a valid exception for `FLUTTER-02` (shipped in `standards/stacks/flutter.md`)
-- **WHEN:** The deterministic resolver runs for `api/src/index.ts` (which does not load the Flutter pack)
-- **THEN:** `FLUTTER-02` is recognized as a valid shipped ID, ignored silently for `api/src/index.ts`, AND `warnings` is empty.
+- **GIVEN:** A monorepo whose root `docs/architecture.md` records a valid exception for `NODE-01` (provided by the TypeScript pack)
+- **WHEN:** The deterministic resolver runs for `api/src/index.js` in a package with only `package.json`
+- **THEN:** the inactive `NODE-01` exception produces no warning.
 
-#### Scenario AC-27: Plain JS repository does not load the Node/TypeScript pack
-- **GIVEN:** A repository containing `package.json` without `tsconfig.json`, and `standards/stacks/node-typescript.md` declaring `detect: [["package.json", "tsconfig.json"]]`
-- **WHEN:** The deterministic resolver runs for `src/index.js`
-- **THEN:** `node-typescript` is NOT loaded and only `standards/universal.md` is returned.
+#### Scenario AC-27: A package manifest alone does not select TypeScript
+- **GIVEN:** a JavaScript project with only `package.json`
+- **WHEN:** the resolver checks `src/index.js`
+- **THEN:** the matched packs are universal, JavaScript and Node.js.
 
-#### Scenario AC-28: Single-area monorepo task stops at the nearest matching ancestor
-- **GIVEN:** A monorepo with root `package.json` + `tsconfig.json` and `mobile/pubspec.yaml`, with both Flutter and Node/TypeScript packs installed
-- **WHEN:** The deterministic resolver runs for target path `mobile/lib/app.dart`
-- **THEN:** Resolution stops at `mobile/` and returns `universal.md` plus the Flutter pack only, without adding the root Node/TypeScript pack.
+#### Scenario AC-28: Nearest matching component excludes parent packs
+- **GIVEN:** root package and TypeScript manifests, `mobile/pubspec.yaml` and a Flutter fixture pack
+- **WHEN:** the resolver checks `mobile/lib/app.dart`
+- **THEN:** the only matches are universal and the mobile Flutter pack.
 
-#### Scenario AC-29: Multi-area monorepo diff loads all matched stack packs with path scopes
-- **GIVEN:** A monorepo with `mobile/pubspec.yaml` and `api/package.json` + `api/tsconfig.json`, with both Flutter and Node/TypeScript packs installed
-- **WHEN:** The deterministic resolver runs for target paths `mobile/lib/app.dart` and `api/src/index.ts`
-- **THEN:** It returns `universal.md` plus both Flutter (tagged `mobile/`) and Node/TypeScript (tagged `api/`) packs.
+#### Scenario AC-29: A multi-area change keeps each stack scoped
+- **GIVEN:** a Flutter fixture pack, `mobile/pubspec.yaml`, `api/package.json` and `api/tsconfig.json`
+- **WHEN:** the resolver checks `mobile/lib/app.dart` and `api/src/index.ts`
+- **THEN:** the universal rules are accompanied by Flutter scoped to `mobile/` and JavaScript, TypeScript and Node.js scoped to `api/`.
 
 ---
 
@@ -297,3 +377,440 @@ last_updated: 2026-12-15
 - **GIVEN:** the root architecture guide excepts a valid active rule for scope `src/`
 - **WHEN:** the resolver is run with target `src`, `src/` or a file below `src/`
 - **THEN:** the exception is reported for that target, and it is not reported for a sibling target `srcx`.
+
+#### Scenario AC-43: A task gets concrete checks before editing
+
+- **GIVEN:** a new list operation and an active bounded-list rule
+- **WHEN:** the agent prepares to edit
+- **THEN:** the plan names DATA-03 and a check with more records than the permitted size.
+
+#### Scenario AC-44: A project convention takes priority within its scope
+
+- **GIVEN:** a project mandates numbered pages and an older endpoint returns every record
+- **WHEN:** a new list is implemented
+- **THEN:** the new list follows the documented numbered-page contract.
+
+#### Scenario AC-45: A lookup ends with the checklist
+
+- **GIVEN:** a request only asks for applicable standards
+- **WHEN:** the checklist is presented
+- **THEN:** the agent leaves the project unchanged.
+
+#### Scenario AC-46: The agent rechecks a corrected violation
+
+- **GIVEN:** the initial change returns every matching entry despite a bounded-list requirement
+- **WHEN:** the agent checks its work
+- **THEN:** the final evidence shows the corrected result on an oversized collection.
+
+#### Scenario AC-47: Unavailable verification stays visible
+
+- **GIVEN:** the required boundary test cannot run and unrelated tests pass
+- **WHEN:** the agent reports the outcome
+- **THEN:** the boundary test is identified as unverified with its reason.
+
+#### Scenario AC-48: Additional paths receive their own checks
+
+- **GIVEN:** a change expands into a second component with different scoped exceptions
+- **WHEN:** the agent checks the expanded change
+- **THEN:** the second component receives only exceptions applicable to its paths.
+
+#### Scenario AC-49: Ordinary reads have a bounded default
+
+- **GIVEN:** a growing collection exceeds the default page size
+- **WHEN:** a caller requests a list without a size
+- **THEN:** the result respects the default bound.
+
+#### Scenario AC-50: A client cannot remove the maximum
+
+- **GIVEN:** a project caps pages at 100 entries and clamps oversized requests
+- **WHEN:** a caller asks for 500 of 600 available entries
+- **THEN:** the response contains 100 entries.
+
+#### Scenario AC-51: Cursor navigation follows the local contract
+
+- **GIVEN:** a project requires cursor navigation with a two-entry page
+- **WHEN:** a caller follows the first page cursor across three matching records
+- **THEN:** the second page contains only the remaining record.
+
+#### Scenario AC-52: An explicit complete result is preserved
+
+- **GIVEN:** a user explicitly requests an export of all matching records and there are multiple pages
+- **WHEN:** the export finishes
+- **THEN:** the export contains every authorized matching record exactly once.
+
+#### Scenario AC-53: Every active rule has a matching reference
+
+- **GIVEN:** all active IDs from the shipped universal, stack and any topic packs
+- **WHEN:** a reader looks up each of those IDs in the reference index
+- **THEN:** every active ID has one index entry leading to its own page opening with that ID, its current title and violation.
+
+#### Scenario AC-54: A rule explains a practical decision
+
+- **GIVEN:** a reader opens a rule page
+- **WHEN:** the reader looks below the compact text
+- **THEN:** the explanation connects the rationale to contrasting examples and an observable check.
+
+#### Scenario AC-55: Reference pages stay optional
+
+- **GIVEN:** the reference is unavailable offline
+- **WHEN:** a developer requests a local checklist
+- **THEN:** the same compact rules resolve without fetching the reference.
+
+#### Scenario AC-56: Critical details inform the plan
+
+- **GIVEN:** a task adds a list with a documented maximum of 80 and the DATA-03 page is available
+- **WHEN:** the agent plans a limit of 80 before the first edit
+- **THEN:** the activity record shows that the agent read the DATA-03 page before choosing that limit.
+
+#### Scenario AC-57: Combined tasks retain relevant checks
+
+- **GIVEN:** a bug fix adds a missing limit to a list
+- **WHEN:** the agent selects the critical guidance
+- **THEN:** both DATA-03 and TEST-04 appear in the plan for that change.
+
+#### Scenario AC-58: A scoped exception stays local
+
+- **GIVEN:** one of two list operations is covered by a documented DATA-03 exception
+- **WHEN:** the agent plans the change
+- **THEN:** the DATA-03 boundary check covers only the unexcepted operation.
+
+#### Scenario AC-59: Missing detail is disclosed
+
+- **GIVEN:** the DATA-03 reference is missing but the project documents a maximum
+- **WHEN:** the agent plans the list change
+- **THEN:** the plan identifies the missing page and uses the documented maximum.
+
+#### Scenario AC-60: Conflicting guidance cannot settle an ambiguous decision
+
+- **GIVEN:** two equally authoritative project contracts disagree about whether an operation must export all matches and the compact rule cannot resolve which contract applies
+- **WHEN:** the agent reaches the affected decision
+- **THEN:** the agent reports the conflict and leaves that decision pending.
+
+#### Scenario AC-61: A reader can ask for one rule
+
+- **GIVEN:** a reader asks only for the explanation of ERR-02
+- **WHEN:** the skill handles the request
+- **THEN:** the reader gets the ERR-02 reference without an implementation plan.
+
+#### Scenario AC-62: Task cues link directly to details
+
+- **GIVEN:** a reader needs to fix an unbounded list
+- **WHEN:** the reader consults the compact guide
+- **THEN:** the list and defect cues lead directly to DATA-03 and TEST-04 respectively.
+
+#### Scenario AC-63: Details are available offline
+
+- **GIVEN:** the package is installed in staged mode or linked to a checkout without network access
+- **WHEN:** a reader follows a rule link from the installed guide
+- **THEN:** the matching local page opens in either installation.
+
+#### Scenario AC-64: Unrelated reference pages stay unloaded
+
+- **GIVEN:** a list task has no external command or retry concerns
+- **WHEN:** the agent selects details for the task
+- **THEN:** the recorded page reads exclude unrelated command and retry guidance.
+
+#### Scenario AC-65: A small collection may fit on one page
+
+- **GIVEN:** there are three matching records and the page limit is twenty
+- **WHEN:** the caller requests the first page
+- **THEN:** the page contains all three matches.
+
+#### Scenario AC-66: No directly affected rule
+
+- **GIVEN:** the compact checklist applies but the task changes no behavior covered by a detailed rule
+- **WHEN:** the agent prepares to edit
+- **THEN:** the plan explains why the compact checklist suffices.
+
+#### Scenario AC-67: Local numbering retains the compatible upper bound
+
+- **GIVEN:** a project requires numbered pages without specifying a maximum and DATA-03 applies
+- **WHEN:** the agent reports the completed list change
+- **THEN:** the evidence for the planned DATA-03 check shows that an oversized request stayed within the chosen maximum.
+
+#### Scenario AC-68: An incorrect example cannot override an unambiguous rule
+
+- **GIVEN:** a detail example shows an unlimited read while DATA-03 clearly requires a bound for the ordinary list
+- **WHEN:** the agent reports the discrepancy before editing
+- **THEN:** the plan still applies a bound to the read.
+
+#### Scenario AC-69: A checklist skips detailed pages
+
+- **GIVEN:** the developer asks only for the active checklist and all reference pages are available
+- **WHEN:** the checklist is returned
+- **THEN:** the activity record shows no individual rule page reads.
+
+#### Scenario AC-70: TypeScript without a package manifest
+- **GIVEN:** a component with only `tsconfig.app.json`
+- **WHEN:** the resolver checks a file in that component
+- **THEN:** the matched packs are universal, JavaScript and TypeScript.
+
+#### Scenario AC-71: Browser and tooling targets share a manifest
+- **GIVEN:** a browser client and a Node.js build script in the same package with documented runtimes
+- **WHEN:** the developer requests guidance for both targets
+- **THEN:** the checklist applies Node.js rules only to the build script.
+
+#### Scenario AC-72: An existing exception follows its rule
+- **GIVEN:** a TypeScript component with a NODE-01 exception for `legacy/`
+- **WHEN:** the resolver checks `legacy/a.ts` and `src/b.ts` together
+- **THEN:** only `legacy/a.ts` receives the exception.
+
+#### Scenario AC-73: Upgrades retain one copy of each pilot rule
+- **GIVEN:** an installation with the original combined pilot
+- **WHEN:** the developer upgrades to the split packs
+- **THEN:** each original rule ID occurs exactly once in the installed catalog.
+
+#### Scenario AC-74: Unknown runtime stays explicit
+- **GIVEN:** a package manifest with no evidence of the target runtime
+- **WHEN:** the agent selects relevant guidance
+- **THEN:** the Node.js guidance is marked uncertain and creates no runtime-specific obligation.
+
+#### Scenario AC-75: Manual selection respects a browser target
+- **GIVEN:** a documented browser application with both package and TypeScript manifests and no shell
+- **WHEN:** the agent resolves the checklist manually
+- **THEN:** only universal, JavaScript and TypeScript guidance applies.
+
+### Catalog
+
+#### Scenario AC-76: Upgrades preserve unrelated files
+- **GIVEN:** the staged stack directory contains a managed combined pack and a custom pack
+- **WHEN:** the installer upgrades the catalog
+- **THEN:** the custom pack remains byte-for-byte unchanged.
+
+#### Scenario AC-77: Release tracking follows the split
+- **GIVEN:** the release configuration and published stack files
+- **WHEN:** the release coverage check compares their paths
+- **THEN:** tracking covers all three replacements and excludes the retired combined path.
+
+#### Scenario AC-78: The delivery set preserves existing IDs
+- **GIVEN:** the 50 original rule IDs and the nine additions listed in FR-10
+- **WHEN:** the package check enumerates compact definitions
+- **THEN:** the set matches exactly with 49 universal IDs and ten stack IDs.
+
+#### Scenario AC-79: The source guide follows the catalog
+- **GIVEN:** the delivered catalog and source guide
+- **WHEN:** a reader follows the local guide links and looks up every ID
+- **THEN:** each ID has one source entry with working local targets and a distinct explanation of the project choice.
+
+#### Scenario AC-80: Examples isolate the defect
+- **GIVEN:** a CODE-01 example replaces nested conditions with early returns
+- **WHEN:** a reader compares the two paths on an early exit
+- **THEN:** the same cleanup runs in both versions.
+
+#### Scenario AC-81: A preference alone cannot fail a check
+- **GIVEN:** the runtime supports both import spellings and the project uses bare built-in names
+- **WHEN:** the agent evaluates a conforming import against NODE-08
+- **THEN:** the spelling produces no violation.
+
+### Project guidance
+
+#### Scenario AC-82: A local list still needs bounds
+- **GIVEN:** a local CLI lists an expanding in-memory history without network access
+- **WHEN:** the agent selects applicable rules
+- **THEN:** DATA-03 remains applicable.
+
+#### Scenario AC-83: A published command has a contract
+- **GIVEN:** a public CLI option changes in a project without network endpoints
+- **WHEN:** the agent selects applicable rules
+- **THEN:** API-04 remains applicable.
+
+#### Scenario AC-84: A component rule applies locally
+- **GIVEN:** architecture section 3 links two components to different ARC-35 deadlines
+- **WHEN:** the agent plans a request in the second component
+- **THEN:** the plan uses the second component's linked deadline.
+
+#### Scenario AC-85: A stale observation is advisory
+- **GIVEN:** an architecture observation names a retired test tool and the current project command uses its replacement
+- **WHEN:** the agent selects a test command
+- **THEN:** the plan identifies the stale observation and uses the current command.
+
+#### Scenario AC-86: A conflict needs resolution
+- **GIVEN:** two explicit project requirements prescribe incompatible deadlines for the same call
+- **WHEN:** the agent plans that call
+- **THEN:** the agent surfaces the conflict before choosing a deadline.
+
+#### Scenario AC-87: Task cues lead to architecture choices
+- **GIVEN:** the installed task guide
+- **WHEN:** a reader looks up operational failures
+- **THEN:** the guide points to ARC-49 through ARC-52 without requiring architecture generation.
+
+### Data and errors
+
+#### Scenario AC-88: Navigation avoids an unnecessary count
+- **GIVEN:** a source supports one extra row and the caller only needs Next for two of three authorized matches
+- **WHEN:** the first page is read
+- **THEN:** the response contains only the first two rows and signals another page without computing a total.
+
+#### Scenario AC-89: A migration preserves newer writes
+- **GIVEN:** an old worker writes a newer value after a partial backfill while rollback remains supported
+- **WHEN:** the migration resumes
+- **THEN:** both supported versions read the newer value.
+
+#### Scenario AC-90: Competing writes preserve capacity
+- **GIVEN:** one slot remains and two different reservations compete
+- **WHEN:** both attempts complete
+- **THEN:** only one reservation consumes the slot.
+
+#### Scenario AC-91: A partial write across systems has a recovery path
+- **GIVEN:** the second service fails after a first independent write succeeds
+- **WHEN:** the agent checks the failure path
+- **THEN:** the check demonstrates how the first effect is reconciled.
+
+#### Scenario AC-92: An unsafe retry is omitted
+- **GIVEN:** a submission times out after a possible commit and cannot be deduplicated
+- **WHEN:** the agent checks outbound attempts
+- **THEN:** the operation has a single attempt.
+
+#### Scenario AC-93: An uncertain outcome needs safe feedback
+- **GIVEN:** a submission may have succeeded and a status lookup is available
+- **WHEN:** the user receives the timeout message
+- **THEN:** it explains the uncertainty and offers the status check without suggesting a repeat.
+
+#### Scenario AC-94: A terminal failure has one owner
+- **GIVEN:** a failed import propagates through three layers after two attempts and the framework automatically records the terminal failure
+- **WHEN:** the agent inspects diagnostics
+- **THEN:** the automatic record with safe operation context is the only terminal record for that import.
+
+#### Scenario AC-95: A recovered attempt stays separate
+- **GIVEN:** a transient read succeeds on a permitted retry without user impact
+- **WHEN:** the agent inspects diagnostics
+- **THEN:** no terminal failure is recorded for the operation.
+
+### Security and contracts
+
+#### Scenario AC-96: A private field stays internal
+- **GIVEN:** a summary calculation uses a field the caller cannot read
+- **WHEN:** the caller requests the summary
+- **THEN:** only authorized response fields are returned.
+
+#### Scenario AC-97: Login limits follow the account
+- **GIVEN:** the project limits failed attempts per account and the limit has been reached
+- **WHEN:** another login attempt for that account arrives from a different source
+- **THEN:** the account limit still applies.
+
+#### Scenario AC-98: Concurrent work respects the project quota
+- **GIVEN:** the configured export slots are occupied
+- **WHEN:** another export is requested
+- **THEN:** running exports stay within the quota.
+
+#### Scenario AC-99: A supplied total is untrusted
+- **GIVEN:** the client supplies a different total from the authoritative price
+- **WHEN:** the server accepts the order
+- **THEN:** the stored total matches the authoritative price.
+
+#### Scenario AC-100: A workflow cannot skip approval
+- **GIVEN:** approval is required and the record is still a draft
+- **WHEN:** a caller requests publication directly
+- **THEN:** the record remains unpublished.
+
+#### Scenario AC-101: A local boundary can isolate a provider
+- **GIVEN:** two equivalent providers use a small local adapter
+- **WHEN:** the provider changes
+- **THEN:** the same confirmed business event yields the same result without changes to domain decisions.
+
+#### Scenario AC-102: Read telemetry is permitted
+- **GIVEN:** a query records latency without changing business state
+- **WHEN:** the agent evaluates ARCH-03
+- **THEN:** the metric alone causes no violation.
+
+#### Scenario AC-103: One business decision can be shared early
+- **GIVEN:** two paths apply the same policy that must change as one
+- **WHEN:** the agent evaluates their shared calculation
+- **THEN:** CODE-03 permits the single policy implementation.
+
+#### Scenario AC-104: A contract promises only supported operations
+- **GIVEN:** a read-only implementation advertises an unsupported write operation
+- **WHEN:** the agent checks substitutions under CODE-07
+- **THEN:** the unsupported promise is identified as a violation.
+
+#### Scenario AC-105: Concurrent repeats count once
+- **GIVEN:** two requests carry the same submission intent
+- **WHEN:** the server processes them concurrently
+- **THEN:** only one business effect occurs.
+
+#### Scenario AC-106: Distinct intents remain possible
+- **GIVEN:** two permitted submissions have equal values and distinct intents
+- **WHEN:** the server processes both
+- **THEN:** both effects occur.
+
+#### Scenario AC-107: Generated clients follow the contract
+- **GIVEN:** an API adds a field and a project generates a client from its contract
+- **WHEN:** the agent verifies the change
+- **THEN:** the authoritative contract, documentation and regenerated client agree on the field.
+
+#### Scenario AC-108: Cancellation releases resources
+- **GIVEN:** a task owns a timer and a cancellable stream
+- **WHEN:** the caller cancels the task
+- **THEN:** the stream receives cancellation and the timer is released.
+
+#### Scenario AC-109: Zero remains a valid setting
+- **GIVEN:** zero disables retries and the default is two
+- **WHEN:** the configuration supplies zero
+- **THEN:** no retry occurs.
+
+### Verification
+
+#### Scenario AC-110: Adjacent behavior is considered before edits
+- **GIVEN:** a shared calculation affects two documented flows
+- **WHEN:** the agent prepares to change the calculation
+- **THEN:** the activity shows both affected scenarios were checked before the first edit.
+
+#### Scenario AC-111: Critical flows receive adequate checks
+- **GIVEN:** a required checkout journey crosses the UI and payment integration
+- **WHEN:** the agent selects verification
+- **THEN:** the plan includes the required end-to-end journey alongside unit checks for pricing logic.
+
+#### Scenario AC-112: A direct test identifies its feature
+- **GIVEN:** two features have an AC-03
+- **WHEN:** the agent adds a direct test for only the reports scenario
+- **THEN:** the test or suite identifies reports and AC-03 unambiguously.
+
+#### Scenario AC-113: A renamed test remains discoverable
+- **GIVEN:** a direct scenario test changes name
+- **WHEN:** the agent checks both references in the same change
+- **THEN:** the matrix resolves to the new test and the test resolves to its original feature scenario.
+
+#### Scenario AC-114: A label cannot establish full coverage
+- **GIVEN:** a passing test named for publication checks only a total
+- **WHEN:** the agent records evidence for the published document
+- **THEN:** the scenario stays Pending with the missing publication check identified.
+
+#### Scenario AC-115: A blocked run stays visible
+- **GIVEN:** the only check for a changed scenario cannot start
+- **WHEN:** the agent records the result
+- **THEN:** the scenario stays Pending with the blocker.
+
+#### Scenario AC-116: An observed failure stays visible
+- **GIVEN:** a matching scenario run produced an incorrect result
+- **WHEN:** the agent updates the evidence
+- **THEN:** the scenario is Failed with the observed result.
+
+#### Scenario AC-117: A complete manual check can verify a scenario
+- **GIVEN:** a recorded manual run matches the setup, action and every expected result
+- **WHEN:** the agent records successful verification
+- **THEN:** the Verified row points to the run.
+
+#### Scenario AC-118: Background changes appear in the PR
+- **GIVEN:** a scheduled cleanup changes retention without a UI change
+- **WHEN:** the agent prepares the implementation PR
+- **THEN:** the PR identifies the retention change and its verification result or gap.
+
+#### Scenario AC-119: A project without BDD retains its workflow
+- **GIVEN:** a project uses issue requirements and descriptive test names
+- **WHEN:** the agent documents the checks for a fix
+- **THEN:** the evidence refers to the existing requirement and check without creating scenario IDs.
+
+#### Scenario AC-120: A missing test is reported
+- **GIVEN:** a changed matrix entry points to a test that no longer exists
+- **WHEN:** the agent follows the scenario link
+- **THEN:** the agent reports the missing test against that scenario.
+
+#### Scenario AC-121: An ambiguous scenario is reported
+- **GIVEN:** two features define AC-03 and a changed direct test names only AC-03 without feature context
+- **WHEN:** the agent follows the test reference
+- **THEN:** the agent reports both candidate features and the unresolved reference.
+
+#### Scenario AC-122: Reused behavior is checked at the relevant operation
+- **GIVEN:** an existing operation reads an entire collection that exceeds the required read limit for a new list
+- **WHEN:** the agent verifies the new list built using that operation
+- **THEN:** the agent's evidence compares the observed number of records read from the source with the required read limit.

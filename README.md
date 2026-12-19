@@ -66,7 +66,7 @@ Ask your assistant in plain words and name the skill. Each one runs only when yo
 | Describe the product | *"Run faber-init-master-prd."* | `docs/master-prd.md`: users, journeys, non-goals, open gaps |
 | Document how the code is built | *"Run faber-init-arch."* | `docs/architecture.md`, checked against the code |
 | Bring an existing project up to date | *"Run faber-extract-features."* | One short spec per feature in `docs/features/` |
-| Load coding rules before you change code | *"Run faber-standards before implementing this."* | The rules that apply to the files you are changing |
+| Load coding rules before you change code | *"Run faber-standards before implementing this."* | [Applicable rules](docs/standards/README.md) and checks for the finished change |
 | Get a second model's view on a design | *"Run faber-discuss on this design."* | Checked objections, a reviewed spec and questions for you |
 | Review a pull request or branch | *"Run faber-pr-review on PR #42."* | A verdict with evidence; your code is not changed |
 | Review, fix and re-check in bounded rounds | *"Run faber-pr-review-and-fix on this branch."* | Uncommitted fixes for verified problems, stopping when clean or when a cap is reached |
@@ -81,7 +81,7 @@ faber-spec pins            # the always-on rules (pins) and their size
 faber-spec pins off lesson # turn one off; `faber-spec pins on <id>` turns one on
 ```
 
-**Pins** are short rules that hold in every session, such as "read the relevant spec before changing code". Each one says where it applies, so it stays quiet in other repositories. Idle cost: **689 tokens** per session for the default-on pins; `faber-spec init --pins none` makes it zero. [Every pin](docs/guide.md#pins-always-on-rules).
+**Pins** are short rules that hold in every session, such as "read the relevant spec before changing code". Each one says where it applies, so it stays quiet in other repositories. Idle cost: **769 tokens** per session for the default-on pins; `faber-spec init --pins none` makes it zero. [Every pin](docs/guide.md#pins-always-on-rules).
 
 ## Measured
 

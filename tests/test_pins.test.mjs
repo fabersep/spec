@@ -890,3 +890,48 @@ test('PIN-69 (mixed tools): a staged tool gains new default-on pins even when an
     assert.equal(res.code, 0, res.out);
     assert.ok(pinIdsIn(codexMd(home)).includes('context'), res.out);
   }));
+
+test('PIN-85, PIN-86: standards respects project rules and coding has an independent declaration', () => {
+  const standards = pinById('standards');
+  assert.equal(standards.condition, 'If the faber-standards skill is available:');
+  assert.match(standards.rule, /once per task.*non-trivial code.*project standards first.*compatible rules/);
+  withHome((home) => {
+    install(home, ['claude-code'], 'standards');
+    const repo = makeRepo(home);
+    fs.writeFileSync(path.join(repo, 'AGENTS.md'), 'Use lower case filenames.\n');
+    assert.equal(cli(home, ['pins', 'on', 'standards', '--repo', repo]).code, 0);
+    assert.ok(blockOf(path.join(repo, 'AGENTS.md')).includes(pinLine(standards)));
+  });
+  const pin = pinById('coding');
+  assert.equal(pin.source, 'rules/coding.md');
+  assert.equal(pin.defaultOn, true);
+  assert.equal(pin.since, '0.12.0');
+  assert.equal(pin.condition, 'When writing or changing code,');
+  const spec = read(path.join(PACKAGE_ROOT, 'docs/features/06-pins/prd.md'));
+  assert.equal(pinText(pin), spec.match(/^  > (When writing or changing code, .+)$/m)[1]);
+});
+
+test('PIN-90, PIN-91, PIN-92: coding upgrades once and respects independent opt-out', () =>
+  withHome((home) => {
+    install(home, ['claude-code'], 'standards,context');
+    const file = claudeMd(home);
+    setBlockVersion(file, '0.11.1');
+    assert.equal(cli(home, ['init', '--yes']).code, 0);
+    assert.equal(blockOf(file).filter((line) => line === pinLine(pinById('coding'))).length, 1);
+    assert.equal(cli(home, ['pins', 'off', 'coding']).code, 0);
+    assert.deepEqual(pinIdsIn(file).sort(), ['context', 'standards']);
+    assert.equal(cli(home, ['init', '--yes']).code, 0);
+    assert.deepEqual(pinIdsIn(file).sort(), ['context', 'standards']);
+  }));
+
+test('PIN-93: a local coding override leaves global coding enabled', () =>
+  withHome((home) => {
+    install(home, ['claude-code'], 'coding');
+    const repo = makeRepo(home);
+    assert.equal(cli(home, ['pins', 'off', 'coding', '--repo', repo]).code, 0);
+    assert.match(cli(home, ['pins', '--repo', repo]).out, /coding\s+global: on\s+repository: off\s+effective: off/);
+    assert.deepEqual(pinIdsIn(claudeMd(home)), ['coding']);
+    const other = path.join(home, 'work', 'other');
+    fs.mkdirSync(path.join(other, '.git'), { recursive: true });
+    assert.match(cli(home, ['pins', '--repo', other]).out, /coding\s+global: on.*effective: on/);
+  }));

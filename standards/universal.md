@@ -13,136 +13,163 @@ summary: Compact, technology-agnostic engineering invariants covering data, erro
 
 Technology-agnostic invariants with stable rule IDs and observable violation signals.
 
-## Data Access (DATA)
+## DATA
 
-### DATA-01 — Never query or fetch per item inside a loop
-- **Violation:** A loop or per-item callback issues individual data queries or remote reads instead of batching.
+### DATA-01 — Batch related reads when possible
+- **Violation:** A loop repeats avoidable reads or launches unlimited individual calls.
 
-### DATA-02 — Push filtering, sorting, and aggregation to the data store
-- **Violation:** Code loads a full table or collection into memory to filter, sort, count, or sum in application code.
+### DATA-02 — Filter, sort and aggregate growing data at source
+- **Violation:** The caller loads everything to compute a subset or requests needless totals.
 
-### DATA-03 — Bound every list query with an explicit limit or pagination
-- **Violation:** A query over growth-bounded records lacks a max page size, cursor, or hard row limit.
+### DATA-03 — Bound list reads and responses by default
+- **Violation:** An ordinary list lacks a default or maximum. Full results require explicit intent.
 
-### DATA-04 — Wrap dependent multi-entity writes in an atomic transaction
-- **Violation:** Related writes that must succeed or fail together run as separate uncommitted operations.
+### DATA-04 — Keep dependent writes consistent
+- **Violation:** Partial completion leaves invalid state without rollback or recovery.
 
-### DATA-05 — Project only the fields required by the caller
-- **Violation:** Queries fetch full wide records or large blobs when only a few summary fields are needed.
+### DATA-05 — Fetch only needed fields
+- **Violation:** A summary loads unrelated large or sensitive fields.
 
-### DATA-06 — Guard concurrent updates to shared mutable records
-- **Violation:** Read-modify-write flows overwrite shared state without optimistic versioning, conditional writes, or locking.
+### DATA-06 — Guard competing writes
+- **Violation:** Concurrent operations lose updates or exceed shared limits.
 
-## Error Handling & Resilience (ERR)
+### DATA-07 — Keep shared data compatible through migrations
+- **Violation:** A migration loses newer values or breaks supported clients or rollback.
 
-### ERR-01 — Never swallow errors with empty or no-op catch blocks
-- **Violation:** An error handler ignores a failure silently without logging, rethrowing, or returning a typed error.
+## ERR
 
-### ERR-02 — Never mask failures with fabricated fallback data
-- **Violation:** On a failed read or dependency error, code returns invented defaults (like an empty list) as if valid.
+### ERR-01 — Handle failures deliberately
+- **Violation:** An error disappears without recovery, propagation or a justified ignore.
 
-### ERR-03 — Set explicit timeouts on every outbound I/O or network call
-- **Violation:** A network request, RPC call, or external command waits indefinitely with no timeout or deadline.
+### ERR-02 — Distinguish failed reads from empty results
+- **Violation:** A failed lookup returns fabricated data as success.
 
-### ERR-04 — Never expose raw stack traces or internal details to end users
-- **Violation:** External responses or UI views leak stack traces, query fragments, file paths, or raw internal errors.
+### ERR-03 — Set outbound deadlines and decide retry safety
+- **Violation:** A call can hang or repeat after a permanent error, unsafe effect or deadline.
 
-### ERR-05 — Validate inputs and preconditions at system boundaries first
-- **Violation:** Invalid input travels deep into business logic before causing a late crash or partial side effect.
+### ERR-04 — Explain user impact and safe next steps
+- **Violation:** Feedback hides failure, leaks internals or claims an uncertain result.
 
-### ERR-06 — Preserve root cause context when wrapping or rethrowing errors
-- **Violation:** A caught error is replaced with a generic message that drops the original cause or operation context.
+### ERR-05 — Validate prerequisites at the boundary
+- **Violation:** Invalid input reaches a side effect before rejection.
 
-## Security & Privacy (SEC)
+### ERR-06 — Preserve causes when adding context
+- **Violation:** A replacement error loses what failed or why.
 
-### SEC-01 — Never hardcode secrets, tokens, or credentials in source
-- **Violation:** Literal passwords, private keys, API keys, or tokens appear in committed code or templates.
+### ERR-07 — Record terminal failures once with safe context
+- **Violation:** A failed operation has no diagnostic or duplicate reports.
 
-### SEC-02 — Parameterize all queries, commands, and dynamic templates
-- **Violation:** Untrusted input is concatenated or interpolated directly into queries, shell commands, or markup.
+## SEC
 
-### SEC-03 — Enforce auth and resource ownership on protected operations
-- **Violation:** A handler trusts a client-supplied ID without verifying caller identity, role, and resource ownership.
+### SEC-01 — Keep credentials out of source
+- **Violation:** Code or templates contain live secrets.
 
-### SEC-04 — Validate untrusted inputs with strict allowlists and bounds
-- **Violation:** Raw payloads flow straight into persistence or state updates (mass assignment) or use only denylists.
+### SEC-02 — Separate data from instructions by context
+- **Violation:** Input can change query, command or markup structure.
 
-### SEC-05 — Never write secrets, tokens, or sensitive PII to logs
-- **Violation:** Logs, error reports, or telemetry include passwords, auth headers, tokens, payment data, or unmasked PII.
+### SEC-03 — Authorize each protected operation
+- **Violation:** The trusted boundary skips action, resource or tenant checks.
 
-### SEC-06 — Confine user-supplied file paths to an allowed root
-- **Violation:** File operations join untrusted path segments without resolving and verifying containment under the root.
+### SEC-04 — Allow only permitted fields and values
+- **Violation:** Unchecked input changes protected fields or exceeds valid bounds.
 
-## Architecture & Boundaries (ARCH)
+### SEC-05 — Exclude sensitive data from diagnostics
+- **Violation:** Logs, traces or reports reveal secrets or private data.
 
-### ARCH-01 — Keep domain logic independent of transport, UI, and storage
-- **Violation:** Core business rules import controllers, UI widgets, or concrete persistence drivers directly.
+### SEC-06 — Confine effective file access
+- **Violation:** A path or link redirects access outside the allowed root.
 
-### ARCH-02 — Keep transport and UI handlers thin
-- **Violation:** Route handlers, CLI parsers, or UI callbacks contain multi-step business rules or direct data queries.
+### SEC-07 — Return only authorized fields
+- **Violation:** A response exposes internal or restricted values.
 
-### ARCH-03 — Separate read queries from state-mutating commands
-- **Violation:** A read or query operation silently mutates persistent state or triggers external side effects.
+### SEC-08 — Limit abuse per operation
+- **Violation:** Requests can exhaust attempts, paid quotas or concurrent capacity.
 
-### ARCH-04 — Centralize environment and configuration reads
-- **Violation:** Environment variables or config files are read ad hoc across modules instead of one validated boundary.
+### SEC-09 — Enforce trusted values and workflow state
+- **Violation:** The server trusts submitted totals or allows a forbidden transition.
 
-### ARCH-05 — Never put test or dry-run bypass flags in core domain logic
-- **Violation:** Production business functions branch on test/mock flags instead of injecting collaborators at boundaries.
+## ARCH
 
-### ARCH-06 — Keep dependency direction inward toward stable domain types
-- **Violation:** Core modules depend on outer callers, or two modules form a circular dependency.
+### ARCH-01 — Isolate business rules from providers
+- **Violation:** Replacing an equivalent provider requires changing business decisions.
 
-## Code Clarity & Change Hygiene (CODE)
+### ARCH-02 — Keep handlers thin
+- **Violation:** Transport or UI code owns policy other callers need.
 
-### CODE-01 — Favor small, focused functions with early returns
-- **Violation:** A function mixes unrelated jobs or nests deeply where guard clauses and helpers clarify flow.
+### ARCH-03 — Make business mutations explicit
+- **Violation:** A read unexpectedly changes business state.
 
-### CODE-02 — Keep diffs surgical and free of dead code or unrelated edits
-- **Violation:** A change leaves commented-out code, leftover debug logs, or unrequested refactors in unrelated modules.
+### ARCH-04 — Centralize and validate configuration
+- **Violation:** Callers disagree on defaults or use invalid settings.
 
-### CODE-03 — Wait for three concrete cases before abstracting
-- **Violation:** A premature shared helper or base class couples two unrelated flows just to save a few lines.
+### ARCH-05 — Keep test bypasses out of business rules
+- **Violation:** A test flag skips production decisions.
 
-### CODE-04 — Name symbols for their exact behavior and intent
-- **Violation:** Names hide side effects, contradict behavior, or use vague placeholders like `data`, `temp`, or `handle`.
+### ARCH-06 — Respect module boundaries
+- **Violation:** Dependencies form cycles or point from core to callers.
 
-### CODE-05 — Keep abstraction levels uniform within a function
-- **Violation:** High-level orchestration mixes inline low-level parsing, byte math, or formatting.
+## CODE
 
-### CODE-06 — Prefer composition over deep inheritance hierarchies
-- **Violation:** Behavior is shared through multi-level subclassing instead of composing small collaborators.
+### CODE-01 — Keep functions focused and the main path clear
+- **Violation:** Unrelated work or avoidable nesting obscures the decision.
 
-## APIs & External Integrations (API)
+### CODE-02 — Limit edits to the task
+- **Violation:** A change includes unrelated cleanup, dead code or speculative features.
 
-### API-01 — Make retryable state-mutating operations idempotent
-- **Violation:** Retrying a timed-out create, charge, or dispatch call duplicates records or repeats side effects.
+### CODE-03 — Share decisions that change together
+- **Violation:** Policy copies diverge or unrelated cases are coupled to save lines.
 
-### API-02 — Bound concurrency and retries on external calls
-- **Violation:** Code fans out unbounded parallel requests or retries without backoff and a hard attempt cap.
+### CODE-04 — Name behavior honestly
+- **Violation:** A name hides an effect or misstates the result.
 
-### API-03 — Return consistent, predictable error contracts
-- **Violation:** Similar failures return inconsistent shapes, wrong status codes, or success envelopes containing errors.
+### CODE-05 — Keep steps at a readable level of detail
+- **Violation:** Low-level mechanics obscure the main sequence.
 
-### API-04 — Preserve backward compatibility on published interfaces
-- **Violation:** A public endpoint, CLI flag, or schema renames or removes fields without versioning or migration.
+### CODE-06 — Prefer composition when it reduces coupling
+- **Violation:** Inheritance forces unrelated behavior onto a consumer.
 
-### API-05 — Isolate third-party payloads behind internal boundary types
-- **Violation:** Raw external API response structures propagate unchecked across internal domain and UI layers.
+### CODE-07 — Offer narrow, reliable contracts
+- **Violation:** An implementation cannot honor a promised operation.
 
-## Verification & Testing (TEST)
+## API
 
-### TEST-01 — Cover empty, boundary, and error paths alongside happy paths
-- **Violation:** Tests assert only nominal success and omit invalid inputs, empty results, or failure handling.
+### API-01 — Prevent duplicate effects for the same intent
+- **Violation:** Concurrent submissions or retries repeat an effect or distinct intents collide.
 
-### TEST-02 — Assert observable behavior rather than mocked internals
-- **Violation:** Tests mock out the unit under test or assert private call choreography so broken behavior still passes.
+### API-02 — Bound concurrent calls and retries
+- **Violation:** Fan-out is unbounded or retries multiply across layers.
 
-### TEST-03 — Keep tests deterministic and isolated from shared state
-- **Violation:** Tests depend on execution order, timing races, live external networks, or uncleaned filesystem state.
+### API-03 — Follow project request and response conventions
+- **Violation:** Equivalent operations disagree on formats or failure meanings.
 
-### TEST-04 — Add a regression test for every bug fix
-- **Violation:** A defect fix changes production code without a test that fails before the fix and passes after it.
+### API-04 — Preserve published behavior or plan migration
+- **Violation:** A public interface breaks consumers without a transition.
 
-### TEST-05 — Never disable, skip, or weaken assertions to make a suite pass
-- **Violation:** Failing tests are skipped, deleted, or loosened instead of fixing the defect or updating an approved spec.
+### API-05 — Validate and translate provider data at entry
+- **Violation:** Unchecked provider details spread into business decisions.
+
+### API-06 — Keep contracts and clients in sync
+- **Violation:** Documentation or generated clients disagree with the authoritative contract.
+
+## TEST
+
+### TEST-01 — Unit test decisions and boundaries
+- **Violation:** Checks omit meaningful branches, limits or errors.
+
+### TEST-02 — Assert observable behavior
+- **Violation:** A test passes when the real outcome is broken.
+
+### TEST-03 — Isolate tests for repeatable results
+- **Violation:** Order, clocks or shared state change the verdict.
+
+### TEST-04 — Protect fixes with regression checks
+- **Violation:** A fix lacks a repeatable check for the original defect.
+
+### TEST-05 — Preserve assertion strength
+- **Violation:** A failing check is weakened or skipped without justification.
+
+### TEST-06 — Choose checks by risk and project gates
+- **Violation:** A critical boundary or required flow remains untested.
+
+### TEST-07 — Trace affected behavior to evidence
+- **Violation:** A scenario lacks a clear test link or claims more than the checks prove.

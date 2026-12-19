@@ -2,7 +2,7 @@
 id: project.master_prd
 type: master_prd
 status: draft
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 ---
 
 # FaberSEP Spec — Master Product Requirements Document (PRD)
@@ -19,7 +19,7 @@ FaberSEP Spec (`@fabersep/spec`) is a standalone, open-source (Apache-2.0) spec-
 ### 1.2 Core Value Proposition
 - **For Developers Using AI Coding Agents:** Install once with `npx @fabersep/spec init` across Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor, then turn any undocumented repo or raw feature idea into structured draft specs that the owner reviews and approves.
 - **For Engineering Teams & Open-Source Maintainers:** Keep product intent (PRD), codebase reality (Architecture), behavioral verification (BDD), cross-model design review (`faber-discuss`), and spec-aware pull request review (`faber-pr-review`) cleanly separated and free from AI hallucinations.
-- **Key Differentiator:** One-command interactive setup (auto-detects installed AI tools with toggleable checkboxes), zero target-repo boilerplate, a small measured always-on addition (the default-on pins block, estimated at 689 tokens per session, or none with `--pins none`; the host's own skill listing and instructions come on top), and zero runtime npm dependencies.
+- **Key Differentiator:** One-command interactive setup (auto-detects installed AI tools with toggleable checkboxes), zero target-repo boilerplate, a small measured always-on addition (the default-on pins block, estimated at 769 tokens per session, or none with `--pins none`; the host's own skill listing and instructions come on top), and zero runtime npm dependencies.
 
 ---
 
@@ -87,9 +87,9 @@ flowchart LR
 | **Core Spec Plugin (`v0.1`)** | `Implemented` | [01-antigravity-spec-plugin](features/01-antigravity-spec-plugin/prd.md) | Antigravity plugin manifest, 4 project-agnostic templates, documentation rules, and 4 `faber-*` workflow skills |
 | **Multi-Agent CLI Installer & `faber-discuss` (`v0.2`)** | `Implemented` | [02-cli-installer-and-cross-model-discuss](features/02-cli-installer-and-cross-model-discuss/prd.md) | Interactive `npx @fabersep/spec init` for Antigravity, Claude Code/Desktop, Codex, and Cursor; Claude plugin manifest; model-agnostic `faber-discuss` review loop |
 | **Spec-Aware Deep PR Review (`faber-pr-review`, `v0.3`)** | `Implemented` | [03-pr-review](features/03-pr-review/prd.md) | Five-axis spec-aware PR/branch review with temp worktree isolation, base-commit spec trust, `standalone` and read-only `cross-model` modes, out-of-repo `~/.faber/reviews/` ledger, and bounded `1+1` fix verification |
-| **Coding Standards (`faber-standards`, `v0.3`)** | `Implemented` | [04-coding-standards](features/04-coding-standards/prd.md) | Tiered `standards/` catalog (`universal.md` + stack/topic packs), stable Rule IDs, deterministic `resolve.mjs`, and on-demand `faber-standards` skill |
+| **Coding Standards (`faber-standards`, `v0.3`)** | `Implemented` | [04-coding-standards](features/04-coding-standards/prd.md) | Tiered `standards/` catalog (`universal.md` + stack/topic packs), stable Rule IDs, deterministic `resolve.mjs`, 49 core and ten stack rules, local rule pages and task-specific checks |
 | **PR Review Handoff & Fix Loop (`faber-pr-review-and-fix`, `v0.4`)** | `Implemented` | [05-pr-review-handoff-and-fix-loop](features/05-pr-review-handoff-and-fix-loop/prd.md) | `output=compact` and a secret-masked `result.json` handoff for `faber-pr-review`; a review-then-fix skill with fast-path exit, cross-model alignment on disputed findings, and bounded fix/verify cycles under one shared budget |
-| **Pins (`faber-spec pins`, `v0.5`–`v0.8`)** | `Implemented` | [06-pins](features/06-pins/prd.md) | Short conditional always-on rules declared by rules, skills and templates; a managed block in the global instruction file of Claude Code, Codex or Antigravity (Cursor has none; it uses repository pins) or in a repository's `AGENTS.md`; a few default-on pins. A local web page to browse and toggle pins is `Planned` |
+| **Pins (`faber-spec pins`, `v0.5`–`v0.8`)** | `Implemented` | [06-pins](features/06-pins/prd.md) | Short conditional always-on rules declared by rules, skills and templates; a managed block in the global instruction file of Claude Code, Codex or Antigravity (Cursor has none; it uses repository pins) or in a repository's `AGENTS.md`; independent default-on reminders for coding, standards and project context. A local web page to browse and toggle pins is `Planned` |
 | **Spec Review Record & Discussion Gate (`v0.6`)** | `Implemented` | [07-spec-review-record](features/07-spec-review-record/prd.md) | A Review & Approval Record in every feature PRD; a behavior change needs a `done` discussion or owner waiver, then owner approval, before code. `faber-pr-review` notes a missing discussion as advisory only; it is not a merge gate |
 | **Benchmark Suite (`bench-1`)** | `In Progress` | [08-benchmark-suite](features/08-benchmark-suite/prd.md) | Single-claim component benchmarks with hidden keys and published per-stage results under `bench/results/`. The scope matrix in the feature PRD separates done, in-progress, planned and retired slices; it is not part of the npm package |
 | **Decision Records & Lessons (`v0.8`)** | `In Progress` | [09-decision-records-and-lessons](features/09-decision-records-and-lessons/prd.md) | Decisions section in feature PRDs, ADR and lesson templates and pins. Templates and pins ship; the `adr` pin stays off by default because its proposal step fails its agent check, and most agent checks are still pending |
@@ -121,7 +121,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **KPI-01** | Zero target-repo clutter | 0 template/plugin files written into target user repos (the documentation skills write only the requested `docs/` files; `faber-pr-review` with `action=fix` and `faber-pr-review-and-fix` edit the reviewed code, uncommitted; `faber-spec pins on <id> --repo <path>` writes a pins block into that repository's `AGENTS.md` only when the user runs it) | Installer tests run in an isolated home (`FABER_USER_HOME`); no test or recorded dogfooding check covers a real target repository |
 | **KPI-02** | Fast zero-friction onboarding | Single `npx @fabersep/spec init` command wires all detected tools | Automated installer tests (`npm test`) |
-| **KPI-03** | Small, measured idle footprint (default install) | Only the default-on pins block is injected when no `faber-*` skill is active: 689 tokens per session for the default-on pins; 0 tokens with `--pins none` | Package test that renders the default-on block and checks this number, the README and the user guide (`06-pins` `PIN-71`). The number is an estimate (characters divided by four, rounded up, at a fixed reference version); the host's skill listing and own instructions are not included |
+| **KPI-03** | Small, measured idle footprint (default install) | Only the default-on pins block is injected when no `faber-*` skill is active: 769 tokens per session for the default-on pins; 0 tokens with `--pins none` | Package test that renders the default-on block and checks this number, the README and the user guide (`06-pins` `PIN-71`). The number is an estimate (characters divided by four, rounded up, at a fixed reference version); the host's skill listing and own instructions are not included |
 | **KPI-04** | Spec completeness & traceability | 100% of `FR-XX` mapped to atomic `AC-XX` with 0 unresolved placeholders | Automated tests check the shipped templates and skill guidance; this repository's own feature specs are checked by hand (`GAP-03`) |
 
 ---

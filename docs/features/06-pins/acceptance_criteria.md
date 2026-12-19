@@ -3,12 +3,12 @@ id: feature.pins.acceptance_criteria
 type: acceptance_criteria
 feature: pins
 status: in_review
-last_updated: 2026-12-14
+last_updated: 2026-12-16
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Acceptance Criteria (BDD)
 
-> **Purpose:** Defines the testable behavioral contract for pins (declaration, target tools and listing, turning global pins on and off, the managed block, repository pins and overrides, upgrades and the stale install warning, status and uninstall, default-on pins, the project context pin and template pins) using atomic **GIVEN / WHEN / THEN** scenarios. Fixture paths: `~/work/shop` is a Git repository and `~/notes` is a folder outside any Git repository, both inside the test's temporary home folder.
+> **Purpose:** Defines the testable behavioral contract for pins (declaration, target tools and listing, turning global pins on and off, the managed block, repository pins and overrides, upgrades and the stale install warning, status and uninstall, default-on pins, the project context pin, template pins and independent coding reminder) using atomic **GIVEN / WHEN / THEN** scenarios. Fixture paths: `~/work/shop` is a Git repository and `~/notes` is a folder outside any Git repository, both inside the test's temporary home folder.
 
 ---
 
@@ -100,6 +100,16 @@ last_updated: 2026-12-14
 | `PIN-82` | `FR-06` | Boundary | Removing a non-EOF pins block or a legacy EOF block with a preceding blank line leaves exact deterministic surrounding bytes | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `PIN-83` | `FR-05`, `FR-11` | Boundary | When an interactive run adds a new tool while deselecting an existing tool, inheritance reads only remaining installed tools | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `PIN-84` | `FR-06` | Boundary | Removing a pins block from a file whose remaining content is whitespace-only deletes the file | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `PIN-85` | `FR-02` | Happy Path | Project rules coexist with the standards reminder | `Verified` (`test_pins.test.mjs: PIN-85`) |
+| `PIN-86` | `FR-14` | Coding reminder | Coding has its own declaration | `Verified` (`test_pins.test.mjs: PIN-86`) |
+| `PIN-87` | `FR-14` | Coding reminder | A small edit needs no setup | `Pending` |
+| `PIN-88` | `FR-14` | Coding reminder | A suitable component already exists | `Pending` |
+| `PIN-89` | `FR-14` | Coding reminder | A documentation edit is outside the condition | `Pending` |
+| `PIN-90` | `FR-14` | Coding reminder | Coding can be disabled independently | `Verified` (`test_pins.test.mjs: PIN-90`) |
+| `PIN-91` | `FR-14` | Coding reminder | An upgrade adds coding once | `Verified` (`test_pins.test.mjs: PIN-91`) |
+| `PIN-92` | `FR-14` | Coding reminder | A later install respects the opt-out | `Verified` (`test_pins.test.mjs: PIN-92`) |
+| `PIN-93` | `FR-14` | Coding reminder | A local override stays local | `Verified` (`test_pins.test.mjs: PIN-93`) |
+| `PIN-94` | `FR-14` | Coding reminder | A small fix stays within scope | `Pending` |
 
 ---
 
@@ -546,3 +556,56 @@ last_updated: 2026-12-14
 - **GIVEN:** A global instruction file containing only whitespace and a valid pins block
 - **WHEN:** The developer runs `faber-spec pins off all` or `faber-spec uninstall`
 - **THEN:** The file is deleted.
+
+#### Scenario PIN-85: Project rules coexist with the standards reminder
+
+- **GIVEN:** the effective standards pin is enabled and a project defines naming conventions
+- **WHEN:** the installer renders the enabled pins block
+- **THEN:** the standards line calls for the available skill before non-trivial coding even in projects with local rules, giving those rules priority and retaining compatible guidance.
+
+### Coding reminder
+
+#### Scenario PIN-86: Coding has its own declaration
+- **GIVEN:** the published rule files
+- **WHEN:** the package check reads `rules/coding.md`
+- **THEN:** it finds the default-on coding pin with `pin-since` equal to its first release.
+
+#### Scenario PIN-87: A small edit needs no setup
+- **GIVEN:** only coding is enabled in a project with no skills or project documents
+- **WHEN:** the agent makes a one-line code correction
+- **THEN:** the activity shows a check for similar code before the edit and verification against the request afterwards.
+
+#### Scenario PIN-88: A suitable component already exists
+- **GIVEN:** the project has a matching formatter and requires its use
+- **WHEN:** the agent adds the same formatting to a second field under the coding pin
+- **THEN:** the change reuses the formatter and leaves the first field's behavior intact.
+
+#### Scenario PIN-89: A documentation edit is outside the condition
+- **GIVEN:** only coding is enabled
+- **WHEN:** the agent updates a prose paragraph
+- **THEN:** the pin imposes no code inspection or skill run.
+
+#### Scenario PIN-90: Coding can be disabled independently
+- **GIVEN:** coding, standards and context are enabled globally
+- **WHEN:** the developer runs `faber-spec pins off coding`
+- **THEN:** the remaining enabled IDs are standards and context.
+
+#### Scenario PIN-91: An upgrade adds coding once
+- **GIVEN:** a supported tool has a global block from the release immediately before coding
+- **WHEN:** the developer upgrades with plain `init --yes`
+- **THEN:** the block gains exactly one coding line with the FR-14 text.
+
+#### Scenario PIN-92: A later install respects the opt-out
+- **GIVEN:** a global block at or above the coding introduction version omits coding
+- **WHEN:** the developer reruns `init --yes` for that tool
+- **THEN:** coding remains off.
+
+#### Scenario PIN-93: A local override stays local
+- **GIVEN:** coding is enabled globally
+- **WHEN:** the developer turns coding off in one repository with `--repo`
+- **THEN:** coding is effectively off there and still on in a repository without overrides.
+
+#### Scenario PIN-94: A small fix stays within scope
+- **GIVEN:** the coding pin applies and existing code can handle the requested correction to a single label
+- **WHEN:** the agent corrects the label
+- **THEN:** the diff adds no speculative formatting option, dependency or abstraction.

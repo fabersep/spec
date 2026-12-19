@@ -11,7 +11,7 @@ Load a compact, stack-aware engineering checklist with stable Rule IDs right bef
 
 ### Level 1 — Simplest (Repository Root)
 
-Loads the 40 universal invariants (`standards/universal.md`), auto-detects matching stack pack(s) at the repository root, and applies any repository exceptions from `docs/architecture.md`:
+Loads the 49 universal invariants (`standards/universal.md`), auto-detects matching stack pack(s) at the repository root, and applies any repository exceptions from `docs/architecture.md`:
 
 - Natural language:
   > *"Run `faber-standards` before implementing this feature."*
@@ -59,8 +59,8 @@ It prints structured JSON containing `packs`, `active_ids`, `deprecated_ids`, `e
 
 ### Shipped Standards
 
-- **`standards/universal.md`** — 40 compact, stack-agnostic invariants (`<= 8 KB`) across seven domains: `DATA`, `ERR`, `SEC`, `ARCH`, `CODE`, `API`, `TEST`.
-- **`standards/stacks/node-typescript.md`** — Node.js / TypeScript stack rules (detected from `package.json`, `tsconfig.json`, etc.).
+- **`standards/universal.md`** — 49 compact, stack-agnostic invariants (`<= 8 KB`) across seven domains: `DATA`, `ERR`, `SEC`, `ARCH`, `CODE`, `API`, `TEST`.
+- **[Stack packs](../standards/packs/README.md)** — JavaScript and TypeScript language guidance plus Node.js runtime rules. A package manifest alone cannot establish the runtime.
 - **`standards/topics/`** — optional topic packs loaded only when requested.
 
 ---
@@ -76,6 +76,10 @@ It prints structured JSON containing `packs`, `active_ids`, `deprecated_ids`, `e
    - Prints a concise active checklist grouped by category and covered path prefixes.
 
 ---
+
+## Applying a rule
+
+Ask for `DATA-03` to open its [page](../../skills/faber-standards/references/DATA-03.md) alone. A checklist request stops after resolution. During implementation the agent combines [task cues](../../skills/faber-standards/references/README.md), reads each critical page before editing and checks the actual diff. For a list it looks up local navigation, checks an oversized request and follows the next page. It reports skipped or blocked checks and keeps scenario links current.
 
 ## Defining Project-Level Exceptions
 

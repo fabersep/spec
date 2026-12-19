@@ -456,6 +456,7 @@ export function resolveStandards({
   const normalizedTargets = [];
   const directoryTargets = new Set();
   const stackScopes = new Map(); // packId -> Set<scope>
+  const stackTargets = new Map(); // Scope prefixes alone cannot distinguish nested components.
 
   for (const t of rawTargets) {
     const absTarget = path.isAbsolute(t) ? path.resolve(t) : path.resolve(repoRoot, t);
@@ -492,6 +493,8 @@ export function resolveStandards({
           const packId = pack.frontmatter.id;
           if (!stackScopes.has(packId)) stackScopes.set(packId, new Set());
           stackScopes.get(packId).add(scopeLabel);
+          if (!stackTargets.has(packId)) stackTargets.set(packId, new Set());
+          stackTargets.get(packId).add(relTarget);
         }
         break;
       }
@@ -543,13 +546,13 @@ export function resolveStandards({
     }
   }
 
-  const activePackRuleIds = new Set();
+  const targetsByRule = new Map();
   const deprecatedIds = [];
   const candidateActiveIds = [];
 
   for (const { pack } of loadedPacks) {
     for (const rule of pack.rules) {
-      activePackRuleIds.add(rule.id);
+      targetsByRule.set(rule.id, stackTargets.get(pack.frontmatter.id) ?? normalizedTargets);
       if (rule.deprecated) {
         deprecatedIds.push(rule.id);
       } else {
@@ -585,11 +588,12 @@ export function resolveStandards({
     seenExceptionKeys.add(dedupeKey);
 
     // Valid shipped ID for an inactive stack/topic pack: ignore silently with zero warnings.
-    if (!activePackRuleIds.has(row.ruleId)) {
+    const applicable = targetsByRule.get(row.ruleId);
+    if (!applicable) {
       continue;
     }
 
-    const matchedPaths = normalizedTargets.filter((t) =>
+    const matchedPaths = [...applicable].filter((t) =>
       matchScopeGlob(row.scope, t, { isDirectory: directoryTargets.has(t) }),
     );
     if (matchedPaths.length > 0) {
@@ -608,11 +612,11 @@ export function resolveStandards({
     }
   }
 
-  // Exclude rules that are excepted across all target paths from active_ids.
+  // An unmatched sibling cannot reactivate a rule excepted on all applicable paths.
   const activeIds = candidateActiveIds.filter((id) => {
     const covered = exceptedPathsByRule.get(id);
     if (!covered) return true;
-    return !normalizedTargets.every((t) => covered.has(t));
+    return [...targetsByRule.get(id)].some((t) => !covered.has(t));
   });
 
   return {
