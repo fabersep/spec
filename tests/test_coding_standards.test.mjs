@@ -961,3 +961,38 @@ test('AC-122: the skill traces reused code and verifies outcomes where they must
   assert.match(verify, /Run relevant tests and project gates\./);
   assert.match(verify, /Cite the source of any claimed project restriction and distinguish it from an environment limitation\./);
 });
+
+test('FR-06, FR-12, FR-13: outbound call guidance checks real transport deadlines, retry contracts, and timer cleanup without fixture answers', () => {
+  const skill = readText(path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'SKILL.md'));
+  const plan = skill.slice(skill.indexOf('## Step 4'), skill.indexOf('## Step 5'));
+  const index = readText(path.join(references, 'README.md'));
+  const err03 = readText(path.join(references, 'ERR-03.md'));
+  const node06 = readText(path.join(references, 'NODE-06.md'));
+
+  assert.match(plan, /\[ERR-03\]\(references\/ERR-03\.md\)/);
+  assert.match(plan, /\[NODE-06\]\(references\/NODE-06\.md\)/);
+  assert.match(plan, /Inspect the real transport or helper to see whether it enforces a deadline/);
+  assert.match(plan, /project's retry and failure contract/);
+  assert.match(plan, /bounded timeout and release owned timers on every exit/);
+  assert.match(plan, /stalled call and for transient versus permanent failures/);
+
+  assert.match(index, /\[External call or integration\]\(ERR-03\.md\)/);
+  assert.match(index, /inspect the real transport or helper for a deadline/);
+
+  assert.match(err03, /Inspect the real transport, client or reused helper/);
+  assert.match(err03, /\[NODE-06\]\(NODE-06\.md\)/);
+  assert.match(err03, /existing retry and failure contract/);
+  assert.match(err03, /never settles.*deadline/i);
+
+  assert.match(node06, /\[ERR-03\]\(ERR-03\.md\)/);
+  assert.match(node06, /clear any fallback timeout timer in `finally`/);
+
+  for (const [name, content] of [
+    ['SKILL.md', skill],
+    ['references/README.md', index],
+    ['references/ERR-03.md', err03],
+    ['references/NODE-06.md', node06],
+  ]) {
+    assert.doesNotMatch(content, /\bwebhook\b|WebhookTransport|\b503\b/i, `${name} must not contain fixture-specific answers`);
+  }
+});
