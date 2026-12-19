@@ -6,7 +6,7 @@
 
 ## Deadlines and retry policy
 
-Every outbound call needs an enforced deadline. Inspect the real transport, client or reused helper rather than assuming it times out on its own. Pass a deadline or cancellation signal when the transport supports one; otherwise enforce a bounded timeout around the call and release owned timers on every exit (see [NODE-06](NODE-06.md) for JavaScript).
+Every outbound call needs an enforced deadline. Inspect the real transport, client or reused helper rather than assuming it times out on its own. When the transport accepts a cancellation signal, wire that signal to the deadline while preserving any caller cancellation. Verify that the transport actually settles when aborted; if it does not guarantee settling at the deadline (or accepts no signal), also bound the caller's wait with a timeout and release owned timers on every exit (see [NODE-06](NODE-06.md) for JavaScript).
 
 Check the project's existing retry and failure contract before deciding how to handle transient versus permanent failures. If a contract defines retry scheduling or specific transient failure states, follow it rather than returning an immediate terminal failure. Where no retry contract applies, start with zero automatic retries: a timeout can leave the outcome unknown because the remote system may have completed the work before its reply was lost. Retry only when the failure is transient, repetition is safe and enough time remains. Stop on cancellation or invalid input.
 
@@ -14,12 +14,12 @@ Check the client library's own retry policy. Let one layer control retries. Foll
 
 ## Incorrect example
 
-The caller awaits an injected transport with no deadline and blindly repeats an unsafe submission on failure.
+The caller awaits an injected transport with no enforced deadline and blindly repeats an unsafe submission after a timeout.
 
 ```text
 try
     return jobs.submit(job)
-catch error
+catch timeout
     return jobs.submit(job)
 ```
 
