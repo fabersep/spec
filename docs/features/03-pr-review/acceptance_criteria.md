@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-15
+last_updated: 2026-12-19
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -77,6 +77,25 @@ last_updated: 2026-12-15
 | `AC-41` | `FR-01` | Continuation | A changed target requires fresh evidence | `Pending` |
 | `AC-42` | `FR-01` | Execution Context | A long review from a busy conversation receives a compact isolated brief | `Pending` |
 | `AC-43` | `FR-04` | Usage Reporting | The handoff reports the sum of normalized reviewer totals | `Pending` |
+| `AC-44` | `FR-02` | Architecture Context | Relevant split architecture detail documents are read strictly from the pinned base commit | `Pending` |
+| `AC-45` | `FR-02` | Architecture Context | Absent architecture setup is reported without inventing rules | `Pending` |
+| `AC-46` | `FR-02` | Architecture Context | An older unprefixed base architecture guide is evaluated by base backing evidence | `Pending` |
+| `AC-47` | `FR-03` | Architecture | Breaking a base `Explicit requirement` outside any scoped exception cites `ARC-XX` and source | `Pending` |
+| `AC-48` | `FR-03` | Architecture | A base documented scoped exception applies only within its stated scope | `Pending` |
+| `AC-49` | `FR-03` | Architecture | An unexplained departure from a base `Scoped default` is flagged as architecture `MINOR` | `Pending` |
+| `AC-50` | `FR-03` | Architecture | An explained, sound departure from a base `Scoped default` with no concrete defect is accepted | `Pending` |
+| `AC-51` | `FR-03` | Architecture | An explained `Scoped default` departure with an unbounded source read flags that concrete defect | `Pending` |
+| `AC-52` | `FR-03` | Architecture | A base `Local info` row informs review context without establishing an actionable violation | `Pending` |
+| `AC-53` | `FR-02` | Architecture Context | Split base architecture traversal skips unrelated component detail documents | `Pending` |
+| `AC-54` | `FR-02` | Architecture Context | A pull request edit to a split architecture detail document is surfaced as a reviewed change | `Pending` |
+| `AC-55` | `FR-02` | Architecture Context | A broken base link to a component detail document is named in the report and ledger | `Pending` |
+| `AC-56` | `FR-02` | Architecture Context | A stale base architecture guide conflicting with base code and contract is reported explicitly | `Pending` |
+| `AC-57` | `FR-03` | Architecture | An explained `Scoped default` departure whose rationale contradicts repository evidence is flagged | `Pending` |
+| `AC-58` | `FR-03`, `FR-04` | Architecture | An explained `Scoped default` departure with material architectural direction impact routes to `OQ-n` | `Pending` |
+| `AC-59` | `FR-02`, `FR-03` | Architecture Context | A PR-head exception addition does not weaken base `Explicit requirement` enforcement | `Pending` |
+| `AC-60` | `FR-02`, `FR-03` | Architecture Context | A PR-head authority downgrade to `Scoped default` does not weaken base `Explicit requirement` enforcement | `Pending` |
+| `AC-61` | `FR-02` | Architecture Context | PR-head edits to exceptions or authority tiers are surfaced as reviewed governance changes | `Pending` |
+| `AC-62` | `FR-03`, `FR-04` | Architecture | An unexplained `Scoped default` departure with material architectural direction impact also routes to `OQ-n` | `Pending` |
 
 ---
 
@@ -414,3 +433,98 @@ last_updated: 2026-12-15
 - **GIVEN:** A cross-model ledger with recorded uncached totals and separate cache reads, and a draft containing a different token estimate
 - **WHEN:** The review writes the handoff
 - **THEN:** The handoff's uncached token count equals the sum of measured reviewer round totals, without subtracting cache reads again
+
+#### Scenario AC-44: Relevant split architecture detail documents are read strictly from the pinned base commit
+- **GIVEN:** A pull request modifying an API order-history endpoint where the base main architecture guide links `ARC-22` and `ARC-43` to an API detail document and the pull request weakens that detail document on the head branch
+- **WHEN:** The review collects base-commit context
+- **THEN:** The review reads the linked API detail document strictly from the pinned base commit rather than from the pull request head
+
+#### Scenario AC-45: Absent architecture setup is reported without inventing rules
+- **GIVEN:** A pull request in a repository with no `docs/architecture.md` file
+- **WHEN:** The review collects base-commit context and runs the five-axis review
+- **THEN:** The review names `docs/architecture.md` as absent optional context in the report and ledger, invents no architecture rules from the omission, and completes the review using the remaining base sources
+
+#### Scenario AC-46: An older unprefixed base architecture guide is evaluated by base backing evidence
+- **GIVEN:** A pull request in a repository whose base architecture guide lacks catalog IDs and authority prefixes and describes a pagination convention in prose without backing configuration or contract evidence
+- **WHEN:** The review evaluates architecture compliance
+- **THEN:** The review checks base-commit backing evidence instead of treating the unverified prose note as a binding violation
+
+#### Scenario AC-47: Breaking a base `Explicit requirement` outside any scoped exception cites `ARC-XX` and source
+- **GIVEN:** A base-commit API detail document containing an `Explicit requirement` on `ARC-22` citing the published API contract for pagination caps, and a pull request that omits the cap on an order-history endpoint outside any documented exception
+- **WHEN:** The review evaluates the architecture axis
+- **THEN:** The review reports an actionable architecture finding citing `ARC-22`, the decision source, and the changed code evidence
+
+#### Scenario AC-48: A base documented scoped exception applies only within its stated scope
+- **GIVEN:** A base-commit architecture guide with an `Explicit requirement` and a documented scoped exception covering only one legacy reporting path, and a pull request modifying both that legacy path and a new order-history path
+- **WHEN:** The review evaluates the architecture axis
+- **THEN:** The review does not flag the excepted rule on the legacy reporting path and still enforces the explicit requirement on the order-history path
+
+#### Scenario AC-49: An unexplained departure from a base `Scoped default` is flagged as architecture `MINOR`
+- **GIVEN:** A base-commit API detail document marking a shared pagination helper as a `Scoped default` on `ARC-22`, and a pull request implementing custom pagination for order history with no rationale in the pull request description, commits, code comments or linked spec
+- **WHEN:** The review evaluates the architecture axis
+- **THEN:** The review flags the unexplained departure as an `architecture` `MINOR` finding citing `ARC-22`, its `Scoped default` authority, and the missing rationale
+
+#### Scenario AC-50: An explained, sound departure from a base `Scoped default` with no concrete defect is accepted
+- **GIVEN:** A base-commit `Scoped default` on `ARC-22` for a shared pagination helper, and a pull request whose author explains why the order-history query needs a specialized cursor query while meeting all source read bounds, response caps, cursor continuity and caller compatibility requirements
+- **WHEN:** The review evaluates the departure on its merits across the review axes
+- **THEN:** The review accepts the departure without raising an actionable violation for departing from the scoped default
+
+#### Scenario AC-51: An explained `Scoped default` departure with an unbounded source read flags that concrete defect
+- **GIVEN:** A pull request that explains its departure from a base-commit `Scoped default` on `ARC-22` while reading the full order history into memory before slicing the page
+- **WHEN:** The review evaluates the departure on its merits
+- **THEN:** The review raises an actionable `correctness` finding anchored to the unbounded source read and its disk-verified evidence rather than failing the change merely for departing from the scoped default
+
+#### Scenario AC-52: A base `Local info` row informs review context without establishing an actionable violation
+- **GIVEN:** A base-commit architecture concern row marked `Local info` describing mixed pagination patterns without an explicit requirement, and a pull request using a clean standards-compliant pagination implementation
+- **WHEN:** The review evaluates the architecture axis
+- **THEN:** The review uses the row only as context and raises no actionable violation from it
+
+#### Scenario AC-53: Split base architecture traversal skips unrelated component detail documents
+- **GIVEN:** A pull request modifying only an API order-history endpoint in a repository with separate API and mobile detail documents linked from base `docs/architecture.md`
+- **WHEN:** The review collects base-commit architecture context
+- **THEN:** The review traverses the linked API detail document and does not load the unrelated mobile detail document
+
+#### Scenario AC-54: A pull request edit to a split architecture detail document is surfaced as a reviewed change
+- **GIVEN:** A pull request that modifies a component detail document under `docs/architecture/`
+- **WHEN:** The review collects context and prepares its report
+- **THEN:** The review surfaces the detail-document edit explicitly as a reviewed governance/architecture change
+
+#### Scenario AC-55: A broken base link to a component detail document is named in the report and ledger
+- **GIVEN:** A base `docs/architecture.md` whose link to the touched component's detail document does not exist at the pinned base commit
+- **WHEN:** The review collects base-commit context
+- **THEN:** The review names the missing base detail path in the report and ledger without inventing the missing concern rows
+
+#### Scenario AC-56: A stale base architecture guide conflicting with base code and contract is reported explicitly
+- **GIVEN:** A base architecture guide whose `ARC-22` row cites an outdated pagination parameter that conflicts with the base repository's active published contract and code
+- **WHEN:** The review collects base-commit context and evaluates architecture compliance
+- **THEN:** The review reports the stale mismatch and conflict explicitly in the review output without silently ignoring the conflict
+
+#### Scenario AC-57: An explained `Scoped default` departure whose rationale contradicts repository evidence is flagged
+- **GIVEN:** A pull request whose author explains a departure from a base `Scoped default` by claiming the shared pagination helper does not support cursor filtering, while disk verification shows the shared helper already supports it
+- **WHEN:** The review evaluates the departure on its merits
+- **THEN:** The review raises a finding citing the contradicting repository evidence on disk
+
+#### Scenario AC-58: An explained `Scoped default` departure with material architectural direction impact routes to `OQ-n`
+- **GIVEN:** A pull request whose author explains a departure from a base `Scoped default` that introduces a second public pagination style across the API with material compatibility impact
+- **WHEN:** The review evaluates the departure under the owner decision boundary
+- **THEN:** The review routes the unresolved architectural direction choice to a numbered `OQ-n` owner question stating its effect and a recommended option
+
+#### Scenario AC-59: A PR-head exception addition does not weaken base `Explicit requirement` enforcement
+- **GIVEN:** A pull request that adds a new `## Coding Standard Exceptions` row on the head branch to cover its own new code violating a base `Explicit requirement`
+- **WHEN:** The review evaluates the architecture axis against base-commit rules
+- **THEN:** The review still enforces the base-commit `Explicit requirement` against the new code
+
+#### Scenario AC-60: A PR-head authority downgrade to `Scoped default` does not weaken base `Explicit requirement` enforcement
+- **GIVEN:** A pull request that relabels a base `Explicit requirement` row as `Scoped default` on the head branch to cover its own new code
+- **WHEN:** The review evaluates the architecture axis against base-commit rules
+- **THEN:** The review still enforces the base-commit `Explicit requirement` against the new code
+
+#### Scenario AC-61: PR-head edits to exceptions or authority tiers are surfaced as reviewed governance changes
+- **GIVEN:** A pull request that edits `## Coding Standard Exceptions` or an architecture row's authority tier on the head branch
+- **WHEN:** The review prepares its report
+- **THEN:** The review surfaces the head governance edit explicitly as a reviewed change
+
+#### Scenario AC-62: An unexplained `Scoped default` departure with material architectural direction impact also routes to `OQ-n`
+- **GIVEN:** A pull request that departs from a base `Scoped default` with no rationale and introduces a second public pagination style across the API with material compatibility impact
+- **WHEN:** The review evaluates the departure under `FR-03` and `FR-04`
+- **THEN:** The review flags the missing rationale as an `architecture` `MINOR` and also routes the unresolved architectural direction choice to a numbered `OQ-n` owner question stating its effect and a recommended option
