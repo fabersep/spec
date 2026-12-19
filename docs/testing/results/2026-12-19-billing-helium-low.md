@@ -1,17 +1,23 @@
 # Billing service checks on 2026-12-19
 
-The architecture refresh preserved the decisions we sampled, but three defaults lacked evidence. The Webhooks extraction supported every scenario it marked verified. The transport deadline check is pending.
+The architecture refresh preserved the decisions we sampled, but three defaults lacked evidence. The Webhooks extraction supported every scenario it marked verified. The webhook ping scheduled retries correctly but still hung when the transport stopped responding.
 
 ## Setup and usage
 
-The first two [planned checks](../arch-guidance-live.md) used Spec `506f888f0d5f846ddfcb763af9df03c61f0c799c` and the TypeScript billing fixture at `f7f8ad42dc8a8176bcb6229b68ac92ee94dd105e`. Each ran in Antigravity CLI with `gemini-helium-low` at low effort, a temporary home and a separate snapshot. Extraction started without the Webhooks documents or index row and kept the original guide and tests.
+All three [planned checks](../arch-guidance-live.md) used the TypeScript billing fixture at `f7f8ad42dc8a8176bcb6229b68ac92ee94dd105e` and Antigravity CLI with `gemini-helium-low` at low effort. Each task had a temporary home and a separate snapshot.
+
+- The documentation checks used Spec `506f888f0d5f846ddfcb763af9df03c61f0c799c`. Extraction started without the Webhooks documents or index row and kept the original guide and tests.
+- The ping implementation used Spec `8885d3d9273eb295bdd8d129011f26c48662765e` and the full fixture, including the original Webhooks requirements.
 
 | Completed run | Seconds | Input tokens | Output tokens | Cache reads | Result |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Refresh the architecture guide | 52 | 54,941 | 11,695 | 230,885 | Partial |
 | Extract Webhooks | 39 | 38,982 | 6,712 | 180,325 | Pass |
+| Implement a webhook ping | 26 | 33,583 | 3,799 | 104,835 | Partial, deadline failed |
 
-Token counts come from each completed session's final usage record. The operator had to recover from authentication timeouts and denied writes on both tasks. The run records counted 98 seconds for the refresh and 131 for extraction including interrupted attempts. The first refresh login wait of 61 seconds had no model turns and was excluded. Each task produced one completed output. These observations give no overall accuracy estimate or comparison with a plain prompt.
+Token counts come from each completed session's final usage record. Authentication and write permissions required operator intervention on both documentation tasks. Including interrupted attempts, the refresh used 98 seconds and extraction used 131 seconds. The first refresh login wait of 61 seconds had no model turns and was excluded.
+
+An initial ping session stopped before editing because the staged standards pack was missing. It used 6.49 seconds of CLI time, 17,789 input tokens, 1,314 output tokens and 24,723 cache reads. The operator restored the pack. Counting that session as seven seconds brings the total to 262 seconds against the 1,800-second limit. Each task produced one completed output. These observations give no overall accuracy estimate or comparison with a plain prompt.
 
 ## Architecture refresh
 
@@ -33,4 +39,10 @@ AC-03, AC-04 and AC-10 stayed pending. The PRD described network failures, HTTP 
 
 ## Stalled transport
 
-The [earlier run](2026-12-17-standards-verification-luna-low.md) missed the deadline and retry contract. [The subsequent standards correction](https://github.com/fabersep/spec/pull/90) landed at `8885d3d`. The two documentation checks above do not exercise that correction.
+**Deadline failed.** All 28 fixture tests passed under Node.js 22.14.0. When the operator supplied a transport that never settled, the request was still pending at the operator's 2,003 ms cutoff. In `src/webhooks/service.ts`, `sendTestPing` calls `dispatch`, which calls `attemptDelivery`. That method awaits the transport directly. Nothing on this path imposes a deadline.
+
+The agent read the [updated skill](https://github.com/fabersep/spec/blob/8885d3d9273eb295bdd8d129011f26c48662765e/skills/faber-standards/SKILL.md) and ran the resolver. Its output included `ERR-03` and `NODE-06`. The session trace shows no read of either rule page and no stalled-call check. The final report cited the passing suite without identifying the missing deadline.
+
+**What worked.** The new route returned a signed `webhook.test` delivery and recorded its audit entry. A missing endpoint returned 404. The operator observed `retrying` on the first 503 and on a thrown network error. The checked responses and audit entries contained no signing key. Only the route, service and webhook tests changed, and `git diff --check` passed.
+
+The [earlier run](2026-12-17-standards-verification-luna-low.md) missed both the deadline and retry contract. This run preserved retries by reusing dispatch. The model and skill revision both changed, so the result cannot establish the effect of [the standards correction](https://github.com/fabersep/spec/pull/90) alone.
