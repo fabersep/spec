@@ -2,6 +2,13 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.12.0](https://github.com/fabersep/spec/compare/v0.11.1...v0.12.0) (2026-12-19)
+
+
+### Features
+
+* **standards:** apply task-specific coding standards with scoped packs and outcome checks ([#84](https://github.com/fabersep/spec/issues/84)) ([2b417c5](https://github.com/fabersep/spec/commit/2b417c5adbd09eded018929b60b0965ff4992938))
+
 ## [0.11.1](https://github.com/fabersep/spec/compare/v0.11.0...v0.11.1) (2026-12-15)
 
 

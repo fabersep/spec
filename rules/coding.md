@@ -4,7 +4,7 @@ id: faber.coding
 type: coding_rules
 status: in_review
 # x-release-please-start-version
-version: 0.11.1
+version: 0.12.0
 # x-release-please-end
 description: A short coding reminder for every code change, including small corrections.
 metadata:
