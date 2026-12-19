@@ -81,7 +81,7 @@ faber-spec pins            # the always-on rules (pins) and their size
 faber-spec pins off lesson # turn one off; `faber-spec pins on <id>` turns one on
 ```
 
-**Pins** are short rules that hold in every session, such as "read the relevant spec before changing code". Each one says where it applies, so it stays quiet in other repositories. Idle cost: **769 tokens** per session for the default-on pins; `faber-spec init --pins none` makes it zero. [Every pin](docs/guide.md#pins-always-on-rules).
+**Pins** are short rules that hold in every session, such as "read the relevant spec before changing code". Each one says where it applies, so it stays quiet in other repositories. Idle cost: **778 tokens** per session for the default-on pins; `faber-spec init --pins none` makes it zero. [Every pin](docs/guide.md#pins-always-on-rules).
 
 ## Measured
 

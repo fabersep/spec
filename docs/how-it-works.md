@@ -37,7 +37,7 @@ Anything at a target path that FaberSEP Spec did not create is moved to `<path>.
 
 ## 2. What your assistant sees in every session
 
-Only the **pins** that are on. A pin is a short, conditional rule, such as *"when the repository has `docs/master-prd.md`, read the relevant parts before changing code"*. Each one says where it applies, so it stays quiet in other repositories. The default-on pins add an estimated 769 tokens per session; `--pins none` makes it zero. The [pins table in the guide](guide.md#pins-always-on-rules) lists every pin.
+Only the **pins** that are on. A pin is a short, conditional rule, such as *"when the repository has `docs/master-prd.md`, read the relevant parts before changing code"*. Each one says where it applies, so it stays quiet in other repositories. The default-on pins add an estimated 778 tokens per session; `--pins none` makes it zero. The [pins table in the guide](guide.md#pins-always-on-rules) lists every pin.
 
 Skills, rules, templates and standards are **not** loaded until a skill runs. Your tool sees the skill names and short descriptions, and loads a skill's full instructions when you ask for it by name (or when your tool decides it matches your request).
 

@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-17
+last_updated: 2026-12-19
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -138,6 +138,26 @@ last_updated: 2026-12-17
 | `AC-120` | `FR-14` | Verification | A missing test is reported | `Pending` |
 | `AC-121` | `FR-14` | Verification | An ambiguous scenario is reported | `Pending` |
 | `AC-122` | `FR-06` | Verification | Reused behavior is checked at the relevant operation | `Pending` (partial: `test_coding_standards.test.mjs: AC-122` checks the wording; [live check](../../testing/results/2026-12-17-standards-verification-luna-low.md#customer-list-pass-with-a-reporting-gap) bounded the reads but reported no measured count) |
+| `AC-123` | `FR-11` | Architecture consumption | Split architecture links lead from Section 3 to component detail rows before editing | `Pending` |
+| `AC-124` | `FR-11` | Architecture consumption | An `Explicit requirement` stays binding in scope while a documented exception stays scoped | `Pending` |
+| `AC-125` | `FR-11` | Architecture consumption | A departure from a `Scoped default` records a rationale in a reviewable location | `Pending` |
+| `AC-126` | `FR-11` | Architecture consumption | `Local info` informs local choices without imposing a binding rule or departure rationale | `Pending` |
+| `AC-127` | `FR-11` | Architecture consumption | An older unprefixed guide is verified against backing evidence before treating notes as binding | `Pending` |
+| `AC-128` | `FR-11` | Architecture consumption | A stale architecture guide is checked against current code and contract and reported | `Pending` |
+| `AC-129` | `FR-11` | Architecture consumption | Work without architecture setup inspects the published contract and adjacent code directly | `Pending` |
+| `AC-130` | `FR-06`, `FR-07`, `FR-12` | Verification | Cursor pagination resumes immediately after the last returned item with tied timestamps | `Pending` |
+| `AC-131` | `FR-06`, `FR-07` | Verification | Order-history pagination enforces the default page size when limit is omitted | `Pending` |
+| `AC-132` | `FR-07`, `FR-12` | Verification | Cursor pagination omits the extra lookahead row from the returned page | `Pending` |
+| `AC-133` | `FR-07` | Verification | Cursor pagination terminates cleanly on the final page with no next-page indicator | `Pending` |
+| `AC-134` | `FR-06`, `FR-07`, `FR-13` | Verification | Order-history pagination preserves caller compatibility with the published contract | `Pending` |
+| `AC-135` | `FR-08` | Task index | The list/history task-index row lists its critical rule IDs and optional architecture hints | `Pending` |
+| `AC-136` | `FR-06`, `FR-07` | Verification | Order-history pagination enforces the maximum cap when an oversized limit is requested | `Pending` |
+| `AC-137` | `FR-08` | Task index | The list/history task-index note reminds the agent to follow split links and verify the four pagination checks | `Pending` |
+| `AC-138` | `FR-11` | Architecture consumption | A material departure from a `Scoped default` pauses to ask the owner or propose an ADR | `Pending` |
+| `AC-139` | `FR-14` | Verification | Static lint alone cannot verify a critical UI accessibility scenario | `Pending` |
+| `AC-140` | `FR-14` | Verification | Background job change verifies trigger, side-effect, and idempotency boundaries | `Pending` |
+| `AC-141` | `FR-14` | Verification | Unverifiable or blocked project gates are never reported as passed | `Pending` |
+| `AC-142` | `FR-14` | Verification | Verification guidance imposes no framework or coverage percentage | `Pending` |
 
 ---
 
@@ -814,3 +834,103 @@ last_updated: 2026-12-17
 - **GIVEN:** an existing operation reads an entire collection that exceeds the required read limit for a new list
 - **WHEN:** the agent verifies the new list built using that operation
 - **THEN:** the agent's evidence compares the observed number of records read from the source with the required read limit.
+
+#### Scenario AC-123: Split architecture links lead from Section 3 to component detail rows before editing
+- **GIVEN:** a repository whose main architecture guide Section 3 links API pagination (`ARC-22`) and public interface (`ARC-43`) entries to a component detail document
+- **WHEN:** the agent prepares to add or update an order-history pagination endpoint
+- **THEN:** before its first edit, the agent follows the component-scoped links into the detail document to read the full `ARC-22` and `ARC-43` rows.
+
+#### Scenario AC-124: An `Explicit requirement` stays binding in scope while a documented exception stays scoped
+- **GIVEN:** an architecture concern row marked `Explicit requirement` for API pagination caps alongside a documented scoped exception covering only one legacy reporting path
+- **WHEN:** the agent implements an order-history endpoint outside that excepted path
+- **THEN:** the agent enforces the explicit pagination requirement on the new endpoint without extending the legacy exception to it.
+
+#### Scenario AC-125: A departure from a `Scoped default` records a rationale in a reviewable location
+- **GIVEN:** an API component concern row marked `Scoped default` naming a shared pagination helper with zero counterexamples, and a task whose published contract requires a different cursor mechanism
+- **WHEN:** the agent departs from the scoped default to satisfy the contract
+- **THEN:** the agent records a brief rationale explaining why the default does not fit and what tradeoff was chosen in the pull request description, commit message, code comment, or linked spec/decision.
+
+#### Scenario AC-126: `Local info` informs local choices without imposing a binding rule or departure rationale
+- **GIVEN:** an architecture concern row marked `Local info` describing mixed pagination patterns across existing endpoints without an explicit requirement
+- **WHEN:** the agent chooses a clean, standards-compliant pagination implementation for a new endpoint
+- **THEN:** the agent uses the row as informative context only and requires no departure rationale.
+
+#### Scenario AC-127: An older unprefixed guide is verified against backing evidence before treating notes as binding
+- **GIVEN:** a repository with an older architecture guide that lacks catalog IDs and authority prefixes and describes a pagination pattern in prose
+- **WHEN:** the agent prepares an order-history change
+- **THEN:** the agent reads the equivalent local section and verifies current configuration, contracts and code before treating the prose note as binding, reporting any uncertainty.
+
+#### Scenario AC-128: A stale architecture guide is checked against current code and contract and reported
+- **GIVEN:** an architecture guide whose `ARC-22` or `ARC-43` row cites a removed helper or an outdated pagination parameter that conflicts with the current published contract and code
+- **WHEN:** the agent plans an order-history change
+- **THEN:** the agent reports the stale mismatch against current code and the published contract and pauses to ask the owner before making a decision that conflicts with a recorded `Explicit requirement`.
+
+#### Scenario AC-129: Work without architecture setup inspects the published contract and adjacent code directly
+- **GIVEN:** a repository with no `docs/architecture.md` file and an existing published API contract and adjacent list endpoints
+- **WHEN:** the agent runs coding standards for an order-history pagination change
+- **THEN:** the agent applies the applicable standard packs using the published contract and adjacent endpoints directly and reports that repository-level architecture guidance and exceptions could not be checked.
+
+#### Scenario AC-130: Cursor pagination resumes immediately after the last returned item with tied timestamps
+- **GIVEN:** an order-history dataset with more records than one page and multiple orders sharing identical timestamps across the page boundary
+- **WHEN:** the agent verifies page one and requests page two using the returned cursor
+- **THEN:** page two resumes immediately after the last item of page one in deterministic tie-broken order with zero skipped or duplicated records.
+
+#### Scenario AC-131: Order-history pagination enforces the default page size when limit is omitted
+- **GIVEN:** an order-history endpoint with a published default page size and a dataset larger than the default page size
+- **WHEN:** the agent verifies a request that omits the limit parameter
+- **THEN:** the response returns at most the default page size.
+
+#### Scenario AC-132: Cursor pagination omits the extra lookahead row from the returned page
+- **GIVEN:** an order-history query that fetches one extra lookahead row to detect whether another page exists
+- **WHEN:** the agent verifies a full page when additional matching orders remain
+- **THEN:** the response contains only the requested page size and never includes the lookahead row.
+
+#### Scenario AC-133: Cursor pagination terminates cleanly on the final page with no next-page indicator
+- **GIVEN:** an order-history dataset whose final page holds the remaining matching records
+- **WHEN:** the agent verifies the final page response
+- **THEN:** the response returns the remaining records with no next cursor or next-page indicator.
+
+#### Scenario AC-134: Order-history pagination preserves caller compatibility with the published contract
+- **GIVEN:** an order-history endpoint with an existing published response contract used by current callers
+- **WHEN:** the agent verifies an existing caller request after the pagination change
+- **THEN:** the response preserves the published field names, parameter meanings, and error semantics without an unauthorized breaking change.
+
+#### Scenario AC-135: The list/history task-index row lists its critical rule IDs and optional architecture hints
+- **GIVEN:** the shipped standards task index (`references/README.md`)
+- **WHEN:** an automated check inspects the list/history task row
+- **THEN:** the row lists `DATA-03`, `DATA-02`, `SEC-03`, `SEC-07`, and `API-03` (noting `API-04`/`API-06` for published surfaces) alongside optional architecture hints `ARC-22` and `ARC-43–45`.
+
+#### Scenario AC-136: Order-history pagination enforces the maximum cap when an oversized limit is requested
+- **GIVEN:** an order-history endpoint with a published maximum cap and a dataset larger than the maximum cap
+- **WHEN:** the agent verifies a request whose client-supplied limit exceeds the maximum cap
+- **THEN:** the response returns at most the enforced maximum cap.
+
+#### Scenario AC-137: The list/history task-index note reminds the agent to follow split links and verify the four pagination checks
+- **GIVEN:** the shipped standards task index (`references/README.md`)
+- **WHEN:** an automated check inspects the companion list/history note
+- **THEN:** the note reminds the agent to follow links into split architecture detail documents and verify effective source read bounds, response bounds, cursor continuity, and caller compatibility.
+
+#### Scenario AC-138: A material departure from a `Scoped default` pauses to ask the owner or propose an ADR
+- **GIVEN:** an API component concern row marked `Scoped default` on `ARC-22` for the existing pagination style, and a task whose departure would introduce a second public pagination style across the API with material compatibility impact
+- **WHEN:** the agent plans the change before editing
+- **THEN:** the agent pauses to ask the owner or propose an ADR rather than deciding silently.
+
+#### Scenario AC-139: Static lint alone cannot verify a critical UI accessibility scenario
+- **GIVEN:** a changed critical UI journey scenario requires keyboard submission and accessible error announcement, and only unit tests and static accessibility lint pass
+- **WHEN:** the coding agent updates scenario evidence
+- **THEN:** the scenario remains `Pending` with the missing runtime or journey accessibility verification identified unless a matching UI/accessibility test or complete recorded manual run covers every `THEN` outcome.
+
+#### Scenario AC-140: Background job change verifies trigger, side-effect, and idempotency boundaries
+- **GIVEN:** a scheduled or queued background job changes how expired records are purged
+- **WHEN:** the coding agent selects verification and prepares the implementation PR
+- **THEN:** the verification exercises the job's trigger or entry point, persistence or external side effects, and idempotency or retry boundary (or records the specific harness gap), and the PR reports the background change, evidence, and any external scheduler `GAP-XX`.
+
+#### Scenario AC-141: Unverifiable or blocked project gates are never reported as passed
+- **GIVEN:** a component's `ARC-63` lists a release or external gate marked `GAP-XX`, or a required end-to-end gate cannot run in the current environment due to missing runtime or secrets
+- **WHEN:** the coding agent completes verification
+- **THEN:** the agent runs the strongest verifiable local checks, reports the unverifiable gate explicitly as unverified or blocked with the reason, and keeps affected BDD scenarios `Pending` unless a complete recorded manual check satisfies every `THEN`.
+
+#### Scenario AC-142: Verification guidance imposes no framework or coverage percentage
+- **GIVEN:** a repository uses a custom or non-standard test runner and defines no line-coverage threshold
+- **WHEN:** the coding agent applies `TEST-06` and `TEST-07`
+- **THEN:** the verification plan uses the repository's existing tools or recorded manual evidence without requiring a specific framework or universal coverage percentage.

@@ -181,8 +181,8 @@ test('03 AC-08, AC-11, AC-37: review consumes the base architecture contract', (
   assert.match(template, /\| `ARC-25` \| Data access pattern/);
   assert.match(review, /base `Rule for New Code` rows/);
   assert.match(review, /Cite the applicable `ARC-XX` ID, binding rule and changed code evidence/);
-  assert.match(review, /explicit repo instructions\/config; linked PRD\/BDD and accepted ADRs; evidenced architecture guidance/);
-  assert.match(review, /List absent optional sources in the ledger and continue/);
+  assert.match(review, /explicit repo instructions\/config; linked feature spec, BDD, and published contracts; accepted ADRs and base `Explicit requirement` architecture rules/);
+  assert.match(review, /list the missing path\(s\) in the ledger and finish the supported review/);
 });
 
 test('03 AC-19, AC-38..40: review reports assumptions and reserves critical choices', () => {

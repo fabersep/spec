@@ -12,7 +12,7 @@ metadata:
   pin-default: on
   pin-since: 0.8.0
   pin-condition: "If the repository has docs/master-prd.md or docs/architecture.md:"
-  pin-rule: "treat them as the project's constitution. Before a task that changes code or specs, read the parts that bear on it; before proposing an alternative, check docs/decisions/, docs/lessons/ and the feature PRD's decisions section. The developer's current instructions take precedence; on a conflict, say so and ask. If a document is missing or out of date, say so and do not invent the missing part."
+  pin-rule: "treat them as the project's constitution. Before changing code or specs, read the parts that bear on it (including §3 and docs/architecture/ links); check docs/decisions/, docs/lessons/ and the feature PRD's decisions before alternatives. Local info is non-binding; explain Scoped default departures. The developer's current instructions take precedence; on a conflict, say so and ask. Report missing or stale docs; never invent."
 ---
 
 # FaberSEP Project Context Rules
@@ -24,14 +24,18 @@ metadata:
 ## 1. The Constitution
 
 - `docs/master-prd.md` says **what** the product is for and **why**: its vision, users, core journeys, capabilities, non-goals and the rules the product must keep.
-- `docs/architecture.md` says **how** it is built: module boundaries, data flows, interfaces, invariants and the list of architecture decision records.
-- Both are written by the people who direct the project. They outrank the agent's own preferences and any convention it brings from elsewhere.
+- `docs/architecture.md` says **how** it is built: module boundaries, data flows, interfaces, invariants, authority-tagged rules for new code (`Explicit requirement`, `Scoped default`, `Local info`), and the list of architecture decision records (with optional linked detail documents under `docs/architecture/`).
+- Both are written by the people who direct the project. Binding requirements outrank the agent's own preferences and any convention it brings from elsewhere.
 
 ## 2. Before Changing Code or Specs
 
-1. Read the parts of the Master PRD and the architecture document that bear on the task: the capability, the module, the rule or the non-goal it touches. Large documents do not need to be read in full.
+1. Read the parts of the Master PRD and the architecture document that bear on the task: the capability, the module, architecture §3 (`Rules for New Code`), matching component rows, and any linked detail documents under `docs/architecture/` (for example `ARC-22` and `ARC-43` for an API list or pagination change). Large documents do not need to be read in full.
 2. When the task touches a feature that has a spec under `docs/features/`, read that feature's PRD and acceptance criteria.
-3. Follow what they say. When the task would break a stated rule, non-goal or invariant, say so before changing anything.
+3. Follow each architecture row according to its authority tier:
+   - `Explicit requirement` entries are binding in their stated scope (subject only to documented scoped exceptions). When a task would break one, a stated non-goal, or an invariant, say so before changing anything.
+   - `Scoped default` entries guide new code by default; when departing from one, record a brief rationale in the PR description, commit message, code comment, or linked spec/decision so review can evaluate the departure on its merits.
+   - `Local info` entries inform local choices only and are non-binding.
+   - For older unprefixed or stale guides, verify backing evidence against current code, configuration, and published contracts rather than assuming every prose note is binding.
 
 ## 3. Before Proposing an Alternative
 

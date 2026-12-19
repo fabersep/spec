@@ -42,7 +42,7 @@ return {
 }
 ```
 
-The extra row answers one question. It stays available as the first row of the next page. Advance by the response size. For a cursor, resume after the last returned row. The previous-page flag above assumes a valid page. Follow the project's empty or out-of-range behavior for arbitrary jumps.
+The extra row answers one question and is never returned in the page. It stays available as the first row of the next page. Advance by the response size. For a cursor, use stable deterministic ordering with a unique tie-breaker, resume immediately after the last returned row with no skipped or duplicated items across page boundaries, and terminate cleanly on the final page with no next cursor or next-page indicator once no further matching records exist. Preserve caller compatibility with the published contract (field names, parameter meanings, and error semantics). The previous-page flag above assumes a valid page. Follow the project's empty or out-of-range behavior for arbitrary jumps.
 
 Respect source limits as well as response limits. If a store cannot return the extra row, use its continuation mechanism or a bounded existence check. An explicit full export can stream authorized matches in batches.
 
