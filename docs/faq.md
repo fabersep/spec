@@ -4,16 +4,16 @@
 
 Four things that work together rather than in isolation:
 
-- **A second AI model in read-only mode:** Instead of asking one model to grade its own homework, `faber-discuss` and `faber-pr-review` bring in a second model to challenge designs and pull requests against real files on disk.
+- **A second AI model in read-only mode:** Instead of asking one model to grade its own homework, `faber-discuss` and `faber-pr-review` bring in a second model (for example Claude Code paired with Codex or Antigravity) to challenge designs and pull requests against real files on disk.
 - **Base-commit trust boundary:** `faber-pr-review` reads governance rules and feature specs from the **base commit**, so a PR cannot quietly relax its own tests, specs, or `AGENTS.md` rules to pass.
-- **59 sourced coding standards built in:** Most spec tools stop at Markdown templates. `faber-standards` loads stack-aware engineering rules grounded in established references right before coding — and respects project exceptions.
-- **Zero repo clutter and no tool lock-in:** Installed once globally (`~/.faber/spec/`), works across Claude Code, Antigravity, OpenAI Codex, and Cursor with the same `docs/`, and costs **778 tokens** idle (or **0** with `--pins none`).
+- **Sourced coding standards built in:** Rather than stopping at Markdown templates, `faber-standards` loads 59 stack-aware engineering rules grounded in established references right before coding — and respects project exceptions.
+- **No repo boilerplate and no tool lock-in:** Installed once globally (`~/.faber/spec/`), works across Claude Code, Antigravity, OpenAI Codex, and Cursor with the same `docs/`, and adds **778 tokens** idle (or **0** with `--pins none`). Setup updates only your selected AI tools' global settings (with backups).
 
-See [Why FaberSEP Spec?](why-faber-spec.md) for the full side-by-side comparison.
+See [Why FaberSEP Spec?](why-faber-spec.md) for the full design trade-offs.
 
 ## Why use a second AI model instead of asking my current model to review itself?
 
-When the same model writes a design or patch and then reviews it, it tends to share the same blind spots and rationalize its own assumptions. A read-only second model (for example Claude reviewing Gemini, or vice versa) inspects the actual files on disk, challenges missing edge cases, and turns genuine product ambiguities into numbered owner questions (`OQ-n`) instead of silent guesses.
+When the same model writes a design or patch and then reviews it, it tends to share the same blind spots and rationalize its own assumptions. A read-only second model (for example Claude Code paired with Codex or Antigravity) inspects the actual files on disk, challenges missing edge cases, and turns genuine product ambiguities into numbered owner questions (`OQ-n`) instead of silent guesses. Note that on small fixtures, a single model can already catch obvious defects; cross-model review is designed for larger changes where design assumptions and product decisions matter most ([see measured limits](benchmarks.md#faber-pr-review)).
 
 ## Do I need to know how to write specs?
 
