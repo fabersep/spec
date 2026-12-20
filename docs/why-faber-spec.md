@@ -32,7 +32,7 @@ Most tools in this space fall into two camps:
 | **Second-model critique** | None (single model reviews its own assumptions) | Rarely built in | **Read-only cross-model loops** (`faber-discuss`, `faber-pr-review`, `faber-pr-review-and-fix`) |
 | **PR review trust boundary** | Diff-only; PR can edit its own rules | Usually no deep PR review | **Reads rules & specs from base commit**, verifies every finding on disk, redacts secrets |
 | **Loop & cost discipline** | Unbounded chat loops | Varies | **Explicit round/cycle caps, shared uncached-token budget, strict-progress guard** |
-| **Runtime dependencies** | None | Often heavy CLI / server / accounts | **Zero npm runtime dependencies** (Node >= 20; Python 3 stdlib only for cross-model CLI bridge) |
+| **Runtime dependencies** | None | Often heavy CLI / server / accounts | **Zero npm runtime dependencies** (Node >= 20; Python 3 stdlib for review and discussion helpers) |
 
 ---
 

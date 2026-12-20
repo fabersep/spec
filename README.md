@@ -34,7 +34,7 @@ FaberSEP Spec gives **Claude Code, Antigravity, OpenAI Codex, and Cursor** a sha
 
 You can test a read-only PR review in 2 minutes **without adding any files to your repository**.
 
-**Requirements:** **Node.js 20+**, npm, Git, one of the supported AI tools above, and **Python 3** *(used only for the cross-model reviewer CLI bridge; zero third-party packages)*.
+**Requirements:** **Node.js 20+**, npm, Git, one of the supported AI tools above, and **Python 3** *(used by the review and discussion helpers; standard library only)*.
 
 Setup updates global settings in the AI tools you select. Standalone review uses only your current tool; cross-model discussions and reviews require a second signed-in tool and use its tokens. [See what changes, what gets shared, and how costs are tracked](docs/trust-privacy-cost.md).
 
@@ -98,7 +98,7 @@ Traces real files to draft `docs/architecture.md` — recording components, boun
 
 > Run `faber-init-arch` on this repository and flag anything you can't verify.
 
-*Measured (one billing fixture, docs-only):* a fresh agent answered 17 of 21 architecture questions accurately ([details & limits](docs/benchmarks.md#faber-init-arch)). [Skill guide](docs/skills/faber-init-arch.md) · [Read ours](docs/architecture.md)
+*Measured (medium billing fixture, `gpt-6.2-sol`):* fact accuracy rose from 67.1% to 94.3% vs. the earlier reference guide, while status accuracy was lower at 80.9% vs. 94.7% ([details & limits](docs/benchmarks.md#faber-init-arch)). [Skill guide](docs/skills/faber-init-arch.md) · [Read ours](docs/architecture.md)
 
 ### `faber-extract-features`: Recover specs from existing code
 
