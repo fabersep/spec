@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-15
+last_updated: 2026-12-20
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -133,6 +133,20 @@ last_updated: 2026-12-15
 | `AC-74` | `FR-02`, `FR-03` | Contributor Link Lifecycle | Final `uninstall` of the last `--link` tool removes only the managed `templates` entry and preserves sibling user files in `~/.faber/spec/` | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-75` | `FR-02` | Backup Retention | A `~/.faber/spec-templates.bak.<timestamp>` backup created by `init --link` survives later ordinary `init` and `uninstall` runs with its original bytes intact | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-76` | `FR-02` | Backup Retention | Relocating an unowned relative `templates` symlink outside `~/.faber/spec/` preserves access to the original templates across later `init`/`uninstall` (or refuses before moving when target preservation cannot be guaranteed) | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-118` | `FR-02` | Plain Skill Names | After `init` for Codex and Cursor, every skill link resolves into `~/.faber/spec-skills/skills/<name>`, no ancestor of the resolved folder holds `plugin.json` or `.claude-plugin/`, and the Claude Code and Antigravity targets still resolve to the `~/.faber/spec/` root | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-119` | `FR-02` | Plain Skill Names | Where a Codex CLI is available, its skill catalog for an installed home lists `faber-pr-review` without a `faber-spec:` prefix (skipped, and reported as skipped, when Codex is absent) | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-120` | `FR-02` | Shared Resources | A skill run through a Codex link reaches the store's `rules`, `templates` and `standards`, including a local standards pack added to `~/.faber/spec/standards/` before an upgrade | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-121` | `FR-02`, `FR-03` | Upgrade | Codex and Cursor links made by the previous layout (into `~/.faber/spec/skills/`) are reported as installed, previewed as relinks and relinked by `init` without any backup | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-122` | `FR-02`, `FR-03` | Ownership Proof | An unowned `~/.faber/spec-skills/` is reported as not managed, left untouched by `uninstall` and `init --undo`, previewed as a planned backup and moved by `init` to a collision-safe `.bak` path only after the new tree is staged | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-123` | `FR-03` | Uninstall Lifecycle | Selective `uninstall` keeps `~/.faber/spec-skills/` while another managed per-skill tool remains and removes it with the last one (also when the last one is deselected in interactive `init` while Claude Code stays), leaving the store's local standards packs untouched | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-124` | `FR-02` | Failure Recovery | A failure while staging, backing up or publishing the per-skill tree restores the previous tree, its links and the store and exits non-zero | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-125` | `FR-02` | Tree Scope | A plugin-only `init` neither creates `~/.faber/spec-skills/` nor touches an unowned one, while a plugin-only `init` with an owned tree refreshes it to the new version | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-126` | `FR-03` | Status Accuracy | `status` reports Codex and Cursor installs through the tree as installed and not linked, keeps the per-tool pins upgrade on the store's version, and reports the tree as managed, absent or not managed | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-127` | `FR-02`, `FR-03` | Retired Skills | A dangling link to a retired skill inside an owned tree is removed by `init` and `uninstall`, while a dangling link into an unowned tree is left in place | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-128` | `FR-02` | Copy Fallback | When links are denied, the tree's `rules`, `templates` and `standards` are marker-carrying copies of the published store and every skill still reaches them | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-130` | `FR-02`, `FR-03` | Manifest Above Tree | A `.claude-plugin/plugin.json` in a folder above `~/.faber/spec-skills/` is named in a warning by `init --preview`, `init` and `status`, and the install still completes | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-131` | `FR-02` | Failure Recovery | A failure while removing the previous tree after both store and tree are published keeps the new pair, reports the leftover path and exits zero | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-129` | `FR-02`, `FR-03` | Escaping Links | `init` and `uninstall` refuse before replacing or removing `~/.faber/spec-skills/` when a known tool target holds an unmanaged link through the tree to external user content | `Implemented` (`test_per_skill_tree.test.mjs`, `test_first_install_safety.test.mjs`) |
 
 ---
 
@@ -744,3 +758,75 @@ last_updated: 2026-12-15
 - **GIVEN:** A markerless pull request review ledger with mode `0755` holding a saved packet and review state for target `T` at pinned commits `B..H`, and separately a markerless directory whose saved review state names another target
 - **WHEN:** the review of `T` at `B..H` is explicitly continued with each directory as its ledger
 - **THEN:** the first ledger becomes owner-only, gains the ledger marker and keeps every existing record's bytes, AND the second is refused before any permission or content changes.
+
+### Group H: Plain Skill Names in Per-Skill Tools
+
+#### Scenario AC-118: Per-skill links resolve into a manifest-free tree
+- **GIVEN:** A user home with `.codex/`, `.cursor/`, `.claude/` and `.gemini/` and no FaberSEP Spec install
+- **WHEN:** The developer runs `faber-spec init --yes --pins none`
+- **THEN:** Each `.codex/skills/faber-*` and `.cursor/skills/faber-*` link resolves to `~/.faber/spec-skills/skills/<same name>`, AND no folder from that resolved path up to the filesystem root contains `plugin.json` or `.claude-plugin/`, AND `.claude/skills/faber-spec` and `.gemini/config/plugins/faber-spec` resolve to `~/.faber/spec/`.
+
+#### Scenario AC-119: Codex lists plain skill names
+- **GIVEN:** A home prepared as in AC-118 with only Codex selected, and a Codex CLI on the machine
+- **WHEN:** The test renders Codex's model-visible prompt for that home without calling a model
+- **THEN:** The skill catalog contains `faber-pr-review` and no entry starting with `faber-spec:`; when no Codex CLI is found the test is skipped with that reason.
+
+#### Scenario AC-120: Shared resources and local packs stay reachable
+- **GIVEN:** An installed home where `~/.faber/spec/standards/topics/` holds a local pack file `zz-local.md`, then `init --engine codex` is run again
+- **WHEN:** The standards resolver is run through `.codex/skills/faber-standards/`
+- **THEN:** It lists the local pack, AND `../../rules` and `../../templates` from any linked skill folder reach the store's `rules/` and `templates/`.
+
+#### Scenario AC-121: Upgrade from the previous per-skill layout
+- **GIVEN:** A home where Codex and Cursor skill links point into `~/.faber/spec/skills/` as the previous release made them
+- **WHEN:** The developer runs `faber-spec status`, then `faber-spec init --preview`, then `faber-spec init --yes --pins none`
+- **THEN:** `status` reports both tools installed, the preview lists relinks and no backups, AND after `init` every link resolves into `~/.faber/spec-skills/skills/` with no `.bak` path created.
+
+#### Scenario AC-122: An unowned per-skill tree is protected
+- **GIVEN:** A home where `~/.faber/spec-skills/` holds a user note and no valid install marker
+- **WHEN:** The developer runs `faber-spec status`, `faber-spec uninstall`, `faber-spec init --undo`, `faber-spec init --engine codex --preview` and finally `faber-spec init --engine codex --pins none`
+- **THEN:** `status` reports the folder as not managed, `uninstall` and `init --undo` leave the note in place and report that the folder was kept, the preview names the planned `~/.faber/spec-skills.bak.<timestamp>` path without writing, AND `init` moves the folder there with the note intact after the new tree is staged.
+
+#### Scenario AC-123: The per-skill tree follows the last per-skill tool
+- **GIVEN:** A home with Codex, Cursor and Claude Code installed and a local standards pack in `~/.faber/spec/standards/`
+- **WHEN:** The developer runs `faber-spec uninstall --engine codex`, then `faber-spec uninstall --engine cursor`; and in a second identical home runs interactive `faber-spec init`, unticks Codex and Cursor, keeps Claude Code and confirms
+- **THEN:** After the first command `~/.faber/spec-skills/` still serves Cursor, after the second it is gone and its removal is reported while `~/.faber/spec/` (with the local pack) still serves Claude Code, AND the interactive run in the second home ends in the same state.
+
+#### Scenario AC-124: Failure while publishing the per-skill tree
+- **GIVEN:** A working install for Codex and a simulated failure while the new per-skill tree is staged, while an unowned tree is backed up, or while the new tree is swapped in
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
+- **THEN:** The command exits non-zero, AND the previous `~/.faber/spec-skills/`, every Codex link and `~/.faber/spec/` (version and files) are as they were before the command.
+
+#### Scenario AC-125: Plugin-only runs and the per-skill tree
+- **GIVEN:** One home with `.claude/` only and an unowned `~/.faber/spec-skills/` holding a user note, and a second home where Codex and Claude Code were installed by an older version with an owned tree
+- **WHEN:** The developer runs `faber-spec init --engine claude-code --pins none` in each home
+- **THEN:** In the first home no tree is created and the unowned folder keeps its note in place, AND in the second home the tree's marker and skill copies match the new version.
+
+#### Scenario AC-126: Status for tree-based installs
+- **GIVEN:** A home where Codex and Cursor were installed through `~/.faber/spec-skills/`, a home with only Claude Code installed, and a home where `~/.faber/spec-skills/` holds only a user note
+- **WHEN:** The developer runs `faber-spec status` in each home, then `faber-spec init --yes` in the first home after an upgrade that adds a default-on pin
+- **THEN:** The first home reports both tools installed and not linked and the tree as managed, the second reports the tree as absent, the third reports it as not managed, AND the new default-on pin is added once in the first home, as for a store-based install.
+
+#### Scenario AC-127: Retired skill links into the tree
+- **GIVEN:** A home where `.codex/skills/faber-old` is a dangling link to `~/.faber/spec-skills/skills/faber-old` in an owned tree, and a second home where the same link points into an unowned tree
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none` (and, separately, `faber-spec uninstall --engine codex`)
+- **THEN:** The first home's dangling link is removed, AND the second home's link is left in place.
+
+#### Scenario AC-128: Copy fallback for the tree's shared entries
+- **GIVEN:** An installed home with a local pack in `~/.faber/spec/standards/topics/`, on a platform or test double that denies link creation
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
+- **THEN:** `~/.faber/spec-skills/rules`, `templates` and `standards` are folders carrying the install marker with the published store's content, including the local pack, AND the install reports `copy` mode.
+
+#### Scenario AC-129: Escaping links through the tree
+- **GIVEN:** An owned tree in which the user added `~/.faber/spec-skills/mine` as a link to a folder of their own skills outside it, and a user link `.cursor/skills/faber-discuss` pointing to `~/.faber/spec-skills/mine/faber-discuss`
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none` or `faber-spec uninstall`
+- **THEN:** The command exits non-zero with a recovery message before replacing or removing the tree, AND the user link still reaches the same files.
+
+#### Scenario AC-130: A plugin manifest above the per-skill tree
+- **GIVEN:** A home folder that itself holds `.claude-plugin/plugin.json`, with `.codex/` present
+- **WHEN:** The developer runs `faber-spec init --engine codex --preview`, then `faber-spec init --engine codex --pins none`, then `faber-spec status`
+- **THEN:** Each output names that manifest's path in a warning that Codex may still show prefixed skill names, AND `init` completes with every Codex link resolving into `~/.faber/spec-skills/`.
+
+#### Scenario AC-131: Cleanup failure after publishing
+- **GIVEN:** A working install for Codex and a simulated failure while the previous tree is removed after the new store and tree are published
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
+- **THEN:** The command exits zero and names the leftover previous tree path, AND the store and the tree both carry the new install marker and every Codex link resolves into the new tree.

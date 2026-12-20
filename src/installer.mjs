@@ -24,6 +24,16 @@ export function getCanonicalRoot(userHome = getUserHome()) {
   return path.join(userHome, '.faber', 'spec');
 }
 
+// Per-skill tools (Codex, Cursor) link into this tree, not into the store: some tools name a
+// linked skill after a .claude-plugin manifest found above its real path (feature 02 FR-02).
+export function getSkillsTreeRoot(userHome = getUserHome()) {
+  return path.join(userHome, '.faber', 'spec-skills');
+}
+
+function treeRootFor(canonicalRoot) {
+  return path.join(path.dirname(canonicalRoot), 'spec-skills');
+}
+
 export function getSkillNames(sourceRoot = PACKAGE_ROOT) {
   const skillsDir = path.join(sourceRoot, 'skills');
   if (!fs.existsSync(skillsDir)) return [];
@@ -106,6 +116,10 @@ function copyTree(src, dst) {
 }
 
 const STORE_ITEMS = ['plugin.json', '.claude-plugin', 'rules', 'standards', 'templates', 'skills', 'LICENSE', 'README.md'];
+// Store folders the per-skill tree reaches through links, so relative paths such as
+// ../../templates and local standards packs resolve as they do in the store.
+const TREE_SHARED = ['rules', 'templates', 'standards'];
+const LINK_DENIED = ['EPERM', 'EACCES', 'EXDEV'];
 const SKILL_ENTRY_RE = /^faber-[a-z0-9-]+$/;
 
 // ---------------------------------------------------------------------------
@@ -204,10 +218,22 @@ export function storeOwnership(canonicalRoot) {
   return 'unowned';
 }
 
+// 'absent' | 'empty' | 'staged' (a tree init wrote) | 'unowned'.
+export function treeOwnership(treeRoot) {
+  if (!lexists(treeRoot)) return 'absent';
+  if (!isRealDir(treeRoot)) return 'unowned';
+  if (hasSpecMeta(treeRoot)) return 'staged';
+  return fs.readdirSync(treeRoot).filter((e) => e !== '.DS_Store').length === 0 ? 'empty' : 'unowned';
+}
+
 function isOwnedRoot(real, canonicalRoot) {
   if (!real) return false;
   if (storeOwnership(canonicalRoot) === 'staged' && real === realOrNull(canonicalRoot)) return true;
   return isVerifiedCheckout(real);
+}
+
+function isOwnedTreeRoot(real, treeRoot) {
+  return Boolean(real) && treeOwnership(treeRoot) === 'staged' && real === realOrNull(treeRoot);
 }
 
 // kind: 'plugin' (the whole package) or 'skill' (one skills/<name> folder).
@@ -216,18 +242,20 @@ function isManagedTarget(p, { canonicalRoot, kind }) {
     const real = realOrNull(p);
     if (real) {
       if (kind === 'plugin') return isOwnedRoot(real, canonicalRoot);
+      const root = path.dirname(path.dirname(real));
       return (
         path.basename(real) === path.basename(p) &&
         path.basename(path.dirname(real)) === 'skills' &&
-        isOwnedRoot(path.dirname(path.dirname(real)), canonicalRoot)
+        (isOwnedRoot(root, canonicalRoot) || isOwnedTreeRoot(root, treeRootFor(canonicalRoot)))
       );
     }
-    // A dangling link is ours only when it names a retired skill in our own store or checkout.
+    // A dangling link is ours only when it names a retired skill in our own store, tree or checkout.
     if (kind !== 'skill') return false;
     const literal = literalTarget(p);
     if (path.basename(literal) !== path.basename(p) || path.basename(path.dirname(literal)) !== 'skills') return false;
     const root = path.dirname(path.dirname(literal));
     if (root === canonicalRoot) return storeOwnership(canonicalRoot) === 'staged';
+    if (root === treeRootFor(canonicalRoot)) return treeOwnership(root) === 'staged';
     return isVerifiedCheckout(root);
   }
   if (!isRealDir(p)) return false;
@@ -243,6 +271,13 @@ function isManagedTarget(p, { canonicalRoot, kind }) {
 
 function targetsOf(def, skillNames) {
   return def.mode === 'plugin' ? [def.targetPath] : skillNames.map((s) => path.join(def.targetPath, s));
+}
+
+// Every faber-* entry a tool folder holds now, shipped or not (backups never match).
+// The folder itself may be a link (for example into a dotfiles checkout).
+function skillEntriesIn(dir) {
+  if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return [];
+  return fs.readdirSync(dir).filter((name) => SKILL_ENTRY_RE.test(name)).map((name) => path.join(dir, name));
 }
 
 // User links that go through the store to content outside it: replacing or removing the
@@ -271,6 +306,28 @@ function escapingLinks(userHome, canonicalRoot) {
     }
   }
   return out;
+}
+
+// A .claude-plugin/plugin.json in any folder above the tree (resolved through links), which
+// would make Codex prefix the skill names again. The installer never creates one there.
+export function manifestAbove(treeRoot) {
+  let dir = path.dirname(treeRoot);
+  while (!lexists(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  for (let cur = realOrNull(dir); cur; cur = path.dirname(cur) === cur ? null : path.dirname(cur)) {
+    const manifest = path.join(cur, '.claude-plugin', 'plugin.json');
+    if (fs.statSync(manifest, { throwIfNoEntry: false })?.isFile()) return manifest;
+  }
+  return null;
+}
+
+// Plans the per-skill tree step without touching disk, like planStore.
+function planTree(userHome, treeRoot) {
+  const ownership = treeOwnership(treeRoot);
+  if (ownership !== 'absent' && ownership !== 'empty') {
+    const links = escapingLinks(userHome, treeRoot);
+    if (links.length > 0) throw escapingError(links, treeRoot, 'replacing the per-skill tree');
+  }
+  return { ownership, backup: ownership === 'unowned' ? uniqueBackupPath(treeRoot) : null };
 }
 
 function escapingError(links, canonicalRoot, action) {
@@ -354,6 +411,7 @@ export function stageCanonicalInstall({
   sourceRoot = PACKAGE_ROOT,
   dryRun = false,
   plan = null,
+  deferCleanup = false,
   _failAt = null,
 } = {}) {
   const canonicalRoot = getCanonicalRoot(userHome);
@@ -408,9 +466,91 @@ export function stageCanonicalInstall({
     if (movedTo) fs.renameSync(movedTo, canonicalRoot);
     throw new Error(`Could not publish the new store at ${canonicalRoot} (${err.message}); the previous one was restored.`);
   }
-  if (movedTo && !storePlan.backup) fs.rmSync(movedTo, { recursive: true, force: true });
+  const result = { canonicalRoot, version, staged: true, skills, backedUpTo: storePlan.backup, movedTo };
+  if (!deferCleanup) commitStore(result);
+  return result;
+}
 
-  return { canonicalRoot, version, staged: true, skills, backedUpTo: storePlan.backup };
+// Removes a moved-aside previous copy after a successful publish. Cleanup only: a failure
+// is reported as a leftover path and never rolls anything back (feature 02 FR-02).
+function cleanupPrevious(previous, step, _failAt) {
+  if (!previous) return null;
+  try {
+    simulated(step, _failAt);
+    fs.rmSync(previous, { recursive: true, force: true });
+    return null;
+  } catch {
+    return previous;
+  }
+}
+
+// Drops the moved-aside previous store once nothing can fail any more.
+function commitStore(store, _failAt = null) {
+  return store.movedTo && !store.backedUpTo ? cleanupPrevious(store.movedTo, 'store-cleanup', _failAt) : null;
+}
+
+// Puts the store back as it was before this run (a later step failed).
+function restoreStore(store) {
+  fs.rmSync(store.canonicalRoot, { recursive: true, force: true });
+  if (store.movedTo) fs.renameSync(store.movedTo, store.canonicalRoot);
+}
+
+// Links a store folder into the tree, or (where links are denied) copies it with the marker.
+function linkShared(src, dst, _denyLinks) {
+  try {
+    if (_denyLinks) throw Object.assign(new Error('simulated link denial'), { code: 'EPERM' });
+    fs.symlinkSync(src, dst, process.platform === 'win32' ? 'junction' : 'dir');
+    return 'symlink';
+  } catch (err) {
+    if (!err || !LINK_DENIED.includes(err.code)) throw err;
+    copyTree(src, dst);
+    writeMeta(dst);
+    return 'copy';
+  }
+}
+
+// Stages the per-skill tree from the published store and swaps it in (feature 02 FR-02):
+// real skill copies with no plugin manifest above them, plus links to the store's shared
+// folders. On any failure the previous tree is left or put back and the error is rethrown.
+function stageSkillsTree({ canonicalRoot, treeRoot, plan, _failAt = null, _denyLinks = false }) {
+  const staging = `${treeRoot}.staging-${process.pid}-${Date.now()}`;
+  let shared = 'symlink';
+  try {
+    simulated('tree-stage', _failAt);
+    fs.mkdirSync(path.join(staging, 'skills'), { recursive: true });
+    const skills = getSkillNames(canonicalRoot);
+    for (const name of skills) copyTree(path.join(canonicalRoot, 'skills', name), path.join(staging, 'skills', name));
+    for (const rel of TREE_SHARED) {
+      const src = path.join(canonicalRoot, rel);
+      if (fs.existsSync(src) && linkShared(src, path.join(staging, rel), _denyLinks) === 'copy') shared = 'copy';
+    }
+    writeMeta(staging, { installedAt: new Date().toISOString(), skills, shared });
+  } catch (err) {
+    fs.rmSync(staging, { recursive: true, force: true });
+    throw err;
+  }
+
+  let movedTo = null;
+  if (lexists(treeRoot)) {
+    movedTo = plan.backup || uniqueBackupPath(`${treeRoot}.previous`);
+    try {
+      simulated('tree-backup', _failAt);
+      fs.renameSync(treeRoot, movedTo);
+    } catch (err) {
+      fs.rmSync(staging, { recursive: true, force: true });
+      throw new Error(`Could not move ${treeRoot} aside (${err.message}); it was left unchanged.`);
+    }
+  }
+  try {
+    simulated('tree-publish', _failAt);
+    fs.renameSync(staging, treeRoot);
+  } catch (err) {
+    fs.rmSync(staging, { recursive: true, force: true });
+    if (movedTo) fs.renameSync(movedTo, treeRoot);
+    throw new Error(`Could not publish the per-skill tree at ${treeRoot} (${err.message}); the previous one was restored.`);
+  }
+  const leftover = movedTo && !plan.backup ? cleanupPrevious(movedTo, 'tree-cleanup', _failAt) : null;
+  return { shared, leftover };
 }
 
 // Plans the --link store step (feature 02 FR-02): the checkout is never touched; an
@@ -482,7 +622,7 @@ function linkStoreTemplates(checkoutRoot, canonicalRoot, plan) {
   }
 }
 
-function linkOrCopyDir(src, dst, plan, _failAt = null) {
+function linkOrCopyDir(src, dst, plan, _failAt = null, _denyLinks = false) {
   if (plan.action === 'replace') fs.rmSync(dst, { recursive: true, force: true });
   if (plan.action === 'backup') fs.renameSync(dst, plan.backup);
 
@@ -490,11 +630,12 @@ function linkOrCopyDir(src, dst, plan, _failAt = null) {
     simulated('link', _failAt);
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     try {
+      if (_denyLinks) throw Object.assign(new Error('simulated link denial'), { code: 'EPERM' });
       const type = process.platform === 'win32' ? 'junction' : 'dir';
       fs.symlinkSync(src, dst, type);
       return 'symlink';
     } catch (err) {
-      if (err && (err.code === 'EPERM' || err.code === 'EACCES' || err.code === 'EXDEV')) {
+      if (err && LINK_DENIED.includes(err.code)) {
         copyTree(src, dst);
         if (!hasSpecMeta(dst)) writeMeta(dst);
         return 'copy';
@@ -523,13 +664,8 @@ function planTarget(dst, { canonicalRoot, kind }) {
 // created but the current version no longer ships. Backups (name.bak.<time>) and other
 // packages' faber-* skills never match.
 function staleSkills(dir, currentSkills, canonicalRoot) {
-  if (!fs.existsSync(dir)) return [];
   const keep = new Set(currentSkills);
-  return fs
-    .readdirSync(dir)
-    .filter((name) => SKILL_ENTRY_RE.test(name) && !keep.has(name))
-    .map((name) => path.join(dir, name))
-    .filter((p) => isManagedTarget(p, { canonicalRoot, kind: 'skill' }));
+  return skillEntriesIn(dir).filter((p) => !keep.has(path.basename(p)) && isManagedTarget(p, { canonicalRoot, kind: 'skill' }));
 }
 
 export function installEngines({
@@ -539,6 +675,7 @@ export function installEngines({
   linkDev = false,
   dryRun = false,
   _failAt = null,
+  _denyLinks = false,
 } = {}) {
   const allDefs = new Map(getEngineDefs(userHome).map((e) => [e.id, e]));
   const selectedIds = engines && engines.length > 0 ? engines : [];
@@ -550,25 +687,49 @@ export function installEngines({
 
   // Every decision is made on the state before this run changes anything.
   const storePlan = linkDev ? planLinkStore(userHome, canonicalRoot, effectiveRoot) : planStore(userHome, canonicalRoot);
+  // The tree serves per-skill tools only: staged when one is selected or it is already ours;
+  // a plugin-only run never creates it or touches someone else's folder there (FR-02).
+  const treeRoot = treeRootFor(canonicalRoot);
+  const wantsTree = !linkDev && selectedIds.some((id) => allDefs.get(id).mode === 'skills');
+  const treePlan = !linkDev && (wantsTree || treeOwnership(treeRoot) === 'staged') ? planTree(userHome, treeRoot) : null;
+  const skillsSource = linkDev ? effectiveRoot : treeRoot;
   const plans = selectedIds.map((id) => {
     const def = allDefs.get(id);
     const kind = def.mode === 'plugin' ? 'plugin' : 'skill';
-    const targets = targetsOf(def, skills).map((dst) => ({ dst, ...planTarget(dst, { canonicalRoot, kind }) }));
+    const targets = targetsOf(def, skills).map((dst) => {
+      const src = def.mode === 'plugin' ? effectiveRoot : path.join(skillsSource, 'skills', path.basename(dst));
+      const plan = planTarget(dst, { canonicalRoot, kind });
+      // A managed link that points elsewhere (an earlier layout) is relinked, not backed up.
+      const relink = plan.action === 'replace' && isSymlink(dst) && literalTarget(dst) !== src;
+      return { dst, src, relink, ...plan };
+    });
     const stale = def.mode === 'plugin' ? [] : staleSkills(def.targetPath, skills, canonicalRoot);
     return { id, def, targets, stale };
   });
 
+  let treeShared = null;
+  const leftovers = [];
   if (!dryRun) {
     if (linkDev) linkStoreTemplates(effectiveRoot, canonicalRoot, storePlan);
-    else stageCanonicalInstall({ userHome, sourceRoot, plan: storePlan, _failAt });
+    else {
+      const store = stageCanonicalInstall({ userHome, sourceRoot, plan: storePlan, deferCleanup: true, _failAt });
+      let tree = null;
+      try {
+        if (treePlan) tree = stageSkillsTree({ canonicalRoot, treeRoot, plan: treePlan, _failAt, _denyLinks });
+      } catch (err) {
+        restoreStore(store);
+        throw new Error(`${err.message} The store was restored too.`);
+      }
+      treeShared = tree?.shared ?? null;
+      for (const p of [tree?.leftover, commitStore(store, _failAt)]) if (p) leftovers.push(p);
+    }
   }
 
   const results = [];
   for (const { id, def, targets, stale } of plans) {
     let method = 'symlink';
     for (const t of targets) {
-      const src = def.mode === 'plugin' ? effectiveRoot : path.join(effectiveRoot, 'skills', path.basename(t.dst));
-      if (!dryRun) method = linkOrCopyDir(src, t.dst, t, _failAt);
+      if (!dryRun) method = linkOrCopyDir(t.src, t.dst, t, _failAt, _denyLinks);
     }
     if (!dryRun) for (const p of stale) fs.rmSync(p, { recursive: true, force: true });
     const backups = targets.filter((t) => t.backup).map((t) => ({ from: t.dst, to: t.backup }));
@@ -577,6 +738,7 @@ export function installEngines({
       label: def.label,
       mode: def.mode,
       targets: targets.map((t) => t.dst),
+      relinked: targets.filter((t) => t.relink).map((t) => t.dst),
       method,
       backups,
       backedUpTo: def.mode === 'plugin' ? backups[0]?.to || null : backups.length > 0 ? backups.map((b) => b.to) : null,
@@ -587,10 +749,20 @@ export function installEngines({
   const storeBackups = [];
   if (storePlan.backup) storeBackups.push({ from: canonicalRoot, to: storePlan.backup });
   if (storePlan.templatesBackup) storeBackups.push({ from: path.join(canonicalRoot, 'templates'), to: storePlan.templatesBackup });
+  if (treePlan?.backup) storeBackups.push({ from: treeRoot, to: treePlan.backup });
 
   return {
     version: getPackageVersion(),
     canonicalRoot: effectiveRoot,
+    skillsTree: treePlan
+      ? {
+          root: treeRoot,
+          action: treePlan.ownership === 'staged' ? 'refresh' : 'create',
+          shared: treeShared,
+          manifestAbove: manifestAbove(treeRoot),
+        }
+      : null,
+    leftovers,
     skills,
     dryRun,
     storeBackups,
@@ -604,6 +776,7 @@ export function installEngines({
 
 export function getStatus({ userHome = getUserHome() } = {}) {
   const canonicalRoot = getCanonicalRoot(userHome);
+  const treeRoot = treeRootFor(canonicalRoot);
   const ownership = storeOwnership(canonicalRoot);
   const meta = ownership === 'staged' ? readJsonObject(path.join(canonicalRoot, META_FILENAME)) : null;
 
@@ -635,7 +808,8 @@ export function getStatus({ userHome = getUserHome() } = {}) {
       if (owned(p, 'skill')) {
         installedSkills.push(skill);
         const t = linkTargetOf(p);
-        if (t && !isInside(t, canonicalRoot)) {
+        // Links into the store or the per-skill tree are ordinary installs, not --link ones.
+        if (t && !isInside(t, canonicalRoot) && !isInside(t, treeRoot)) {
           linkedRoots.add(path.dirname(path.dirname(t)));
           linked = true;
         }
@@ -676,6 +850,10 @@ export function getStatus({ userHome = getUserHome() } = {}) {
     linkedRoot,
     linkedVersion,
     linkedPinsVersion,
+    // 'managed' | 'absent' | 'unowned' (feature 02 FR-03).
+    skillsTreeRoot: treeRoot,
+    skillsTreeState: { staged: 'managed', unowned: 'unowned' }[treeOwnership(treeRoot)] || 'absent',
+    skillsTreeManifestAbove: manifestAbove(treeRoot),
     packageVersion: getPackageVersion(),
     skills: expectedSkills,
     engines,
@@ -690,6 +868,7 @@ export function uninstallEngines({
   engines,
   userHome = getUserHome(),
   removeCanonical = true,
+  keepSkillsTree = false,
   dryRun = false,
 } = {}) {
   validateEngineIds(engines, userHome);
@@ -697,18 +876,36 @@ export function uninstallEngines({
   const targetIds = engines && engines.length > 0 ? new Set(engines) : new Set(allDefs.map((e) => e.id));
   const canonicalRoot = getCanonicalRoot(userHome);
   const ownership = storeOwnership(canonicalRoot);
+  const treeRoot = treeRootFor(canonicalRoot);
+  const treeOwn = treeOwnership(treeRoot);
   const skillNames = [
-    ...new Set([...getSkillNames(PACKAGE_ROOT), ...(ownership === 'staged' ? getSkillNames(canonicalRoot) : [])]),
+    ...new Set([
+      ...getSkillNames(PACKAGE_ROOT),
+      ...(ownership === 'staged' ? getSkillNames(canonicalRoot) : []),
+      ...(treeOwn === 'staged' ? getSkillNames(treeRoot) : []),
+    ]),
   ];
 
   // Decide everything on the state before this run changes anything.
   const toRemove = [];
   let remainingInstalled = false;
+  let remainingPerSkill = false;
   for (const def of allDefs) {
     const kind = def.mode === 'plugin' ? 'plugin' : 'skill';
-    const ours = targetsOf(def, skillNames).filter((p) => lexists(p) && isManagedTarget(p, { canonicalRoot, kind }));
+    // Per-skill folders: every faber-* entry proven ours, including retired skills (FR-03).
+    const candidates = def.mode === 'plugin' ? targetsOf(def, skillNames) : [...new Set([...targetsOf(def, skillNames), ...skillEntriesIn(def.targetPath)])];
+    const ours = candidates.filter((p) => lexists(p) && isManagedTarget(p, { canonicalRoot, kind }));
     if (targetIds.has(def.id)) for (const p of ours) toRemove.push({ engine: def.id, label: def.label, path: p });
-    else if (ours.length > 0) remainingInstalled = true;
+    else if (ours.length > 0) {
+      remainingInstalled = true;
+      if (def.mode === 'skills') remainingPerSkill = true;
+    }
+  }
+  // The tree goes with the last per-skill tool, whatever happens to the store (FR-03).
+  const removeTree = treeOwn === 'staged' && !remainingPerSkill && !keepSkillsTree;
+  if (removeTree) {
+    const links = escapingLinks(userHome, treeRoot);
+    if (links.length > 0) throw escapingError(links, treeRoot, 'removing the per-skill tree');
   }
   const lastTool = removeCanonical && !remainingInstalled;
   const removeStore = lastTool && (ownership === 'staged' || ownership === 'link-only');
@@ -732,6 +929,7 @@ export function uninstallEngines({
   for (const item of toRemove) {
     if (!dryRun) fs.rmSync(item.path, { recursive: true, force: true });
   }
+  if (removeTree && !dryRun) fs.rmSync(treeRoot, { recursive: true, force: true });
 
   let removedCanonical = false;
   let removedTemplates = null;
@@ -745,9 +943,12 @@ export function uninstallEngines({
     }
   }
   const keptUnownedStore = lastTool && ownership === 'unowned' ? canonicalRoot : null;
+  const keptUnownedSkillsTree = !remainingPerSkill && treeOwn === 'unowned' ? treeRoot : null;
 
   return {
     removed: toRemove,
+    removedSkillsTree: removeTree ? treeRoot : null,
+    keptUnownedSkillsTree,
     removedCanonical,
     removedTemplates,
     keptUnownedStore,

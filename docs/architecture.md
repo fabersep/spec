@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-19
+last_updated: 2026-12-20
 ---
 
 # FaberSEP Spec — Architecture Guide
@@ -25,8 +25,9 @@ flowchart TD
     CLI["npx @fabersep/spec init<br/>(Node.js >= 20, zero deps)"] -->|Stages canonical copy| Store["~/.faber/spec/<br/>(rules, templates, skills, manifests)"]
     Store -->|Plugin symlink| AGY["Antigravity<br/>~/.gemini/config/plugins/faber-spec"]
     Store -->|Plugin symlink| CC["Claude Code / Desktop<br/>~/.claude/skills/faber-spec"]
-    Store -->|Per-skill symlinks| CDX["OpenAI Codex<br/>~/.codex/skills/faber-*"]
-    Store -->|Per-skill symlinks| CUR["Cursor<br/>~/.cursor/skills/faber-*"]
+    Store -->|Skill copies; rules, templates, standards linked back| Tree["~/.faber/spec-skills/<br/>(no plugin manifest above it)"]
+    Tree -->|Per-skill symlinks| CDX["OpenAI Codex<br/>~/.codex/skills/faber-*"]
+    Tree -->|Per-skill symlinks| CUR["Cursor<br/>~/.cursor/skills/faber-*"]
     AGY & CC & CDX & CUR -->|Writes generated docs only| Target["Target Repo: docs/"]
 ```
 
@@ -97,9 +98,9 @@ sequenceDiagram
 
 - **CLI (`faber-spec` / `npx @fabersep/spec`):**
   - `init [--yes|-y] [--engine <list>] [--pins <ids|all|none>] [--dry-run] [--link] [--undo]` — Interactive or non-interactive multi-agent setup; keeps each tool's pins block unless `--pins` is given, refreshes its text and heading
-  - `status` — Prints `~/.faber/spec/` version, skills, per-engine link status, each tool's pins block state, and stale-install warnings
+  - `status` — Prints `~/.faber/spec/` version, the state of the per-skill tree `~/.faber/spec-skills/` (managed, absent or not managed), skills, per-engine link status, each tool's pins block state, and stale-install warnings
   - `pins [on|off <id…|all>] [--engine <list>] [--repo <path>] [--json] [--preview]` and `pins reset <id…|all> --repo <path>` — Lists skills with their pins; turns pins on or off in the global instruction files (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`) or in a repository's `AGENTS.md`
-  - `uninstall [--engine <list>] [--dry-run]` — Removes the global pins blocks first, then managed links and `~/.faber/spec/` (kept if a block cannot be removed)
+  - `uninstall [--engine <list>] [--dry-run]` — Removes the global pins blocks first, then managed links, `~/.faber/spec-skills/` with the last Codex or Cursor install, and `~/.faber/spec/` (kept if a block cannot be removed)
   - `--help`, `--version`
 - **Plugin Manifests:**
   - `plugin.json` (Antigravity) and `.claude-plugin/plugin.json` (Claude Code / Desktop), synchronized with the `package.json` version
@@ -132,7 +133,7 @@ sequenceDiagram
 | **Testing & Quality Gates** | `Implemented` | Built-in Node.js test suites (`tests/*.test.mjs`) + Python unittest suites (`tests/test_*.py`) run via `npm test`; CI runs `npm test` on Node 20 and 22 with Python 3.12 for every push to `main` and every pull request. Live agent behavior is recorded separately under `docs/testing/results/` and `bench/results/`; a passing suite does not establish it | `tests/`, `.github/workflows/test.yml` |
 | **CI/CD & Release** | `Implemented` | On every push to `main`, release-please opens or updates the release pull request (version bump and `CHANGELOG.md`); on the same push the publish job checks whether the `package.json` version is on npm and, if not, runs `npm test`, publishes with npm Trusted Publishing (`--provenance`) and creates the missing `v<version>` tag and GitHub release. Versions and the changelog are never edited by hand | `.github/workflows/release.yml`, `release-please-config.json` |
 | **Dependencies** | `Implemented` | No runtime or development npm dependencies; Python helpers and tests use the standard library only; reviewer CLIs (`agy`, `claude`, `codex`) and the Git host CLI are external tools the user installs | `package.json`, `skills/*/*.py` |
-| **Local Artifacts & Data Lifecycle** | `Implemented` | `init` stages `~/.faber/spec/`, links each selected tool and writes a pins block into the global instruction file of Claude Code, Codex and Antigravity (Cursor has no global file; its pins work through a repository's `AGENTS.md`); `uninstall` removes blocks, links and the store but keeps `.bak` backups, repository pins, and review and discussion ledgers under `~/.faber/` | `src/installer.mjs`, `src/pins.mjs`, `docs/guide.md` |
+| **Local Artifacts & Data Lifecycle** | `Implemented` | `init` stages `~/.faber/spec/` and, for Codex or Cursor, the manifest-free per-skill tree `~/.faber/spec-skills/` (skill copies whose `rules`, `templates` and `standards` link back to the store, so Codex does not prefix skill names with the Claude plugin name), links each selected tool and writes a pins block into the global instruction file of Claude Code, Codex and Antigravity (Cursor has no global file; its pins work through a repository's `AGENTS.md`); `uninstall` removes blocks, links, the tree and the store but keeps `.bak` backups, repository pins, and review and discussion ledgers under `~/.faber/` | `src/installer.mjs`, `src/pins.mjs`, `docs/guide.md` |
 | **Not applicable** | `N/A` | HTTP APIs, databases, authentication, multi-tenancy, payments, notifications, localization and hosted deployment: a local npm package and Markdown kit with no server | Entire repo |
 
 ---
@@ -144,7 +145,7 @@ sequenceDiagram
 - **Small, measured idle footprint:** rules and coding standards load only when a `faber-*` skill runs. The only always-on text FaberSEP Spec adds is pins (feature 06): the default-on pins (an estimated 778 tokens per session; 0 with `--pins none`) plus any the user turns on, in a small managed block between `<!-- faber-spec:pins:start -->` and `<!-- faber-spec:pins:end -->` whose lines each state the condition under which they apply; the blocks are the only record of what is pinned.
 - **Zero runtime npm dependencies:** `src/` uses only Node.js >=20 standard library modules so `npx @fabersep/spec init` stays fast and auditable.
 - **Collision-safe naming:** Every skill name must start with `faber-`.
-- **Single source of truth:** All four supported agent environments point to the same canonical `~/.faber/spec/` (or local checkout with `--link`) without duplicating content across `rules/` and `templates/`.
+- **Single source of truth:** All four supported agent environments read the same canonical `~/.faber/spec/` (or local checkout with `--link`) without duplicating content across `rules/`, `standards/` and `templates/`. Codex and Cursor reach it through `~/.faber/spec-skills/`, which copies only the skill folders (no plugin manifest may sit above a skill Codex loads) and links the shared folders back to the store.
 
 ### Prohibited Practices
 - ❌ **Hardcoding stack or domain assumptions in core templates:** Never require mobile monetization, specific cloud vendors, or UI screens in base templates.

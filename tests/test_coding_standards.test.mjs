@@ -911,7 +911,8 @@ test('AC-63, AC-55: offline pages open through both installs and resolution work
     const before = resolve();
     assert.equal(before.active_ids.length, 59);
     if (!linkDev) {
-      assert.equal(fs.realpathSync(dir), fs.realpathSync(path.join(getCanonicalRoot(userHome), 'skills/faber-standards/references')));
+      // Per-skill tools read the skill from the manifest-free tree (feature 02 FR-02).
+      assert.equal(fs.realpathSync(dir), fs.realpathSync(path.join(userHome, '.faber/spec-skills/skills/faber-standards/references')));
       fs.renameSync(dir, dir + '.offline');
       assert.deepEqual(resolve(), before);
     }
