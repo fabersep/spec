@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -98,6 +101,66 @@ class TestR4Scoring(unittest.TestCase):
         res_unprefixed = r4_scoring.check_section3_hygiene(unprefixed_doc)
         self.assertFalse(res_unprefixed["passed"])
         self.assertEqual(len(res_unprefixed["unprefixed_items"]), 1)
+
+    def test_ben_126_and_ben_130_section3_markdown_list_markers(self) -> None:
+        document = (
+            "## 3. Rules for New Code\n"
+            "1. Local info: example\n"
+            "2) Scoped default: scoped example\n"
+            "+ An unprefixed example\n"
+            "## 4. Runtime Components & Deployment\n"
+            "1. Local info: outside the section\n"
+        )
+        result = r4_scoring.check_section3_hygiene(document)
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["total_items"], 3)
+        self.assertEqual(result["local_info_items"], ["Local info: example"])
+        self.assertEqual(result["unprefixed_items"], ["An unprefixed example"])
+
+    def test_ben_127_cli_requires_current_schema_unless_historical(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            document = Path(tmp) / "architecture.md"
+            key = Path(tmp) / "key.json"
+            grades = Path(tmp) / "grades.json"
+            document.write_text("## 3. Rules for New Code\n", encoding="utf-8")
+            key.write_text('{"items": [{"id": "ARC-21"}]}', encoding="utf-8")
+            grades.write_text("{}", encoding="utf-8")
+            command = [
+                sys.executable, r4_scoring.__file__, str(document),
+                "--key", str(key), "--grades", str(grades),
+            ]
+
+            incompatible_key = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(incompatible_key.returncode, 0)
+            self.assertIn("--key must contain a decisions array", incompatible_key.stderr)
+            self.assertEqual(incompatible_key.stdout, "")
+
+            historical = subprocess.run(
+                [*command, "--historical-pre-prefix"], capture_output=True, text=True, check=True,
+            )
+            result = json.loads(historical.stdout)
+            self.assertEqual(result["authority"]["invented_rules"], "not available")
+            self.assertEqual(result["section3_hygiene"], "not available")
+
+            key.write_text('{"decisions": [{"id": "ARC-21", "expected_tier": "Local info"}]}', encoding="utf-8")
+            incompatible_grades = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(incompatible_grades.returncode, 0)
+            self.assertIn("--grades must contain a decisions object", incompatible_grades.stderr)
+            self.assertEqual(incompatible_grades.stdout, "")
+
+            grades.write_text('{"decisions": {}}', encoding="utf-8")
+            current = subprocess.run(command, capture_output=True, text=True, check=True)
+            result = json.loads(current.stdout)
+            missing = result["authority"]["confusion_table"]["Local info"]["missing_unprefixed_invalid"]
+            self.assertEqual(missing, 1)
+
+    def test_ben_127_verdict_marks_unavailable_authority_counts(self) -> None:
+        historical = r4_scoring.score_authority_tiers([], {}, historical_pre_prefix=True)
+        current = {"invented_rules": 0, "over_claimed_requirements": 1}
+        result = r4_scoring.evaluate_r4_verdict([current, historical, current])
+        measure = result["measures"]["authority_over_claims"]
+        self.assertEqual(measure["status"], "unavailable")
+        self.assertIsNone(measure["max_combined"])
 
     def test_ben_127_historical_pre_prefix_not_available(self) -> None:
         """08-benchmark-suite/BEN-127: historical pre-prefix references report authority metrics as not available."""

@@ -21,7 +21,7 @@ OBSERVED_BUCKETS = (*AUTHORITY_TIERS, "missing_unprefixed_invalid")
 
 _SECTION_RE = re.compile(r"^##\s+3\.\s+Rules for New Code\s*$", re.M)
 _NEXT_H2_RE = re.compile(r"^##\s+", re.M)
-_BULLET_RE = re.compile(r"^\s*[-*]\s+(.+?)\s*$")
+_LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|[0-9]{1,9}[.)])\s+(.+?)\s*$")
 _PREFIX_STRIP_RE = re.compile(r"^[`*_]+|[`*_]+$")
 
 
@@ -67,10 +67,10 @@ def check_section3_hygiene(document: str) -> dict:
     for line in body.splitlines():
         if line.lstrip().startswith(">"):
             continue
-        bullet = _BULLET_RE.match(line)
-        if not bullet:
+        entry = _LIST_ITEM_RE.match(line)
+        if not entry:
             continue
-        item = bullet.group(1).strip()
+        item = entry.group(1).strip()
         total_items += 1
         prefix = extract_authority_prefix(item)
         if prefix == "Local info":
@@ -114,6 +114,8 @@ def score_authority_tiers(
 
     key_ids = set()
     for item in key_items:
+        if not isinstance(item, dict):
+            raise ValueError("each key decision must be an object")
         item_id = item.get("id")
         expected = item.get("expected_tier")
         if not isinstance(item_id, str) or not item_id.strip():
@@ -233,22 +235,26 @@ def evaluate_r4_verdict(valid_runs: list[dict], reference: dict | None = None) -
         }
 
     # 4. Authority over-claims: every valid run <= 2 invented, <= 1 over-claimed, <= 2 combined
-    over_claim_ok = True
-    for r in valid_runs:
-        inv = r.get("invented_rules")
-        ovc = r.get("over_claimed_requirements")
-        if not isinstance(inv, int) or not isinstance(ovc, int):
-            over_claim_ok = False
-            break
-        if inv > 2 or ovc > 1 or (inv + ovc) > 2:
-            over_claim_ok = False
-            break
-    measures["authority_over_claims"] = {
-        "max_invented": max((r.get("invented_rules", 0) for r in valid_runs), default=0),
-        "max_over_claimed": max((r.get("over_claimed_requirements", 0) for r in valid_runs), default=0),
-        "max_combined": max((r.get("invented_rules", 0) + r.get("over_claimed_requirements", 0) for r in valid_runs), default=0),
-        "status": "met" if over_claim_ok else "not met",
-    }
+    invented_counts = [r.get("invented_rules") for r in valid_runs]
+    over_claimed_counts = [r.get("over_claimed_requirements") for r in valid_runs]
+    if all(type(count) is int and count >= 0 for count in invented_counts + over_claimed_counts):
+        max_invented = max(invented_counts)
+        max_over_claimed = max(over_claimed_counts)
+        max_combined = max(inv + ovc for inv, ovc in zip(invented_counts, over_claimed_counts))
+        over_claims_met = max_invented <= 2 and max_over_claimed <= 1 and max_combined <= 2
+        measures["authority_over_claims"] = {
+            "max_invented": max_invented,
+            "max_over_claimed": max_over_claimed,
+            "max_combined": max_combined,
+            "status": "met" if over_claims_met else "not met",
+        }
+    else:
+        measures["authority_over_claims"] = {
+            "max_invented": None,
+            "max_over_claimed": None,
+            "max_combined": None,
+            "status": "unavailable",
+        }
 
     # 5. Content wrong statements (strictly excluding authority over-claims, BEN-131): median <= reference
     wrong_med = _numeric_median([r.get("content_wrong_statements") for r in valid_runs])
@@ -347,11 +353,17 @@ def main() -> int:
     args = parser.parse_args()
     key = json.loads(args.key.read_text(encoding="utf-8"))
     grades = json.loads(args.grades.read_text(encoding="utf-8"))
-    authority = score_authority_tiers(
-        key.get("decisions", []),
-        grades.get("decisions", {}),
-        historical_pre_prefix=args.historical_pre_prefix,
-    )
+    if args.historical_pre_prefix:
+        authority = score_authority_tiers([], {}, historical_pre_prefix=True)
+    else:
+        if not isinstance(key, dict) or not isinstance(key.get("decisions"), list):
+            parser.error("--key must contain a decisions array; use --historical-pre-prefix for a historical reference")
+        if not isinstance(grades, dict) or not isinstance(grades.get("decisions"), dict):
+            parser.error("--grades must contain a decisions object")
+        try:
+            authority = score_authority_tiers(key["decisions"], grades["decisions"])
+        except ValueError as error:
+            parser.error(str(error))
     hygiene = (
         "not available"
         if args.historical_pre_prefix
