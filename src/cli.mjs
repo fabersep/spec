@@ -281,6 +281,7 @@ async function runInit(flags) {
     for (const r of summary.results) {
       console.log(`  • ${r.label}: ${r.targets.join(', ')}`);
       for (const b of r.backups) console.log(yellow(`    would back up ${b.from} -> ${b.to} (not created by FaberSEP Spec)`));
+      reportLegacyBackups(r.legacyBackups);
       if (r.relinked.length > 0) console.log(`    would relink ${r.relinked.length} skills made by an earlier version into the per-skill tree`);
       for (const stale of r.staleRemoved || []) {
         console.log(`    would remove skill no longer shipped: ${stale}`);
@@ -290,9 +291,11 @@ async function runInit(flags) {
     return pinsPreview.failed ? 1 : 0;
   }
 
+  for (const r of summary.results) reportLegacyBackups(r.legacyBackups);
   const done = installEngines({
     engines: selectedIds,
     linkDev: flags.link,
+    onSkillBackup: (b) => console.log(yellow(`  backed up ${b.from} (not created by FaberSEP Spec) to: ${b.to}`)),
   });
 
   console.log(green(`✓ Installed FaberSEP Spec v${done.version}`));
@@ -310,7 +313,9 @@ async function runInit(flags) {
     const targetSummary =
       r.mode === 'plugin' ? r.targets[0] : `${r.targets.length} skills -> ${r.targets[0].replace(/\/faber-[^/]+$/, '')}`;
     console.log(`  ${green('✓')} ${bold(r.label.padEnd(22))} ${targetSummary} ${dim(`(${r.method})`)}`);
-    for (const b of r.backups) console.log(yellow(`    backed up ${b.from} (not created by FaberSEP Spec) to: ${b.to}`));
+    if (r.mode === 'plugin') {
+      for (const b of r.backups) console.log(yellow(`    backed up ${b.from} (not created by FaberSEP Spec) to: ${b.to}`));
+    }
     if (r.relinked.length > 0) console.log(dim(`    relinked ${r.relinked.length} skills made by an earlier version into the per-skill tree`));
     for (const stale of r.staleRemoved || []) {
       console.log(dim(`    removed skill no longer shipped: ${stale}`));
@@ -338,6 +343,12 @@ async function runInit(flags) {
   console.log(dim('  "Run faber-init-arch to document this repository\'s architecture."'));
   console.log('');
   return 0;
+}
+
+function reportLegacyBackups(backups = []) {
+  for (const backup of backups) {
+    console.log(yellow(`  ! Possible skill discovery conflict: ${backup}. See the manual recovery guide: https://github.com/fabersep/spec/blob/main/docs/guide.md#recovering-a-skill-backup`));
+  }
 }
 
 function runStatus() {
@@ -387,6 +398,7 @@ function runStatus() {
     if (e.installed && e.unmanagedSkills.length > 0) {
       console.log(`  ${''.padEnd(23)} ${yellow(`not managed: ${e.unmanagedSkills.join(', ')} (FaberSEP Spec did not create these; init backs them up)`)}`);
     }
+    reportLegacyBackups(e.legacyBackups);
     if (e.installed) console.log(`  ${''.padEnd(23)} ${dim(statusPinsLine(e.id))}`);
   }
   const warnings = staleWarnings(st);

@@ -92,7 +92,7 @@ To keep a first trial small, review one committed change in standalone mode. For
 | :--- | :--- |
 | Links in your AI tools and the global pins blocks | Removed. `~/.faber/spec-skills/` is removed with the last Codex or Cursor install and `~/.faber/spec/` once no tool uses it. If a pins block has broken markers, it is reported and kept, and so is `~/.faber/spec/`. Read the output. |
 | The `faber-spec` command | Stays. Remove it with `npm uninstall -g @fabersep/spec`. |
-| `<path>.bak.<timestamp>` backups | Stay. They hold your own files; check them before deleting. |
+| Timestamped backups | Stay. Independent Codex and Cursor skill backups are under `~/.faber/spec-skill-backups/`. See [manual recovery](guide.md#recovering-a-skill-backup). |
 | Specs, code edits and repository pins in your projects | Stay with the project. Remove a repository's pins with `faber-spec pins reset all --repo <path>`. |
 | Review records (`~/.faber/reviews/`) and discussion records (`~/.faber/discuss/`) | Stay. They are kept apart from the installation on purpose. |
 | History at the AI providers | Governed by each provider and account. |
