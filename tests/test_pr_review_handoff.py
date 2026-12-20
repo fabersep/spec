@@ -6,6 +6,7 @@ import io
 import json
 import os
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -119,6 +120,84 @@ class TestHandoffFile(unittest.TestCase):
     def handoff(self, data: dict, roots: list | None = None) -> Path:
         review_result.record(self.ledger, record_for(data), roots or [])
         return review_result.write(self.ledger, data, roots or [])
+
+    def git(self, repo: Path, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(repo), "-c", "core.hooksPath=/dev/null",
+             "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+             "-c", "commit.gpgSign=false", *args],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    def checkout_fixture(self) -> tuple[Path, str, str]:
+        checkout = self.root / "original"
+        checkout.mkdir()
+        self.git(checkout, "init", "-q")
+        (checkout / "tracked.txt").write_text("base\n")
+        self.git(checkout, "add", "tracked.txt")
+        self.git(checkout, "commit", "-qm", "base")
+        (checkout / "tracked.txt").write_text("reviewed\n")
+        self.git(checkout, "commit", "-qam", "reviewed")
+        return checkout, self.git(checkout, "rev-parse", "HEAD~"), self.git(checkout, "rev-parse", "HEAD")
+
+    def test_AC46_writer_uses_original_checkout_even_with_wrong_draft_and_dirty_tree(self) -> None:
+        checkout, base, head = self.checkout_fixture()
+        worktree = self.root / "review"
+        self.git(checkout, "worktree", "add", "--detach", str(worktree), head)
+        (checkout / "tracked.txt").write_text("dirty\n")
+        data = draft(base_sha=base, head_sha=head, head_matches_local=False)
+        path = self.write_draft(data)
+        code, out = quiet(review_result.main, ["write", str(self.ledger), str(path),
+                                               "--local-checkout", str(checkout)])
+        self.assertEqual(code, 0, out)
+        target = self.ledger / "result.json"
+        self.assertTrue(review_result.read(target, head)["head_matches_local"])
+        self.git(checkout, "reset", "--hard", base)
+        data["head_matches_local"] = True
+        data["action"] = "fix"
+        data["post_fix"] = {"findings": {"F-1": "ADDRESSED"}}
+        roots = [str(worktree), str(checkout)]
+        git_dir = self.git(worktree, "rev-parse", "--absolute-git-dir")
+        with mock.patch.dict(os.environ, {"GIT_DIR": git_dir, "GIT_WORK_TREE": str(worktree)}):
+            target = review_result.write(self.ledger, data, roots, checkout)
+        self.assertFalse(review_result.read(target, head)["head_matches_local"])
+        self.assertEqual(self.git(worktree, "rev-parse", "HEAD"), head)
+        for unknown in (None, self.root / "missing", self.root):
+            with self.subTest(unknown=unknown):
+                target = review_result.write(self.ledger, data, roots, unknown)
+                self.assertFalse(review_result.read(target, head)["head_matches_local"])
+
+    def test_AC47_live_commit_check_refuses_stale_or_unconfirmed_match(self) -> None:
+        checkout, base, head = self.checkout_fixture()
+        data = draft(base_sha=base, head_sha=head)
+        review_result.record(self.ledger, record_for(data), [])
+        target = review_result.write(self.ledger, data, [])
+        check = ["check", str(target), "--head", head, "--local-checkout", str(checkout)]
+        self.assertEqual(quiet(review_result.main, check)[0], 1)
+        review_result.write(self.ledger, data, [], checkout)
+        self.assertEqual(quiet(review_result.main, check)[0], 0)
+        self.git(checkout, "checkout", "--detach", base)
+        self.assertEqual(quiet(review_result.main, check)[0], 1)
+        self.assertEqual(quiet(review_result.main, ["check", str(target), "--head", head])[0], 0)
+
+    def test_AC48_working_tree_target_checks_reviewed_diff(self) -> None:
+        checkout, _, base = self.checkout_fixture()
+        tracked = checkout / "tracked.txt"
+        tracked.write_text("change under review\n")
+        code, out = quiet(review_result.main, ["working-tree-fingerprint", str(checkout), base])
+        self.assertEqual(code, 0, out)
+        data = draft(target="working-tree", pr_state="local", base_sha=base, head_sha=None)
+        rec = record_for(data)
+        rec["diff_fingerprint"] = out.strip()
+        review_result.record(self.ledger, rec, [])
+        target = review_result.write(self.ledger, data, [], checkout)
+        self.assertFalse(review_result.read(target)["head_matches_local"])
+        check = ["check", str(target), "--local-checkout", str(checkout)]
+        self.assertEqual(quiet(review_result.main, check)[0], 0)
+        tracked.write_text("different change\n")
+        code, out = quiet(review_result.main, check)
+        self.assertEqual(code, 1, out)
+        self.assertIn("no longer matches", out)
 
     def test_AC03_every_review_writes_versioned_handoff_file_private_to_the_user(self) -> None:
         path = self.write_draft(draft())

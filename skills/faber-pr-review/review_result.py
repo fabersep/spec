@@ -7,19 +7,24 @@
       and the uncovered files. Writes <ledger>/verified.json (0600). An earlier result.json in
       the ledger is kept as result.superseded-<time>.json, so it cannot stand in for this run.
       Exit 0 saved, 1 invalid record.
-  review_result.py write <ledger> <draft.json> [--root PATH ...]
+  review_result.py write <ledger> <draft.json> [--root PATH ...] [--local-checkout PATH]
       Derive the findings, counts, owner questions, uncovered files and verdict from
       <ledger>/verified.json; any of these the draft supplies must match it (a missing or extra
       finding ID is named). Rewrite absolute anchors under each --root (the temporary review
       worktree, the repository) as repository-relative paths, use recorded reviewer totals when
       available, mask secrets, write <ledger>/result.json (directory 0700, file 0600) bound to the
       record by its hash, and refresh the generated verified block in <ledger>/summary.md.
-      A draft inside the ledger is deleted once written, so no unmasked copy stays behind.
+      Derive the local head match from the explicitly supplied original checkout. A draft
+      inside the ledger is deleted once written, so no unmasked copy stays behind.
       Exit 0 written, 1 invalid draft or no verified record.
-  review_result.py check <result.json> [--head SHA]
+  review_result.py check <result.json> [--head SHA] [--local-checkout PATH]
       Validate a handoff file against the verified record next to it (and, with --head, the
-      expected reviewed head) and print a one-line summary. Exit 0 valid, 1 invalid, incomplete
+      expected reviewed head). With --local-checkout, also require the reviewed commit or
+      working-tree diff to still match in the original checkout before fixing.
+      Print a one-line summary. Exit 0 valid, 1 invalid, incomplete
       or stale, 3 written by a newer schema version than this reader understands.
+  review_result.py working-tree-fingerprint <local-checkout> <base>
+      Print the fingerprint of the tracked diff against the current, pinned HEAD.
 
 The secret masking is the shared one in faber-discuss/discuss_log.py, found next to this skill
 (../faber-discuss) or in the staged copy (~/.faber/spec/skills/faber-discuss)."""
@@ -31,6 +36,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -518,13 +524,50 @@ def _refresh_summary(ledger: Path, data: dict) -> None:
     _private_write(path, text)
 
 
-def write(ledger: Path, draft: dict, roots: list[str]) -> Path:
+def _checkout_git(checkout: Path, *args: str) -> bytes:
+    # Inherited Git overrides can redirect commands away from the supplied checkout.
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    return subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(checkout), *args],
+        env=env, capture_output=True, check=True, timeout=15,
+    ).stdout
+
+
+def _local_head(checkout: Path) -> str | None:
+    try:
+        if not checkout.is_absolute():
+            return None
+        root = _checkout_git(checkout, "rev-parse", "--show-toplevel").removesuffix(b"\n")
+        if not root or Path(os.fsdecode(root)).resolve() != checkout.resolve():
+            return None
+        return _checkout_git(checkout, "rev-parse", "--verify", "HEAD^{commit}").decode("ascii").strip()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        return None
+
+
+def working_tree_fingerprint(checkout: Path, base: str | None) -> str:
+    if not base or _local_head(checkout) != base:
+        raise Invalid("cannot confirm the working-tree base in the original checkout; review the current diff again")
+    try:
+        diff = _checkout_git(
+            checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", base, "--",
+        )
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise Invalid("cannot read the original checkout's diff; review the current diff again") from exc
+    return "sha256:" + hashlib.sha256(diff).hexdigest()
+
+
+def write(ledger: Path, draft: dict, roots: list[str], local_checkout: Path | None = None) -> Path:
     rec, digest = load_record(ledger)
     data = mask(relativize(draft, _roots(roots)))
     mismatches = _mismatches(data, rec)
     if mismatches:
         raise Invalid("handoff disagrees with the verified record: " + "; ".join(mismatches))
     data.update(derive(rec))
+    head = rec["head_sha"]
+    data["head_matches_local"] = (
+        head is not None and local_checkout is not None and _local_head(local_checkout) == head
+    )
     data["verified_record_sha256"] = digest
     data.setdefault("ledger_path", str(ledger))
     if data.get("engine_mode") == "cross-model":
@@ -543,7 +586,7 @@ def write(ledger: Path, draft: dict, roots: list[str]) -> Path:
     return target
 
 
-def read(path: Path, head: str | None = None) -> dict:
+def read(path: Path, head: str | None = None, local_checkout: Path | None = None) -> dict:
     """Load a handoff file and check it against its verified record (and the expected head).
 
     Raises Invalid for an invalid, incomplete or stale handoff, or SystemExit(3) on a newer schema."""
@@ -577,6 +620,14 @@ def read(path: Path, head: str | None = None) -> dict:
         raise Invalid("handoff disagrees with the verified record: " + "; ".join(mismatches))
     if head is not None and data["head_sha"] != head:
         raise Invalid(f"{path} reviewed head {data['head_sha']}, not the expected {head}; review again")
+    if local_checkout is not None:
+        if rec["head_sha"] is not None:
+            if not data["head_matches_local"] or _local_head(local_checkout) != rec["head_sha"]:
+                raise Invalid("cannot confirm the reviewed commit in the original checkout; sync it and review again")
+        elif rec["target"] != "working-tree" or working_tree_fingerprint(
+            local_checkout, rec["base_sha"]
+        ) != rec["diff_fingerprint"]:
+            raise Invalid("the original checkout no longer matches the reviewed working-tree diff; review again")
     return data
 
 
@@ -598,6 +649,7 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("ledger")
     w.add_argument("draft")
     w.add_argument("--root", action="append", default=[], help="absolute prefix to strip from paths (repeatable)")
+    w.add_argument("--local-checkout", type=Path, help="absolute original checkout root for the recorded head match")
     r = sub.add_parser("record")
     r.add_argument("ledger")
     r.add_argument("draft")
@@ -605,8 +657,15 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check")
     c.add_argument("result")
     c.add_argument("--head", help="expected reviewed head SHA (continuation against the same target)")
+    c.add_argument("--local-checkout", type=Path, help="require the original checkout to match before fixing")
+    f = sub.add_parser("working-tree-fingerprint")
+    f.add_argument("local_checkout", type=Path)
+    f.add_argument("base")
     args = parser.parse_args(argv)
     try:
+        if args.command == "working-tree-fingerprint":
+            print(working_tree_fingerprint(args.local_checkout, args.base))
+            return 0
         if args.command == "record":
             draft = Path(args.draft)
             target = record(Path(args.ledger), json.loads(draft.read_text()), args.root)
@@ -616,7 +675,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "write":
             draft = Path(args.draft)
-            target = write(Path(args.ledger), json.loads(draft.read_text()), args.root)
+            target = write(Path(args.ledger), json.loads(draft.read_text()), args.root, args.local_checkout)
             if draft.resolve().parent == Path(args.ledger).resolve() and draft.resolve() != target.resolve():
                 draft.unlink()
             print(f"result.json written: {target}")
@@ -624,7 +683,7 @@ def main(argv: list[str] | None = None) -> int:
             print(summary(data))
             print(shared_block(data), end="")
             return 0
-        print(summary(read(Path(args.result), args.head)))
+        print(summary(read(Path(args.result), args.head, args.local_checkout)))
         return 0
     except (Invalid, json.JSONDecodeError) as exc:
         print(f"ERROR: invalid handoff: {exc}", file=sys.stderr)

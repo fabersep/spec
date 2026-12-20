@@ -227,7 +227,7 @@ Every completed run then writes `result.json` next to `summary.md`, through `ski
 | :--- | :--- |
 | `schema_version` | `1` |
 | `target`, `base_sha`, `head_sha` | What was reviewed (`head_sha` is `null` for `working-tree`) |
-| `pr_state`, `head_matches_local` | `open`/`closed`/`merged`/`local`, and whether your local `HEAD` is the reviewed head |
+| `pr_state`, `head_matches_local` | `open`/`closed`/`merged`/`local`, and whether Git confirmed that your original checkout was at the reviewed commit when the handoff was written. A different or unavailable local head and a `working-tree` review all yield `false`. |
 | `action`, `engine_mode` | `review`/`fix`, `standalone`/`cross-model` |
 | `reviewer_cli`, `reviewer_model`, `reviewer_conversation_id`, `last_round_timestamp` | The external reviewer and its conversation, so a later tool can resume it while the prompt cache is warm (`null` in `standalone`) |
 | `uncached_tokens` | Tokens this run spent |

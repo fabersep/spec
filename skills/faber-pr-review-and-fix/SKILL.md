@@ -78,7 +78,7 @@ Follow `faber-pr-review` Steps 3 to 5 and Step 7 items 2 to 4 yourself, with `ac
   python3 <fix_state_path> attempt <ledger> <current-target-head> <phase> <safe-prompt.md> <estimated-uncached-tokens> <review-root> [--conversation <id>]
   ```
   Prepare the safe prompt separately from attempt filenames. For the first call, estimate cold startup, packet, and reply cost. For later calls use the most recent reviewer round's measured uncached usage, using the review round for the first debate or verification call. Use the applicable attempt's saved estimate if its usage is unknown. The helper checks the saved budget against measured usage, estimates reserved for unknown attempts, and the next estimate. It prints those amounts and reserves a fresh tag before dispatch. Read the reply and associate rulings with the printed tag. An interrupted launch without a known return code counts as an attempt. Recover from saved artifacts first; use a new tag for any permitted retry.
-- Save the verified set with `review_result.py record ... --root <worktree> --root <repo_root>` before any report, write `result.json` with `review_result.py write ... --root <worktree> --root <repo_root>`, then read it back with `python3 <review_result_path> check <ledger>/result.json --head <pinned head>` (omit `--head` for a `working-tree` target). Exit `3` (newer schema) or `1` (invalid, stale, unfinished, or a different head) stops the run with that message and starts no fix phase; the ledger is kept for recovery.
+- Save the verified set with `review_result.py record ... --root <worktree> --root <repo_root>` before any report, write `result.json` with `review_result.py write ... --root <worktree> --root <repo_root> --local-checkout <repo_root>`, then read it back with `python3 <review_result_path> check <ledger>/result.json --head <pinned head>` (omit `--head` for a `working-tree` target). Exit `3` (newer schema) or `1` (invalid, stale, unfinished, or a different head) stops the run with that message and starts no fix phase; the ledger is kept for recovery.
 
 Every later step reads the findings, verdict, `reviewer_conversation_id`, and `last_round_timestamp` from `result.json`, not from memory.
 
@@ -90,7 +90,7 @@ Every later step reads the findings, verdict, `reviewer_conversation_id`, and `l
 - **`NEEDS_DECISION`:** make no edits; present only the numbered `OQ-n` (plain language, recommended default), the unconfirmed `BLOCKER`/`security` items, and the uncovered files; go to Step 9 (`done`).
 - **`REQUEST_CHANGES`:** first check the fix preconditions, because a refused fix phase makes alignment pointless:
   - PR closed or merged → no edits; say the PR is closed/merged; go to Step 9 (`done`).
-  - `head_matches_local` is false → no edits; explain how to check out or sync the PR head (`gh pr checkout <n>`, `git pull`); go to Step 9 (`done`).
+  - Run `python3 <review_result_path> check <ledger>/result.json --local-checkout <repo_root> --head <pinned head>` (omit `--head` for `working-tree`). This requires both the recorded and current commit match for commit targets. For a `working-tree` target it checks the current diff against the verified fingerprint. If the check fails, report its recovery step, make no edits and go to Step 9 (`done`).
   - Otherwise continue with the verified `BLOCKER`/`MAJOR` findings only. Carry every `OQ-n`, unconfirmed item, and uncovered file into the final report untouched.
 
 ---
@@ -139,7 +139,7 @@ Save at stage `pre-fix` before these gates, and save their outcomes before patch
 ## Step 8: Fix and Verify Cycles (`max_fix_cycles`)
 
 For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` findings (original plus regressions) plus checks that newly fail:
-1. **Patch:** save stage `patch` with cycle `k` and the current worktree fingerprint. Make minimal surgical edits in the user's working tree for the open settled findings and regressions only.
+1. **Patch:** repeat the Step 5 checkout check immediately before patching for every commit-target cycle and before the first edit of a working-tree run, including after a pause. After recorded working-tree fixes, use the checkpoint's baseline and fix-diff checks. If the applicable check fails, stop without editing. Save stage `patch` with cycle `k` and the current worktree fingerprint. Make minimal surgical edits in the user's working tree for the open settled findings and regressions only.
 2. **Persist diffs and save stage `verify`:** write `fix-cumulative-<k>.diff` against `snapshot-tree`, including files created by the fix and excluding pre-existing untracked files and the ledger. Write `fix-cycle-<k>.diff` for this cycle. Save both files and the baseline references in the checkpoint immediately after the patch, before checks or reviewer calls. Leave earlier cycle diffs intact.
 3. **Checks:** if the fix touched test/build/CI configuration, re-confirm first; then re-run the confirmed checks. A check that passed at baseline and fails now is an open regression.
    Record check results in the checkpoint before calling the reviewer or yielding.
@@ -158,7 +158,7 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
 
 ## Step 9: End of Run
 
-1. If the fix phase ran, rewrite `result.json` through `review_result.py write` with `action: "fix"`, the final `checks_status`, total `uncached_tokens`, the latest `reviewer_conversation_id` / `last_round_timestamp`, and `post_fix`: `{stop_reason, cycles, findings: {F-n: ADDRESSED|NOT_ADDRESSED}, regressions, checks_before, checks_after}`. The `verdict` stays the initial PR verdict; omit the derived fields so they come from the same `verified.json`, and list only actionable finding IDs in `post_fix.findings`. Run `check` again after the rewrite.
+1. If the fix phase ran, rewrite `result.json` through `review_result.py write ... --local-checkout <repo_root>` with `action: "fix"`, the final `checks_status`, total `uncached_tokens`, the latest `reviewer_conversation_id` / `last_round_timestamp`, and `post_fix`: `{stop_reason, cycles, findings: {F-n: ADDRESSED|NOT_ADDRESSED}, regressions, checks_before, checks_after}`. The `verdict` stays the initial PR verdict; omit the derived fields and list only actionable finding IDs in `post_fix.findings`. Run the Step 4 handoff check again after the rewrite.
 2. At a terminal outcome save stage `complete`. Keep the pending stage for an explicit continuation when yielding. Run `python3 <fix_state_path> usage <ledger>` to report measured uncached tokens separately from estimates charged for attempts with unknown usage. Write the secret-redacted `<ledger>/summary.md`, then close the record and mask every file in the ledger:
    ```bash
    python3 <discuss_log_path> end <ledger> --reason done|cap|budget|error|stalemate|zero-progress

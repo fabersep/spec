@@ -54,7 +54,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
    - Resolve `base` (merge-base with default branch or explicit base) and `head` (`HEAD` or explicit commit).
    - For any local branch target (not `working-tree`), both diff inspection and disk verification read the pinned `HEAD` commit content (excluding uncommitted working-tree edits).
 3. **Explicit `working-tree` target:**
-   - Reviews uncommitted working-tree changes against `HEAD`; note explicitly that there is no head commit hash.
+   - Reviews the tracked diff from `git -C <repo_root> diff --binary --no-ext-diff --no-textconv --no-color <base_sha> --`. Pin local `HEAD` as the base and report that the target has no head commit. Before inspecting the diff, capture `python3 <review_result_path> working-tree-fingerprint <repo_root> <base_sha>` for the verified record's `diff_fingerprint`. Recheck it before recording findings. If it changed or cannot be read, review the current diff again before writing a completed handoff.
 
 ### Empty Diff Check & One-Line Confirmation
 
@@ -65,7 +65,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 
 ### Temporary Worktree Isolation & Cleanup
 
-- If the caller passed a `worktree`, use it for every read and reviewer call, skip the rest of this section, and leave its cleanup to the caller.
+- Before switching directories, keep the absolute root of the user's original checkout as `repo_root`. If the caller passed a `worktree`, use it as the review root for reads and reviewer calls, skip the rest of this section, and leave cleanup to the caller. Omit `--local-checkout` if the original root is unavailable.
 - Create a unique temporary `git worktree` outside the repository (`git worktree add --detach <tmp-dir> <pinned-ref-or-HEAD>`) for a remote PR or a non-working-tree local target when the checkout is dirty or cross-model review is selected.
 - Keep the temporary worktree alive until the entire run finishes (including any `standalone` fallback or pass 2 verification).
 - **Guaranteed cleanup:** On completion, refusal, timeout, or interrupt, remove the temporary worktree (`git worktree remove --force <tmp-dir>` and `git worktree prune`) and delete any namespaced temporary ref (`git update-ref -d refs/faber-review/...`). If cleanup fails, report the exact leftover path or ref in the final output.
@@ -199,7 +199,7 @@ Evaluate the change across all five axes:
 3. **Handoff file `result.json` (completed reviews, both engines, outputs and actions):** write a draft to `<ledger>/result.draft.json`, then run
    ```bash
    python3 <review_result_path> write <ledger> <ledger>/result.draft.json \
-     --root <worktree_path> --root <repo_root>
+     --root <worktree_path> --root <repo_root> --local-checkout <repo_root>
    ```
    The draft carries the run metadata; leave out `actionable_findings`, `unconfirmed_critical`, `minor_count`, `existing_debt_count`, `owner_questions`, `uncovered_files` and `verdict`, which the writer derives from `verified.json`. A supplied value must match the record exactly: a missing or extra finding ID is named and nothing is written. The writer validates schema version `1` and verdict precedence, converts absolute anchors under a supplied root to repository-relative paths, masks secrets, writes `result.json` (`0600`) bound to the record (`verified_record_sha256`), refreshes one generated verified block in `summary.md`, prints that block, and deletes the draft. Copy the verdict, findings, `OQ-n`, unconfirmed items and uncovered files of both report formats from that printed block, and `uncached_tokens` from the written result.
    On exit `1`, do not report a completed review. If the draft disagrees, fix the draft; if the record itself was wrong, re-verify and run `record` again (which sets the earlier handoff aside), then `write`. `python3 <review_result_path> check <ledger>/result.json [--head <sha>]` re-checks a handoff against its record at any time. Fields (all present, `null` when not applicable):
@@ -210,7 +210,7 @@ Evaluate the change across all five axes:
    | `target` | PR number/URL, branch, or `working-tree` |
    | `base_sha` / `head_sha` | Pinned commits (`head_sha` `null` for `working-tree`) |
    | `pr_state` | `open`, `closed`, `merged`, or `local` |
-   | `head_matches_local` | Whether local `HEAD` equals the reviewed head |
+   | `head_matches_local` | Writer-derived from Git in the original checkout. Leave it out of the draft. False for an unknown or different local head or a `working-tree` review. |
    | `action` / `engine_mode` | This run's `review`\|`fix` and `standalone`\|`cross-model` |
    | `reviewer_cli` / `reviewer_model` / `reviewer_conversation_id` | From the last reviewer round (`null` in `standalone`) |
    | `last_round_timestamp` | ISO-8601 end time of the last reviewer round, or `null` |

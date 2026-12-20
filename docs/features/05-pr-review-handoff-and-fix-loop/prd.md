@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.prd
 type: prd
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-15
+last_updated: 2026-12-20
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Product Requirements Document (PRD)
@@ -74,7 +74,7 @@ last_updated: 2026-12-15
 | `target` | string | PR identifier, branch, or `working-tree`. |
 | `base_sha` / `head_sha` | string \| null | Pinned commits (`null` for `working-tree` head). |
 | `pr_state` | `open` \| `closed` \| `merged` \| `local` | State of the reviewed target. |
-| `head_matches_local` | boolean | Whether local `HEAD` equals the reviewed head. |
+| `head_matches_local` | boolean | Whether Git confirmed at write time that the original user checkout's `HEAD` equals the pinned reviewed commit. |
 | `action` | `review` \| `fix` | Action of the run that wrote the file. |
 | `engine_mode` | `standalone` \| `cross-model` | Review engine. |
 | `reviewer_cli` / `reviewer_model` | string \| null | External reviewer (`cross-model` only). |
@@ -97,6 +97,7 @@ last_updated: 2026-12-15
 - **Derived, never retyped:** `actionable_findings`, `unconfirmed_critical`, `minor_count`, `existing_debt_count`, `owner_questions`, `uncovered_files` and `verdict` come from the record. Any of them a draft supplies must match exactly; a missing or extra finding ID is named and nothing is written. The writer adds one generated verified block (with each finding's evidence and minimal fix) to `summary.md` and prints it, so the full and compact reports copy the same set. `result.json` is written last, so a refused write leaves no new handoff.
 - **No stale stand-in:** saving a new record keeps any earlier `result.json` as `result.superseded-<time>.json`. `check` re-reads the record next to the handoff and refuses a missing handoff, a missing or changed record, a result without the binding, or (with `--head`) a different reviewed head, and names the recovery step.
 - **Limit:** agreement with the record cannot reveal a defect that was never found or never recorded at verification.
+- **Local head at write time:** for every initial handoff and post-fix rewrite, derive `head_matches_local` from Git in the explicitly identified original user checkout. A temporary review worktree and the command's current directory are never fallback sources. A missing or unreadable checkout, unresolved `HEAD`, different commit, or review without a head commit produces `false`. A contradictory draft value has no effect. Uncommitted changes do not affect commit equality.
 
 ### FR-03: Orchestration Skill (`faber-pr-review-and-fix`) — Invocation, Review Pass & Fast-Path Exit
 - Starts only when the user explicitly asks for `faber-pr-review-and-fix` or `/faber-pr-review-and-fix` (never unprompted).
@@ -119,7 +120,7 @@ last_updated: 2026-12-15
 - If no settled `BLOCKER`/`MAJOR` finding remains after debate, the skill exits without taking a snapshot or editing files and reports the outcome plus any `OQ-n`.
 
 ### FR-05: Budget- & Progress-Bounded Iterative Surgical Fix Loop (`max_fix_cycles`)
-- Enforces the same pre-fix safety gates as `faber-pr-review`: refuses closed/merged PRs, requires local `HEAD` to match the reviewed PR head, stops for explicit confirmation on a dirty working tree (and before touching any file with pre-existing uncommitted edits), and takes a non-destructive pre-fix snapshot that never alters the user's git stash.
+- Enforces the same pre-fix safety gates as `faber-pr-review`: refuses closed/merged PRs, stops for explicit confirmation on a dirty working tree (and before touching any file with pre-existing uncommitted edits), and takes a non-destructive pre-fix snapshot that never alters the user's git stash. For commit targets, the orchestrated fix requires a positive handoff flag and a fresh check that the original checkout is still at the reviewed commit before edits. For an explicit working-tree target, the reviewed diff fingerprint must still match before the first edit. If the applicable check fails or cannot be completed, stop without editing and explain how to recover. Continuations with recorded edits use the saved baseline and fix-diff checks below.
 - Local checks are confirmed once per run with the exact command shown; confirmation is asked again only if a fix edits test, build, or CI configuration. If the user declines, `checks_status` is `declined` and fixing continues without checks.
 - Check results are part of each verification: a check that passes before the fix and fails after it counts as an open regression.
 - In each fix cycle `k` (default `max_fix_cycles=5`, user-configurable, sharing the run's `budget`):
@@ -235,3 +236,5 @@ flowchart TD
 | 2026-12-13 | approval | items of the 2026-12-13 waiver row | Codex | none | Approved by the owner | private |
 | 2026-12-15 | waiver | `FR-02` verified record, derived handoff fields and stale-result checks; `FR-03` handoff check before branching; `AC-40`–`AC-45` | Claude | none | Owner chose direct implementation without a separate discussion | private |
 | 2026-12-15 | approval | items of the 2026-12-15 waiver row | Claude | none | Approved by the owner | private |
+| 2026-12-20 | waiver | `FR-02` local head at write time, `FR-05` pre-fix target checks, `AC-46`–`AC-48` | Codex | none | Owner waived a separate discussion after local Git reproduction confirmed the defect in both directions | private |
+| 2026-12-20 | approval | items of the 2026-12-20 waiver row | Codex | none | Approved by the owner | private |

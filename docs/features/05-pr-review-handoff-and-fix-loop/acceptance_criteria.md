@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-15
+last_updated: 2026-12-20
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
@@ -61,6 +61,9 @@ last_updated: 2026-12-15
 | `AC-43` | `FR-02`, `FR-05` | Boundary | A fix run keeps the initial verdict and only known finding IDs | `Verified` (`test_pr_review_handoff.py: AC43`) |
 | `AC-44` | `FR-02`, `FR-03` | Error Handling | A stale, edited, unbound or unfinished handoff is not trusted | `Verified` (`test_pr_review_handoff.py: AC44`) |
 | `AC-45` | `FR-02` | Error Handling | The verified record is private, masked and repository-relative | `Verified` (`test_pr_review_handoff.py: AC45`) |
+| `AC-46` | `FR-02` | Boundary | Git in the original checkout determines the handoff's commit match | `Pending` |
+| `AC-47` | `FR-05` | Error Handling | An unverified or changed commit target stops before edits | `Pending` |
+| `AC-48` | `FR-02`, `FR-05` | Boundary | A working-tree review uses the reviewed diff to establish its fix baseline | `Pending` |
 
 ---
 
@@ -137,6 +140,11 @@ last_updated: 2026-12-15
 - **GIVEN:** a candidate whose evidence quotes a secret and whose anchor is under the temporary worktree.
 - **WHEN:** the record is saved with `--root <worktree>`.
 - **THEN:** `verified.json` is `0600` in a `0700` ledger, the secret is masked, the anchor is repository-relative, and the unmasked draft inside the ledger is deleted.
+
+#### Scenario AC-46: The original checkout determines the handoff's commit match
+- **GIVEN:** a review pinned to a commit, with an optional temporary worktree at that commit.
+- **WHEN:** the handoff is written or updated, including with a draft that claims the opposite of what Git reports.
+- **THEN:** the match is true if Git confirms the original checkout is at the pinned commit, even with uncommitted changes. The match is false if the original checkout differs or its head cannot be confirmed, even if the temporary worktree is at the pinned commit.
 
 ### Group B: Orchestration Entry & Alignment (`FR-03`, `FR-04`)
 
@@ -257,6 +265,16 @@ last_updated: 2026-12-15
 - **GIVEN:** the target head or working tree differs from the last recorded state
 - **WHEN:** the caller explicitly continues the ledger
 - **THEN:** the run reports the mismatch before another edit or reviewer call.
+
+#### Scenario AC-47: An unverified or changed commit target stops before edits
+- **GIVEN:** a completed review of a commit with actionable findings.
+- **WHEN:** the handoff could not confirm a match in the original checkout, or a fresh check before fixing can no longer confirm that match.
+- **THEN:** the fix phase makes no edits and reports how to recover.
+
+#### Scenario AC-48: A working-tree review uses the reviewed diff to establish its fix baseline
+- **GIVEN:** a review of uncommitted changes with actionable findings, a recorded diff fingerprint, and no reviewed head commit.
+- **WHEN:** the handoff is written and the orchestrator evaluates whether to start fixing.
+- **THEN:** the handoff reports no commit match. Fixing can start only when the current diff matches the reviewed fingerprint and the existing dirty-tree confirmations have been obtained. If the diff changed or cannot be verified, the fix phase makes no edits.
 
 ### Group D: Reviewer Failures, Worktree & Budget (`FR-06`, `FR-07`)
 
