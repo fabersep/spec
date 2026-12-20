@@ -74,6 +74,44 @@ class TestR4Scoring(unittest.TestCase):
         self.assertEqual(result["under_claimed"], 1)
         self.assertEqual(result["confusion_table"]["Explicit requirement"]["Scoped default"], 1)
 
+    def test_ben_122_grade_without_elements_complete_gets_no_tier_credit(self) -> None:
+        """08-benchmark-suite/BEN-122: tier credit needs an explicit elements_complete true."""
+        key = [
+            {"id": "ARC-21:api:errors", "expected_tier": "Explicit requirement"},
+            {"id": "ARC-22:api:pagination", "expected_tier": "Scoped default"},
+        ]
+        grades = {
+            "ARC-21:api:errors": {"observed_tier": "Explicit requirement"},
+            "ARC-22:api:pagination": {"observed_tier": "Scoped default", "elements_complete": False},
+        }
+        result = r4_scoring.score_authority_tiers(key, grades)
+        self.assertEqual(result["explicit_requirement_accuracy"], {"numerator": 0, "denominator": 1, "rate": 0.0})
+        self.assertEqual(result["scoped_default_accuracy"], {"numerator": 0, "denominator": 1, "rate": 0.0})
+        self.assertEqual(result["confusion_table"]["Explicit requirement"]["Explicit requirement"], 1)
+
+    def test_ben_122_rejects_non_boolean_grade_flags(self) -> None:
+        """08-benchmark-suite/BEN-122: grade flags must be booleans and grades must be objects."""
+        key = [{"id": "ARC-21:api:errors", "expected_tier": "Explicit requirement"}]
+        for grade in (
+            {"observed_tier": "Explicit requirement", "elements_complete": "yes"},
+            {"observed_tier": "Explicit requirement", "answered_once": 1},
+            "Explicit requirement",
+        ):
+            with self.assertRaises(ValueError):
+                r4_scoring.score_authority_tiers(key, {"ARC-21:api:errors": grade})
+
+    def test_ben_126_and_ben_130_empty_section3_fails(self) -> None:
+        """08-benchmark-suite/BEN-126 & BEN-130: a Section 3 with no rule items fails hygiene."""
+        document = (
+            "## 3. Rules for New Code\n\n"
+            "> [List around ten to twenty key rules.]\n\n"
+            "## 4. Runtime Components & Deployment\n"
+        )
+        result = r4_scoring.check_section3_hygiene(document)
+        self.assertTrue(result["section_found"])
+        self.assertEqual(result["total_items"], 0)
+        self.assertFalse(result["passed"])
+
     def test_ben_126_and_ben_130_section3_hygiene(self) -> None:
         """08-benchmark-suite/BEN-126 & BEN-130: Section 3 rejects Local info and unprefixed rule lines."""
         clean_doc = (

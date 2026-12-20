@@ -79,7 +79,8 @@ def check_section3_hygiene(document: str) -> dict:
             unprefixed_items.append(item)
 
     return {
-        "passed": not local_info_items and not unprefixed_items,
+        # An empty Section 3 (template placeholder only) is not a usable rule list.
+        "passed": total_items > 0 and not local_info_items and not unprefixed_items,
         "section_found": True,
         "total_items": total_items,
         "local_info_items": local_info_items,
@@ -129,6 +130,12 @@ def score_authority_tiers(
     unknown = sorted(set(grades) - key_ids)
     if unknown:
         raise ValueError(f"grades contain unknown key item ids: {unknown}")
+    for grade_id, grade in grades.items():
+        if not isinstance(grade, dict):
+            raise ValueError(f"grade for {grade_id} must be an object")
+        for flag in ("answered_once", "elements_complete"):
+            if flag in grade and not isinstance(grade[flag], bool):
+                raise ValueError(f"{flag} for {grade_id} must be true or false")
 
     confusion = {
         expected: {bucket: 0 for bucket in OBSERVED_BUCKETS}
@@ -144,13 +151,15 @@ def score_authority_tiers(
         item_id = item["id"]
         expected = item["expected_tier"]
         grade = grades.get(item_id)
-        if not isinstance(grade, dict) or not grade.get("answered_once", True):
+        # A missing grade or answered_once false is a missing/duplicate answer.
+        # Tier credit needs an explicit elements_complete true (FR-18).
+        if grade is None or grade.get("answered_once", True) is False:
             observed = "missing_unprefixed_invalid"
             elements_complete = False
         else:
             raw_obs = grade.get("observed_tier")
             observed = raw_obs if raw_obs in AUTHORITY_TIERS else "missing_unprefixed_invalid"
-            elements_complete = bool(grade.get("elements_complete", True))
+            elements_complete = grade.get("elements_complete") is True
 
         confusion[expected][observed] += 1
 
