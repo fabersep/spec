@@ -161,6 +161,23 @@ When someone adds a “resume subscription” button months later, a fresh agent
 
 ---
 
+## How it compares
+
+Plenty of tools generate spec templates or run diff-only PR reviews. FaberSEP Spec combines **cross-model verification**, **base-commit trust**, and **sourced coding standards** in one lightweight setup:
+
+| | Generic PR / prompt skills | Heavy spec frameworks | **FaberSEP Spec** |
+| :--- | :--- | :--- | :--- |
+| **Second-model critique** | None (single model checks itself) | Rarely built in | **Read-only cross-model loops** (`faber-discuss`, `faber-pr-review`, `-and-fix`) |
+| **PR trust boundary** | Diff-only; PR can relax its own rules | Usually no deep PR review | **Reads specs & rules from base commit**, verifies on disk, redacts secrets |
+| **Coding standards** | Ad-hoc prompt notes | Usually none | **59 sourced, stack-aware rules** loaded on demand (`faber-standards`) |
+| **Repo footprint** | Copy-pasted files per repo | Dozens of templates & configs | **Zero boilerplate** — installed in `~/.faber/spec/`; only the `docs/` you ask for |
+| **AI tool support** | Usually one tool | Single tool or custom wrapper | **Claude Code, Antigravity, OpenAI Codex, Cursor** — same `docs/` & skills |
+| **Token cost & safety** | Grows per rule; unbounded loops | Heavy always-on prompts | **778 tokens** idle (**0** with `--pins none`); bounded rounds, never auto-commits |
+
+See **[Why FaberSEP Spec?](docs/why-faber-spec.md)** for full comparisons and when a short `AGENTS.md` is enough.
+
+---
+
 ## By the numbers
 
 Real measurements from our own repositories and public fixtures — with limits documented openly in [What has been measured](docs/benchmarks.md):
