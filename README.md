@@ -1,26 +1,111 @@
 <h1><img src="docs/assets/logo.svg" alt="" width="28" height="28" align="absmiddle"> FaberSEP Spec</h1>
 
-Open-source skills for AI coding assistants. Turn product decisions into testable examples in your repository, then check later changes against what you agreed.
+**Spec-driven development for AI coding agents.** Eight open-source skills for Claude Code, Antigravity, OpenAI Codex and Cursor.
 
-## What changed in one millisecond?
+Ask an agent to “let customers cancel their subscription.” It can write the code and pass every test. But should customers lose access today or keep it until the end of the month? If the team never wrote down the answer, the agent is making a product decision.
 
-A team agrees that an invitation expires at exactly 5,000 ms. A patch lets it through at that instant. The test still passes because it now checks 5,001 ms.
+**We believe every project should keep its goals, architecture and feature requirements alongside the code.** FaberSEP Spec helps you describe the behavior you expect, write tests for it and ask a second model to check the design and the code. The implementation can change many times. The agreed behavior holds until your team decides to change it.
 
-Spec asks your assistant to compare the patch with the original requirement. That gives you a concrete question to resolve: should the code change, or did the team decide to change the rule?
+[Get started](#try-a-review-on-your-branch) · [See a worked review](docs/examples/invite-expiry.md) · [Explore the evidence](docs/benchmarks.md) · [FAQ](docs/faq.md)
 
-<p align="center">
-  <img src="docs/assets/invite-expiry.svg" alt="At expiry the rule rejects the invite and the patch accepts it. The passing test checks one millisecond later." width="560">
-</p>
+## Give the agent project context
 
-Explore this public example: [read the original requirement](https://github.com/fabersep/spec-bench-fixture/blob/cfaf106504f664547134640ed4e2cdc0ecbab46a/docs/features/01-team-invites/acceptance_criteria.md#L12) · [inspect the two-file change](https://github.com/fabersep/spec-bench-fixture/compare/cfaf106504f664547134640ed4e2cdc0ecbab46a...04f215371f3f8070e9a02b1d2beeeff1035030bb) · [walk through the review](docs/examples/invite-expiry.md)
+### Set the direction with a Master PRD
 
----
+The **Master Product Requirements Document** (`docs/master-prd.md`) tells the agent who the product serves, what it promises them and what's out of scope. If the product promises access for the full paid period, the agent has a reason to keep access active after cancellation.
+
+In [six tasks on a sample billing service](bench/results/2026-12-08-2b-master-prd-orientation/SUMMARY.md), the agent passed all six core test suites but made only **three** decisions that matched the product goals. With the Master PRD and an instruction to consult it, **five** decisions matched and five suites passed.
+
+> Run `faber-init-master-prd` and flag any gaps in our product goals.
+
+[Draft or refresh the Master PRD](docs/skills/faber-init-master-prd.md) · [Read ours](docs/master-prd.md)
+
+### Show the agent how the architecture works
+
+Where does the system enforce access? Is there a background job that ends it? The agent traces the code to draft `docs/architecture.md`, recording how components interact, which conventions to follow and what it couldn't verify. Spec's [default context rule](rules/project-context.md) asks the agent to read the relevant parts of both project documents before making changes.
+
+With [only the architecture guide and Master PRD](bench/results/2026-12-10-r3-v2-docs-comprehension/SUMMARY.md), a fresh agent answered 17 of 21 questions about the billing service correctly, including how subscriptions, storage and webhooks worked. In [five separate coding tasks](docs/benchmarks.md#faber-init-arch), agents passed all 10 convention checks with either version of the architecture guide we tested.
+
+> Run `faber-init-arch` on this repository and flag anything you can't verify.
+
+[Create or refresh the architecture guide](docs/skills/faber-init-arch.md) · [Read ours](docs/architecture.md)
+
+### Recover the behavior of existing features
+
+If a product already ships, start with the code and tests. The agent drafts requirements and acceptance examples under `docs/features/`. Review them with the team so an old bug doesn't become a new requirement.
+
+> Run `faber-extract-features` and show me the feature list before writing files.
+
+[Document a repository or one module](docs/skills/faber-extract-features.md)
+
+## Agree on behavior before coding
+
+### Specify a feature with testable examples
+
+Talk through cancellation with your agent. Once you agree, the agent confirms an outline and writes two files for the feature.
+
+- **`prd.md`** records the requirement and its purpose. Customers who cancel keep access through the period they paid for.
+- **`acceptance_criteria.md`** expresses the requirement as concrete examples using behavior-driven development (BDD).
+
+**Given** a customer has paid through June 30, **when** they cancel on June 10, **then** they can still use paid features on June 20.
+
+> Use `faber-new-feature` to write the cancellation spec we just agreed on.
+
+[Write a feature PRD and acceptance scenarios](docs/skills/faber-new-feature.md)
+
+### Ask a second model what the design missed
+
+What if a customer cancels twice? The first draft may say nothing about duplicate emails. With `faber-discuss`, a second model challenges the proposal. Your agent checks the objections and revises the scenarios. You resolve open questions and approve the spec.
+
+> Run `faber-discuss` on the cancellation spec. Look for missing cases.
+
+In [our installer design](docs/benchmarks.md#featured-one-decision-through-a-real-spec-discussion), the reviewer spotted a missing recovery plan if installation failed halfway. The team added three acceptance scenarios and tests. Across [27 feature discussions](docs/benchmarks.md#real-use-27-spec-discussions), reviewers raised 160 product questions for the people making the decisions.
+
+[Run a design discussion](docs/skills/faber-discuss.md) · [What the second model reads and costs](docs/trust-privacy-cost.md)
+
+## Build and review against the spec
+
+### Apply engineering standards to the implementation
+
+Where should the cancellation rule live? Drawing on Alistair Cockburn's *Hexagonal Architecture*, [ARCH-01](skills/faber-standards/references/ARCH-01.md) keeps business decisions separate from the billing provider. Drawing on Martin Fowler's *Service Layer*, [ARCH-02](skills/faber-standards/references/ARCH-02.md) keeps the rule out of the HTTP handler so a background job can use it too.
+
+The [index of 59 rules](skills/faber-standards/references/README.md) connects engineering decisions to examples and checks. The [source guide](docs/standards/SOURCES.md) credits each principle and explains how we apply it. The agent selects the rules for the files you're changing and accounts for project exceptions.
+
+> Run `faber-standards`, then implement the approved cancellation spec and write tests for each acceptance scenario.
+
+**Test the promise to the customer.** If you replace the billing provider, the June 20 test should still pass unchanged. If you change the cancellation policy, update the requirement, BDD scenarios and affected tests together. Link each scenario to the tests that prove it.
+
+[Select standards for your stack](docs/skills/faber-standards.md) · [Trace a scenario to its test](skills/faber-standards/references/TEST-07.md)
+
+### Have another model review the pull request
+
+Suppose the patch cuts off access on June 10 and changes its test to expect that result. The suite passes. A reviewer reading the **spec from before the change** can still point to the June 20 scenario and ask whether the team approved a new policy.
+
+> Run `faber-pr-review` on this branch in cross-model mode. Show the evidence for each finding.
+
+The second model inspects the patch without editing it. Your agent verifies the findings and returns a verdict, leaving product decisions to you. Standalone review uses your current agent alone.
+
+[Review a branch or pull request](docs/skills/faber-pr-review.md) · [See the cross-model review results](bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md)
+
+### Recheck the fixes
+
+A fix can break another scenario. On [our own PR #77](docs/benchmarks.md#faber-pr-review-and-fix), the reviewer found three regressions introduced by earlier fixes. The test suite had passed after every round.
+
+> Run `faber-pr-review-and-fix` on this branch in cross-model mode.
+
+Your agent fixes verified blockers and major defects, runs project checks and asks the reviewer to verify the edits. The default limit is five rounds. The edits stay uncommitted for you to inspect.
+
+[Set review limits or resume a run](docs/skills/faber-pr-review-and-fix.md)
+
+## What the next feature inherits
+
+When someone adds a “resume subscription” button months later, a new agent can read the cancellation decision, reuse the same access rules and run the existing tests alongside the new ones. Nobody has to find the original chat to explain why a customer who cancelled on June 10 still has access on June 20.
 
 ## Try a review on your branch
 
-You need **Node.js 20 or newer**, npm, Git, **Python 3** and a supported assistant: Claude Code, Antigravity, OpenAI Codex or Cursor.
+You need **Node.js 20 or newer**, npm, Git, **Python 3** and one of the supported coding assistants listed above.
 
-Setup changes settings in the AI tools you select, for every project. Standalone review uses only your current assistant; an optional second reviewer model can read project files and uses its own tokens. [See what changes, what gets shared and how to control costs](docs/trust-privacy-cost.md).
+Setup changes settings in the AI tools you select across all projects. Standalone review uses only your current assistant. Design discussions and cross-model reviews require a second signed-in tool that can read project files and uses its own tokens. [See what changes, what gets shared and how to control costs](docs/trust-privacy-cost.md).
 
 **1. In your terminal, install and preview.** Preview shows what setup would change without writing anything.
 
@@ -29,7 +114,7 @@ npm install -g @fabersep/spec
 faber-spec init --preview
 ```
 
-**2. Connect your tools and check them.** `init` lists the tools it detected, pre-ticked, then asks which pins (short always-on rules) to turn on. Untick a tool to skip it; unticking one that is already installed removes Spec from it. Press `q` or `Esc` on either screen to cancel without changes. It backs up anything it did not create before replacing it.
+**2. Connect your tools.** `init` preselects detected tools, then asks which always-on rules (pins) to enable. Deselecting an installed tool removes Spec from it. Press `q` or `Esc` to cancel without changes. Setup backs up files it did not create before replacing them.
 
 ```bash
 faber-spec init
@@ -38,42 +123,15 @@ faber-spec status
 
 Your tools should say `installed`.
 
-**3. In your assistant, ask for a review.** Open a **new session** in a repository whose branch has committed changes, then ask:
+**3. Open a new session** on a branch with committed changes and ask your agent for a review.
 
-> *"Run faber-pr-review on my current branch in standalone review mode. Show which requirements you checked and what you couldn't verify."*
+> Run `faber-pr-review` on my current branch in standalone review mode. Show which requirements you checked and what you couldn't verify.
 
-**What you get:** the reviewed range (base and head commits), a verdict (`APPROVE`, `REQUEST_CHANGES` or `NEEDS_DECISION`) and the evidence behind each finding. It uses your current assistant, leaves your code unchanged and saves its results outside the repository, under `~/.faber/reviews/`. Fixing code and posting comments are separate choices you make later. If the branch has no committed changes, it says so and stops.
+The agent reports the commits it reviewed, its verdict and the evidence behind each finding. It leaves your code unchanged and saves the result under `~/.faber/reviews/`.
 
 Something off? Run `faber-spec status`, then see [Troubleshooting](docs/guide.md#troubleshooting).
 
-## Start where you are
-
-- **Planning a feature?** [Turn a rough idea into examples](docs/skills/faber-new-feature.md) you can approve before implementation.
-- **Joining an existing project?** [Map its architecture](docs/skills/faber-init-arch.md) and mark the questions only the team can answer.
-- **Reviewing a change?** [Follow a real diff](docs/examples/invite-expiry.md) from requirement to finding, even without installing.
-
-[Why Spec](docs/why-faber-spec.md) · [How it works](docs/how-it-works.md) · [All eight skills](docs/skills/README.md) · [Setup and commands](docs/guide.md) · [Trust, privacy and cost](docs/trust-privacy-cost.md)
-
----
-
-## Everyday use
-
-Ask your assistant in plain words and name the skill. Each one runs only when you ask for it.
-
-| You want to | Ask your assistant | You get |
-| :--- | :--- | :--- |
-| Specify a feature you have talked through | *"Use faber-new-feature to write the spec for invite expiry."* | A short outline to approve, then `prd.md` and `acceptance_criteria.md` under `docs/features/` |
-| Describe the product | *"Run faber-init-master-prd."* | `docs/master-prd.md`: users, journeys, non-goals, open gaps |
-| Document how the code is built | *"Run faber-init-arch."* | `docs/architecture.md`, checked against the code |
-| Bring an existing project up to date | *"Run faber-extract-features."* | One short spec per feature in `docs/features/` |
-| Load coding rules before you change code | *"Run faber-standards before implementing this."* | [Applicable rules](docs/standards/README.md) and checks for the finished change |
-| Get a second model's view on a design | *"Run faber-discuss on this design."* | Checked objections, a reviewed spec and questions for you |
-| Review a pull request or branch | *"Run faber-pr-review on PR #42."* | A verdict with evidence; your code is not changed |
-| Review, fix and re-check in bounded rounds | *"Run faber-pr-review-and-fix on this branch."* | Uncommitted fixes for verified problems, stopping when clean or when a cap is reached |
-
-`faber-discuss` and the optional `cross-model` review use a second AI tool, which reads your project and uses its own tokens. Everything else runs in the assistant you already use. Each skill's page has its options and examples: [all eight skills](docs/skills/README.md).
-
-In the terminal:
+## Manage installed skills and rules
 
 ```bash
 faber-spec status          # what is installed in each tool
@@ -81,11 +139,7 @@ faber-spec pins            # the always-on rules (pins) and their size
 faber-spec pins off lesson # turn one off; `faber-spec pins on <id>` turns one on
 ```
 
-**Pins** are short rules that hold in every session, such as "read the relevant spec before changing code". Each one says where it applies, so it stays quiet in other repositories. Idle cost: **778 tokens** per session for the default-on pins; `faber-spec init --pins none` makes it zero. [Every pin](docs/guide.md#pins-always-on-rules).
-
-## Measured
-
-In the maintainers' own work, a second model reviewed 27 real feature specs before any code was written. It raised 479 findings and 160 questions for the owner. The authoring model accepted almost all of the findings, which shows the two models agreed, not that every finding was right. [What each skill did in tests and real use, what people still did, and what is not measured yet](docs/benchmarks.md)
+**Pins** are short instructions such as “read the relevant spec before changing code.” Each one says where it applies. Allow **778 tokens** per session for the default-on pins. Use `faber-spec init --pins none` to turn them all off. [See every pin](docs/guide.md#pins-always-on-rules)
 
 ## Updating and removing
 
@@ -96,23 +150,6 @@ faber-spec status
 ```
 
 Start a new chat afterwards so your assistant loads the new skills. To remove it, run `faber-spec uninstall`, then `npm uninstall -g @fabersep/spec`; your `docs/` folders, backups and review records stay. [Updating from 0.9.0 and what remains after removal](docs/guide.md#updating-and-removing).
-
-## Common questions
-
-**Do I need to know how to write specs?**
-No. Talk through the idea in plain chat first; when you say write, the assistant confirms a short outline, writes the spec and gives you a summary to approve.
-
-**Does my team need to install it?**
-No. The specs are plain Markdown in your repository; anyone can read them and review against them. [What teammates get](docs/trust-privacy-cost.md#7-what-do-teammates-get-without-installing-it).
-
-**Can I run it without installing globally?**
-Yes: `npx @fabersep/spec init`. See [Commands and flags](docs/guide.md#commands-and-flags).
-
-**When is it not worth it?**
-Throwaway scripts and tiny projects where a short `CLAUDE.md` already keeps your assistant on track. [Why Spec](docs/why-faber-spec.md) compares it with plain instruction files and other spec tools.
-
-**Something went wrong.**
-Run `faber-spec status`, then see [Troubleshooting](docs/guide.md#troubleshooting) or [open an issue](https://github.com/fabersep/spec/issues).
 
 ## Learn more
 
