@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCatalog, pinsVersion, removeGlobalBlock, shippedPins } from './pins.mjs';
-import { legacySkillBackups, planSkillBackup, withSkillBackup } from './skill-backups.mjs';
+import { legacySkillBackups, planSkillBackup, withSkillBackups } from './skill-backups.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -491,9 +491,9 @@ function commitStore(store, _failAt = null) {
 }
 
 // Puts the store back as it was before this run (a later step failed).
-function restoreStore(store) {
-  fs.rmSync(store.canonicalRoot, { recursive: true, force: true });
-  if (store.movedTo) fs.renameSync(store.movedTo, store.canonicalRoot);
+function restoreStore(root, movedTo) {
+  fs.rmSync(root, { recursive: true, force: true });
+  if (movedTo) fs.renameSync(movedTo, root);
 }
 
 // Links a store folder into the tree, or (where links are denied) copies it with the marker.
@@ -550,8 +550,7 @@ function stageSkillsTree({ canonicalRoot, treeRoot, plan, _failAt = null, _denyL
     if (movedTo) fs.renameSync(movedTo, treeRoot);
     throw new Error(`Could not publish the per-skill tree at ${treeRoot} (${err.message}); the previous one was restored.`);
   }
-  const leftover = movedTo && !plan.backup ? cleanupPrevious(movedTo, 'tree-cleanup', _failAt) : null;
-  return { shared, leftover };
+  return { shared, movedTo };
 }
 
 // Plans the --link store step (feature 02 FR-02): the checkout is never touched; an
@@ -602,25 +601,31 @@ function linkStoreTemplates(checkoutRoot, canonicalRoot, plan) {
   const dst = path.join(canonicalRoot, 'templates');
   if (!fs.existsSync(src)) return;
   if (plan.backup) fs.renameSync(canonicalRoot, plan.backup);
-  if (plan.templatesBackup) {
-    if (isSymlink(dst)) {
-      // Keep the link usable from its new place: point the backup at the absolute target.
-      fs.symlinkSync(literalTarget(dst), plan.templatesBackup, process.platform === 'win32' ? 'junction' : 'dir');
-      fs.unlinkSync(dst);
-    } else {
-      fs.renameSync(dst, plan.templatesBackup);
-    }
-  } else if (lexists(dst)) {
-    fs.rmSync(dst, { recursive: true, force: true });
-  }
-  fs.mkdirSync(canonicalRoot, { recursive: true });
   try {
-    fs.symlinkSync(src, dst, process.platform === 'win32' ? 'junction' : 'dir');
-  } catch (err) {
-    if (!err || !['EPERM', 'EACCES', 'EXDEV'].includes(err.code)) throw err;
-    copyTree(src, dst);
-    writeMeta(dst);
+    if (plan.templatesBackup) {
+      if (isSymlink(dst)) {
+        // Keep the link usable from its new place: point the backup at the absolute target.
+        fs.symlinkSync(literalTarget(dst), plan.templatesBackup, process.platform === 'win32' ? 'junction' : 'dir');
+        fs.unlinkSync(dst);
+      } else {
+        fs.renameSync(dst, plan.templatesBackup);
+      }
+    } else if (lexists(dst)) {
+      fs.rmSync(dst, { recursive: true, force: true });
+    }
+    fs.mkdirSync(canonicalRoot, { recursive: true });
+    try {
+      fs.symlinkSync(src, dst, process.platform === 'win32' ? 'junction' : 'dir');
+    } catch (err) {
+      if (!err || !['EPERM', 'EACCES', 'EXDEV'].includes(err.code)) throw err;
+      copyTree(src, dst);
+      writeMeta(dst);
+    }
+  } catch (error) {
+    if (plan.backup) restoreStore(canonicalRoot, plan.backup);
+    throw error;
   }
+  return plan.backup;
 }
 
 function linkOrCopyDir(src, dst, plan, _failAt = null, _denyLinks = false) {
@@ -741,21 +746,62 @@ export function installEngines({
     }
   }
 
-  let treeShared = null;
+  const publishSkill = (t) => linkOrCopyDir(t.src, t.dst, { action: 'create' }, _failAt, _denyLinks);
+  const failSkillBackup = () => simulated('skill-backup', _failAt);
+  const reportSkillBackup = (t) => onSkillBackup({ from: t.dst, to: t.backup });
+  const dependent = plans.flatMap(({ targets }) => targets.filter((t) => t.skillBackup?.dependsOnMovedStore));
+  const methods = new Map();
   const leftovers = [];
+  let store = null;
+  let tree = null;
+
+  function publishStores() {
+    if (linkDev) {
+      const movedTo = linkStoreTemplates(effectiveRoot, canonicalRoot, storePlan);
+      if (movedTo) store = { movedTo, backedUpTo: movedTo };
+      return;
+    }
+    store = stageCanonicalInstall({ userHome, sourceRoot, plan: storePlan, deferCleanup: true, _failAt });
+    try {
+      if (treePlan) tree = stageSkillsTree({ canonicalRoot, treeRoot, plan: treePlan, _failAt, _denyLinks });
+    } catch (error) {
+      restoreStore(canonicalRoot, store.movedTo);
+      throw new Error(`${error.message} The store was restored too.`, { cause: error });
+    }
+  }
+
   if (!dryRun) {
-    if (linkDev) linkStoreTemplates(effectiveRoot, canonicalRoot, storePlan);
-    else {
-      const store = stageCanonicalInstall({ userHome, sourceRoot, plan: storePlan, deferCleanup: true, _failAt });
-      let tree = null;
-      try {
-        if (treePlan) tree = stageSkillsTree({ canonicalRoot, treeRoot, plan: treePlan, _failAt, _denyLinks });
-      } catch (err) {
-        restoreStore(store);
-        throw new Error(`${err.message} The store was restored too.`);
-      }
-      treeShared = tree?.shared ?? null;
-      for (const p of [tree?.leftover, commitStore(store, _failAt)]) if (p) leftovers.push(p);
+    if (dependent.length) {
+      // Keep the previous stores and the original link entries until every skill
+      // whose links depend on a moved store has published successfully.
+      withSkillBackups(dependent.map((t) => t.skillBackup), (onRollback) => {
+        publishStores();
+        if (store) onRollback(() => restoreStore(canonicalRoot, store.movedTo));
+        if (tree) onRollback(() => restoreStore(treeRoot, tree.movedTo));
+        for (const t of dependent) {
+          methods.set(t.dst, publishSkill(t));
+          const installed = fs.lstatSync(t.dst);
+          onRollback(() => {
+            const current = fs.lstatSync(t.dst, { throwIfNoEntry: false });
+            if (!current) return;
+            if (current.dev !== installed.dev || current.ino !== installed.ino) {
+              throw new Error(`Another entry now occupies ${t.dst}.`);
+            }
+            fs.rmSync(t.dst, { recursive: true });
+          });
+        }
+      }, failSkillBackup);
+      for (const t of dependent) reportSkillBackup(t);
+    } else {
+      publishStores();
+    }
+    if (tree && !treePlan.backup) {
+      const leftover = cleanupPrevious(tree.movedTo, 'tree-cleanup', _failAt);
+      if (leftover) leftovers.push(leftover);
+    }
+    if (store) {
+      const leftover = commitStore(store, _failAt);
+      if (leftover) leftovers.push(leftover);
     }
   }
 
@@ -764,13 +810,11 @@ export function installEngines({
     let method = 'symlink';
     for (const t of targets) {
       if (dryRun) continue;
-      if (t.skillBackup) {
-        method = withSkillBackup(
-          t.skillBackup,
-          () => linkOrCopyDir(t.src, t.dst, { action: 'create' }, _failAt, _denyLinks),
-          () => simulated('skill-backup', _failAt),
-        );
-        onSkillBackup({ from: t.dst, to: t.backup });
+      if (methods.has(t.dst)) {
+        method = methods.get(t.dst);
+      } else if (t.skillBackup) {
+        method = withSkillBackups([t.skillBackup], () => publishSkill(t), failSkillBackup);
+        reportSkillBackup(t);
       } else {
         method = linkOrCopyDir(t.src, t.dst, t, _failAt, _denyLinks);
       }
@@ -803,7 +847,7 @@ export function installEngines({
       ? {
           root: treeRoot,
           action: treePlan.ownership === 'staged' ? 'refresh' : 'create',
-          shared: treeShared,
+          shared: tree?.shared ?? null,
           manifestAbove: manifestAbove(treeRoot),
         }
       : null,

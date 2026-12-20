@@ -688,3 +688,80 @@ for (const phase of ['skill-backup', 'link']) {
     assert.deepEqual(skillBackupsOf(home, 'codex', 'faber-discuss'), []);
   }));
 }
+
+test('AC-133: an external alias stays usable after it is retargeted', withHome((home) => {
+  const skill = path.join(home, '.codex', 'skills', 'faber-discuss');
+  const first = path.join(home, 'version-1');
+  const second = path.join(home, 'version-2');
+  const current = path.join(home, 'current');
+  customSkill(skill);
+  customSkill(first, 'version 1\n');
+  customSkill(second, 'version 2\n');
+  fs.symlinkSync(first, current);
+  fs.symlinkSync(current, path.join(skill, 'absolute'));
+  fs.symlinkSync(path.relative(skill, current), path.join(skill, 'relative'));
+
+  const result = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
+  assert.equal(result.code, 0, result.out);
+  const [bundle] = skillBackupsOf(home, 'codex', 'faber-discuss');
+  const payload = path.join(bundle, 'skill');
+  fs.unlinkSync(current);
+  fs.symlinkSync(second, current);
+  fs.rmSync(first, { recursive: true });
+
+  assert.equal(fs.readlinkSync(path.join(payload, 'absolute')), current);
+  for (const name of ['absolute', 'relative']) {
+    assert.equal(fs.readFileSync(path.join(payload, name, 'SKILL.md'), 'utf8'), 'version 2\n');
+  }
+}));
+
+test('AC-132: an unrelated dangling discovery root does not block preview or install', withHome((home) => {
+  const cursor = path.join(home, '.cursor', 'skills');
+  fs.mkdirSync(path.dirname(cursor));
+  fs.symlinkSync(path.join(home, 'missing'), cursor);
+  customSkill(path.join(home, '.codex', 'skills', 'faber-discuss'));
+  const before = snapshot(home);
+
+  const preview = runCli(home, ['init', '--engine', 'codex', '--pins', 'none', '--preview']);
+  assert.equal(preview.code, 0, preview.out);
+  assert.match(preview.out, /spec-skill-backups/);
+  assert.deepEqual(snapshot(home), before);
+
+  const result = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
+  assert.equal(result.code, 0, result.out);
+  const [bundle] = skillBackupsOf(home, 'codex', 'faber-discuss');
+  assert.equal(fs.readFileSync(path.join(bundle, 'skill', 'SKILL.md'), 'utf8'), 'My own skill, not FaberSEP.\n');
+  assert.equal(fs.readlinkSync(cursor), path.join(home, 'missing'));
+}));
+
+test('AC-132: a dangling discovery root cannot be activated by creating the backup parent', withHome((home) => {
+  const cursor = path.join(home, '.cursor', 'skills');
+  fs.mkdirSync(path.dirname(cursor));
+  fs.symlinkSync(path.join(home, '.faber', 'spec-skill-backups'), cursor);
+  customSkill(path.join(home, '.codex', 'skills', 'faber-discuss'));
+  const before = snapshot(home);
+
+  const result = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
+  assert.notEqual(result.code, 0, result.out);
+  assert.match(result.out, /resolves inside a tool’s skills directory/);
+  assert.deepEqual(snapshot(home), before);
+}));
+
+for (const mode of ['store', 'tree', 'link']) {
+  test(`AC-135: failed publication restores a skill linked into the relocated ${mode}`, withHome((home) => {
+    const root = mode === 'tree' ? getSkillsTreeRoot(home) : getCanonicalRoot(home);
+    const target = path.join(root, 'independent');
+    const skill = path.join(home, '.codex', 'skills', 'faber-discuss');
+    customSkill(target, 'independent skill\n');
+    fs.mkdirSync(path.dirname(skill), { recursive: true });
+    fs.symlinkSync(target, skill);
+
+    assert.throws(() => installEngines({
+      engines: ['codex'], userHome: home, linkDev: mode === 'link', _failAt: 'link',
+    }), /simulated link failure.*restored/);
+    assert.equal(fs.readlinkSync(skill), target);
+    assert.equal(fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8'), 'independent skill\n');
+    assert.deepEqual(backupsOf(root), []);
+    assert.deepEqual(skillBackupsOf(home, 'codex', 'faber-discuss'), []);
+  }));
+}
