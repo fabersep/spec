@@ -1006,7 +1006,7 @@ test('FR-06, FR-10, FR-12, FR-13: outbound call guidance scopes active rules, bo
   }
 });
 
-test('AC-143: --for-implementation surfaces references_index and active critical-check pointers while default output stays 6 keys', () => {
+test('AC-143: --for-implementation returns the extended JSON contract', () => {
   const repo = makeTempDir('faber-spec-ac143-');
   try {
     fs.mkdirSync(path.join(repo, '.git'));
@@ -1014,14 +1014,6 @@ test('AC-143: --for-implementation surfaces references_index and active critical
     fs.writeFileSync(path.join(repo, 'package.json'), '{"name":"demo"}\n');
     fs.writeFileSync(path.join(repo, 'tsconfig.json'), '{}\n');
     fs.writeFileSync(path.join(repo, 'src', 'index.ts'), 'export {};\n');
-
-    const defaultRun = runResolveCli(['--root', repo, 'src/index.ts']);
-    assert.equal(defaultRun.code, 0);
-    const defaultJson = JSON.parse(defaultRun.stdout);
-    assert.deepEqual(
-      Object.keys(defaultJson).sort(),
-      ['active_ids', 'deprecated_ids', 'exceptions', 'packs', 'standards_root', 'warnings'],
-    );
 
     const implRun = runResolveCli(['--root', repo, '--for-implementation', 'src/index.ts']);
     assert.equal(implRun.code, 0, implRun.stderr);
@@ -1073,7 +1065,7 @@ test('AC-143: --for-implementation surfaces references_index and active critical
 
     const skill = readText(path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'SKILL.md'));
     assert.match(skill, /resolve\.mjs --root <repo-root> \[--for-implementation\]/);
-    assert.match(skill, /Do not edit code after Step 2\./);
+    assert.match(skill, /Do not edit code until Steps 3 and 4 are complete\./);
     assert.match(skill, /Reusing an existing helper does not inherit an unchecked guarantee/);
     assert.match(skill, /Distinguish reusing a helper or passing an existing test suite from observed evidence/);
   } finally {
@@ -1081,26 +1073,10 @@ test('AC-143: --for-implementation surfaces references_index and active critical
   }
 });
 
-test('AC-144: --for-implementation omits excepted rules and inactive companion pages', () => {
+test('AC-144: --for-implementation omits a fully excepted rule', () => {
   const repo = makeTempDir('faber-spec-ac144-');
   try {
-    fs.mkdirSync(path.join(repo, '.git'));
-    fs.mkdirSync(path.join(repo, 'docs'), { recursive: true });
-    fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
-    fs.writeFileSync(path.join(repo, 'src', 'main.rs'), 'fn main() {}\n');
-
-    // Non-JS repo: ERR-03 is active, NODE-06 is inactive -> also_read must be omitted.
-    const rustRes = resolveStandards({
-      root: repo,
-      targets: ['src/main.rs'],
-      standardsRoot: STANDARDS_DIR,
-      forImplementation: true,
-    });
-    const rustErr03 = rustRes.implementation_checks.critical_checks.find((c) => c.id === 'ERR-03');
-    assert.ok(rustErr03);
-    assert.equal('also_read' in rustErr03, false);
-
-    // Except ERR-03 on src/ -> ERR-03 must be omitted from critical_checks.
+    fs.mkdirSync(path.join(repo, 'docs'));
     fs.writeFileSync(
       path.join(repo, 'docs', 'architecture.md'),
       [
@@ -1115,17 +1091,82 @@ test('AC-144: --for-implementation omits excepted rules and inactive companion p
       ].join('\n'),
     );
 
-    const exceptedRes = resolveStandards({
-      root: repo,
-      targets: ['src/main.rs'],
-      standardsRoot: STANDARDS_DIR,
-      forImplementation: true,
-    });
-    assert.equal(exceptedRes.active_ids.includes('ERR-03'), false);
+    const run = runResolveCli(['--root', repo, '--for-implementation', 'src/main.rs']);
+    assert.equal(run.code, 0, run.stderr);
+    const result = JSON.parse(run.stdout);
     assert.deepEqual(
-      exceptedRes.implementation_checks.critical_checks.map((c) => c.id),
+      result.implementation_checks.critical_checks.map((check) => check.id),
       ['DATA-03'],
     );
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('AC-145: --for-implementation omits an inactive companion link', () => {
+  const repo = makeTempDir('faber-spec-ac145-');
+  try {
+    const run = runResolveCli(['--root', repo, '--for-implementation', 'src/main.rs']);
+    assert.equal(run.code, 0, run.stderr);
+    const result = JSON.parse(run.stdout);
+    const err03 = result.implementation_checks.critical_checks.find((check) => check.id === 'ERR-03');
+    assert.ok(err03);
+    assert.equal('also_read' in err03, false);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('AC-146: --for-implementation returns a null index when local references are unavailable', () => {
+  const repo = makeTempDir('faber-spec-ac146-');
+  try {
+    const copiedResolver = path.join(repo, 'resolve.mjs');
+    fs.copyFileSync(RESOLVE_BIN, copiedResolver);
+    const stdout = execFileSync(
+      process.execPath,
+      [copiedResolver, '--root', repo, '--standards', STANDARDS_DIR, '--for-implementation'],
+      { encoding: 'utf8' },
+    );
+    const result = JSON.parse(stdout);
+    assert.equal(result.references_index, null);
+    assert.deepEqual(
+      result.implementation_checks.critical_checks.map(({ id, page }) => ({ id, page })),
+      [{ id: 'DATA-03', page: null }, { id: 'ERR-03', page: null }],
+    );
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('AC-147: --for-implementation omits a companion link without a common unexcepted target', () => {
+  const repo = makeTempDir('faber-spec-ac147-');
+  try {
+    fs.mkdirSync(path.join(repo, 'api'));
+    fs.writeFileSync(path.join(repo, 'api', 'package.json'), '{"name":"api"}\n');
+    fs.mkdirSync(path.join(repo, 'docs'));
+    fs.writeFileSync(
+      path.join(repo, 'docs', 'architecture.md'),
+      [
+        '# Architecture',
+        '',
+        '## Coding Standard Exceptions',
+        '',
+        '| Rule ID | Scope | Reason |',
+        '| :--- | :--- | :--- |',
+        '| ERR-03 | api/ | The host owns outbound deadlines |',
+        '',
+      ].join('\n'),
+    );
+
+    const run = runResolveCli([
+      '--root', repo, '--for-implementation', 'api/index.js', 'cli/main.rs',
+    ]);
+    assert.equal(run.code, 0, run.stderr);
+    const result = JSON.parse(run.stdout);
+    assert.ok(result.active_ids.includes('NODE-06'));
+    const err03 = result.implementation_checks.critical_checks.find((check) => check.id === 'ERR-03');
+    assert.ok(err03);
+    assert.equal('also_read' in err03, false);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

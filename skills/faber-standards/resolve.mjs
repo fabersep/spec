@@ -440,7 +440,7 @@ function resolveRulePage(referencesDir, ruleId) {
   return fs.existsSync(pagePath) ? pagePath : null;
 }
 
-function buildImplementationChecks(activeIds, referencesDir) {
+function buildImplementationChecks(activeIds, referencesDir, hasSharedOutboundTarget) {
   const activeSet = new Set(activeIds);
   const criticalChecks = [];
 
@@ -460,7 +460,7 @@ function buildImplementationChecks(activeIds, referencesDir) {
       check:
         'For any outbound call, trace reused helpers to the real transport; if it does not guarantee finishing at a deadline, enforce a bounded timeout, release owned timers on every exit, preserve the project retry and failure contract, and verify with a transport that never settles plus transient versus permanent failure checks.',
     };
-    if (activeSet.has('NODE-06')) {
+    if (activeSet.has('NODE-06') && hasSharedOutboundTarget) {
       entry.also_read = [{ id: 'NODE-06', page: resolveRulePage(referencesDir, 'NODE-06') }];
     }
     criticalChecks.push(entry);
@@ -697,8 +697,17 @@ export function resolveStandards({
 
   if (forImplementation) {
     const referencesDir = findReferencesDir({ invokedScriptPath });
+    const outboundTargets = new Set(targetsByRule.get('ERR-03'));
+    const outboundExceptions = exceptedPathsByRule.get('ERR-03');
+    const cancellationExceptions = exceptedPathsByRule.get('NODE-06');
+    const hasSharedOutboundTarget = [...(targetsByRule.get('NODE-06') ?? [])].some(
+      (target) =>
+        outboundTargets.has(target) &&
+        !outboundExceptions?.has(target) &&
+        !cancellationExceptions?.has(target),
+    );
     result.references_index = referencesDir ? path.join(referencesDir, 'README.md') : null;
-    result.implementation_checks = buildImplementationChecks(activeIds, referencesDir);
+    result.implementation_checks = buildImplementationChecks(activeIds, referencesDir, hasSharedOutboundTarget);
   }
 
   return result;
