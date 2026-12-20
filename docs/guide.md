@@ -23,7 +23,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start, and
 After `npm install -g @fabersep/spec`, running `faber-spec init` does two things:
 
 1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the four templates (`templates/`), the eight `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
-2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code, one link per skill for Codex and Cursor. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`.
+2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code. For Codex and Cursor it also stages `~/.faber/spec-skills/`, a copy of the eight skills whose `rules`, `templates` and `standards` link back to `~/.faber/spec/`, and links each skill there. That folder has no plugin manifest above it, so Codex lists the skills by their plain names (`faber-pr-review`, not `faber-spec:faber-pr-review`). Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`; a local standards pack added later then reaches Codex and Cursor after the next `init`.
 
 Nothing is written into your project repositories. Skills write only the `docs/` files you ask them for.
 
@@ -33,10 +33,10 @@ Nothing is written into your project repositories. Skills write only the `docs/`
 | :--- | :--- | :--- | :--- |
 | **Antigravity** | `~/.gemini` | `~/.gemini/config/plugins/faber-spec` | Plugin (`plugin.json`, skills, rules) |
 | **Claude Code** (CLI and desktop app) | `~/.claude` | `~/.claude/skills/faber-spec` | Plugin (`.claude-plugin/plugin.json`, skills) |
-| **OpenAI Codex** | `~/.codex` | `~/.codex/skills/faber-*` | One link per skill |
-| **Cursor** | `~/.cursor` | `~/.cursor/skills/faber-*` | One link per skill |
+| **OpenAI Codex** | `~/.codex` | `~/.codex/skills/faber-*` | One link per skill into `~/.faber/spec-skills/` |
+| **Cursor** | `~/.cursor` | `~/.cursor/skills/faber-*` | One link per skill into `~/.faber/spec-skills/` |
 
-Each skill finds the rules and templates next to itself (`../../rules/`, `../../templates/`) and falls back to `~/.faber/spec/`, so plugin and per-skill layouts behave the same.
+Each skill finds the rules and templates next to itself (`../../rules/`, `../../templates/`) and falls back to `~/.faber/spec/`, so plugin and per-skill layouts behave the same. Codex and Cursor links made by 0.13.0 or earlier point straight into `~/.faber/spec/skills/`; the next `init` for those tools relinks them into `~/.faber/spec-skills/` without backups (`--preview` lists them as relinks). With `--link`, Codex and Cursor link into your checkout, whose plugin manifest makes Codex show `faber-spec:` names there.
 
 To check that a tool really loads the plugin:
 
@@ -197,7 +197,7 @@ faber-spec uninstall --engine cursor                           # remove from one
 npm uninstall -g @fabersep/spec                                # remove the global command
 ```
 
-`uninstall` leaves review and discussion records under `~/.faber/reviews/` and `~/.faber/discuss/`, `.bak.<timestamp>` backups and repository pins in place; see [what remains after removal](trust-privacy-cost.md#6-what-remains-after-removal).
+`uninstall` removes `~/.faber/spec-skills/` with the last Codex or Cursor install. It leaves review and discussion records under `~/.faber/reviews/` and `~/.faber/discuss/`, `.bak.<timestamp>` backups and repository pins in place; see [what remains after removal](trust-privacy-cost.md#6-what-remains-after-removal).
 
 `init --yes` installs into **every tool it detects**, not only the ones you used before; use `--engine <list>` to name the tools instead. Start a new chat in your AI tool after updating so it loads the new skills.
 
@@ -210,7 +210,8 @@ npm uninstall -g @fabersep/spec                                # remove the glob
 - **Your repositories.** `init` and `uninstall` never write to or delete anything in a project; `docs/` folders stay as they are. Only an explicit `faber-spec pins … --repo <path>` writes a repository's `AGENTS.md`.
 - **Folders and links that are not its own.** A `faber-*` name or a `SKILL.md` file is not enough: a path counts as FaberSEP Spec's only when it carries the `.faber-spec-meta.json` marker (or, for a plugin folder, the `faber-spec` plugin manifest), or is a link into FaberSEP Spec's own store or a FaberSEP Spec checkout. Anything else at a target path is moved to `<path>.bak.<timestamp>` before `init` links, and `uninstall` leaves it alone. Backups are never removed.
 - **`~/.faber/spec/` when it is not its own.** If that folder holds files FaberSEP Spec did not write, `init` moves it to `~/.faber/spec.bak.<timestamp>` and `uninstall` leaves it alone. A new store is built next to the old one first; if anything fails, the previous one stays in place. If one of your links reaches your own files through `~/.faber/spec/`, `init` and `uninstall` stop and say which link to move.
-- **Other packages' `faber-*` skills.** The update cleanup removes only links into FaberSEP Spec's own store.
+- **`~/.faber/spec-skills/` when it is not its own.** The same rules apply: `status` says `not managed`, `uninstall` keeps it, and `init` for Codex or Cursor moves it to `~/.faber/spec-skills.bak.<timestamp>` (an init for Antigravity or Claude Code alone leaves it untouched). The store is updated first and the skills folder second; if the second step fails, both are put back as they were.
+- **Other packages' `faber-*` skills.** The update cleanup removes only links into FaberSEP Spec's own store or skills folder.
 
 ## Working from source
 

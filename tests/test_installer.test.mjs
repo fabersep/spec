@@ -86,7 +86,7 @@ test('AC-03: installEngines stages canonical store and wires plugin + per-skill 
     for (const skill of expectedSkills) {
       const codexSkill = path.join(home, '.codex', 'skills', skill);
       const cursorSkill = path.join(home, '.cursor', 'skills', skill);
-      const expectedTarget = fs.realpathSync(path.join(canonical, 'skills', skill));
+      const expectedTarget = fs.realpathSync(path.join(home, '.faber', 'spec-skills', 'skills', skill));
       assert.equal(fs.realpathSync(codexSkill), expectedTarget);
       assert.equal(fs.realpathSync(cursorSkill), expectedTarget);
     }

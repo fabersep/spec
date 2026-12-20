@@ -12,6 +12,7 @@ import {
   PACKAGE_ROOT,
   getCanonicalRoot,
   getSkillNames,
+  getSkillsTreeRoot,
   getStatus,
   installEngines,
   uniqueBackupPath,
@@ -140,7 +141,7 @@ test('AC-62: init backs up an independent skill directory and a user link before
   const [linkBak] = backupsOf(path.join(home, '.codex', 'skills', 'faber-new-feature'));
   assert.equal(fs.readlinkSync(linkBak), mine);
   assert.equal(fs.readFileSync(path.join(mine, 'SKILL.md'), 'utf8'), 'linked skill\n');
-  assert.equal(fs.realpathSync(p), path.join(getCanonicalRoot(home), 'skills', 'faber-discuss'));
+  assert.equal(fs.realpathSync(p), path.join(getSkillsTreeRoot(home), 'skills', 'faber-discuss'));
 }));
 
 for (const args of [['uninstall', '--engine', 'cursor'], ['uninstall'], ['init', '--undo']]) {
@@ -273,16 +274,17 @@ for (const failAt of ['stage', 'backup', 'publish']) {
       if (failAt === 'backup' && kind === 'managed') return; // managed stores are not backed up
       const store = getCanonicalRoot(home);
       const before = snapshot(store);
+      const siblings = fs.readdirSync(path.dirname(store)).sort();
       assert.throws(() => installEngines({ engines: ['codex'], userHome: home, _failAt: failAt }), /simulated/);
       assert.deepEqual(snapshot(store), before);
-      assert.deepEqual(fs.readdirSync(path.dirname(store)).sort(), ['spec']);
+      assert.deepEqual(fs.readdirSync(path.dirname(store)).sort(), siblings);
     }));
   }
 }
 
-test('AC-65 (c): a user link escaping through the store blocks replacing or removing it', withHome((home) => {
+test('AC-65 (c), AC-129: a user link escaping through the per-skill tree blocks replacing or removing it', withHome((home) => {
   installEngines({ engines: ['codex'], userHome: home });
-  const store = getCanonicalRoot(home);
+  const store = getSkillsTreeRoot(home);
   const user = path.join(home, 'user-skill');
   customSkill(user);
   const inner = path.join(store, 'skills', 'faber-discuss');

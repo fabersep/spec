@@ -239,13 +239,18 @@ async function runInit(flags) {
   if (deselectedIds.length > 0) {
     const removed = uninstallEngines({
       engines: deselectedIds,
-      // The store stays when other tools are being installed in this run.
+      // The store stays when other tools are being installed in this run, and the per-skill
+      // tree stays when a per-skill tool is (feature 02 FR-03).
       removeCanonical: selectedIds.length === 0,
+      keepSkillsTree: summary.skillsTree !== null && summary.results.some((r) => r.mode === 'skills'),
       dryRun: flags.dryRun,
     });
     const prefix = flags.dryRun ? '[dry-run] Would remove' : 'Removed';
     for (const item of removed.removed) {
       console.log(`  ${green('✓')} ${prefix} (${item.label}): ${item.path}`);
+    }
+    if (removed.removedSkillsTree) {
+      console.log(`  ${green('✓')} ${prefix} per-skill tree: ${removed.removedSkillsTree}`);
     }
     if (removed.removedCanonical) {
       console.log(`  ${green('✓')} ${prefix} canonical store: ${removed.canonicalRoot}`);
@@ -259,6 +264,9 @@ async function runInit(flags) {
   if (flags.dryRun) {
     console.log(bold(`[dry-run] Would install FaberSEP Spec v${summary.version}`));
     console.log(`  Canonical store: ${summary.canonicalRoot}`);
+    if (summary.skillsTree) {
+      console.log(`  Per-skill tree (Codex, Cursor): ${summary.skillsTree.root} (would ${summary.skillsTree.action})`);
+    }
     console.log(`  Skills (${summary.skills.length}): ${summary.skills.join(', ')}`);
     for (const b of summary.storeBackups) {
       console.log(yellow(`  would back up ${b.from} -> ${b.to} (not created by FaberSEP Spec)`));
@@ -266,6 +274,7 @@ async function runInit(flags) {
     for (const r of summary.results) {
       console.log(`  • ${r.label}: ${r.targets.join(', ')}`);
       for (const b of r.backups) console.log(yellow(`    would back up ${b.from} -> ${b.to} (not created by FaberSEP Spec)`));
+      if (r.relinked.length > 0) console.log(`    would relink ${r.relinked.length} skills made by an earlier version into the per-skill tree`);
       for (const stale of r.staleRemoved || []) {
         console.log(`    would remove skill no longer shipped: ${stale}`);
       }
@@ -281,6 +290,10 @@ async function runInit(flags) {
 
   console.log(green(`✓ Installed FaberSEP Spec v${done.version}`));
   console.log(dim(`  Source: ${done.canonicalRoot}`));
+  if (done.skillsTree) {
+    const shared = done.skillsTree.shared === 'copy' ? ' (rules, templates and standards copied: links are not allowed here)' : '';
+    console.log(dim(`  Per-skill tree (Codex, Cursor): ${done.skillsTree.root}${shared}`));
+  }
   console.log(dim(`  Skills (${done.skills.length}): ${done.skills.join(', ')}`));
   for (const b of done.storeBackups) console.log(yellow(`  backed up ${b.from} (not created by FaberSEP Spec) to: ${b.to}`));
   console.log('');
@@ -289,6 +302,7 @@ async function runInit(flags) {
       r.mode === 'plugin' ? r.targets[0] : `${r.targets.length} skills -> ${r.targets[0].replace(/\/faber-[^/]+$/, '')}`;
     console.log(`  ${green('✓')} ${bold(r.label.padEnd(22))} ${targetSummary} ${dim(`(${r.method})`)}`);
     for (const b of r.backups) console.log(yellow(`    backed up ${b.from} (not created by FaberSEP Spec) to: ${b.to}`));
+    if (r.relinked.length > 0) console.log(dim(`    relinked ${r.relinked.length} skills made by an earlier version into the per-skill tree`));
     for (const stale of r.staleRemoved || []) {
       console.log(dim(`    removed skill no longer shipped: ${stale}`));
     }
@@ -334,6 +348,14 @@ function runStatus() {
   if (st.linkedRoot) {
     console.log(`  Linked checkout: ${st.linkedRoot} ${green(`(v${st.linkedVersion || '?'})`)}`);
   }
+  if (st.skillsTreeState !== 'absent' || st.engines.some((e) => e.mode === 'skills' && e.installed)) {
+    const treeState = {
+      managed: green('(managed)'),
+      unowned: yellow('(not managed: holds files FaberSEP Spec did not create; init for Codex or Cursor backs them up)'),
+      absent: dim('(absent)'),
+    }[st.skillsTreeState];
+    console.log(`  Per-skill tree:  ${st.skillsTreeRoot} ${treeState}`);
+  }
   console.log(`  Skills (${st.skills.length}): ${st.skills.join(', ')}`);
   console.log('');
   for (const e of st.engines) {
@@ -369,12 +391,18 @@ function runUninstall(flags) {
     dryRun: flags.dryRun,
   });
 
-  const keptNote = res.keptUnownedStore
-    ? `Kept ${res.keptUnownedStore}: it holds files FaberSEP Spec did not create.`
-    : null;
-  if (res.removed.length === 0 && !res.removedCanonical && !res.removedTemplates && res.blocks.length === 0) {
+  const keptNotes = [res.keptUnownedStore, res.keptUnownedSkillsTree]
+    .filter(Boolean)
+    .map((p) => `Kept ${p}: it holds files FaberSEP Spec did not create.`);
+  if (
+    res.removed.length === 0 &&
+    !res.removedCanonical &&
+    !res.removedTemplates &&
+    !res.removedSkillsTree &&
+    res.blocks.length === 0
+  ) {
     console.log(dim('Nothing to uninstall — FaberSEP Spec was not installed.'));
-    if (keptNote) console.log(dim(keptNote));
+    for (const note of keptNotes) console.log(dim(note));
     return 0;
   }
 
@@ -388,13 +416,16 @@ function runUninstall(flags) {
   for (const item of res.removed) {
     console.log(`  ${green('✓')} ${prefix} (${item.label}): ${item.path}`);
   }
+  if (res.removedSkillsTree) {
+    console.log(`  ${green('✓')} ${prefix} per-skill tree: ${res.removedSkillsTree}`);
+  }
   if (res.removedCanonical) {
     console.log(`  ${green('✓')} ${prefix} canonical store: ${res.canonicalRoot}`);
   }
   if (res.removedTemplates) {
     console.log(`  ${green('✓')} ${prefix} linked templates: ${res.removedTemplates}`);
   }
-  if (keptNote) console.log(yellow(`  ${keptNote}`));
+  for (const note of keptNotes) console.log(yellow(`  ${note}`));
   console.log(dim('\nProject docs/ folders in your repositories were not touched.'));
   console.log(dim(REPO_RESET_HINT));
   return res.blockErrors.length > 0 ? 1 : 0;

@@ -90,7 +90,7 @@ To keep a first trial small, review one committed change in standalone mode. For
 
 | Item | After `faber-spec uninstall` |
 | :--- | :--- |
-| Links in your AI tools and the global pins blocks | Removed. `~/.faber/spec/` is removed once no tool uses it. If a pins block has broken markers, it is reported and kept, and so is `~/.faber/spec/`. Read the output. |
+| Links in your AI tools and the global pins blocks | Removed. `~/.faber/spec-skills/` is removed with the last Codex or Cursor install and `~/.faber/spec/` once no tool uses it. If a pins block has broken markers, it is reported and kept, and so is `~/.faber/spec/`. Read the output. |
 | The `faber-spec` command | Stays. Remove it with `npm uninstall -g @fabersep/spec`. |
 | `<path>.bak.<timestamp>` backups | Stay. They hold your own files; check them before deleting. |
 | Specs, code edits and repository pins in your projects | Stay with the project. Remove a repository's pins with `faber-spec pins reset all --repo <path>`. |
