@@ -76,7 +76,7 @@ last_updated: 2026-12-20
 | `AC-58` | `FR-03` | Store Protection | `uninstall` and `init --undo` leave an unowned `~/.faber/spec/` directory untouched | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-59` | `FR-01` | Cancel Safety | Cancelling on the interactive tool screen (`q`, `Esc`, or `Ctrl+C`) leaves disk completely unchanged | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-60` | `FR-02` | Backup Retention | A timestamped `.bak` backup (including a backed-up symlink or marker-bearing copy) is never removed as stale on a later `init` | `Implemented` (`test_first_install_safety.test.mjs`) |
-| `AC-61` | `FR-01`, `FR-03` | Preview Accuracy | `init --preview` reports planned backups for conflicting unmanaged `faber-*` skills and unowned `~/.faber/spec/` without modifying disk | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-61` | `FR-01`, `FR-03` | Preview Accuracy | `init --preview` reports original paths and planned destinations for conflicting unmanaged `faber-*` skills and unowned `~/.faber/spec/` without modifying disk | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-77` | `FR-04` | Private Records | The first discussion write creates an owner-only directory and run record, under an ordinary and a restrictive file-creation mask | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-78` | `FR-04` | Private Records | Missing parent directories created for a ledger are owner-only | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-79` | `FR-04` | Private Records | Records written by the helpers are owner-only and sealed snapshots stay read-only | `Implemented` (`test_ledger_privacy_usage.py`) |
@@ -118,7 +118,7 @@ last_updated: 2026-12-20
 | `AC-115` | `FR-04` | Unknown Usage | A discussion launch with a missing run record is refused even with saved reservations | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-116` | `FR-04` | Private Records | A caller-provided non-empty directory without review-ledger evidence is refused unchanged | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-117` | `FR-04` | Private Records | An explicitly continued legacy pull request review ledger is accepted after its saved state matches, and gains a marker without rewriting records | `Implemented` (`test_ledger_privacy_usage.py`) |
-| `AC-62` | `FR-02`, `FR-03` | Ownership Proof | `init` backs up an independent `faber-*` skill or external user symlink to a `SKILL.md` folder to a collision-safe `.bak` path before linking | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-62` | `FR-02`, `FR-03` | Independent Skill Backup | `init` backs up an independent Codex or Cursor skill outside discovery before linking | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-63` | `FR-03` | Ownership Proof | `uninstall` and `init --undo` leave an independent `faber-*` skill with `SKILL.md` and an external user symlink to a `SKILL.md` folder untouched | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-64` | `FR-02` | Safe Staging | `init` stages the new store before moving an unowned `~/.faber/spec/` to a collision-safe `.bak` backup | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-65` | `FR-02`, `FR-03` | Pre-Mutation Ownership | Pre-mutation canonical ownership distinguishes retired managed links (`AC-11`) from unowned-store links, dangling external links, and symlinks traversing `~/.faber/spec/` to external user content (refusing store replacement when preservation cannot be guaranteed) | `Implemented` (`test_first_install_safety.test.mjs`) |
@@ -147,6 +147,10 @@ last_updated: 2026-12-20
 | `AC-130` | `FR-02`, `FR-03` | Manifest Above Tree | A `.claude-plugin/plugin.json` in a folder above `~/.faber/spec-skills/` is named in a warning by `init --preview`, `init` and `status`, and the install still completes | `Implemented` (`test_per_skill_tree.test.mjs`) |
 | `AC-131` | `FR-02` | Failure Recovery | A failure while removing the previous tree after both store and tree are published keeps the new pair, reports the leftover path and exits zero | `Implemented` (`test_per_skill_tree.test.mjs`) |
 | `AC-129` | `FR-02`, `FR-03` | Escaping Links | `init` and `uninstall` refuse before replacing or removing `~/.faber/spec-skills/` when a known tool target holds an unmanaged link through the tree to external user content | `Implemented` (`test_per_skill_tree.test.mjs`, `test_first_install_safety.test.mjs`) |
+| `AC-132` | `FR-02`, `FR-03` | Discovery | Codex lists only the shipped skill after install and neither copy after uninstall | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-133` | `FR-02` | Recovery | Relative links keep their destinations and manual recovery restores the original link text and bytes | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-134` | `FR-02`, `FR-03` | Legacy Backups | Existing in-place backups are reported and remain in place | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-135` | `FR-02` | Failure Recovery | Unsafe links or backup and publication failures preserve the original skill | `Implemented` (`test_first_install_safety.test.mjs`) |
 
 ---
 
@@ -473,12 +477,12 @@ last_updated: 2026-12-20
 #### Scenario AC-61: `init --preview` reports planned backups without modifying disk
 - **GIVEN:** A user home with an unmanaged `.codex/skills/faber-discuss/` containing `SKILL.md` (alone or alongside managed skills) and/or an unowned `.faber/spec/local-note.md`
 - **WHEN:** The developer runs `faber-spec init --engine codex --preview`
-- **THEN:** The command exits 0, names each conflicting unmanaged path that would be backed up, AND makes zero filesystem changes.
+- **THEN:** The command exits 0, names each conflicting unmanaged path and its planned backup destination, AND makes zero filesystem changes, including when the backup directory is absent.
 
 #### Scenario AC-62: `init` backs up an independent `faber-*` skill or external symlink before linking
 - **GIVEN:** A user home with `.codex/skills/faber-discuss/` containing a handwritten `SKILL.md` and sibling note (or an external user symlink pointing to a folder containing `SKILL.md`)
 - **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
-- **THEN:** The unmanaged directory or symlink is moved to a collision-safe timestamped `.bak` path with all original files/targets intact before the managed skill link is created.
+- **THEN:** The installer saves the entry under `~/.faber/spec-skill-backups/<engine>/` with a collision-safe timestamped name and a recovery record, reports the actual bundle path, AND creates the managed skill at the original path. The same layout applies with `--link` and to Cursor.
 
 #### Scenario AC-63: `uninstall` and `init --undo` leave independent `faber-*` skills and external symlinks untouched
 - **GIVEN:** A user home with no FaberSEP Spec install and either a custom `.cursor/skills/faber-new-feature/SKILL.md` directory or an external user symlink pointing to a folder containing `SKILL.md`
@@ -830,3 +834,23 @@ last_updated: 2026-12-20
 - **GIVEN:** A working install for Codex and a simulated failure while the previous tree is removed after the new store and tree are published
 - **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
 - **THEN:** The command exits zero and names the leftover previous tree path, AND the store and the tree both carry the new install marker and every Codex link resolves into the new tree.
+
+#### Scenario AC-132: A new backup stays out of Codex discovery
+- **GIVEN:** A throwaway home with an independent `faber-pr-review` skill at the Codex user skill path, defining the same name as the shipped skill
+- **WHEN:** The developer installs for Codex, inspects the offline Codex CLI skill catalog, uninstalls for Codex, then checks the catalog again
+- **THEN:** The first catalog has exactly one `faber-pr-review` entry and it points to the shipped skill, the second has no entry from either copy, AND the reported backup remains recoverable. Skip and report the catalog check when the Codex CLI is absent. No model calls are required.
+
+#### Scenario AC-133: Backups preserve links and support manual recovery
+- **GIVEN:** A conflicting skill that is itself a relative symlink to an external skill directory, and a separate conflicting directory with links to both its own files and files outside it
+- **WHEN:** The developer installs, removes the managed skills and follows the documented recovery procedure
+- **THEN:** The saved links reach the same user content while backed up, external targets are unmodified, AND recovery restores the exact original link text and file bytes at the original paths.
+
+#### Scenario AC-134: Existing in-place backups remain in place
+- **GIVEN:** A previously created `<skill>.bak.<timestamp>` directory or symlink inside a Codex or Cursor skills directory
+- **WHEN:** The developer runs preview, status, install and uninstall for that engine
+- **THEN:** Preview, status and install identify the path and point to the manual guidance, AND each command leaves the existing backup entry and its contents intact at the same path.
+
+#### Scenario AC-135: Refusal or failed publication preserves the original skill
+- **GIVEN:** An independent skill whose link destination cannot be preserved through the planned store replacement, or a conflict that can be backed up but will encounter a backup or publication failure
+- **WHEN:** The developer installs for the affected engine
+- **THEN:** The failed command names the reason and leaves the affected skill's original bytes and link text in place, AND reports any earlier backups that were already saved.

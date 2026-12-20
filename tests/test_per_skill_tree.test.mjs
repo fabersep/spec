@@ -113,6 +113,7 @@ test('AC-118: per-skill links resolve into a tree with no plugin manifest above 
 // Renders Codex's model-visible prompt (no model call) for a home where only Codex is set up.
 function codexCatalog(home) {
   return spawnSync('codex', ['debug', 'prompt-input'], {
+    cwd: home,
     env: { ...envFor(home), CODEX_HOME: path.join(home, '.codex') },
     encoding: 'utf8',
     timeout: 60_000,
@@ -137,6 +138,35 @@ test('AC-119: Codex lists the installed skills without a faber-spec: prefix', { 
     assert.doesNotMatch(render.stdout, /faber-spec:faber-/);
   })(),
 );
+
+test('AC-132: Codex discovers the shipped copy only and keeps an inactive backup after uninstall', {
+  skip: hasCodex ? false : 'no Codex CLI on this machine',
+}, withHome((home) => {
+  const skill = toolSkill(home, 'codex', 'faber-pr-review');
+  fs.mkdirSync(skill, { recursive: true });
+  fs.writeFileSync(path.join(home, '.codex', 'config.toml'), '');
+  const original = '---\nname: faber-pr-review\ndescription: Independent test skill\n---\n';
+  fs.writeFileSync(path.join(skill, 'SKILL.md'), original);
+  const [entry] = installEngines({ engines: ['codex'], userHome: home }).results[0].backups;
+  const installed = codexCatalog(home);
+  assert.equal(installed.status, 0, installed.stderr || installed.error);
+  const listings = [...installed.stdout.matchAll(/(?:^|\\n|\n)- ([^\s]*faber-pr-review): \(file: ([^)]+)\)/g)];
+  assert.equal(listings.length, 1, listings.map(([line]) => line).join('\n'));
+  const [, name, listedFile] = listings[0];
+  assert.equal(name, 'faber-pr-review');
+  const rooted = listedFile.match(/^(r\d+)\/(.*)$/);
+  const roots = new Map([...installed.stdout.matchAll(/- `(r\d+)` = `([^`]+)`/g)].map(([, alias, directory]) => [alias, directory]));
+  if (rooted) assert.ok(roots.has(rooted[1]), `Missing Codex skill root ${rooted[1]}`);
+  const file = rooted ? path.join(roots.get(rooted[1]), rooted[2]) : listedFile;
+  assert.equal(fs.realpathSync(file), path.join(treeSkill(home, 'faber-pr-review'), 'SKILL.md'));
+  assert.doesNotMatch(installed.stdout, /Independent test skill/);
+
+  assert.equal(runCli(home, ['uninstall', '--engine', 'codex']).code, 0);
+  const removed = codexCatalog(home);
+  assert.equal(removed.status, 0, removed.stderr || removed.error);
+  assert.doesNotMatch(removed.stdout, /faber-pr-review: \(file: /);
+  assert.equal(fs.readFileSync(path.join(entry.to, 'skill', 'SKILL.md'), 'utf8'), original);
+}));
 
 test('AC-120: skills linked for Codex reach the store, including a local standards pack', withHome((home) => {
   installEngines({ engines: ['codex'], userHome: home });

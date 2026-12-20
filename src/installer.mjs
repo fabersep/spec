@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCatalog, pinsVersion, removeGlobalBlock, shippedPins } from './pins.mjs';
+import { legacySkillBackups, planSkillBackup, withSkillBackup } from './skill-backups.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -636,8 +637,16 @@ function linkOrCopyDir(src, dst, plan, _failAt = null, _denyLinks = false) {
       return 'symlink';
     } catch (err) {
       if (err && LINK_DENIED.includes(err.code)) {
-        copyTree(src, dst);
-        if (!hasSpecMeta(dst)) writeMeta(dst);
+        // Claim the copy destination before writing so a concurrent entry is never
+        // mistaken for our partial copy.
+        fs.mkdirSync(dst);
+        try {
+          copyTree(src, dst);
+          if (!hasSpecMeta(dst)) writeMeta(dst);
+        } catch (copyError) {
+          fs.rmSync(dst, { recursive: true, force: true });
+          throw copyError;
+        }
         return 'copy';
       }
       throw err;
@@ -657,7 +666,7 @@ function linkOrCopyDir(src, dst, plan, _failAt = null, _denyLinks = false) {
 function planTarget(dst, { canonicalRoot, kind }) {
   if (!lexists(dst)) return { action: 'create', backup: null };
   if (isManagedTarget(dst, { canonicalRoot, kind })) return { action: 'replace', backup: null };
-  return { action: 'backup', backup: uniqueBackupPath(dst) };
+  return { action: 'backup', backup: kind === 'plugin' ? uniqueBackupPath(dst) : null };
 }
 
 // faber-* entries in a per-skill tool folder that an earlier FaberSEP Spec install
@@ -676,6 +685,7 @@ export function installEngines({
   dryRun = false,
   _failAt = null,
   _denyLinks = false,
+  onSkillBackup = () => {},
 } = {}) {
   const allDefs = new Map(getEngineDefs(userHome).map((e) => [e.id, e]));
   const selectedIds = engines && engines.length > 0 ? engines : [];
@@ -704,8 +714,32 @@ export function installEngines({
       return { dst, src, relink, ...plan };
     });
     const stale = def.mode === 'plugin' ? [] : staleSkills(def.targetPath, skills, canonicalRoot);
-    return { id, def, targets, stale };
+    const legacyBackups = def.mode === 'skills' ? legacySkillBackups(def.targetPath) : [];
+    return { id, def, targets, stale, legacyBackups };
   });
+
+  const replaceable = [canonicalRoot, treeRoot, ...plans.flatMap(({ targets, stale }) => [
+    ...targets.map(({ dst }) => dst), ...stale,
+  ])];
+  const movedStores = [
+    { from: canonicalRoot, to: storePlan.backup },
+    { from: treeRoot, to: treePlan?.backup },
+  ].filter(({ to }) => to);
+  const discoveryRoots = [...allDefs.values()].filter(({ mode }) => mode === 'skills').map(({ targetPath }) => targetPath);
+  for (const { id, def, targets } of plans) {
+    if (def.mode !== 'skills') continue;
+    for (const target of targets.filter(({ action }) => action === 'backup')) {
+      target.skillBackup = planSkillBackup({
+        entry: target.dst,
+        parent: path.join(path.dirname(canonicalRoot), 'spec-skill-backups', id),
+        discoveryRoots,
+        replaceable,
+        movedStores,
+        uniquePath: uniqueBackupPath,
+      });
+      target.backup = target.skillBackup.bundle;
+    }
+  }
 
   let treeShared = null;
   const leftovers = [];
@@ -726,10 +760,20 @@ export function installEngines({
   }
 
   const results = [];
-  for (const { id, def, targets, stale } of plans) {
+  for (const { id, def, targets, stale, legacyBackups } of plans) {
     let method = 'symlink';
     for (const t of targets) {
-      if (!dryRun) method = linkOrCopyDir(t.src, t.dst, t, _failAt, _denyLinks);
+      if (dryRun) continue;
+      if (t.skillBackup) {
+        method = withSkillBackup(
+          t.skillBackup,
+          () => linkOrCopyDir(t.src, t.dst, { action: 'create' }, _failAt, _denyLinks),
+          () => simulated('skill-backup', _failAt),
+        );
+        onSkillBackup({ from: t.dst, to: t.backup });
+      } else {
+        method = linkOrCopyDir(t.src, t.dst, t, _failAt, _denyLinks);
+      }
     }
     if (!dryRun) for (const p of stale) fs.rmSync(p, { recursive: true, force: true });
     const backups = targets.filter((t) => t.backup).map((t) => ({ from: t.dst, to: t.backup }));
@@ -741,6 +785,7 @@ export function installEngines({
       relinked: targets.filter((t) => t.relink).map((t) => t.dst),
       method,
       backups,
+      legacyBackups,
       backedUpTo: def.mode === 'plugin' ? backups[0]?.to || null : backups.length > 0 ? backups.map((b) => b.to) : null,
       staleRemoved: def.mode === 'plugin' ? undefined : stale,
     });
@@ -823,6 +868,7 @@ export function getStatus({ userHome = getUserHome() } = {}) {
       linked,
       unmanaged: installedSkills.length === 0 && unmanagedSkills.length > 0,
       unmanagedSkills,
+      legacyBackups: legacySkillBackups(engine.targetPath),
       linkTarget: null,
       installedSkills,
     };

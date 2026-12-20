@@ -85,6 +85,10 @@ function backupsOf(p) {
   return fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.startsWith(`${path.basename(p)}.bak.`)).map((n) => path.join(dir, n)) : [];
 }
 
+function skillBackupsOf(home, engine, skill) {
+  return backupsOf(path.join(home, '.faber', 'spec-skill-backups', engine, skill));
+}
+
 // ---------------------------------------------------------------------------
 // A1: a name or SKILL.md alone never proves ownership
 // ---------------------------------------------------------------------------
@@ -121,6 +125,7 @@ test('AC-61: init --preview names the planned backup of an independent skill and
   const res = runCli(home, ['init', '--engine', 'codex', '--preview']);
   assert.equal(res.code, 0, res.out);
   assert.match(res.out, new RegExp(`back up .*${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} -> .*faber-discuss\\.bak\\.`));
+  assert.ok(res.out.includes(path.join(home, '.faber', 'spec-skill-backups', 'codex', 'faber-discuss.bak.')), res.out);
   assert.match(res.out, /back up .*\.faber\/spec -> .*\.faber\/spec\.bak\./);
   assert.deepEqual(snapshot(home), before);
 }));
@@ -134,11 +139,14 @@ test('AC-62: init backs up an independent skill directory and a user link before
 
   const res = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
   assert.equal(res.code, 0, res.out);
-  const [bak] = backupsOf(p);
+  const [bundle] = skillBackupsOf(home, 'codex', 'faber-discuss');
+  assert.ok(bundle && res.out.includes(bundle), res.out);
+  const bak = path.join(bundle, 'skill');
   assert.ok(bak, 'expected a backup of the independent skill');
   assert.equal(fs.readFileSync(path.join(bak, 'SKILL.md'), 'utf8'), 'My own skill, not FaberSEP.\n');
   assert.equal(fs.readFileSync(path.join(bak, 'notes.txt'), 'utf8'), 'sibling note\n');
-  const [linkBak] = backupsOf(path.join(home, '.codex', 'skills', 'faber-new-feature'));
+  const [linkBundle] = skillBackupsOf(home, 'codex', 'faber-new-feature');
+  const linkBak = path.join(linkBundle, 'skill');
   assert.equal(fs.readlinkSync(linkBak), mine);
   assert.equal(fs.readFileSync(path.join(mine, 'SKILL.md'), 'utf8'), 'linked skill\n');
   assert.equal(fs.realpathSync(p), path.join(getSkillsTreeRoot(home), 'skills', 'faber-discuss'));
@@ -263,7 +271,7 @@ test('FR-02: a failed link puts a backed-up user skill back', withHome((home) =>
   assert.throws(() => installEngines({ engines: ['codex'], userHome: home, _failAt: 'link' }), /simulated link failure.*restored/);
   assert.equal(fs.lstatSync(dst).isDirectory(), true);
   assert.deepEqual(snapshot(dst), before);
-  assert.deepEqual(backupsOf(dst), []);
+  assert.deepEqual(skillBackupsOf(home, 'codex', 'faber-discuss'), []);
 }));
 
 for (const failAt of ['stage', 'backup', 'publish']) {
@@ -332,8 +340,11 @@ test('AC-65 (a)/(b): links into an unowned store or dangling outside are not our
   assert.equal(runCli(home, ['uninstall', '--engine', 'codex']).code, 0);
   assert.deepEqual(snapshot(home), before);
   assert.equal(runCli(home, ['init', '--engine', 'codex', '--pins', 'none']).code, 0);
-  assert.equal(backupsOf(path.join(dir, 'faber-discuss')).length, 1);
-  assert.equal(backupsOf(path.join(dir, 'faber-init-arch')).length, 1);
+  const [storeLinkBackup] = skillBackupsOf(home, 'codex', 'faber-discuss');
+  const [danglingBackup] = skillBackupsOf(home, 'codex', 'faber-init-arch');
+  const [storeBackup] = backupsOf(store);
+  assert.equal(fs.realpathSync(path.join(storeLinkBackup, 'skill')), path.join(storeBackup, 'skills', 'faber-discuss'));
+  assert.equal(fs.readlinkSync(path.join(danglingBackup, 'skill')), path.join(home, 'gone', 'faber-init-arch'));
 }));
 
 test('AC-66: init --link backs up an unowned store and leaves the checkout alone', withHome((home) => {
@@ -451,7 +462,7 @@ const PINS = 'Pins: short rules';
 
 for (const [name, key] of [['q', Q], ['Esc', ESC], ['Ctrl-C', CTRL_C]]) {
   test(`AC-67: ${name} on the pins screen of init --engine codex changes nothing`, { skip: !hasPty }, withHome((home) => {
-    fs.mkdirSync(path.join(home, '.codex'));
+    customSkill(path.join(home, '.codex', 'skills', 'faber-pr-review'));
     const before = snapshot(home);
     const res = runPty(home, ['init', '--engine', 'codex'], [[PINS, key]]);
     assert.equal(res.code, 0, res.out);
@@ -461,7 +472,7 @@ for (const [name, key] of [['q', Q], ['Esc', ESC], ['Ctrl-C', CTRL_C]]) {
   }));
 
   test(`AC-59: ${name} on the tool screen changes nothing`, { skip: !hasPty }, withHome((home) => {
-    fs.mkdirSync(path.join(home, '.codex'));
+    customSkill(path.join(home, '.codex', 'skills', 'faber-pr-review'));
     const before = snapshot(home);
     const res = runPty(home, ['init'], [[TOOLS, key]]);
     assert.equal(res.code, 0, res.out);
@@ -594,3 +605,86 @@ test('PIN-84: a whitespace-only file is deleted when its block is removed', with
   assert.equal(runCli(home, ['pins', 'off', 'all']).code, 0);
   assert.equal(fs.existsSync(file), false);
 }));
+
+test('AC-133: Cursor --link stores relative links and their original text for manual recovery', withHome((home) => {
+  const engine = 'cursor';
+  const skills = path.join(home, '.cursor', 'skills');
+  const directory = path.join(skills, 'faber-discuss');
+  const linked = path.join(skills, 'faber-new-feature');
+  const external = path.join(home, 'external');
+  const externalText = path.relative(directory, path.join(external, 'notes.txt'));
+  const linkedText = path.relative(skills, external);
+  customSkill(directory);
+  customSkill(external, 'external skill\n');
+  fs.symlinkSync('notes.txt', path.join(directory, 'internal'));
+  fs.symlinkSync(externalText, path.join(directory, 'external'));
+  fs.symlinkSync(linkedText, linked);
+  const before = snapshot(directory);
+
+  const result = runCli(home, ['init', '--engine', engine, '--link']);
+  assert.equal(result.code, 0, result.out);
+  const [directoryBundle] = skillBackupsOf(home, engine, 'faber-discuss');
+  const [linkedBundle] = skillBackupsOf(home, engine, 'faber-new-feature');
+  const backedUp = path.join(directoryBundle, 'skill');
+  const backedUpLink = path.join(linkedBundle, 'skill');
+  assert.equal(fs.realpathSync(backedUpLink), external);
+  assert.equal(fs.realpathSync(path.join(backedUp, 'internal')), path.join(backedUp, 'notes.txt'));
+  assert.equal(fs.realpathSync(path.join(backedUp, 'external')), path.join(external, 'notes.txt'));
+  assert.equal(runCli(home, ['init', '--undo', '--engine', engine]).code, 0);
+  assert.equal(fs.readFileSync(path.join(backedUpLink, 'SKILL.md'), 'utf8'), 'external skill\n');
+
+  for (const bundle of [directoryBundle, linkedBundle]) {
+    const { originalPath, links } = JSON.parse(fs.readFileSync(path.join(bundle, 'recovery.json'), 'utf8'));
+    assert.equal(fs.existsSync(originalPath), false);
+    fs.renameSync(path.join(bundle, 'skill'), originalPath);
+    for (const [i, link] of links.entries()) {
+      const restored = link.path ? path.join(originalPath, link.path) : originalPath;
+      fs.unlinkSync(restored);
+      fs.renameSync(path.join(bundle, '.original-links', String(i)), restored);
+      assert.equal(fs.readlinkSync(restored), link.text);
+    }
+  }
+  assert.deepEqual(snapshot(directory), before);
+  assert.equal(fs.readlinkSync(linked), linkedText);
+  assert.equal(fs.realpathSync(linked), external);
+}));
+
+test('AC-134: legacy backups produce a warning and remain in place', withHome((home) => {
+  const kept = path.join(home, '.cursor', 'skills', 'faber-pr-review.bak.100');
+  customSkill(kept);
+  const before = snapshot(kept);
+  for (const args of [['init', '--engine', 'cursor', '--preview'], ['status'], ['init', '--engine', 'cursor']]) {
+    const result = runCli(home, args);
+    assert.equal(result.code, 0, result.out);
+    assert.ok(result.out.includes(`Possible skill discovery conflict: ${kept}`), result.out);
+    assert.deepEqual(snapshot(kept), before);
+  }
+  assert.equal(runCli(home, ['uninstall', '--engine', 'cursor']).code, 0);
+  assert.deepEqual(snapshot(kept), before);
+}));
+
+test('AC-135: an unsafe link refuses before changing a managed store or user skill', withHome((home) => {
+  installEngines({ engines: ['codex'], userHome: home });
+  const skill = path.join(home, '.codex', 'skills', 'faber-pr-review');
+  fs.unlinkSync(skill);
+  customSkill(skill);
+  fs.symlinkSync(path.join(getCanonicalRoot(home), 'rules'), path.join(skill, 'unsafe'));
+  const before = snapshot(home);
+  const result = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
+  assert.notEqual(result.code, 0, result.out);
+  assert.match(result.out, /unsafe.*installer replaces or removes/);
+  assert.deepEqual(snapshot(home), before);
+}));
+
+for (const phase of ['skill-backup', 'link']) {
+  test(`AC-135: a ${phase} failure leaves the original skill and relative links in place`, withHome((home) => {
+    const skill = path.join(home, '.codex', 'skills', 'faber-discuss');
+    customSkill(home);
+    customSkill(skill);
+    fs.symlinkSync(path.relative(skill, path.join(home, 'notes.txt')), path.join(skill, 'external'));
+    const before = snapshot(skill);
+    assert.throws(() => installEngines({ engines: ['codex'], userHome: home, _failAt: phase }), /simulated .* failure/);
+    assert.deepEqual(snapshot(skill), before);
+    assert.deepEqual(skillBackupsOf(home, 'codex', 'faber-discuss'), []);
+  }));
+}
