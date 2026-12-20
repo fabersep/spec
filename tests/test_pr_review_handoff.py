@@ -140,7 +140,7 @@ class TestHandoffFile(unittest.TestCase):
         self.git(checkout, "commit", "-qam", "reviewed")
         return checkout, self.git(checkout, "rev-parse", "HEAD~"), self.git(checkout, "rev-parse", "HEAD")
 
-    def test_AC46_writer_uses_original_checkout_even_with_wrong_draft_and_dirty_tree(self) -> None:
+    def test_AC46_AC49_AC50_original_checkout_overrides_wrong_draft_even_when_dirty(self) -> None:
         checkout, base, head = self.checkout_fixture()
         worktree = self.root / "review"
         self.git(checkout, "worktree", "add", "--detach", str(worktree), head)
@@ -173,31 +173,180 @@ class TestHandoffFile(unittest.TestCase):
         review_result.record(self.ledger, record_for(data), [])
         target = review_result.write(self.ledger, data, [])
         check = ["check", str(target), "--head", head, "--local-checkout", str(checkout)]
-        self.assertEqual(quiet(review_result.main, check)[0], 1)
+        code, message = quiet(review_result.main, check)
+        self.assertEqual(code, 1)
+        self.assertIn("sync it and review again", message)
         review_result.write(self.ledger, data, [], checkout)
         self.assertEqual(quiet(review_result.main, check)[0], 0)
+        self.assertEqual(quiet(review_result.main, ["check", str(target), "--local-checkout", str(checkout)])[0], 1)
         self.git(checkout, "checkout", "--detach", base)
-        self.assertEqual(quiet(review_result.main, check)[0], 1)
+        code, message = quiet(review_result.main, check)
+        self.assertEqual(code, 1)
+        self.assertIn("sync it and review again", message)
         self.assertEqual(quiet(review_result.main, ["check", str(target), "--head", head])[0], 0)
 
-    def test_AC48_working_tree_target_checks_reviewed_diff(self) -> None:
-        checkout, _, base = self.checkout_fixture()
-        tracked = checkout / "tracked.txt"
-        tracked.write_text("change under review\n")
-        code, out = quiet(review_result.main, ["working-tree-fingerprint", str(checkout), base])
+    def working_tree_check(self, checkout, base):
+        args = ["working-tree-fingerprint", str(checkout), base, "--ledger", str(self.ledger)]
+        code, out = quiet(review_result.main, args + ["--review-input"])
         self.assertEqual(code, 0, out)
+        capture = json.loads(out)
+        self.assertEqual(quiet(review_result.main, args), (0, capture["diff_fingerprint"] + "\n"))
         data = draft(target="working-tree", pr_state="local", base_sha=base, head_sha=None)
         rec = record_for(data)
-        rec["diff_fingerprint"] = out.strip()
+        rec["diff_fingerprint"] = capture["diff_fingerprint"]
         review_result.record(self.ledger, rec, [])
         target = review_result.write(self.ledger, data, [], checkout)
         self.assertFalse(review_result.read(target)["head_matches_local"])
         check = ["check", str(target), "--local-checkout", str(checkout)]
         self.assertEqual(quiet(review_result.main, check)[0], 0)
+        return capture, check
+
+    def test_AC48_AC52_AC53_AC54_working_tree_target_checks_diff_and_base(self) -> None:
+        checkout, _, base = self.checkout_fixture()
+        tracked = checkout / "tracked.txt"
+        tracked.write_text("change under review\n")
+        capture, check = self.working_tree_check(checkout, base)
+        self.assertIn("+change under review", capture["tracked_diff"])
         tracked.write_text("different change\n")
         code, out = quiet(review_result.main, check)
         self.assertEqual(code, 1, out)
         self.assertIn("no longer matches", out)
+        tracked.write_text("change under review\n")
+        self.git(checkout, "commit", "--allow-empty", "-qm", "move HEAD")
+        code, out = quiet(review_result.main, check)
+        self.assertEqual(code, 1, out)
+        self.assertIn("review the current diff again", out)
+
+    def test_AC51_contradictory_pins_rejected_on_record_and_reload(self):
+        rec = record_for(draft(target="working-tree", head_sha=None))
+        valid = review_result.record(self.ledger, rec, [])
+        for changes in ({"head_sha": rec["base_sha"]}, {"head_sha": rec["base_sha"], "diff_fingerprint": None},
+                        {"base_sha": None}, {"diff_fingerprint": None}, {"target": "#42"}):
+            with self.subTest(changes=changes):
+                invalid = dict(rec, **changes)
+                with self.assertRaises(review_result.Invalid):
+                    review_result.record(self.ledger, invalid, [])
+                valid.write_text(json.dumps(invalid))
+                with self.assertRaises(review_result.Invalid):
+                    review_result.load_record(self.ledger)
+
+    def test_feature03_AC63_AC64_AC65_untracked_only_and_exclusions(self):
+        checkout, _, base = self.checkout_fixture()
+        self.ledger = checkout / "review[1]"
+        ledger_safety.prepare(self.ledger, "pr-review", new_run=True)
+        (checkout / ".git/info/exclude").write_text("scratch.*\n")
+        (checkout / "scratch.tmp").write_text("ignored")
+        (checkout / "new module.py").write_text("value = 1\n")
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(self.root / "other")}):
+            capture, check = self.working_tree_check(checkout, base)
+        self.assertEqual(capture["tracked_diff"], "")
+        self.assertEqual(capture["new_files"], [{"path": "new module.py", "content": "value = 1\n",
+                                                "mode": oct((checkout / "new module.py").stat().st_mode)}])
+        (checkout / "scratch.tmp").write_text("still ignored")
+        (self.ledger / "report.md").write_text("new report")
+        self.assertEqual(quiet(review_result.main, check)[0], 0)
+
+    def test_AC55_AC56_AC57_and_feature03_AC70_mixed_capture(self):
+        checkout, _, base = self.checkout_fixture()
+        tracked = checkout / "tracked.txt"
+        tracked.write_text("staged\n")
+        self.git(checkout, "add", "tracked.txt")
+        tracked.write_text("import new\n")
+        new = checkout / "new.py"
+        new.write_text("initial")
+        index = checkout / ".git/index"
+        before = index.read_bytes()
+        capture, check = self.working_tree_check(checkout, base)
+        self.assertEqual(index.read_bytes(), before)
+        self.assertIn("+import new", capture["tracked_diff"])
+        self.assertEqual(capture["new_files"][0]["content"], "initial")
+        other = checkout / "new_test.py"
+        other.touch()
+        self.assertEqual(quiet(review_result.main, check)[0], 1)
+        other.unlink()
+        new.write_text("edited")
+        self.assertEqual(quiet(review_result.main, check)[0], 1)
+        new.unlink()
+        self.assertEqual(quiet(review_result.main, check)[0], 1)
+        new.write_text("initial")
+        self.assertEqual(quiet(review_result.main, check)[0], 0)
+        mode = new.stat().st_mode
+        new.chmod(mode | stat.S_IXUSR)
+        self.assertEqual(quiet(review_result.main, check)[0], 1)
+        new.chmod(mode)
+        self.git(checkout, "add", "new.py")
+        self.assertEqual(quiet(review_result.main, check)[0], 1)
+
+    def test_feature03_AC66_AC67_masked_links_and_new_contents(self):
+        checkout, _, base = self.checkout_fixture()
+        outside = self.root / TOKEN
+        outside.write_text("private destination")
+        (checkout / "link").symlink_to(outside)
+        new = checkout / "new.txt"
+        new.write_text(TOKEN)
+        capture, check = self.working_tree_check(checkout, base)
+        self.assertTrue(capture["secrets_detected"])
+        self.assertNotIn(TOKEN, str(capture))
+        self.assertNotIn("private destination", str(capture))
+        self.assertIn("[REDACTED:", capture["new_files"][0]["content"])
+        outside.write_text("unrelated change")
+        self.assertEqual(quiet(review_result.main, check)[0], 0)
+        new.write_text("ghp_" + "Y" * 36)
+        self.assertEqual(quiet(review_result.main, check)[0], 1)
+
+    def test_binary_secret_is_flagged_without_emitting_the_body(self):
+        checkout, _, base = self.checkout_fixture()
+        new = checkout / "image.bin"
+        new.write_bytes(b"\0" + TOKEN.encode())
+        capture, check = self.working_tree_check(checkout, base)
+        self.assertTrue(capture["secrets_detected"])
+        self.assertTrue(capture["new_files"][0]["binary"])
+        self.assertNotIn("content", capture["new_files"][0])
+        new.write_bytes(b"\0edited")
+        self.assertEqual(quiet(review_result.main, check)[0], 1)
+
+    def test_oversize_capture_reports_recovery_without_partial_output(self):
+        checkout, _, base = self.checkout_fixture()
+        with (checkout / "large.dat").open("wb") as stream:
+            stream.truncate(16 * 1024 * 1024 + 1)
+        args = ["working-tree-fingerprint", str(checkout), base, "--review-input"]
+        code, out = quiet(review_result.main, args)
+        self.assertEqual(code, 1)
+        self.assertIn("16 MiB", out)
+        self.assertIn("review again", out)
+        self.assertNotIn("diff_fingerprint", out)
+
+    def test_AC58_snapshot_diff_keeps_fix_to_original_untracked_file(self):
+        checkout, _, _ = self.checkout_fixture()
+        new = checkout / "new.py"
+        new.write_text("original\n")
+        (checkout / "scratch").write_text("unrelated\n")
+        index = checkout / ".git/index"
+        before = index.read_bytes()
+        temporary = self.root / "index"
+
+        def snapshot():
+            temporary.write_bytes(before)
+            with mock.patch.dict(os.environ, {"GIT_INDEX_FILE": str(temporary)}):
+                self.git(checkout, "add", "-A", "--", ".")
+                return self.git(checkout, "write-tree")
+
+        original = snapshot()
+        new.write_text("fixed\n")
+        diff = self.git(checkout, "diff", "--binary", original, snapshot(), "--", ":(literal)new.py")
+        self.assertIn("-original\n+fixed", diff)
+        self.assertNotIn("scratch", diff)
+        self.assertEqual(index.read_bytes(), before)
+
+    def test_AC59_unsupported_input_fails_closed(self):
+        checkout, _, base = self.checkout_fixture()
+        (checkout / "new.txt").touch()
+        _, check = self.working_tree_check(checkout, base)
+        self.git(checkout, "init", "-q", "nested")
+        code, out = quiet(review_result.main, check)
+        self.assertEqual(code, 1)
+        self.assertIn("nested", out)
+        self.assertIn("review again", out)
 
     def test_AC03_every_review_writes_versioned_handoff_file_private_to_the_user(self) -> None:
         path = self.write_draft(draft())

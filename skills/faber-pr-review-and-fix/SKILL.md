@@ -72,13 +72,13 @@ For an explicit continuation, accept `faber-pr-review-and-fix continue <ledger>`
 
 Follow `faber-pr-review` Steps 3 to 5 and Step 7 items 2 to 4 yourself, with `action=review`, `output=compact`, `worktree=<owned worktree>`, `ledger=<this ledger>`, and the options from Step 2. In particular:
 - Base-commit trust boundary, untrusted-data delimiters, five axes, disk verification, confidence rubric, strict verdict precedence: unchanged.
-- **Secret pause (`cross-model`):** scan the outgoing packet; if a secret is found, mask it and wait for explicit confirmation before **any** external call (recommend `standalone`).
+- **Secret pause (`cross-model`):** scan the full input and outgoing packet. Honor `secrets_detected` from the working-tree capture, including new files and link text. The reviewer can read the original checkout even when the packet is filtered. If a secret is found, mask it and wait for explicit confirmation before **any** external call (recommend `standalone`).
 - Use the checkpoint helper for every external reviewer launch (phase 1 for review, phase 2 for debate, phase 3 for verification):
   ```bash
   python3 <fix_state_path> attempt <ledger> <current-target-head> <phase> <safe-prompt.md> <estimated-uncached-tokens> <review-root> [--conversation <id>]
   ```
   Prepare the safe prompt separately from attempt filenames. For the first call, estimate cold startup, packet, and reply cost. For later calls use the most recent reviewer round's measured uncached usage, using the review round for the first debate or verification call. Use the applicable attempt's saved estimate if its usage is unknown. The helper checks the saved budget against measured usage, estimates reserved for unknown attempts, and the next estimate. It prints those amounts and reserves a fresh tag before dispatch. Read the reply and associate rulings with the printed tag. An interrupted launch without a known return code counts as an attempt. Recover from saved artifacts first; use a new tag for any permitted retry.
-- Save the verified set with `review_result.py record ... --root <worktree> --root <repo_root>` before any report, write `result.json` with `review_result.py write ... --root <worktree> --root <repo_root> --local-checkout <repo_root>`, then read it back with `python3 <review_result_path> check <ledger>/result.json --head <pinned head>` (omit `--head` for a `working-tree` target). Exit `3` (newer schema) or `1` (invalid, stale, unfinished, or a different head) stops the run with that message and starts no fix phase; the ledger is kept for recovery.
+- For `working-tree`, recheck the Step 3 capture before recording by repeating `working-tree-fingerprint` with the same base and ledger. Stop on drift. Use `head_sha: null` and the captured `diff_fingerprint` in the record. Never copy the checkpoint’s `target_head` into the handoff. Save the verified set with `review_result.py record ... --root <worktree> --root <repo_root>` before any report, write `result.json` with `review_result.py write ... --root <worktree> --root <repo_root> --local-checkout <repo_root>`, then read it back with `python3 <review_result_path> check <ledger>/result.json --head <pinned head>` (omit `--head` for a `working-tree` target). Exit `3` (newer schema) or `1` (invalid, stale, unfinished, or a different head) stops the run with that message and starts no fix phase; the ledger is kept for recovery.
 
 Every later step reads the findings, verdict, `reviewer_conversation_id`, and `last_round_timestamp` from `result.json`, not from memory.
 
@@ -90,7 +90,7 @@ Every later step reads the findings, verdict, `reviewer_conversation_id`, and `l
 - **`NEEDS_DECISION`:** make no edits; present only the numbered `OQ-n` (plain language, recommended default), the unconfirmed `BLOCKER`/`security` items, and the uncovered files; go to Step 9 (`done`).
 - **`REQUEST_CHANGES`:** first check the fix preconditions, because a refused fix phase makes alignment pointless:
   - PR closed or merged → no edits; say the PR is closed/merged; go to Step 9 (`done`).
-  - Run `python3 <review_result_path> check <ledger>/result.json --local-checkout <repo_root> --head <pinned head>` (omit `--head` for `working-tree`). This requires both the recorded and current commit match for commit targets. For a `working-tree` target it checks the current diff against the verified fingerprint. If the check fails, report its recovery step, make no edits and go to Step 9 (`done`).
+  - Run `python3 <review_result_path> check <ledger>/result.json --local-checkout <repo_root> --head <pinned head>` (omit `--head` for `working-tree`). This requires both the recorded and current commit match for commit targets. For a `working-tree` target it checks the current base, tracked changes and non-ignored new files against the verified fingerprint. If the check fails, report its recovery step, make no edits and go to Step 9 (`done`).
   - Otherwise continue with the verified `BLOCKER`/`MAJOR` findings only. Carry every `OQ-n`, unconfirmed item, and uncovered file into the final report untouched.
 
 ---
@@ -126,11 +126,12 @@ Every later step reads the findings, verdict, `reviewer_conversation_id`, and `l
 Save at stage `pre-fix` before these gates, and save their outcomes before patching.
 
 1. **Dirty tree:** if the working tree has uncommitted changes, stop and wait for explicit confirmation. Before editing any file that already has uncommitted user edits, ask again naming that file.
-2. **Snapshot (non-destructive):** record the pre-fix state without touching the stash, index, or working tree:
+2. **Snapshot (non-destructive):** In the original checkout, clear inherited Git overrides. Use a private temporary index outside the checkout, copied from the real index. Include all non-ignored new paths. For an in-repo ledger append the literal pathspec `:(top,exclude,literal)<ledger-relative-path>` to both path lists below. Stop on any error and remove only your own temporary index on every exit.
    ```bash
    tmp_index=$(mktemp) && cp "$(git rev-parse --git-path index)" "$tmp_index"
-   GIT_INDEX_FILE="$tmp_index" git add -A && GIT_INDEX_FILE="$tmp_index" git write-tree > <ledger>/snapshot-tree
-   git ls-files --others --exclude-standard > <ledger>/pre-existing-untracked.txt; rm -f "$tmp_index"
+   GIT_INDEX_FILE="$tmp_index" git add -A -- .
+   GIT_INDEX_FILE="$tmp_index" git write-tree > <ledger>/snapshot-tree
+   git ls-files --others --exclude-standard -z -- . > <ledger>/pre-existing-untracked.txt
    ```
 3. **Checks, confirmed once per run:** show the exact command (including any install step) and ask once. If confirmed, run it now as the baseline and record results. If declined, set `checks_status` to `declined` and keep fixing without checks. Ask again only before running checks after a cycle whose fix edited test, build, or CI configuration (for example `package.json` scripts, `Makefile`, `conftest.py`, `.github/`).
 
@@ -140,7 +141,7 @@ Save at stage `pre-fix` before these gates, and save their outcomes before patch
 
 For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` findings (original plus regressions) plus checks that newly fail:
 1. **Patch:** repeat the Step 5 checkout check immediately before patching for every commit-target cycle and before the first edit of a working-tree run, including after a pause. After recorded working-tree fixes, use the checkpoint's baseline and fix-diff checks. If the applicable check fails, stop without editing. Save stage `patch` with cycle `k` and the current worktree fingerprint. Make minimal surgical edits in the user's working tree for the open settled findings and regressions only.
-2. **Persist diffs and save stage `verify`:** write `fix-cumulative-<k>.diff` against `snapshot-tree`, including files created by the fix and excluding pre-existing untracked files and the ledger. Write `fix-cycle-<k>.diff` for this cycle. Save both files and the baseline references in the checkpoint immediately after the patch, before checks or reviewer calls. Leave earlier cycle diffs intact.
+2. **Persist diffs and save stage `verify`:** After patching, repeat the temporary-index capture to a new tree ID without overwriting the original files. Save the tree ID in checkpoint progress for the next cycle. Use `git diff --binary --no-ext-diff --no-textconv <before-tree> <after-tree> -- <literal-fix-paths>` for only the confirmed fix paths (all cycles for cumulative, current cycle for incremental). Write `fix-cumulative-<k>.diff` against the original `snapshot-tree` and `fix-cycle-<k>.diff` against the previous cycle tree (original for cycle 1). Include files created by the fix. Exclude the ledger, unrelated edits and pre-existing untracked files except reviewed `working-tree` paths the user approved for editing. Stop on ambiguous edits. Save both diffs and baseline references in the checkpoint before checks or reviewer calls. Preserve earlier diffs.
 3. **Checks:** if the fix touched test/build/CI configuration, re-confirm first; then re-run the confirmed checks. A check that passed at baseline and fails now is an open regression.
    Record check results in the checkpoint before calling the reviewer or yielding.
 4. **Verify:**

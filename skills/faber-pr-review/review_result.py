@@ -23,8 +23,9 @@
       working-tree diff to still match in the original checkout before fixing.
       Print a one-line summary. Exit 0 valid, 1 invalid, incomplete
       or stale, 3 written by a newer schema version than this reader understands.
-  review_result.py working-tree-fingerprint <local-checkout> <base>
-      Print the fingerprint of the tracked diff against the current, pinned HEAD.
+  review_result.py working-tree-fingerprint <local-checkout> <base> [--ledger PATH] [--review-input]
+      Fingerprint tracked changes and non-ignored new files together. With --review-input,
+      print JSON containing the masked review input and fingerprint from the same capture.
 
 The secret masking is the shared one in faber-discuss/discuss_log.py, found next to this skill
 (../faber-discuss) or in the staged copy (~/.faber/spec/skills/faber-discuss)."""
@@ -36,8 +37,10 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
+from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 
@@ -280,8 +283,15 @@ def validate_record(rec: dict) -> list[str]:
     for field in ("base_sha", "head_sha", "diff_fingerprint"):
         if not _is_type(rec.get(field), (str, type(None))):
             errors.append(f"{field} must be a string or null")
-    if rec.get("head_sha") is None and not rec.get("diff_fingerprint"):
-        errors.append("a working-tree record needs diff_fingerprint")
+    if rec.get("target") == "working-tree":
+        if "head_sha" not in rec or rec["head_sha"] is not None:
+            errors.append("working-tree requires an explicit null head_sha")
+        if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", str(rec.get("base_sha"))):
+            errors.append("working-tree requires a pinned base_sha")
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", str(rec.get("diff_fingerprint"))):
+            errors.append("working-tree requires a diff_fingerprint")
+    elif not rec.get("head_sha"):
+        errors.append("a commit target needs head_sha")
     threshold = rec.get("confidence_threshold")
     if not _is_type(threshold, (int,)) or not 0 <= threshold <= 100:
         errors.append("confidence_threshold must be an integer 0-100")
@@ -527,10 +537,14 @@ def _refresh_summary(ledger: Path, data: dict) -> None:
 def _checkout_git(checkout: Path, *args: str) -> bytes:
     # Inherited Git overrides can redirect commands away from the supplied checkout.
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
-    return subprocess.run(
+    result = subprocess.run(
         ["git", "--no-optional-locks", "-C", str(checkout), *args],
         env=env, capture_output=True, check=True, timeout=15,
-    ).stdout
+    )
+    # Git can return success after skipping an unreadable directory.
+    if result.stderr and args[0] in ("ls-files", "diff"):
+        raise OSError("Git reported an incomplete capture")
+    return result.stdout
 
 
 def _local_head(checkout: Path) -> str | None:
@@ -545,16 +559,102 @@ def _local_head(checkout: Path) -> str | None:
         return None
 
 
-def working_tree_fingerprint(checkout: Path, base: str | None) -> str:
+def _new_file(root: Path, name: str, remaining: int) -> tuple[int, bytes]:
+    """Read through pinned directories without following a link, even during a rename."""
+    path = Path(name)
+    if path.is_absolute() or ".." in path.parts or name.endswith("/"):
+        raise ValueError("unsupported path or nested repository")
+    with ExitStack() as stack:
+        parent = None
+        for directory in (root, *path.parts[:-1]):
+            parent = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            stack.callback(os.close, parent)
+        before = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+        if stat.S_ISLNK(before.st_mode):
+            raw = os.fsencode(os.readlink(path.name, dir_fd=parent))
+        elif stat.S_ISREG(before.st_mode):
+            fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+            with os.fdopen(fd, "rb") as stream:
+                if not os.path.samestat(before, os.fstat(fd)):
+                    raise ValueError("file replaced")
+                raw = stream.read(remaining + 1)
+        else:
+            raise ValueError("unsupported file type")
+        after = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+        if not os.path.samestat(before, after) or before.st_ctime_ns != after.st_ctime_ns:
+            raise ValueError("file changed")
+        if len(raw) > remaining:
+            raise Invalid(
+                f"new files exceed 16 MiB at {mask(name)!r}; exclude unrelated files or stage large "
+                "additions and review again"
+            )
+        return before.st_mode, raw
+
+
+def _review_paths(checkout: Path, ledger: Path | None) -> list[str]:
+    from ledger_safety import require_kind
+
+    paths = ["--", "."]
+    root = checkout.resolve()
+    if ledger is not None:
+        directory = ledger.resolve()
+        if not directory.is_relative_to(root):
+            return paths
+        if directory == root or ledger.is_symlink():
+            raise ValueError("invalid review ledger")
+        if ledger.exists() and any(ledger.iterdir()):
+            require_kind(ledger, "pr-review")
+        paths.append(f":(top,exclude,literal){directory.relative_to(root).as_posix()}")
+    return paths
+
+
+def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None = None) -> dict:
     if not base or _local_head(checkout) != base:
         raise Invalid("cannot confirm the working-tree base in the original checkout; review the current diff again")
+    digest = hashlib.sha256()
+
+    def include(raw: bytes) -> None:
+        digest.update(len(raw).to_bytes(8, "big"))
+        digest.update(raw)
+
+    location = "original checkout"
     try:
+        paths = _review_paths(checkout, ledger)
         diff = _checkout_git(
-            checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", base, "--",
+            checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", base, *paths,
         )
+        include(base.encode())
+        include(diff)
+        # Binary patches contribute to drift detection but never enter a reviewer packet.
+        text = re.sub(rb"(?ms)^GIT binary patch\n.*?(?=^diff --git |\Z)", b"[binary omitted]\n", diff)
+        packet = {"tracked_diff": text.decode("utf-8"), "new_files": []}
+        binary_secret = False
+        list_args = ("ls-files", "--others", "--exclude-standard", "-z", *paths)
+        listing = _checkout_git(checkout, *list_args)
+        remaining = 16 * 1024 * 1024
+        for name in sorted(filter(None, listing.split(b"\0"))):
+            location = name.decode("utf-8")
+            mode, raw = _new_file(checkout, location, remaining)
+            remaining -= len(raw)
+            include(name)
+            include(mode.to_bytes(4, "big"))
+            include(raw)
+            entry = {"path": location, "mode": oct(mode)}
+            if b"\0" in raw:
+                binary_secret |= bool(redact_text(raw.decode("utf-8", errors="replace"))[1])
+                entry["binary"] = True
+            else:
+                entry["content"] = raw.decode("utf-8")
+            packet["new_files"].append(entry)
+        location = "original checkout"
+        if _local_head(checkout) != base or listing != _checkout_git(checkout, *list_args):
+            raise Invalid("working-tree input changed during capture; review again")
+    except Invalid:
+        raise
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        raise Invalid("cannot read the original checkout's diff; review the current diff again") from exc
-    return "sha256:" + hashlib.sha256(diff).hexdigest()
+        raise Invalid(f"cannot capture {mask(location)!r} safely; check the input and review again") from exc
+    safe = mask(packet)
+    return dict(safe, secrets_detected=binary_secret or safe != packet, diff_fingerprint="sha256:" + digest.hexdigest())
 
 
 def write(ledger: Path, draft: dict, roots: list[str], local_checkout: Path | None = None) -> Path:
@@ -621,13 +721,15 @@ def read(path: Path, head: str | None = None, local_checkout: Path | None = None
     if head is not None and data["head_sha"] != head:
         raise Invalid(f"{path} reviewed head {data['head_sha']}, not the expected {head}; review again")
     if local_checkout is not None:
-        if rec["head_sha"] is not None:
+        if rec["target"] != "working-tree":
+            if head is None:
+                raise Invalid("expected a working-tree review; for a commit supply --head with the pinned SHA")
             if not data["head_matches_local"] or _local_head(local_checkout) != rec["head_sha"]:
                 raise Invalid("cannot confirm the reviewed commit in the original checkout; sync it and review again")
-        elif rec["target"] != "working-tree" or working_tree_fingerprint(
-            local_checkout, rec["base_sha"]
-        ) != rec["diff_fingerprint"]:
-            raise Invalid("the original checkout no longer matches the reviewed working-tree diff; review again")
+        else:
+            current = working_tree_capture(local_checkout, rec["base_sha"], path.parent)
+            if current["diff_fingerprint"] != rec["diff_fingerprint"]:
+                raise Invalid("the original checkout no longer matches the reviewed working-tree diff; review again")
     return data
 
 
@@ -661,10 +763,13 @@ def main(argv: list[str] | None = None) -> int:
     f = sub.add_parser("working-tree-fingerprint")
     f.add_argument("local_checkout", type=Path)
     f.add_argument("base")
+    f.add_argument("--ledger", type=Path, help="exclude the dedicated run ledger inside this checkout")
+    f.add_argument("--review-input", action="store_true", help="include the masked review input as JSON")
     args = parser.parse_args(argv)
     try:
         if args.command == "working-tree-fingerprint":
-            print(working_tree_fingerprint(args.local_checkout, args.base))
+            capture = working_tree_capture(args.local_checkout, args.base, args.ledger)
+            print(json.dumps(capture) if args.review_input else capture["diff_fingerprint"])
             return 0
         if args.command == "record":
             draft = Path(args.draft)

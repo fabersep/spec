@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-19
+last_updated: 2026-12-20
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -96,6 +96,14 @@ last_updated: 2026-12-19
 | `AC-60` | `FR-02`, `FR-03` | Architecture Context | A PR-head authority downgrade to `Scoped default` does not weaken base `Explicit requirement` enforcement | `Pending` |
 | `AC-61` | `FR-02` | Architecture Context | PR-head edits to exceptions or authority tiers are surfaced as reviewed governance changes | `Pending` |
 | `AC-62` | `FR-03`, `FR-04` | Architecture | An unexplained `Scoped default` departure with material architectural direction impact also routes to `OQ-n` | `Pending` |
+| `AC-63` | `FR-01` | Boundary | New files alone constitute review input | `Pending` |
+| `AC-64` | `FR-01` | Boundary | Ignored files stay outside the capture | `Pending` |
+| `AC-65` | `FR-01` | Boundary | Ledger writes leave the capture stable | `Pending` |
+| `AC-66` | `FR-01` | Boundary | Link targets are never opened | `Pending` |
+| `AC-67` | `FR-04` | Boundary | A secret in a new file pauses external review | `Pending` |
+| `AC-68` | `FR-04` | Boundary | Incomplete coverage prevents approval | `Pending` |
+| `AC-69` | `FR-06` | Boundary | Standalone fixes reject drift | `Pending` |
+| `AC-70` | `FR-01` | Boundary | Review leaves the real index intact | `Pending` |
 
 ---
 
@@ -528,3 +536,45 @@ last_updated: 2026-12-19
 - **GIVEN:** A pull request that departs from a base `Scoped default` with no rationale and introduces a second public pagination style across the API with material compatibility impact
 - **WHEN:** The review evaluates the departure under `FR-03` and `FR-04`
 - **THEN:** The review flags the missing rationale as an `architecture` `MINOR` and also routes the unresolved architectural direction choice to a numbered `OQ-n` owner question stating its effect and a recommended option
+
+### Explicit working-tree reviews and checkout checks
+
+#### Scenario AC-63: New files alone constitute review input
+- **GIVEN:** only a new non-ignored source file.
+- **WHEN:** the user requests a working-tree review.
+- **THEN:** the review includes its path, mode and contents.
+
+#### Scenario AC-64: Ignored files stay outside the capture
+- **GIVEN:** an ignored scratch file.
+- **WHEN:** its contents change.
+- **THEN:** the working-tree fingerprint stays the same.
+
+#### Scenario AC-65: Ledger writes leave the capture stable
+- **GIVEN:** a dedicated ledger inside the checkout.
+- **WHEN:** the ledger gains a report.
+- **THEN:** the working-tree fingerprint stays the same.
+
+#### Scenario AC-66: Link targets are never opened
+- **GIVEN:** a new symbolic link points outside the checkout.
+- **WHEN:** the review captures it.
+- **THEN:** the link entry contains the target text without the destination contents.
+
+#### Scenario AC-67: A secret in a new file pauses external review
+- **GIVEN:** a recognized credential in a new file.
+- **WHEN:** a cross-model review prepares its packet.
+- **THEN:** dispatch waits for consent after masking the credential.
+
+#### Scenario AC-68: Incomplete coverage prevents approval
+- **GIVEN:** a source file exceeds the review budget.
+- **WHEN:** the reviewer skips part of it.
+- **THEN:** the report lists the uncovered path instead of approving.
+
+#### Scenario AC-69: Standalone fixes reject drift
+- **GIVEN:** a reviewed working tree.
+- **WHEN:** a new file changes while the user considers approval.
+- **THEN:** the first edit is refused.
+
+#### Scenario AC-70: Review leaves the real index intact
+- **GIVEN:** a partially staged file and an untracked file.
+- **WHEN:** the working-tree capture finishes.
+- **THEN:** the index is byte-for-byte unchanged.
