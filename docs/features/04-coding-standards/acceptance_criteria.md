@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-17
+last_updated: 2026-12-19
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -138,6 +138,11 @@ last_updated: 2026-12-17
 | `AC-120` | `FR-14` | Verification | A missing test is reported | `Pending` |
 | `AC-121` | `FR-14` | Verification | An ambiguous scenario is reported | `Pending` |
 | `AC-122` | `FR-06` | Verification | Reused behavior is checked at the relevant operation | `Pending` (partial: `test_coding_standards.test.mjs: AC-122` checks the wording; [live check](../../testing/results/2026-12-17-standards-verification-luna-low.md#customer-list-pass-with-a-reporting-gap) bounded the reads but reported no measured count) |
+| `AC-143` | `FR-05` | Happy Path | `--for-implementation` returns the extended JSON contract with the local index and active check pointers | `Verified` (`test_coding_standards.test.mjs: AC-143`) |
+| `AC-144` | `FR-05` | Boundary | `--for-implementation` omits the check for a fully excepted rule | `Verified` (`test_coding_standards.test.mjs: AC-144`) |
+| `AC-145` | `FR-05` | Boundary | `--for-implementation` omits the companion link for an inactive rule | `Verified` (`test_coding_standards.test.mjs: AC-145`) |
+| `AC-146` | `FR-05` | Boundary | `--for-implementation` returns a null index when local references are unavailable | `Verified` (`test_coding_standards.test.mjs: AC-146`) |
+| `AC-147` | `FR-05` | Boundary | Implementation guidance omits a companion link when the two rules share no unexcepted target | `Verified` (`test_coding_standards.test.mjs: AC-147`) |
 
 ---
 
@@ -814,3 +819,28 @@ last_updated: 2026-12-17
 - **GIVEN:** an existing operation reads an entire collection that exceeds the required read limit for a new list
 - **WHEN:** the agent verifies the new list built using that operation
 - **THEN:** the agent's evidence compares the observed number of records read from the source with the required read limit.
+
+#### Scenario AC-143: Optional implementation flag surfaces the local index and active critical-check pointers
+- **GIVEN:** a repository where universal and JavaScript rules are active and unexcepted for the target paths
+- **WHEN:** a caller runs `node skills/faber-standards/resolve.mjs --root /path/to/repo --for-implementation src/index.ts`
+- **THEN:** the command succeeds with the extended JSON contract: the six default keys plus `references_index` pointing to the local task index and `implementation_checks` with a concise next-step reminder and compact pointers for active critical checks, including outbound deadlines with timer cleanup and bounded reads.
+
+#### Scenario AC-144: Implementation guidance omits a fully excepted rule
+- **GIVEN:** a repository where `ERR-03` is excepted across all target paths
+- **WHEN:** a caller runs `node skills/faber-standards/resolve.mjs --root /path/to/repo --for-implementation <target>`
+- **THEN:** `implementation_checks.critical_checks` omits `ERR-03`.
+
+#### Scenario AC-145: Implementation guidance omits an inactive companion link
+- **GIVEN:** a repository where `ERR-03` is active and `NODE-06` is inactive for the resolved stack
+- **WHEN:** a caller runs `node skills/faber-standards/resolve.mjs --root /path/to/repo --for-implementation <target>`
+- **THEN:** the `ERR-03` check omits the `NODE-06` companion link.
+
+#### Scenario AC-146: Implementation guidance reports an unavailable local index
+- **GIVEN:** a resolver with a valid standards catalog and no local references directory
+- **WHEN:** a caller runs the resolver with `--for-implementation`
+- **THEN:** the command succeeds with `references_index` set to `null`.
+
+#### Scenario AC-147: Implementation guidance requires a shared target for a companion link
+- **GIVEN:** two targets where `ERR-03` and `NODE-06` are each active on a different unexcepted target and have no common unexcepted target
+- **WHEN:** a caller runs the resolver with `--for-implementation` for both targets
+- **THEN:** the `ERR-03` check omits the `NODE-06` companion link.
