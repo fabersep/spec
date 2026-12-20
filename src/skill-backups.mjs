@@ -73,7 +73,7 @@ function discoveryContains(root, realParent) {
   }
 }
 
-function planLinks(entry, payload, protectedPaths, relocations) {
+function planLinks(entry, payload, protectedPaths, changingPaths, relocations) {
   // Resolve the parent separately so a symlink at the entry root is not followed.
   const original = path.join(resolveLocation(path.dirname(entry)), path.basename(entry));
   const links = [];
@@ -107,7 +107,13 @@ function planLinks(entry, payload, protectedPaths, relocations) {
     let stable = true;
     traceLocation(candidate, (location) => {
       if (contains(original, location) || protectedPaths.some((root) => contains(root, location))) stable = false;
-      if (relocations.some(({ from }) => contains(from, location))) dependsOnMovedStore = true;
+      if (relocations.some(({ from }) => contains(from, location))) {
+        dependsOnMovedStore = true;
+      } else if (!contains(original, location) && changingPaths.some((root) => contains(root, location))) {
+        // Rebasing can save the backup's link but cannot restore an original
+        // path through content changed outside its rollback.
+        throw new Error(`Cannot back up ${entry}: ${file} points through ${location}, which the installer replaces or removes. Move the link or its target before retrying.`);
+      }
     });
     const migrated = internal
       ? path.join(payload, path.relative(original, target))
@@ -141,7 +147,7 @@ function checkBackupParent(parent) {
   }
 }
 
-export function planSkillBackup({ entry, parent, discoveryRoots, replaceable, movedStores, uniquePath }) {
+export function planSkillBackup({ entry, parent, discoveryRoots, replaceable, changing, movedStores, uniquePath }) {
   checkBackupParent(parent);
   const realParent = resolveLocation(parent);
   if (discoveryRoots.some((root) => discoveryContains(root, realParent))) {
@@ -150,7 +156,9 @@ export function planSkillBackup({ entry, parent, discoveryRoots, replaceable, mo
   const bundle = uniquePath(path.join(parent, path.basename(entry)));
   const payload = path.join(realParent, path.basename(bundle), 'skill');
   const entryStat = fs.lstatSync(entry);
-  const protectedPaths = replaceable.map((file) => path.join(resolveLocation(path.dirname(file)), path.basename(file)));
+  const physicalEntry = (file) => path.join(resolveLocation(path.dirname(file)), path.basename(file));
+  const protectedPaths = replaceable.map(physicalEntry);
+  const changingPaths = changing.map(physicalEntry);
   const relocations = movedStores.filter(({ from }) => entryAt(from)?.isDirectory()).map(({ from, to }) => ({
     from: resolveLocation(from),
     to: path.join(resolveLocation(path.dirname(to)), path.basename(to)),
@@ -159,7 +167,7 @@ export function planSkillBackup({ entry, parent, discoveryRoots, replaceable, mo
     entry,
     bundle,
     entryStat,
-    ...planLinks(entry, payload, protectedPaths, relocations),
+    ...planLinks(entry, payload, protectedPaths, changingPaths, relocations),
   };
 }
 

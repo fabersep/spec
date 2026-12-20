@@ -765,3 +765,30 @@ for (const mode of ['store', 'tree', 'link']) {
     assert.deepEqual(skillBackupsOf(home, 'codex', 'faber-discuss'), []);
   }));
 }
+
+for (const mode of ['managed store', 'managed skills tree', 'unowned templates']) {
+  test(`AC-135: a skill alias through replaced ${mode} refuses before any change`, withHome((home) => {
+    const tree = mode === 'managed skills tree';
+    const linkDev = mode === 'unowned templates';
+    installEngines({ engines: [tree ? 'cursor' : 'claude-code'], userHome: home });
+    const store = tree ? getSkillsTreeRoot(home) : getCanonicalRoot(home);
+    const alias = path.join(linkDev ? path.join(store, 'templates') : store, 'local-notes');
+    const external = path.join(home, 'external');
+    customSkill(external);
+    fs.symlinkSync(external, alias);
+    const skill = path.join(home, '.codex', 'skills', 'faber-discuss');
+    customSkill(skill);
+    const notes = path.join(skill, 'notes');
+    fs.symlinkSync(alias, notes);
+    const before = snapshot(home);
+
+    for (const dryRun of [true, false]) {
+      assert.throws(() => installEngines({
+        engines: ['codex'], userHome: home, linkDev, dryRun, _failAt: 'link',
+      }), /notes.*points through.*installer replaces or removes/);
+      assert.deepEqual(snapshot(home), before);
+      assert.equal(fs.readlinkSync(notes), alias);
+      assert.equal(fs.readFileSync(path.join(notes, 'notes.txt'), 'utf8'), 'sibling note\n');
+    }
+  }));
+}

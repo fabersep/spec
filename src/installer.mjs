@@ -723,9 +723,13 @@ export function installEngines({
     return { id, def, targets, stale, legacyBackups };
   });
 
-  const replaceable = [canonicalRoot, treeRoot, ...plans.flatMap(({ targets, stale }) => [
-    ...targets.map(({ dst }) => dst), ...stale,
-  ])];
+  const toolPaths = plans.flatMap(({ targets, stale }) => targets.map(({ dst }) => dst).concat(stale));
+  const replaceable = [canonicalRoot, treeRoot, ...toolPaths];
+  const changing = [
+    !linkDev || storePlan.backup ? canonicalRoot : path.join(canonicalRoot, 'templates'),
+    ...(treePlan ? [treeRoot] : []),
+    ...toolPaths,
+  ];
   const movedStores = [
     { from: canonicalRoot, to: storePlan.backup },
     { from: treeRoot, to: treePlan?.backup },
@@ -739,6 +743,7 @@ export function installEngines({
         parent: path.join(path.dirname(canonicalRoot), 'spec-skill-backups', id),
         discoveryRoots,
         replaceable,
+        changing,
         movedStores,
         uniquePath: uniqueBackupPath,
       });
