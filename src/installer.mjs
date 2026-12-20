@@ -274,8 +274,9 @@ function targetsOf(def, skillNames) {
 }
 
 // Every faber-* entry a tool folder holds now, shipped or not (backups never match).
+// The folder itself may be a link (for example into a dotfiles checkout).
 function skillEntriesIn(dir) {
-  if (!isRealDir(dir)) return [];
+  if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return [];
   return fs.readdirSync(dir).filter((name) => SKILL_ENTRY_RE.test(name)).map((name) => path.join(dir, name));
 }
 
@@ -305,6 +306,18 @@ function escapingLinks(userHome, canonicalRoot) {
     }
   }
   return out;
+}
+
+// A .claude-plugin/plugin.json in any folder above the tree (resolved through links), which
+// would make Codex prefix the skill names again. The installer never creates one there.
+export function manifestAbove(treeRoot) {
+  let dir = path.dirname(treeRoot);
+  while (!lexists(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  for (let cur = realOrNull(dir); cur; cur = path.dirname(cur) === cur ? null : path.dirname(cur)) {
+    const manifest = path.join(cur, '.claude-plugin', 'plugin.json');
+    if (fs.statSync(manifest, { throwIfNoEntry: false })?.isFile()) return manifest;
+  }
+  return null;
 }
 
 // Plans the per-skill tree step without touching disk, like planStore.
@@ -458,9 +471,22 @@ export function stageCanonicalInstall({
   return result;
 }
 
+// Removes a moved-aside previous copy after a successful publish. Cleanup only: a failure
+// is reported as a leftover path and never rolls anything back (feature 02 FR-02).
+function cleanupPrevious(previous, step, _failAt) {
+  if (!previous) return null;
+  try {
+    simulated(step, _failAt);
+    fs.rmSync(previous, { recursive: true, force: true });
+    return null;
+  } catch {
+    return previous;
+  }
+}
+
 // Drops the moved-aside previous store once nothing can fail any more.
-function commitStore(store) {
-  if (store.movedTo && !store.backedUpTo) fs.rmSync(store.movedTo, { recursive: true, force: true });
+function commitStore(store, _failAt = null) {
+  return store.movedTo && !store.backedUpTo ? cleanupPrevious(store.movedTo, 'store-cleanup', _failAt) : null;
 }
 
 // Puts the store back as it was before this run (a later step failed).
@@ -523,8 +549,8 @@ function stageSkillsTree({ canonicalRoot, treeRoot, plan, _failAt = null, _denyL
     if (movedTo) fs.renameSync(movedTo, treeRoot);
     throw new Error(`Could not publish the per-skill tree at ${treeRoot} (${err.message}); the previous one was restored.`);
   }
-  if (movedTo && !plan.backup) fs.rmSync(movedTo, { recursive: true, force: true });
-  return { shared };
+  const leftover = movedTo && !plan.backup ? cleanupPrevious(movedTo, 'tree-cleanup', _failAt) : null;
+  return { shared, leftover };
 }
 
 // Plans the --link store step (feature 02 FR-02): the checkout is never touched; an
@@ -682,17 +708,20 @@ export function installEngines({
   });
 
   let treeShared = null;
+  const leftovers = [];
   if (!dryRun) {
     if (linkDev) linkStoreTemplates(effectiveRoot, canonicalRoot, storePlan);
     else {
       const store = stageCanonicalInstall({ userHome, sourceRoot, plan: storePlan, deferCleanup: true, _failAt });
+      let tree = null;
       try {
-        if (treePlan) treeShared = stageSkillsTree({ canonicalRoot, treeRoot, plan: treePlan, _failAt, _denyLinks }).shared;
+        if (treePlan) tree = stageSkillsTree({ canonicalRoot, treeRoot, plan: treePlan, _failAt, _denyLinks });
       } catch (err) {
         restoreStore(store);
         throw new Error(`${err.message} The store was restored too.`);
       }
-      commitStore(store);
+      treeShared = tree?.shared ?? null;
+      for (const p of [tree?.leftover, commitStore(store, _failAt)]) if (p) leftovers.push(p);
     }
   }
 
@@ -725,7 +754,15 @@ export function installEngines({
   return {
     version: getPackageVersion(),
     canonicalRoot: effectiveRoot,
-    skillsTree: treePlan ? { root: treeRoot, action: treePlan.ownership === 'staged' ? 'refresh' : 'create', shared: treeShared } : null,
+    skillsTree: treePlan
+      ? {
+          root: treeRoot,
+          action: treePlan.ownership === 'staged' ? 'refresh' : 'create',
+          shared: treeShared,
+          manifestAbove: manifestAbove(treeRoot),
+        }
+      : null,
+    leftovers,
     skills,
     dryRun,
     storeBackups,
@@ -816,6 +853,7 @@ export function getStatus({ userHome = getUserHome() } = {}) {
     // 'managed' | 'absent' | 'unowned' (feature 02 FR-03).
     skillsTreeRoot: treeRoot,
     skillsTreeState: { staged: 'managed', unowned: 'unowned' }[treeOwnership(treeRoot)] || 'absent',
+    skillsTreeManifestAbove: manifestAbove(treeRoot),
     packageVersion: getPackageVersion(),
     skills: expectedSkills,
     engines,

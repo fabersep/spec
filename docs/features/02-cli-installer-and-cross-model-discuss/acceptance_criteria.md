@@ -144,6 +144,8 @@ last_updated: 2026-12-20
 | `AC-126` | `FR-03` | Status Accuracy | `status` reports Codex and Cursor installs through the tree as installed and not linked, keeps the per-tool pins upgrade on the store's version, and reports the tree as managed, absent or not managed | `Implemented` (`test_per_skill_tree.test.mjs`) |
 | `AC-127` | `FR-02`, `FR-03` | Retired Skills | A dangling link to a retired skill inside an owned tree is removed by `init` and `uninstall`, while a dangling link into an unowned tree is left in place | `Implemented` (`test_per_skill_tree.test.mjs`) |
 | `AC-128` | `FR-02` | Copy Fallback | When links are denied, the tree's `rules`, `templates` and `standards` are marker-carrying copies of the published store and every skill still reaches them | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-130` | `FR-02`, `FR-03` | Manifest Above Tree | A `.claude-plugin/plugin.json` in a folder above `~/.faber/spec-skills/` is named in a warning by `init --preview`, `init` and `status`, and the install still completes | `Implemented` (`test_per_skill_tree.test.mjs`) |
+| `AC-131` | `FR-02` | Failure Recovery | A failure while removing the previous tree after both store and tree are published keeps the new pair, reports the leftover path and exits zero | `Implemented` (`test_per_skill_tree.test.mjs`) |
 | `AC-129` | `FR-02`, `FR-03` | Escaping Links | `init` and `uninstall` refuse before replacing or removing `~/.faber/spec-skills/` when a known tool target holds an unmanaged link through the tree to external user content | `Implemented` (`test_per_skill_tree.test.mjs`, `test_first_install_safety.test.mjs`) |
 
 ---
@@ -818,3 +820,13 @@ last_updated: 2026-12-20
 - **GIVEN:** An owned tree in which the user added `~/.faber/spec-skills/mine` as a link to a folder of their own skills outside it, and a user link `.cursor/skills/faber-discuss` pointing to `~/.faber/spec-skills/mine/faber-discuss`
 - **WHEN:** The developer runs `faber-spec init --engine codex --pins none` or `faber-spec uninstall`
 - **THEN:** The command exits non-zero with a recovery message before replacing or removing the tree, AND the user link still reaches the same files.
+
+#### Scenario AC-130: A plugin manifest above the per-skill tree
+- **GIVEN:** A home folder that itself holds `.claude-plugin/plugin.json`, with `.codex/` present
+- **WHEN:** The developer runs `faber-spec init --engine codex --preview`, then `faber-spec init --engine codex --pins none`, then `faber-spec status`
+- **THEN:** Each output names that manifest's path in a warning that Codex may still show prefixed skill names, AND `init` completes with every Codex link resolving into `~/.faber/spec-skills/`.
+
+#### Scenario AC-131: Cleanup failure after publishing
+- **GIVEN:** A working install for Codex and a simulated failure while the previous tree is removed after the new store and tree are published
+- **WHEN:** The developer runs `faber-spec init --engine codex --pins none`
+- **THEN:** The command exits zero and names the leftover previous tree path, AND the store and the tree both carry the new install marker and every Codex link resolves into the new tree.

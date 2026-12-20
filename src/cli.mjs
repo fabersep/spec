@@ -142,6 +142,12 @@ function parseArgs(argv) {
 
 const CANCELLED = 'Cancelled. Nothing was modified.';
 
+// Feature 02 FR-02: a plugin manifest the user keeps above ~/.faber/spec-skills/ can make
+// Codex prefix the skill names again; say where it is.
+function manifestWarning(manifest) {
+  return `${manifest} sits above the per-skill tree, so Codex may still show the skills as <name>:faber-*. Move that .claude-plugin folder to get plain names.`;
+}
+
 async function runInit(flags) {
   if (flags.undo) {
     return runUninstall(flags);
@@ -266,6 +272,7 @@ async function runInit(flags) {
     console.log(`  Canonical store: ${summary.canonicalRoot}`);
     if (summary.skillsTree) {
       console.log(`  Per-skill tree (Codex, Cursor): ${summary.skillsTree.root} (would ${summary.skillsTree.action})`);
+      if (summary.skillsTree.manifestAbove) console.log(yellow(`  ! ${manifestWarning(summary.skillsTree.manifestAbove)}`));
     }
     console.log(`  Skills (${summary.skills.length}): ${summary.skills.join(', ')}`);
     for (const b of summary.storeBackups) {
@@ -293,7 +300,9 @@ async function runInit(flags) {
   if (done.skillsTree) {
     const shared = done.skillsTree.shared === 'copy' ? ' (rules, templates and standards copied: links are not allowed here)' : '';
     console.log(dim(`  Per-skill tree (Codex, Cursor): ${done.skillsTree.root}${shared}`));
+    if (done.skillsTree.manifestAbove) console.log(yellow(`  ! ${manifestWarning(done.skillsTree.manifestAbove)}`));
   }
+  for (const p of done.leftovers) console.log(yellow(`  ! Could not remove the previous copy at ${p}; delete it when convenient.`));
   console.log(dim(`  Skills (${done.skills.length}): ${done.skills.join(', ')}`));
   for (const b of done.storeBackups) console.log(yellow(`  backed up ${b.from} (not created by FaberSEP Spec) to: ${b.to}`));
   console.log('');
@@ -355,6 +364,7 @@ function runStatus() {
       absent: dim('(absent)'),
     }[st.skillsTreeState];
     console.log(`  Per-skill tree:  ${st.skillsTreeRoot} ${treeState}`);
+    if (st.skillsTreeManifestAbove) console.log(yellow(`  ! ${manifestWarning(st.skillsTreeManifestAbove)}`));
   }
   console.log(`  Skills (${st.skills.length}): ${st.skills.join(', ')}`);
   console.log('');

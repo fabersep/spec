@@ -112,26 +112,31 @@ test('AC-118: per-skill links resolve into a tree with no plugin manifest above 
 
 // Renders Codex's model-visible prompt (no model call) for a home where only Codex is set up.
 function codexCatalog(home) {
-  const res = spawnSync('codex', ['debug', 'prompt-input'], {
+  return spawnSync('codex', ['debug', 'prompt-input'], {
     env: { ...envFor(home), CODEX_HOME: path.join(home, '.codex') },
     encoding: 'utf8',
     timeout: 60_000,
   });
-  return res.status === 0 ? res.stdout : null;
 }
 
 const hasCodex = spawnSync('codex', ['--version'], { stdio: 'ignore' }).status === 0;
 
-test('AC-119: Codex lists the installed skills without a faber-spec: prefix', { skip: hasCodex ? false : 'no Codex CLI on this machine' }, withHome((home) => {
-  fs.mkdirSync(path.join(home, '.codex'));
-  fs.writeFileSync(path.join(home, '.codex', 'config.toml'), '');
-  const res = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
-  assert.equal(res.code, 0, res.out);
-  const catalog = codexCatalog(home);
-  if (catalog === null) return; // this Codex version cannot render its prompt offline
-  assert.match(catalog, /faber-pr-review: \(file: /);
-  assert.doesNotMatch(catalog, /faber-spec:faber-/);
-}));
+test('AC-119: Codex lists the installed skills without a faber-spec: prefix', { skip: hasCodex ? false : 'no Codex CLI on this machine' }, (t) =>
+  withHome((home) => {
+    fs.mkdirSync(path.join(home, '.codex'));
+    fs.writeFileSync(path.join(home, '.codex', 'config.toml'), '');
+    const res = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
+    assert.equal(res.code, 0, res.out);
+    const render = codexCatalog(home);
+    if (render.status !== 0) {
+      // Reported as skipped, never as a pass: this Codex could not render its prompt offline.
+      t.skip(`codex debug prompt-input failed (status ${render.status}): ${String(render.stderr || render.error || '').trim().slice(0, 200)}`);
+      return;
+    }
+    assert.match(render.stdout, /faber-pr-review: \(file: /);
+    assert.doesNotMatch(render.stdout, /faber-spec:faber-/);
+  })(),
+);
 
 test('AC-120: skills linked for Codex reach the store, including a local standards pack', withHome((home) => {
   installEngines({ engines: ['codex'], userHome: home });
@@ -363,3 +368,50 @@ test('AC-129: a user link through the tree to outside content blocks replacing o
     assert.equal(fs.realpathSync(userLink), path.join(mine, 'faber-discuss'));
   }
 }));
+
+test('AC-11, AC-127: retired skills are cleaned through a tool skills folder that is itself a link', withHome((home) => {
+  for (const args of [['init', '--engine', 'codex', '--pins', 'none'], ['uninstall', '--engine', 'codex']]) {
+    const h = path.join(home, args[0]);
+    const real = path.join(h, 'dotfiles', 'codex-skills');
+    fs.mkdirSync(real, { recursive: true });
+    fs.mkdirSync(path.join(h, '.codex'));
+    fs.symlinkSync(real, path.join(h, '.codex', 'skills'));
+    installEngines({ engines: ['codex'], userHome: h });
+    const old = path.join(real, 'faber-old');
+    fs.symlinkSync(treeSkill(h, 'faber-old'), old);
+    const res = runCli(h, args);
+    assert.equal(res.code, 0, res.out);
+    assert.equal(fs.lstatSync(old, { throwIfNoEntry: false }), undefined, args.join(' '));
+  }
+}));
+
+test('AC-130: a plugin manifest above the tree is named in preview, init and status', withHome((home) => {
+  fs.mkdirSync(path.join(home, '.codex'));
+  const manifest = path.join(home, '.claude-plugin', 'plugin.json');
+  fs.mkdirSync(path.dirname(manifest));
+  fs.writeFileSync(manifest, '{"name":"mine"}\n');
+  const warning = new RegExp(`${manifest.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} sits above the per-skill tree`);
+  const preview = runCli(home, ['init', '--engine', 'codex', '--preview', '--pins', 'none']);
+  assert.match(preview.out, warning);
+  const res = runCli(home, ['init', '--engine', 'codex', '--pins', 'none']);
+  assert.equal(res.code, 0, res.out);
+  assert.match(res.out, warning);
+  assert.match(runCli(home, ['status']).out, warning);
+  for (const name of SKILLS) assert.equal(fs.realpathSync(toolSkill(home, 'codex', name)), treeSkill(home, name));
+}));
+
+for (const failAt of ['tree-cleanup', 'store-cleanup']) {
+  test(`AC-131: a ${failAt} failure after publishing keeps the new store and tree and reports the leftover`, withHome((home) => {
+    installEngines({ engines: ['codex'], userHome: home });
+    const tree = getSkillsTreeRoot(home);
+    const store = getCanonicalRoot(home);
+    fs.writeFileSync(path.join(tree, META_FILENAME), JSON.stringify({ name: '@fabersep/spec', version: '0.0.1' }));
+    const res = installEngines({ engines: ['codex'], userHome: home, _failAt: failAt });
+    assert.equal(res.leftovers.length, 1);
+    assert.ok(fs.existsSync(res.leftovers[0]), res.leftovers[0]);
+    assert.ok(path.basename(res.leftovers[0]).startsWith(failAt === 'tree-cleanup' ? 'spec-skills.previous' : 'spec.previous'));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(tree, META_FILENAME), 'utf8')).version, getPackageVersion());
+    assert.equal(JSON.parse(fs.readFileSync(path.join(store, META_FILENAME), 'utf8')).version, getPackageVersion());
+    for (const name of SKILLS) assert.equal(fs.realpathSync(toolSkill(home, 'codex', name)), treeSkill(home, name));
+  }));
+}
