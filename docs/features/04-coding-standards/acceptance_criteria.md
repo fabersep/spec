@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-19
+last_updated: 2026-12-20
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -158,6 +158,11 @@ last_updated: 2026-12-19
 | `AC-140` | `FR-14` | Verification | Background job change verifies trigger, side-effect, and idempotency boundaries | `Pending` |
 | `AC-141` | `FR-14` | Verification | Unverifiable or blocked project gates are never reported as passed | `Pending` |
 | `AC-142` | `FR-14` | Verification | Verification guidance imposes no framework or coverage percentage | `Pending` |
+| `AC-143` | `FR-05` | Happy Path | `--for-implementation` returns the extended JSON contract with the local index and active check pointers | `Verified` (`test_coding_standards.test.mjs: AC-143`) |
+| `AC-144` | `FR-05` | Boundary | `--for-implementation` omits the check for a fully excepted rule | `Verified` (`test_coding_standards.test.mjs: AC-144`) |
+| `AC-145` | `FR-05` | Boundary | `--for-implementation` omits the companion link for an inactive rule | `Verified` (`test_coding_standards.test.mjs: AC-145`) |
+| `AC-146` | `FR-05` | Boundary | `--for-implementation` returns a null index when local references are unavailable | `Verified` (`test_coding_standards.test.mjs: AC-146`) |
+| `AC-147` | `FR-05` | Boundary | Implementation guidance omits a companion link when the two rules share no unexcepted target | `Verified` (`test_coding_standards.test.mjs: AC-147`) |
 
 ---
 
@@ -934,3 +939,28 @@ last_updated: 2026-12-19
 - **GIVEN:** a repository uses a custom or non-standard test runner and defines no line-coverage threshold
 - **WHEN:** the coding agent applies `TEST-06` and `TEST-07`
 - **THEN:** the verification plan uses the repository's existing tools or recorded manual evidence without requiring a specific framework or universal coverage percentage.
+
+#### Scenario AC-143: Optional implementation flag surfaces the local index and active critical-check pointers
+- **GIVEN:** a repository where universal and JavaScript rules are active and unexcepted for the target paths
+- **WHEN:** a caller runs `node skills/faber-standards/resolve.mjs --root /path/to/repo --for-implementation src/index.ts`
+- **THEN:** the command succeeds with the extended JSON contract: the six default keys plus `references_index` pointing to the local task index and `implementation_checks` with a concise next-step reminder and compact pointers for active critical checks, including outbound deadlines with timer cleanup and bounded reads.
+
+#### Scenario AC-144: Implementation guidance omits a fully excepted rule
+- **GIVEN:** a repository where `ERR-03` is excepted across all target paths
+- **WHEN:** a caller runs `node skills/faber-standards/resolve.mjs --root /path/to/repo --for-implementation <target>`
+- **THEN:** `implementation_checks.critical_checks` omits `ERR-03`.
+
+#### Scenario AC-145: Implementation guidance omits an inactive companion link
+- **GIVEN:** a repository where `ERR-03` is active and `NODE-06` is inactive for the resolved stack
+- **WHEN:** a caller runs `node skills/faber-standards/resolve.mjs --root /path/to/repo --for-implementation <target>`
+- **THEN:** the `ERR-03` check omits the `NODE-06` companion link.
+
+#### Scenario AC-146: Implementation guidance reports an unavailable local index
+- **GIVEN:** a resolver with a valid standards catalog and no local references directory
+- **WHEN:** a caller runs the resolver with `--for-implementation`
+- **THEN:** the command succeeds with `references_index` set to `null`.
+
+#### Scenario AC-147: Implementation guidance requires a shared target for a companion link
+- **GIVEN:** two targets where `ERR-03` and `NODE-06` are each active on a different unexcepted target and have no common unexcepted target
+- **WHEN:** a caller runs the resolver with `--for-implementation` for both targets
+- **THEN:** the `ERR-03` check omits the `NODE-06` companion link.
