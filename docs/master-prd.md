@@ -2,7 +2,7 @@
 id: project.master_prd
 type: master_prd
 status: draft
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 ---
 
 # FaberSEP Spec — Master Product Requirements Document (PRD)
@@ -19,7 +19,7 @@ FaberSEP Spec (`@fabersep/spec`) is a standalone, open-source (Apache-2.0) spec-
 ### 1.2 Core Value Proposition
 - **For Developers Using AI Coding Agents:** Install once with `npx @fabersep/spec init` across Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor, then turn any undocumented repo or raw feature idea into structured draft specs that the owner reviews and approves.
 - **For Engineering Teams & Open-Source Maintainers:** Keep product intent (PRD), codebase reality (Architecture), behavioral verification (BDD), cross-model design review (`faber-discuss`), and spec-aware pull request review (`faber-pr-review`) cleanly separated and free from AI hallucinations.
-- **Key Differentiator:** One-command interactive setup (auto-detects installed AI tools with toggleable checkboxes), zero target-repo boilerplate, a small measured always-on addition (the default-on pins block, estimated at 769 tokens per session, or none with `--pins none`; the host's own skill listing and instructions come on top), and zero runtime npm dependencies.
+- **Key Differentiator:** One-command interactive setup (auto-detects installed AI tools with toggleable checkboxes), zero target-repo boilerplate, a small measured always-on addition (the default-on pins block, estimated at 778 tokens per session, or none with `--pins none`; the host's own skill listing and instructions come on top), and zero runtime npm dependencies.
 
 ---
 
@@ -121,7 +121,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **KPI-01** | Zero target-repo clutter | 0 template/plugin files written into target user repos (the documentation skills write only the requested `docs/` files; `faber-pr-review` with `action=fix` and `faber-pr-review-and-fix` edit the reviewed code, uncommitted; `faber-spec pins on <id> --repo <path>` writes a pins block into that repository's `AGENTS.md` only when the user runs it) | Installer tests run in an isolated home (`FABER_USER_HOME`); no test or recorded dogfooding check covers a real target repository |
 | **KPI-02** | Fast zero-friction onboarding | Single `npx @fabersep/spec init` command wires all detected tools | Automated installer tests (`npm test`) |
-| **KPI-03** | Small, measured idle footprint (default install) | Only the default-on pins block is injected when no `faber-*` skill is active: 769 tokens per session for the default-on pins; 0 tokens with `--pins none` | Package test that renders the default-on block and checks this number, the README and the user guide (`06-pins` `PIN-71`). The number is an estimate (characters divided by four, rounded up, at a fixed reference version); the host's skill listing and own instructions are not included |
+| **KPI-03** | Small, measured idle footprint (default install) | Only the default-on pins block is injected when no `faber-*` skill is active: 778 tokens per session for the default-on pins; 0 tokens with `--pins none` | Package test that renders the default-on block and checks this number, the README and the user guide (`06-pins` `PIN-71`). The number is an estimate (characters divided by four, rounded up, at a fixed reference version); the host's skill listing and own instructions are not included |
 | **KPI-04** | Spec completeness & traceability | 100% of `FR-XX` mapped to atomic `AC-XX` with 0 unresolved placeholders | Automated tests check the shipped templates and skill guidance; this repository's own feature specs are checked by hand (`GAP-03`) |
 
 ---

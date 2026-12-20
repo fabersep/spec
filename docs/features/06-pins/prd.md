@@ -3,7 +3,7 @@ id: feature.pins.prd
 type: prd
 feature: pins
 status: in_review
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Product Requirements Document (PRD)
@@ -159,9 +159,14 @@ last_updated: 2026-12-16
 - The next release adds `coding` under FR-14. The other pins keep their existing defaults.
 
 ### FR-12: Project Context Pin
-- A new rule file, `rules/project-context.md`, holds the full rule: the Master PRD (`docs/master-prd.md`) and the architecture document (`docs/architecture.md`) are the project's constitution, written by the people who direct the project; before a task that changes code or specs, the agent reads the parts that bear on the task; before proposing an alternative, it checks the decisions and lessons the project has recorded (`docs/decisions/`, `docs/lessons/`, and the feature PRD's decisions section); the developer's current instructions take precedence over the documents, and when the two conflict the agent says so and asks instead of choosing silently; when a document is missing or plainly out of date, the agent says so and does not invent the missing part.
-- Its pin, `context`, is default-on. Condition: the repository has `docs/master-prd.md` or `docs/architecture.md`. Rule: the summary above, within `FR-01` limits, naming the constitution role, the read-before-change step, the check of recorded decisions and lessons, and the precedence of the developer's instructions.
-- The pin points to the documents and never carries their content (`NG-01`). Reading only the parts that bear on the task keeps large documents affordable.
+- A new rule file, `rules/project-context.md`, holds the full rule: the Master PRD (`docs/master-prd.md`) and the architecture document (`docs/architecture.md`) are the project's constitution, written by the people who direct the project; before a task that changes code or specs, the agent reads the parts that bear on the task — including architecture §3 (`Rules for New Code`), matching component rows, and any linked detail documents under `docs/architecture/` (for example `ARC-22` and `ARC-43` for an API list or pagination change); before proposing an alternative, it checks the decisions and lessons the project has recorded (`docs/decisions/`, `docs/lessons/`, and the feature PRD's decisions section); the developer's current instructions take precedence over the documents, and when the two conflict the agent says so and asks instead of choosing silently; when a document is missing or plainly out of date, the agent says so and does not invent the missing part.
+- `rules/project-context.md` (including its §1 constitution and §2.3 adherence statements) also aligns with the producer authority contract (`01-antigravity-spec-plugin` `FR-09`, `FR-10`): treat `Explicit requirement` entries as binding in scope (subject only to documented scoped exceptions), follow `Scoped default` entries by default or record a brief rationale in the PR description, commit message, code comment, or linked spec/decision when departing from them for review evaluation, treat `Local info` entries as informative context only, and on older unprefixed or stale guides verify backing evidence against current code, configuration and published contracts instead of assuming every prose note is binding.
+- Its pin, `context`, is default-on. Condition: the repository has `docs/master-prd.md` or `docs/architecture.md`. Because `rules/project-context.md` is manual-triggered, the `context` pin is reworded to 495 characters (condition plus space plus rule, under the 500-character `FR-01` limit, vs 461 characters previously) so pin-only agents receive the split-guide and authority cue directly while preserving every `PIN-63` phrase and full details stay in `rules/project-context.md` (refreshing the measured default block size in §7 / `PIN-71` at implementation):
+
+  > If the repository has docs/master-prd.md or docs/architecture.md: treat them as the project's constitution. Before changing code or specs, read the parts that bear on it (including §3 and docs/architecture/ links); check docs/decisions/, docs/lessons/ and the feature PRD's decisions before alternatives. Local info is non-binding; explain Scoped default departures. The developer's current instructions take precedence; on a conflict, say so and ask. Report missing or stale docs; never invent.
+
+  Every existing meaning (`PIN-63`) is preserved verbatim alongside the new `PIN-99` cue: (1) constitution role → *"treat them as the project's constitution"*; (2) read-before-change step + §3 and split links → *"Before changing code or specs, read the parts that bear on it (including §3 and docs/architecture/ links)"*; (3) recorded decisions and lessons before alternatives → *"check docs/decisions/, docs/lessons/ and the feature PRD's decisions before alternatives"*; (4) authority-tier cue → *"Local info is non-binding; explain Scoped default departures"*; (5) developer's current instructions take precedence & say so and ask on conflict → *"The developer's current instructions take precedence; on a conflict, say so and ask"*; (6) missing or stale docs, never invent → *"Report missing or stale docs; never invent"*.
+- The pin points to the documents and never carries their content (`NG-01`). Reading only the parts that bear on the task (including only the linked detail documents relevant to the touched component) keeps large documents affordable.
 - Its effect is checked by running an agent session in a fixture repository whose Master PRD holds a rule relevant to the task and whose `docs/decisions/` holds a rejected alternative for it, and observing in the session transcript that the agent opens the Master PRD before its first edit and that it does not build or propose the rejected alternative without naming the record that rejected it.
 
 ### FR-13: Template Pins
@@ -178,7 +183,7 @@ last_updated: 2026-12-16
 
   > When writing or changing code, follow project rules and inspect similar code first. Reuse suitable components. Make the simplest change that meets the request and preserves unrelated behavior. Avoid speculative features, dependencies and abstractions. Check the result against the request.
 
-- This reminder applies even to trivial edits and projects without skills or project documents. It adds no requirement to install a skill or create documents. A documentation-only task does not trigger it. Keep `context` and `standards` independent, with their own conditions and controls. The installer renders the text. The agent evaluates the condition.
+- This reminder applies even to trivial edits and projects without skills or project documents. It adds no requirement to install a skill or create documents. When architecture setup exists, `context` (`FR-12`) directs the agent to architecture §3, relevant component rows and linked detail documents, and `standards` (`FR-02`) loads task-level rule pages for non-trivial changes; when no architecture setup exists (or on a small edit where `standards` is not invoked), `coding` still directs the agent to follow project rules, inspect similar code first, reuse suitable components, make the simplest change that meets the request and preserves unrelated behavior, and check the result against the request. A documentation-only task does not trigger it. Keep `context` and `standards` independent, with their own conditions and controls. The installer renders the text. The agent evaluates the condition.
 
 ---
 
@@ -208,7 +213,8 @@ flowchart TD
 | **First install with `--pins none`** | Skills installed, no pin turned on, no block written, one-line pins hint. |
 | **Upgrade to a version that ships a new default-on pin** | The pin is added once to each global block written by an older version; `init` names it and prints how to turn it off. |
 | **Default-on pin turned off by the developer, then upgrade** | Stays off: the block was written by a version at or above the pin's `pin-since`. |
-| **Repository without `docs/master-prd.md` or `docs/architecture.md`** | The context pin's condition does not hold; the agent ignores it there. |
+| **Repository without `docs/master-prd.md` or `docs/architecture.md`** | The context pin's condition does not hold; the agent ignores it there, while the `coding` pin (`FR-14`) still guides code changes to inspect similar code, reuse suitable components, and preserve unrelated behavior. |
+| **Split architecture guide (`docs/architecture/` detail documents)** | With `context` on, the agent starts at `docs/architecture.md` §3 and component summaries, follows only the links relevant to the touched component/concerns, and applies each row's authority tier (`FR-12`). |
 | **Repository with its own template in `docs/templates/`** | The template pin sends the agent to the repository's template instead of the FaberSEP one. |
 | **Upgrade with `--yes` and no `--pins`** | Each tool's global block kept; changed pin text refreshed (`FR-08`). |
 | **New tool added on upgrade while others have pins** | It gets the union of pins on in the other blocks; `init` names them. |
@@ -251,6 +257,7 @@ flowchart TD
 | **OQ-09** | One pin for all templates, or one per template? | One per template, so a template added later brings its own pin and each can be turned off alone (owner, 2026-12-06). | `Resolved` |
 | **OQ-10** | Keep the 300-character pin limit and the 1,500-character total? | No total limit; 500 characters per pin, and a rule is never cut to fit (owner, 2026-12-06). | `Resolved` |
 | **DEP-01** | `09-decision-records-and-lessons` defines `docs/decisions/` and `docs/lessons/`, which the context pin points to. | Both specs land together; the context pin's text names the folders even before a project has any record. | `Open` |
+| **OQ-11** | How should the default-on `context` pin (currently 461 characters, 39 spare under the 500-character `FR-01` limit) convey split-guide links and authority tiers despite `rules/project-context.md` being `trigger: manual`? Options with measured lengths: **(a) Recommended (495 chars):** reword the whole `context` pin preserving every existing meaning and `PIN-63` phrase plus the split-guide (`§3` and `docs/architecture/` links) and authority cue (`Local info` non-binding; explain `Scoped default` departures), staying under 500 chars with no `FR-01` cap exception; **(b) Pointer only (513 chars):** append the staged rule-file path (`~/.faber/spec/rules/project-context.md`) with no cue text (exceeds 500 chars by 13); **(c) Raise cap (~535 chars):** append the cue verbatim and exempt `context` from the 500-character cap. | Option (a) chosen (owner, 2026-12-19): 495-character verbatim pin text quoted in `FR-12`, preserving every existing meaning (`OQ-10`, `PIN-63`), updating `rules/project-context.md` §1/§2.3 to match, and refreshing `PIN-71` measured block size in §7 at implementation (spec approval still requires the §6 gate). | `Resolved` |
 
 ---
 
@@ -274,3 +281,6 @@ flowchart TD
 | 2026-12-16 | approval | items of the preceding 2026-12-16 discussion row | GPT-6 | none | Approved by the owner for implementation | private |
 | 2026-12-16 | discussion | §1 coding reminder, FR-11 coding default, FR-14, §7 coding measurements, PIN-86–PIN-94 | GPT-6 | Gemini 4 Neon (medium) | done | private |
 | 2026-12-16 | approval | Items in the immediately preceding 2026-12-16 discussion row | GPT-6 | none | Approved by the owner for implementation | private |
+| 2026-12-19 | discussion | FR-12, FR-14, §6, OQ-11; PIN-95–PIN-99 (p2-r2 snapshot; p2-r3 edits to FR-12, OQ-11, PIN-96, PIN-97, PIN-99, PIN-100 unreviewed due to reviewer quota error) | Gemini Neon (Medium) | agy claude-opus-5-5-medium | error | private |
+| 2026-12-19 | discussion | FR-12 (495-char context pin text), FR-14, §6, OQ-11; PIN-95–PIN-100 | Gemini Neon (Medium) | claude opus (medium) | done | private |
+| 2026-12-19 | approval | items of the preceding 2026-12-19 discussion row (FR-12, FR-14, §6, OQ-11; PIN-95–PIN-100) | owner | none | Approved by the owner for implementation | private |

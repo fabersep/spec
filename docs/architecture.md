@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 ---
 
 # FaberSEP Spec — Architecture Guide
@@ -141,7 +141,7 @@ sequenceDiagram
 
 ### Invariants (Must Hold)
 - **Zero target-repo pollution:** Skills write only generated project docs under `docs/`; they never copy templates, rules, or plugin manifests into the user's repository.
-- **Small, measured idle footprint:** rules and coding standards load only when a `faber-*` skill runs. The only always-on text FaberSEP Spec adds is pins (feature 06): the default-on pins (an estimated 769 tokens per session; 0 with `--pins none`) plus any the user turns on, in a small managed block between `<!-- faber-spec:pins:start -->` and `<!-- faber-spec:pins:end -->` whose lines each state the condition under which they apply; the blocks are the only record of what is pinned.
+- **Small, measured idle footprint:** rules and coding standards load only when a `faber-*` skill runs. The only always-on text FaberSEP Spec adds is pins (feature 06): the default-on pins (an estimated 778 tokens per session; 0 with `--pins none`) plus any the user turns on, in a small managed block between `<!-- faber-spec:pins:start -->` and `<!-- faber-spec:pins:end -->` whose lines each state the condition under which they apply; the blocks are the only record of what is pinned.
 - **Zero runtime npm dependencies:** `src/` uses only Node.js >=20 standard library modules so `npx @fabersep/spec init` stays fast and auditable.
 - **Collision-safe naming:** Every skill name must start with `faber-`.
 - **Single source of truth:** All four supported agent environments point to the same canonical `~/.faber/spec/` (or local checkout with `--link`) without duplicating content across `rules/` and `templates/`.

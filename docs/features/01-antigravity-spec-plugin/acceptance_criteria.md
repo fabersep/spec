@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-13
+last_updated: 2026-12-19
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -80,7 +80,7 @@ last_updated: 2026-12-13
 | `AC-62` | `FR-08` | Concern Catalog | A concern that does not apply to a library is marked `N/A` with a one-line reason | `Pending` |
 | `AC-63` | `FR-08` | Concern Catalog | The final summary reports the catalog self-check | `Pending` |
 | `AC-64` | `FR-08` | Concern Catalog | A generated guide contains no catalog questions or where-to-look hints | `Pending` |
-| `AC-65` | `FR-09` | Rules for New Code | A logging helper used consistently gives a rule to use it, with an exemplar file | `Pending` |
+| `AC-65` | `FR-09` | Rules for New Code | A logging helper used consistently across a component with no counterexample gets a `Scoped default` prefix citing an exemplar and consistency check | `Pending` |
 | `AC-66` | `FR-09` | Rules for New Code | Inconsistent logging gives a `Partial` row naming the dominant way and the remaining other way | `Pending` |
 | `AC-67` | `FR-09` | Rules for New Code | No rule is written for a concern the code does not handle in one consistent or configured way | `Pending` |
 | `AC-68` | `FR-09` | Rules for New Code | Each Rules for New Code item links to its concern ID | `Pending` |
@@ -110,13 +110,13 @@ last_updated: 2026-12-13
 | `AC-92` | `FR-08` | Concern Catalog | Refreshing an older guide keeps its earlier content | `Pending` |
 | `AC-93` | `FR-08` | Concern Catalog | Refreshing an older guide adds a row for every missing catalog concern | `Pending` |
 | `AC-94` | `FR-08` | Concern Catalog | Refreshing an older `verified` guide moves it to `in_review` | `Pending` |
-| `AC-95` | `FR-09` | Rules for New Code | An explicit rule that some code breaks gives the rule and a `Partial` row | `Pending` |
+| `AC-95` | `FR-09` | Rules for New Code | An explicit lint rule broken by existing code keeps its `Explicit requirement` prefix citing the lint configuration | `Pending` |
 | `AC-96` | `FR-08` | Concern Catalog | A concern verified in part is `Partial` with a gap for the unverified part | `Pending` |
 | `AC-97` | `FR-10` | Split Guide | A detail document no longer needed is reported, not deleted | `Pending` |
 | `AC-99` | `FR-08` | Concern Catalog | Refreshing an older guide in a repository with its own template keeps that template's layout | `Pending` |
 | `AC-100` | `FR-10` | Split Guide | A component's architecture style row stays in the main guide even when the component has its own document | `Pending` |
 | `AC-101` | `FR-08` | Concern Catalog | A recovery concern with no evidence at all in the repository is a whole-row gap | `Pending` |
-| `AC-102` | `FR-09` | Rules for New Code | Inconsistent logging without an explicit rule gives no binding rule | `Pending` |
+| `AC-102` | `FR-09` | Rules for New Code | Mixed logging without an explicit rule gets the `Local info` prefix with no binding requirement or scoped default | `Pending` |
 | `AC-103` | `FR-08` | Concern Catalog | An unfinished new guide is saved with not-checked gap rows | `Pending` |
 | `AC-104` | `FR-08` | Concern Catalog | An unfinished refresh of a `verified` guide moves it to `in_review`, not `draft` | `Pending` |
 | `AC-105` | `FR-08` | Concern Catalog | A greenfield `Planned` row survives the self-check | `Pending` |
@@ -154,6 +154,66 @@ last_updated: 2026-12-13
 | `AC-137` | `FR-04` | Feature Refresh | Substantive refresh enters review | `Verified` ([Luna Low refresh rerun](../../testing/results/2026-12-13-extract-features-luna-low.md)) |
 | `AC-138` | `FR-04` | Feature Refresh | Wording correction keeps approval | `Pending` |
 | `AC-139` | `FR-04` | Feature Extraction | Resume uses the original folder | `Pending` |
+| `AC-140` | `FR-09` | Rules for New Code | A documented scoped exception applies only within its stated scope while the explicit requirement stays binding elsewhere | `Pending` |
+| `AC-141` | `FR-09` | Rules for New Code | An observed scoped default row states that a departure must be explained and evaluated on its merits in review | `Pending` |
+| `AC-142` | `FR-09` | Rules for New Code | One logging exemplar without a component-wide check gets the `Local info` prefix only, not a binding requirement or scoped default | `Pending` |
+| `AC-143` | `FR-09` | Rules for New Code | Generic coding standards are not duplicated in the architecture guide | `Pending` |
+| `AC-144` | `FR-14` | Greenfield Commitments | Greenfield short outline lists named architectural commitments and their scope before writing | `Pending` |
+| `AC-145` | `FR-14` | Greenfield Commitments | Unconfirmed greenfield details are recorded as `GAP-XX` rather than invented rules or defaults | `Pending` |
+| `AC-146` | `FR-14` | Decision-Aware Refresh | Refresh downgrades a former `Scoped default` to `Local info` (`Partial`) when a counterexample appears | `Pending` |
+| `AC-147` | `FR-14` | Decision-Aware Refresh | Refresh preserves recorded decision source and component scope on unchanged decisions | `Pending` |
+| `AC-148` | `FR-14` | Decision-Aware Refresh | Refresh flags stale or removed evidence visibly in the affected concern row | `Pending` |
+| `AC-149` | `FR-14` | Decision-Aware Refresh | Refresh leaves a recorded explicit decision unchanged when no owner agreement exists | `Pending` |
+| `AC-150` | `FR-14` | Decision-Aware Refresh | Refresh updates Section 3 component-scoped links when rows move to a detail document | `Pending` |
+| `AC-151` | `FR-09` | Rules for New Code | A `None` or `GAP-XX` row with no explicit requirement uses `Local info` stating no verified rule exists | `Pending` |
+| `AC-152` | `FR-09` | Rules for New Code | Independent decisions with different authority levels in one concern row each carry their own authority prefix | `Pending` |
+| `AC-153` | `FR-09` | Rules for New Code | A `faber-standards` pack exception does not weaken an unrelated explicit project lint rule | `Pending` |
+| `AC-154` | `FR-09` | Rules for New Code | Code within a valid documented exception scope is not reported as a deviation from that excepted rule | `Pending` |
+| `AC-155` | `FR-14` | Greenfield Transition | A previously `Planned` owner commitment implemented in code transitions to `Implemented` with code paths | `Pending` |
+| `AC-156` | `FR-14` | Greenfield Transition | A previously `Planned` owner commitment not yet implemented in brownfield code transitions to `None` with places checked | `Pending` |
+| `AC-157` | `FR-14` | Greenfield Transition | Brownfield code that contradicts a previously `Planned` owner commitment transitions to `Partial` naming the conflicting code | `Pending` |
+| `AC-158` | `FR-14` | Decision-Aware Refresh | Refresh preserves the recorded decision when two valid explicit sources disagree | `Pending` |
+| `AC-159` | `FR-14` | Decision-Aware Refresh | A `proposed` superseding ADR leaves the accepted decision in force on refresh | `Pending` |
+| `AC-160` | `FR-14` | Decision-Aware Refresh | An `accepted` superseding ADR updates the superseded concern row on refresh | `Pending` |
+| `AC-161` | `FR-14` | Decision-Aware Refresh | Refresh leaves a documented scoped exception unchanged when no owner agreement exists | `Pending` |
+| `AC-162` | `FR-14` | Decision-Aware Refresh | Refresh never invents a new scoped exception to match deviating code | `Pending` |
+| `AC-163` | `FR-14` | Decision-Aware Refresh | Refresh applies a non-ADR decision or non-ADR exception change when explicit owner agreement is given | `Pending` |
+| `AC-164` | `FR-09` | Rules for New Code | Section 3 items begin with `Explicit requirement` or `Scoped default` matching their concern row | `Pending` |
+| `AC-165` | `FR-09` | Rules for New Code | Section 3 excludes `Local info` entries | `Pending` |
+| `AC-166` | `FR-09` | Rules for New Code | An explicit lint rule broken by existing code names the deviating modules in the concern row | `Pending` |
+| `AC-167` | `FR-09` | Rules for New Code | Component-wide consistent logging with zero counterexamples gets status `Implemented` | `Pending` |
+| `AC-168` | `FR-14` | Greenfield Commitments | Named greenfield commitments are written as owner-agreed rules only after explicit owner confirmation | `Pending` |
+| `AC-169` | `FR-14` | Decision-Aware Refresh | Refresh promotes an unverified or mixed pattern to the `Scoped default` prefix when a component-wide check finds zero counterexamples | `Pending` |
+| `AC-170` | `FR-14` | Decision-Aware Refresh | Refresh reports stale or conflicting evidence in the final summary | `Pending` |
+| `AC-171` | `FR-09` | Rules for New Code | A valid project exception to a generic standard is recorded only in `## Coding Standard Exceptions` in the main guide | `Pending` |
+| `AC-172` | `FR-14` | Decision-Aware Refresh | Refreshing an architecture guide does not copy generic `faber-standards` pack rules into the guide | `Pending` |
+| `AC-173` | `FR-14` | Decision-Aware Refresh | Refresh updates Section 3 links to per-component rows when a shared row splits by component | `Pending` |
+| `AC-174` | `FR-14` | Decision-Aware Refresh | Refresh updates Section 3 links to the combined row when identical component rows merge | `Pending` |
+| `AC-175` | `FR-14` | Greenfield Transition | Confirming a non-binding greenfield design detail does not promote it to `Explicit requirement` | `Pending` |
+| `AC-176` | `FR-14` | Decision-Aware Refresh | Conversational owner agreement while a superseding ADR is still `proposed` does not replace the accepted ADR decision | `Pending` |
+| `AC-177` | `FR-09` | Rules for New Code | An explicit lint rule broken by existing code gets status `Partial` | `Pending` |
+| `AC-178` | `FR-14` | Greenfield Transition | An implemented binding greenfield commitment preserves its `Explicit requirement` authority on refresh | `Pending` |
+| `AC-179` | `FR-14` | Greenfield Transition | An unimplemented binding greenfield commitment preserves its `Explicit requirement` authority on refresh | `Pending` |
+| `AC-180` | `FR-14` | Greenfield Transition | A contradicted binding greenfield commitment preserves its `Explicit requirement` authority on refresh | `Pending` |
+| `AC-181` | `FR-14` | Decision-Aware Refresh | Refresh flags the conflict when two valid explicit sources disagree | `Pending` |
+| `AC-182` | `FR-14` | Decision-Aware Refresh | Refresh flags a pending `proposed` superseding ADR on the affected concern row | `Pending` |
+| `AC-183` | `FR-14` | Decision-Aware Refresh | Refresh updates a concern row's recorded decision source when an owner-agreed non-ADR change is applied | `Pending` |
+| `AC-184` | `FR-14` | Decision-Aware Refresh | Refresh updates status to `Implemented` when a formerly mixed pattern becomes consistent across the component | `Pending` |
+| `AC-185` | `FR-14` | Decision-Aware Refresh | Refresh updates a detail document's cross-reference to another component's concern row when that row moves or splits | `Pending` |
+| `AC-186` | `FR-14` | Greenfield Commitments | Confirmed greenfield commitments record owner agreement as their decision source | `Pending` |
+| `AC-187` | `FR-14` | Greenfield Commitments | Confirmed binding greenfield commitments carry the `Explicit requirement` prefix | `Pending` |
+| `AC-188` | `FR-14` | Decision-Aware Refresh | Refresh updates the observed location path when an implementation moves while the decision remains unchanged | `Pending` |
+| `AC-189` | `FR-14` | Decision-Aware Refresh | Conversational owner agreement without an `accepted` superseding ADR leaves an ADR-backed scoped exception unchanged on refresh | `Pending` |
+| `AC-190` | `FR-14` | Decision-Aware Refresh | An `accepted` superseding ADR leaves unrelated accepted ADR decisions, authority, and scope unchanged on refresh | `Pending` |
+| `AC-191` | `FR-14` | Greenfield Transition | An unimplemented binding greenfield commitment notes that implementation is pending on refresh | `Pending` |
+| `AC-192` | `FR-14` | Decision-Aware Refresh | An updated `## Coding Standard Exceptions` row records owner-agreement provenance inside `Reason` | `Pending` |
+| `AC-193` | `FR-14` | Decision-Aware Refresh | Retiring a `## Coding Standard Exceptions` row with owner agreement removes the active row | `Pending` |
+| `AC-194` | `FR-14` | Decision-Aware Refresh | Updating a `## Coding Standard Exceptions` row preserves the three-column `Rule ID \| Scope \| Reason` schema | `Pending` |
+| `AC-195` | `FR-14` | Decision-Aware Refresh | Retiring a `## Coding Standard Exceptions` row with owner agreement records retirement provenance in the refresh summary | `Pending` |
+| `AC-196` | `FR-08` | Verification Guidance | Client accessibility separates static lint from runtime journey checks | `Pending` |
+| `AC-197` | `FR-08` | Verification Guidance | Testing strategy records per-component levels and harnesses without prescribing tools or coverage | `Pending` |
+| `AC-198` | `FR-08` | Verification Guidance | Quality gates distinguish merge, release, and unverifiable external gates | `Pending` |
+| `AC-199` | `FR-06` | Verification Guidance | Distinct test levels and gates have separate command rows | `Pending` |
 
 ---
 
@@ -497,10 +557,10 @@ last_updated: 2026-12-13
 - **WHEN:** it is compared with the shipped concern catalog
 - **THEN:** it contains none of the catalog's questions or where-to-look hints.
 
-#### Scenario AC-65: Consistent logging helper becomes a rule
-- **GIVEN:** a repository in which all modules log through one logging helper and none write to the console
+#### Scenario AC-65: Consistent logging helper becomes an observed scoped default
+- **GIVEN:** a repository with no explicit logging rule in which a component-wide check shows all modules log through one logging helper and none write to the console
 - **WHEN:** the developer runs `faber-init-arch`
-- **THEN:** the logging row's Rule for New Code says to log through that helper and names an exemplar file that uses it.
+- **THEN:** the logging row's Rule for New Code begins with the `Scoped default` prefix naming an exemplar file and how component-wide consistency was checked.
 
 #### Scenario AC-66: Inconsistent logging is partial
 - **GIVEN:** a repository in which most modules log through a logging helper and a few write to the console
@@ -653,10 +713,10 @@ last_updated: 2026-12-13
 - **WHEN:** the developer runs `faber-init-arch` to refresh it
 - **THEN:** the refreshed guide has `status: in_review`.
 
-#### Scenario AC-95: Explicit rule broken by some code
-- **GIVEN:** a repository whose lint configuration forbids direct console calls, with two modules that still make them
+#### Scenario AC-95: Explicit lint rule broken by existing code stays binding
+- **GIVEN:** a repository whose lint configuration forbids direct console calls, with two existing modules that still make them
 - **WHEN:** the developer runs `faber-init-arch`
-- **THEN:** the logging row reads `Partial`, its Rule for New Code forbids direct console calls, and it names the two modules.
+- **THEN:** the logging row's Rule for New Code begins with the `Explicit requirement` prefix citing the lint configuration.
 
 #### Scenario AC-96: Concern verified in part
 - **GIVEN:** a repository with a database restore script and no description of how backups are scheduled
@@ -683,10 +743,10 @@ last_updated: 2026-12-13
 - **WHEN:** the developer runs `faber-init-arch`
 - **THEN:** the availability and recovery row reads `GAP-XX` and names where backup plans would be found.
 
-#### Scenario AC-102: Majority without an explicit rule is not binding
+#### Scenario AC-102: Mixed logging without an explicit rule is informative only
 - **GIVEN:** a repository without an explicit logging rule in which most modules log through a logging helper and a few write to the console
 - **WHEN:** the developer runs `faber-init-arch`
-- **THEN:** the logging row's Rule for New Code says there is no single convention.
+- **THEN:** the logging row's Rule for New Code begins with the `Local info` prefix, states there is no binding requirement or scoped default, and cites the dominant logging helper only as local information.
 
 #### Scenario AC-103: Unfinished new guide is saved with gap rows
 - **GIVEN:** a first run of `faber-init-arch` that stops in a controlled way before the Operational Concerns category was checked
@@ -871,3 +931,305 @@ last_updated: 2026-12-13
 - **GIVEN:** an interrupted extraction saved the PRD for a clearly identified feature but stopped before saving its acceptance criteria
 - **WHEN:** the developer resumes that extraction
 - **THEN:** the feature is completed under its original number and slug.
+
+### Group I: Architecture Authority Tiers, Scoped Defaults & Decision-Aware Refresh
+
+#### Scenario AC-140: Scoped exception applies only within its stated scope
+- **GIVEN:** a repository with an explicit project requirement forbidding direct console calls and a documented exception scoped to one CLI directory
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the logging requirement remains binding outside the CLI directory while the exception applies only within that stated scope.
+
+#### Scenario AC-141: Observed scoped default states departure explanation for merits review
+- **GIVEN:** a repository with no explicit logging rule where a component-wide check finds all modules use one logging helper with zero counterexamples
+- **WHEN:** `faber-init-arch` writes the logging concern row
+- **THEN:** the logging row's Rule for New Code states that a departure must be explained and evaluated on its merits in review.
+
+#### Scenario AC-142: One logging exemplar without component-wide check is informative only
+- **GIVEN:** a repository with no explicit logging rule where only one module's logging helper usage was inspected without checking the rest of the component for counterexamples
+- **WHEN:** `faber-init-arch` writes the logging row
+- **THEN:** the Rule for New Code begins with the `Local info` prefix citing the exemplar only as local information (noting component-wide consistency was not verified), with neither a binding requirement nor a scoped default.
+
+#### Scenario AC-143: Generic coding standards are not duplicated on initial synthesis
+- **GIVEN:** a repository using `faber-standards` with no project-specific rule for a generic universal or stack standard
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the generated architecture guide does not duplicate generic standard rules from the `faber-standards` packs.
+
+#### Scenario AC-144: Greenfield short outline lists named commitments before writing
+- **GIVEN:** an empty repository whose design was talked through with named architectural commitments (such as a chosen database and a binding logging helper)
+- **WHEN:** `faber-init-arch` prepares to write the draft guide
+- **THEN:** the short outline presented to the owner lists those named commitments with their intended scope before any file is written.
+
+#### Scenario AC-145: Unconfirmed greenfield details become gaps, not rules
+- **GIVEN:** an empty repository whose outline-confirmed design left caching and error reporting undecided
+- **WHEN:** `faber-init-arch` writes the draft guide
+- **THEN:** those undecided concerns are recorded as `GAP-XX` with no invented binding requirement or scoped default.
+
+#### Scenario AC-146: Refresh downgrades a former scoped default when a counterexample appears
+- **GIVEN:** an existing architecture guide with a `Scoped default` logging row and a repository where a newly added module calls the console directly with no explicit rule
+- **WHEN:** the developer runs `faber-init-arch` to refresh the guide
+- **THEN:** the logging row is downgraded to `Partial` with the `Local info` prefix naming the counterexample.
+
+#### Scenario AC-147: Refresh preserves decision source and scope on unchanged decisions
+- **GIVEN:** an existing architecture guide recording an `Explicit requirement` with its decision source and component scope
+- **WHEN:** the developer runs `faber-init-arch` to refresh unrelated facts from code
+- **THEN:** the recorded decision source and component scope remain intact on that row.
+
+#### Scenario AC-148: Refresh flags stale or removed evidence in the concern row
+- **GIVEN:** an existing architecture guide whose `Explicit requirement` logging row cites a lint configuration that has been removed from the repository
+- **WHEN:** the developer runs `faber-init-arch` to refresh the guide
+- **THEN:** the logging concern row visibly flags the stale evidence rather than removing the recorded requirement.
+
+#### Scenario AC-149: Refresh leaves a recorded explicit decision unchanged without owner agreement
+- **GIVEN:** an existing architecture guide with a recorded `Explicit requirement` that current code no longer follows
+- **WHEN:** the developer runs `faber-init-arch` to refresh the guide without explicit owner agreement to change that decision
+- **THEN:** the recorded `Explicit requirement` remains unchanged (with the conflict flagged).
+
+#### Scenario AC-150: Refresh updates component-scoped links when rows move to a detail document
+- **GIVEN:** an existing architecture guide whose Section 3 **Rules for New Code** links to a component's logging row in the main guide
+- **WHEN:** a refresh moves that component's rows into a detail document under `docs/architecture/`
+- **THEN:** the Section 3 link is updated to resolve to the component's logging row in that detail document.
+
+#### Scenario AC-151: Absent or gap concern row uses `Local info` with no invented rule
+- **GIVEN:** a repository with no caching implementation and no explicit caching requirement or owner commitment
+- **WHEN:** `faber-init-arch` writes the caching concern row (`None` or `GAP-XX`)
+- **THEN:** the Rule for New Code cell begins with `Local info` stating no verified rule or practice exists and invents no source or mechanism.
+
+#### Scenario AC-152: Independent decisions in one concern row carry separate authority prefixes
+- **GIVEN:** a repository whose logging concern has an explicit redaction requirement in its security policy and an observed component-wide logging helper with zero counterexamples and no explicit helper rule
+- **WHEN:** `faber-init-arch` writes the logging concern row
+- **THEN:** the Rule for New Code cell states the redaction decision with `Explicit requirement` and the helper decision with `Scoped default`.
+
+#### Scenario AC-153: A pack exception does not weaken an unrelated explicit project lint rule
+- **GIVEN:** a repository with a `## Coding Standard Exceptions` row for one `faber-standards` Rule ID and an unrelated explicit lint rule forbidding direct console calls
+- **WHEN:** `faber-init-arch` writes the logging concern row
+- **THEN:** the unrelated explicit lint rule remains binding with the `Explicit requirement` prefix.
+
+#### Scenario AC-154: Valid scoped exception usage is not reported as a deviation
+- **GIVEN:** a repository with an explicit logging requirement and a valid documented exception scoped to one CLI directory where direct console calls exist
+- **WHEN:** `faber-init-arch` writes the logging concern row
+- **THEN:** direct console calls inside the excepted CLI directory are not listed as deviations from that requirement.
+
+#### Scenario AC-155: Implemented greenfield commitment transitions to `Implemented`
+- **GIVEN:** a greenfield architecture guide with a `Planned` owner-agreed persistence commitment and a repository where that persistence engine is now implemented in code
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the persistence row status becomes `Implemented` citing the verified repository paths.
+
+#### Scenario AC-156: Unimplemented greenfield commitment transitions to `None`
+- **GIVEN:** a greenfield architecture guide with a `Planned` owner-agreed logging commitment and a repository that has entered brownfield development without implementing logging yet
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the logging row status becomes `None` with the places checked.
+
+#### Scenario AC-157: Code contradicting a greenfield commitment transitions to `Partial`
+- **GIVEN:** a greenfield architecture guide with a `Planned` owner-agreed logging helper commitment and a repository where initial code logs with a different mechanism
+- **WHEN:** `faber-init-arch` refreshes the guide without owner agreement to change the commitment
+- **THEN:** the logging row status becomes `Partial` naming the conflicting code.
+
+#### Scenario AC-158: Conflicting valid explicit sources preserve the recorded decision
+- **GIVEN:** an existing architecture guide with a recorded `Explicit requirement` and a repository where two valid explicit project sources now contradict each other on that concern
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the previously recorded decision remains in force.
+
+#### Scenario AC-159: A `proposed` superseding ADR leaves the accepted decision in force
+- **GIVEN:** an existing architecture guide recording a decision from an accepted ADR and a newly added `proposed` ADR that would supersede it
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the accepted ADR's decision remains in force.
+
+#### Scenario AC-160: An `accepted` superseding ADR updates the superseded concern row
+- **GIVEN:** an existing architecture guide recording a decision from an accepted ADR and a new `accepted` ADR that explicitly supersedes it
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the superseded concern row updates to the new ADR's decision without requiring a separate owner approval step.
+
+#### Scenario AC-161: Refresh leaves a documented scoped exception unchanged without owner agreement
+- **GIVEN:** an existing architecture guide with a documented exception in `## Coding Standard Exceptions` whose scoped code no longer triggers the excepted condition
+- **WHEN:** `faber-init-arch` refreshes the guide without explicit owner agreement to retire the exception
+- **THEN:** the documented exception row in `## Coding Standard Exceptions` remains unchanged (with any staleness flagged).
+
+#### Scenario AC-162: Refresh never invents a new scoped exception from deviating code
+- **GIVEN:** an existing architecture guide with an `Explicit requirement` and a repository where a new module deviates from that requirement with no documented exception
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** no new row is added to `## Coding Standard Exceptions` to match the deviating module.
+
+#### Scenario AC-163: Refresh applies a non-ADR decision or non-ADR exception change when owner agrees
+- **GIVEN:** an existing architecture guide with a recorded non-ADR decision or non-ADR scoped exception and explicit owner agreement to update or retire it
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the authorized change is applied to the guide.
+
+#### Scenario AC-164: Section 3 items carry matching authority prefixes
+- **GIVEN:** a guide written by `faber-init-arch` containing both an explicit logging requirement and an observed error-handling scoped default
+- **WHEN:** Section 3 **Rules for New Code** is read
+- **THEN:** each item begins with `Explicit requirement` or `Scoped default` matching its target concern row.
+
+#### Scenario AC-165: Section 3 excludes `Local info` entries
+- **GIVEN:** a repository where input validation is mixed with no explicit rule (`Local info`)
+- **WHEN:** `faber-init-arch` writes Section 3 **Rules for New Code**
+- **THEN:** the `Local info` input validation entry does not appear in Section 3.
+
+#### Scenario AC-166: Broken explicit lint rule names the deviating modules
+- **GIVEN:** a repository whose lint configuration forbids direct console calls while two existing modules still make them
+- **WHEN:** `faber-init-arch` writes the logging concern row
+- **THEN:** the row names both deviating modules.
+
+#### Scenario AC-167: Component-wide consistent logging gets `Implemented` status
+- **GIVEN:** a repository with no explicit logging rule where a component-wide check shows all modules use one logging helper with zero counterexamples
+- **WHEN:** `faber-init-arch` writes the logging concern row
+- **THEN:** the logging concern row status reads `Implemented`.
+
+#### Scenario AC-168: Named greenfield commitments are written only after owner confirmation
+- **GIVEN:** an empty repository whose short outline lists named architectural commitments
+- **WHEN:** the owner has not yet explicitly confirmed the outline
+- **THEN:** `faber-init-arch` does not write `docs/architecture.md` until explicit owner confirmation is given.
+
+#### Scenario AC-169: Refresh promotes a newly consistent pattern to `Scoped default`
+- **GIVEN:** an existing architecture guide where logging was `Partial` (`Local info`) and a repository where all counterexamples have since been migrated to one logging helper with no explicit rule
+- **WHEN:** `faber-init-arch` refreshes the guide and verifies zero counterexamples across the component
+- **THEN:** the logging row's Rule for New Code is promoted to the `Scoped default` prefix citing an exemplar and the consistency check.
+
+#### Scenario AC-170: Refresh reports stale or conflicting evidence in the final summary
+- **GIVEN:** an existing architecture guide whose `Explicit requirement` cites a lint configuration that has been removed or contradicted by current code
+- **WHEN:** `faber-init-arch` finishes refreshing the guide
+- **THEN:** the final summary reports the stale or conflicting evidence explicitly.
+
+#### Scenario AC-171: Valid project exception to a generic standard lives only in `## Coding Standard Exceptions`
+- **GIVEN:** a repository with an owner-agreed exception to a generic `faber-standards` Rule ID scoped to one directory
+- **WHEN:** `faber-init-arch` writes the architecture guide
+- **THEN:** the exception is recorded under the fixed `## Coding Standard Exceptions` heading in the main guide with its Rule ID, scope, and reason.
+
+#### Scenario AC-172: Refresh does not copy generic `faber-standards` rules into the guide
+- **GIVEN:** an existing architecture guide in a repository using `faber-standards`
+- **WHEN:** `faber-init-arch` refreshes the guide from code
+- **THEN:** generic universal and stack rules remain in their `faber-standards` packs and are not copied into the architecture guide.
+
+#### Scenario AC-173: Refresh updates Section 3 links when a shared row splits by component
+- **GIVEN:** an existing architecture guide with one shared logging row linked from Section 3 for both server and worker, and a repository where the server now has an explicit redaction rule that the worker lacks
+- **WHEN:** `faber-init-arch` refreshes the guide and splits the logging concern into separate server and worker rows
+- **THEN:** Section 3 links are updated to resolve to the separate server and worker logging rows.
+
+#### Scenario AC-174: Refresh updates Section 3 links when identical component rows merge
+- **GIVEN:** an existing architecture guide with separate server and worker configuration rows linked from Section 3, and a repository where both components now share the same status, approach, and rule
+- **WHEN:** `faber-init-arch` refreshes the guide and merges them into one combined configuration row
+- **THEN:** Section 3 links are updated to resolve to the combined configuration row.
+
+#### Scenario AC-175: Non-binding greenfield design detail is not promoted to `Explicit requirement`
+- **GIVEN:** a greenfield architecture guide with a `Planned` design detail that the owner confirmed as planned approach without confirming a binding rule, and a repository entering brownfield development
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the concern row does not receive an `Explicit requirement` prefix solely from that planned detail.
+
+#### Scenario AC-176: Conversational agreement with a `proposed` superseding ADR keeps the accepted ADR decision
+- **GIVEN:** an existing architecture guide recording an accepted ADR decision, a `proposed` superseding ADR, and conversational owner agreement without marking the superseding ADR `accepted`
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the accepted ADR's decision remains in force until the superseding ADR is `accepted`.
+
+#### Scenario AC-177: Broken explicit lint rule gets `Partial` status
+- **GIVEN:** a repository whose lint configuration forbids direct console calls, with two existing modules that still make them
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the logging concern row status reads `Partial`.
+
+#### Scenario AC-178: Implemented binding greenfield commitment preserves `Explicit requirement` authority
+- **GIVEN:** a greenfield architecture guide with a `Planned` binding owner commitment for persistence and a repository where that persistence engine is now implemented in code
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the persistence row retains the `Explicit requirement` prefix and owner decision source.
+
+#### Scenario AC-179: Unimplemented binding greenfield commitment preserves `Explicit requirement` authority
+- **GIVEN:** a greenfield architecture guide with a `Planned` binding owner commitment for logging and a repository that has entered brownfield development without implementing logging yet
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the logging row retains the `Explicit requirement` prefix and owner decision source.
+
+#### Scenario AC-180: Contradicted binding greenfield commitment preserves `Explicit requirement` authority
+- **GIVEN:** a greenfield architecture guide with a `Planned` binding owner commitment for a logging helper and a repository where initial code logs with a different mechanism
+- **WHEN:** `faber-init-arch` refreshes the guide without owner agreement to change the commitment
+- **THEN:** the logging row retains the `Explicit requirement` prefix and owner decision source.
+
+#### Scenario AC-181: Conflicting valid explicit sources flag the conflict for owner resolution
+- **GIVEN:** an existing architecture guide with a recorded `Explicit requirement` and a repository where two valid explicit project sources now contradict each other on that concern
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the conflict between the two sources is flagged visibly on the concern row for owner resolution.
+
+#### Scenario AC-182: Refresh flags a pending `proposed` superseding ADR on the concern row
+- **GIVEN:** an existing architecture guide recording a decision from an accepted ADR and a newly added `proposed` ADR that would supersede it
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the affected concern row visibly flags the pending `proposed` ADR.
+
+#### Scenario AC-183: Refresh updates concern-row decision source on an owner-agreed non-ADR change
+- **GIVEN:** an existing architecture guide with a recorded non-ADR decision in a concern row and explicit owner agreement to update it
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the concern row's decision source is updated to reflect the new owner agreement.
+
+#### Scenario AC-184: Refresh updates status to `Implemented` when mixed logging becomes consistent
+- **GIVEN:** an existing architecture guide where logging was `Partial` and a repository where all counterexamples have since been migrated to one logging helper
+- **WHEN:** `faber-init-arch` refreshes the guide and verifies zero counterexamples across the component
+- **THEN:** the logging concern row status becomes `Implemented`.
+
+#### Scenario AC-185: Refresh updates cross-document links in detail documents on move or split
+- **GIVEN:** a split architecture guide where a server detail document links to a worker component's concern row
+- **WHEN:** a refresh moves that worker concern row into a worker detail document or splits it into per-component rows
+- **THEN:** the cross-reference link in the server detail document is updated to resolve to the exact target worker row.
+
+#### Scenario AC-186: Confirmed greenfield commitments record owner agreement as decision source
+- **GIVEN:** an empty repository whose short outline with named architectural commitments has been explicitly confirmed by the owner
+- **WHEN:** `faber-init-arch` writes the draft guide
+- **THEN:** each confirmed commitment records owner agreement as its decision source.
+
+#### Scenario AC-187: Confirmed binding greenfield commitments carry the `Explicit requirement` prefix
+- **GIVEN:** an empty repository whose short outline includes a binding logging helper commitment explicitly confirmed by the owner
+- **WHEN:** `faber-init-arch` writes the draft guide
+- **THEN:** the logging row's Rule for New Code begins with the `Explicit requirement` prefix.
+
+#### Scenario AC-188: Refresh updates observed paths when implementation moves while decision stays unchanged
+- **GIVEN:** an existing architecture guide whose logging row cites an older helper path and a repository where that helper moved to a new path while the logging decision remained unchanged
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the logging row's observed location updates to the new verified repository path.
+
+#### Scenario AC-189: Conversational agreement without an `accepted` superseding ADR leaves an ADR-backed exception unchanged
+- **GIVEN:** an existing architecture guide with an ADR-backed scoped exception, a `proposed` superseding ADR, and conversational owner agreement without marking that ADR `accepted`
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the ADR-backed scoped exception remains unchanged until the superseding ADR is `accepted`.
+
+#### Scenario AC-190: An `accepted` superseding ADR leaves unrelated accepted ADR decisions unchanged
+- **GIVEN:** an existing architecture guide recording decisions from two accepted ADRs and a new `accepted` ADR that explicitly supersedes only one of them
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the unrelated accepted ADR's decision, authority, and scope remain unchanged while independently verified observed facts in that row may still refresh.
+
+#### Scenario AC-191: Unimplemented binding greenfield commitment notes pending implementation
+- **GIVEN:** a greenfield architecture guide with a `Planned` binding owner commitment for logging and a repository that has entered brownfield development without implementing logging yet
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the logging row notes that implementation of the commitment is pending.
+
+#### Scenario AC-192: Updated coding-standard exception records provenance inside `Reason`
+- **GIVEN:** an existing architecture guide with a `## Coding Standard Exceptions` row and explicit owner agreement to update that non-ADR exception
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the updated row records the owner-agreement provenance inside its `Reason` cell.
+
+#### Scenario AC-193: Retiring a coding-standard exception removes the active row
+- **GIVEN:** an existing architecture guide with a non-ADR `## Coding Standard Exceptions` row and explicit owner agreement to retire it
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the retired row is removed from `## Coding Standard Exceptions`.
+
+#### Scenario AC-194: Updating a coding-standard exception preserves the three-column schema
+- **GIVEN:** an existing architecture guide with a `## Coding Standard Exceptions` row and explicit owner agreement to update that non-ADR exception
+- **WHEN:** `faber-init-arch` refreshes the guide
+- **THEN:** the `## Coding Standard Exceptions` table retains the three-column `Rule ID | Scope | Reason` schema without adding extra columns.
+
+#### Scenario AC-195: Retiring a coding-standard exception records retirement provenance in the refresh summary
+- **GIVEN:** an existing architecture guide with a non-ADR `## Coding Standard Exceptions` row and explicit owner agreement to retire it
+- **WHEN:** `faber-init-arch` finishes refreshing the guide
+- **THEN:** the refresh summary records the retirement provenance for that exception.
+
+#### Scenario AC-196: Client accessibility separates static lint from runtime journey checks
+- **GIVEN:** a client component with static accessibility lint rules in configuration and no automated runtime accessibility tests
+- **WHEN:** `faber-init-arch` documents `ARC-61` for that component
+- **THEN:** the `ARC-61` row records the static lint check with its configuration path and explicitly marks runtime or journey accessibility verification as `Partial` with a `GAP-XX` or `None` with checked locations rather than claiming full accessibility coverage.
+
+#### Scenario AC-197: Testing strategy records per-component levels and harnesses without prescribing tools or coverage
+- **GIVEN:** a multi-component repository with a client and a background worker using different test runners and no configured coverage threshold
+- **WHEN:** `faber-init-arch` documents `ARC-62`
+- **THEN:** each applicable component records its evidenced test levels, existing tools, and UI or background-job test harness setup (and any missing level as `None` or `GAP-XX`) without prescribing a test framework or coverage percentage.
+
+#### Scenario AC-198: Quality gates distinguish merge, release, and unverifiable external gates
+- **GIVEN:** a repository whose CI workflow runs unit tests on pull requests and end-to-end tests only on release, while branch protection is configured outside the repository
+- **WHEN:** `faber-init-arch` documents `ARC-63`
+- **THEN:** the `ARC-63` row separates PR/merge gates from release gates with workflow paths and records the unobservable branch protection as `GAP-XX` with where to verify it.
+
+#### Scenario AC-199: Distinct test levels and gates have separate command rows
+- **GIVEN:** a component defines separate unit, integration, and end-to-end test commands in its manifest or task runner
+- **WHEN:** `faber-init-arch` populates `Build, Run & Test` (`ARC-66`)
+- **THEN:** each distinct test command has its own row with the component, operation name, command, repository-relative working directory, defining file, and underlying tool (or `None` / `GAP-XX` when absent or external-only).

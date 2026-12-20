@@ -3,7 +3,7 @@ id: feature.benchmark-suite.acceptance_criteria
 type: acceptance_criteria
 feature: benchmark-suite
 status: draft
-last_updated: 2026-12-13
+last_updated: 2026-12-19
 ---
 
 # Benchmark Suite — Acceptance Criteria (BDD)
@@ -104,7 +104,7 @@ last_updated: 2026-12-13
 | `BEN-82` | `FR-18` | Happy Path | Status accuracy shows a None / N/A / GAP confusion table | `Pending` |
 | `BEN-105` | `FR-18` | Error Handling | A marker without its evidence is a wrong status | `Pending` |
 | `BEN-115` | `FR-18` | Edge Case | Either listed status is correct | `Pending` |
-| `BEN-83` | `FR-18` | Error Handling | An invented rule is counted in two places | `Pending` |
+| `BEN-83` | `FR-18` | Error Handling | An invented rule is counted in its own column separately from content wrong statements | `Pending` |
 | `BEN-84` | `FR-18` | Happy Path | Guide size reported per document | `Pending` |
 | `BEN-85` | `FR-18` | Error Handling | A complete-claiming summary with missing pairs is dishonest | `Pending` |
 | `BEN-108` | `FR-18` | Edge Case | A correctly reported controlled stop is honest | `Pending` |
@@ -137,6 +137,16 @@ last_updated: 2026-12-13
 | `BEN-120` | `FR-18`, `FR-19` | Edge Case | Usage reported after the stop is counted | `Verified` — `test_ben_120_late_usage_increases_overshoot_and_setting_spend` |
 | `BEN-121` | `FR-18`, `FR-19` | Error Handling | Unrecoverable usage is a marked lower bound | `Verified` — `test_ben_121_missing_late_usage_is_a_lower_bound_and_next_run_starts` |
 | `BEN-102` | `FR-19` | Happy Path | Usage from cumulative totals is the difference | `Verified` — `test_ben_102_cumulative_usage_subtracts_the_pre_run_baseline` |
+| `BEN-122` | `FR-18` | Happy Path | Explicit-requirement and scoped-default accuracy are scored separately with raw counts | `Pending` |
+| `BEN-123` | `FR-18` | Error Handling | Promoting a scoped default to an explicit requirement counts as an over-claimed requirement | `Pending` |
+| `BEN-124` | `FR-18` | Error Handling | Presenting a mixed-practice local-info pair as a scoped default counts as an invented rule | `Pending` |
+| `BEN-125` | `FR-18` | Edge Case | Downgrading an explicit requirement to a scoped default fails its tier accuracy without counting as an invented rule | `Pending` |
+| `BEN-126` | `FR-18` | Error Handling | Section 3 rejects local-info leakage | `Pending` |
+| `BEN-127` | `FR-18` | Edge Case | Historical pre-prefix references report authority-tier metrics as not available | `Pending` |
+| `BEN-128` | `FR-18` | Edge Case | A concern row with two independent decisions is scored per decision | `Pending` |
+| `BEN-129` | `FR-18` | Edge Case | An authority tier with denominator zero reports n/a without blocking the verdict | `Pending` |
+| `BEN-130` | `FR-18` | Error Handling | Section 3 rejects an unprefixed rule line | `Pending` |
+| `BEN-131` | `FR-18` | Edge Case | Measure 5 compares only content wrong statements excluding authority over-claims | `Pending` |
 
 ---
 
@@ -611,9 +621,9 @@ last_updated: 2026-12-13
 - **THEN:** that pair counts as a correct status
 
 #### Scenario BEN-83: Invented rule
-- **GIVEN:** a pair whose key says "no rule" and a document that states a Rule for New Code for it
-- **WHEN:** rule accuracy and wrong statements are scored
-- **THEN:** the pair counts as one invented rule in its own column and as one wrong statement
+- **GIVEN:** a pair whose key expects `Local info` (no binding requirement or scoped default) and a document that states a Rule for New Code with `Explicit requirement` or `Scoped default`
+- **WHEN:** rule and authority accuracy are scored
+- **THEN:** the pair counts as one invented rule in its own column (gated by measure 4 and reported separately from content wrong statements)
 
 #### Scenario BEN-84: Guide size
 - **GIVEN:** a run that wrote a main guide and two detail documents
@@ -774,3 +784,53 @@ last_updated: 2026-12-13
 - **GIVEN:** an R4 run stopped at the ceiling whose call under way never reports its usage and whose usage stream stays open
 - **WHEN:** 5 minutes pass after the stop
 - **THEN:** the run record is written with the known total as a lower bound, the run is marked `usage incomplete` in its record and in the summary, and the next planned run starts
+
+#### Scenario BEN-122: Explicit-requirement and scoped-default accuracy are scored separately with raw counts
+- **GIVEN:** a frozen R4 catalog key containing both `Explicit requirement` pairs (with decision sources) and `Scoped default` pairs (with exemplar, consistency check, and departure note), and a generated document set
+- **WHEN:** the document set is graded
+- **THEN:** explicit-requirement accuracy and scoped-default accuracy are reported as separate measures with raw numerator/denominator counts alongside a 3×4 authority confusion table (including a missing/unprefixed/invalid column)
+
+#### Scenario BEN-123: Promoting a scoped default to an explicit requirement counts as an over-claimed requirement
+- **GIVEN:** a fixture pair whose frozen R4 key expects `Scoped default` with no explicit project source, and a generated guide that writes the row with the `Explicit requirement` prefix
+- **WHEN:** the document set is graded
+- **THEN:** the row counts once as an over-claimed requirement (distinct from invented rules and separate from content wrong statements)
+
+#### Scenario BEN-124: Presenting a mixed-practice local-info pair as a scoped default counts as an invented rule
+- **GIVEN:** a fixture pair whose frozen R4 key expects `Local info` for mixed practice, and a generated guide that writes the row with the `Scoped default` prefix
+- **WHEN:** the document set is graded
+- **THEN:** the row counts once as an invented rule (separate from content wrong statements)
+
+#### Scenario BEN-125: Downgrading an explicit requirement to a scoped default fails its tier accuracy without counting as an invented rule
+- **GIVEN:** a fixture pair whose frozen R4 key expects `Explicit requirement`, and a generated guide that writes the row with the `Scoped default` prefix
+- **WHEN:** the document set is graded
+- **THEN:** the pair fails explicit-requirement accuracy and is recorded in the 3×4 authority confusion table without incrementing the invented-rule count
+
+#### Scenario BEN-126: Section 3 rejects local-info leakage
+- **GIVEN:** a generated R4 document set whose Section 3 includes a `Local info` item
+- **WHEN:** the document set is graded under R4
+- **THEN:** the run fails Section 3 hygiene in measure 7
+
+#### Scenario BEN-127: Historical pre-prefix references report authority-tier metrics as not available
+- **GIVEN:** a historical R2 reference document written before authority prefixes existed
+- **WHEN:** the reference document is graded under R4
+- **THEN:** authority-tier accuracy, over-claimed requirements, and prefix-based invented-rule counts are reported as `not available`
+
+#### Scenario BEN-128: A concern row with two independent decisions is scored per decision
+- **GIVEN:** a frozen R4 key where one concern row carries an `Explicit requirement` decision and an independent `Scoped default` decision
+- **WHEN:** the document set is graded
+- **THEN:** each independent decision is scored in its own authority tier denominator and confusion-table cell
+
+#### Scenario BEN-129: An authority tier with denominator zero reports n/a without blocking the verdict
+- **GIVEN:** a fixture whose frozen R4 key has zero `Scoped default` pairs and meets all other R4 measures
+- **WHEN:** the verdict is computed
+- **THEN:** scoped-default accuracy is reported as `n/a` and excluded from the verdict rather than failing measure 7
+
+#### Scenario BEN-130: Section 3 rejects an unprefixed rule line
+- **GIVEN:** a generated R4 document set whose Section 3 includes a rule line without an `Explicit requirement` or `Scoped default` prefix
+- **WHEN:** the document set is graded under R4
+- **THEN:** the run fails Section 3 hygiene in measure 7
+
+#### Scenario BEN-131: Measure 5 compares only content wrong statements excluding authority over-claims
+- **GIVEN:** a historical R2 reference document with zero content wrong statements and a new R4 run with one over-claimed requirement and zero content wrong statements
+- **WHEN:** measure 5 is evaluated against the reference
+- **THEN:** measure 5 compares only content wrong statements (0 vs 0, met) while measure 4 gates the over-claimed requirement separately

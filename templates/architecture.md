@@ -30,7 +30,7 @@ last_updated: <YYYY-MM-DD>
 
 ## 3. Rules for New Code
 
-> [List around ten to twenty key rules as one-line items. Link each to its concern ID and component scope, using the matching row anchor.]
+> [List around ten to twenty key `Explicit requirement` and `Scoped default` rules as one-line items (exclude `Local info`). Start each item with its authority prefix (`Explicit requirement` or `Scoped default`) and link it to its concern ID and component scope using the matching row anchor.]
 
 - [Rule with a link to its concern row]
 
@@ -169,7 +169,7 @@ last_updated: <YYYY-MM-DD>
 
 ### Build, Run & Test
 
-> [Use verified commands with one component and operation per row. Record the underlying tool, repository-relative working directory (`.` for the repository root), and defining file. For a shared command, use `see <Component>/<Operation>` with the target row's exact names and leave the working directory, defining file and tool blank. If a command is absent or inapplicable, use `None` with places checked or `N/A` with a one-line reason.]
+> [Use verified commands with one component and operation per row. Record one row per distinct test level or gate command (for example unit, integration, end-to-end, accessibility, lint, or typecheck) rather than collapsing them into a single `Test` row. Record the underlying tool, repository-relative working directory (`.` for the repository root), and defining file. For a shared command, use `see <Component>/<Operation>` with the target row's exact names and leave the working directory, defining file and tool blank. If a command is absent or inapplicable, use `None` with places checked, `GAP-XX` when CI-only or external and not runnable locally, or `N/A` with a one-line reason.]
 
 | Component | Operation | Command | Working Directory | Defined In | Tool |
 | :--- | :--- | :--- | :--- | :--- | :--- |

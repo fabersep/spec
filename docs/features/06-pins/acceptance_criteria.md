@@ -3,7 +3,7 @@ id: feature.pins.acceptance_criteria
 type: acceptance_criteria
 feature: pins
 status: in_review
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Acceptance Criteria (BDD)
@@ -110,6 +110,12 @@ last_updated: 2026-12-16
 | `PIN-92` | `FR-14` | Coding reminder | A later install respects the opt-out | `Verified` (`test_pins.test.mjs: PIN-92`) |
 | `PIN-93` | `FR-14` | Coding reminder | A local override stays local | `Verified` (`test_pins.test.mjs: PIN-93`) |
 | `PIN-94` | `FR-14` | Coding reminder | A small fix stays within scope | `Pending` |
+| `PIN-95` | `FR-12` | Project context | With the context pin on, the agent follows split architecture links to relevant detail rows before editing | `Pending` |
+| `PIN-96` | `FR-12` | Project context | The project context rule file distinguishes the three authority tiers in its body | `Pending` |
+| `PIN-97` | `FR-14` | Coding reminder | Without architecture setup, the coding pin inspects similar code first | `Pending` |
+| `PIN-98` | `FR-12`, `FR-14` | Project context | A stale architecture guide is flagged against current code and contract without inventing rules | `Pending` |
+| `PIN-99` | `FR-12` | Project context | The context pin cues split architecture links and authority tiers | `Pending` |
+| `PIN-100` | `FR-12` | Project context | The project context rule file defines handling for older, split, stale and missing guides | `Pending` |
 
 ---
 
@@ -609,3 +615,33 @@ last_updated: 2026-12-16
 - **GIVEN:** the coding pin applies and existing code can handle the requested correction to a single label
 - **WHEN:** the agent corrects the label
 - **THEN:** the diff adds no speculative formatting option, dependency or abstraction.
+
+#### Scenario PIN-95: With the context pin on, the agent follows split architecture links to relevant detail rows before editing
+- **GIVEN:** the `context` pin is enabled in a repository whose main architecture guide Section 3 links API pagination and public interface rows to a component detail document
+- **WHEN:** the agent begins an order-history pagination change
+- **THEN:** before its first edit, the agent reads the relevant Section 3 entries and follows their links into the detail document to read the full component rows.
+
+#### Scenario PIN-96: The project context rule file distinguishes the three authority tiers in its body
+- **GIVEN:** the packaged project context rule file (`rules/project-context.md`)
+- **WHEN:** an automated check or reviewer inspects the file body
+- **THEN:** the rule body distinguishes `Explicit requirement`, `Scoped default` (departure with a recorded rationale in the pull request description, commit message, code comment, or linked spec/decision), and non-binding `Local info`.
+
+#### Scenario PIN-97: Without architecture setup, the coding pin inspects similar code first
+- **GIVEN:** the `coding` pin is enabled in a repository with no `docs/architecture.md` file and existing adjacent list endpoints
+- **WHEN:** the agent begins an order-history change
+- **THEN:** the agent inspects similar code first without requiring architecture files or skills.
+
+#### Scenario PIN-98: A stale architecture guide is flagged against current code and contract without inventing rules
+- **GIVEN:** the `context` and `coding` pins are enabled in a repository whose architecture guide cites an outdated pagination contract that conflicts with current code and the published contract
+- **WHEN:** the agent prepares an order-history change
+- **THEN:** the agent reports the stale architecture mismatch explicitly instead of silently following outdated guidance or inventing a replacement rule.
+
+#### Scenario PIN-99: The context pin cues split architecture links and authority tiers
+- **GIVEN:** the declared `context` pin in `rules/project-context.md`
+- **WHEN:** an automated check inspects the pin text
+- **THEN:** the pin text cues split `docs/architecture/` detail links, non-binding `Local info`, and rationale-backed departures from `Scoped default` (length stays governed by `PIN-01`).
+
+#### Scenario PIN-100: The project context rule file defines handling for older, split, stale and missing guides
+- **GIVEN:** the packaged project context rule file (`rules/project-context.md`)
+- **WHEN:** an automated check or reviewer inspects the file body
+- **THEN:** the rule body explains how to handle older unprefixed guides, split detail documents, stale guides, and missing guides without inventing rules.

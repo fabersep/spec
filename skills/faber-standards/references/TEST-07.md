@@ -4,7 +4,7 @@
 
 [Task index](README.md)
 
-Before editing, read the affected feature requirements and neighboring scenarios at risk. In the implementation PR describe each changed behavior, including background work, with evidence or gaps. Record a failing run as Failed. Keep incomplete or blocked checks Pending with the reason. Only complete passing evidence can support Verified.
+Before editing, read the affected feature requirements and neighboring scenarios at risk. In the implementation PR describe each changed behavior, including background work and any external scheduler or gate `GAP-XX`, with evidence or gaps. Record named tests or a recorded manual run (kept flexibly in the PR description or the project's existing test log, with no mandated repository path). Record a failing run as Failed. Keep incomplete or blocked checks Pending with the reason. Only complete passing evidence can support Verified.
 
 ## Make the link useful in both directions
 
