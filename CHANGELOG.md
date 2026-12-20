@@ -2,6 +2,19 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.13.0](https://github.com/fabersep/spec/compare/v0.12.0...v0.13.0) (2026-12-20)
+
+
+### Features
+
+* **arch:** implement authority tiers, verification guidance, consumer alignment, and R4 scoring ([#89](https://github.com/fabersep/spec/issues/89)) ([443f666](https://github.com/fabersep/spec/commit/443f666b76f7e22d42a5530867c112e69e012319))
+* **standards:** add optional --for-implementation critical-check guidance to resolver ([#92](https://github.com/fabersep/spec/issues/92)) ([cf3a952](https://github.com/fabersep/spec/commit/cf3a952f5c5fa1ce745cd50f77cef1de830a8883))
+
+
+### Bug Fixes
+
+* **standards:** check outbound transport deadlines, retry contracts, and timer cleanup ([#90](https://github.com/fabersep/spec/issues/90)) ([8885d3d](https://github.com/fabersep/spec/commit/8885d3d9273eb295bdd8d129011f26c48662765e))
+
 ## [0.12.0](https://github.com/fabersep/spec/compare/v0.11.1...v0.12.0) (2026-12-19)
 
 
