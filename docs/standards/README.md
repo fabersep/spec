@@ -12,7 +12,7 @@ Use the [source guide](SOURCES.md) to see which ideas come from published source
 | [DATA-03](../../skills/faber-standards/references/DATA-03.md) | How much history should one request read? | Ordinary pages stay bounded. An explicit export can deliver all matches. |
 | [DATA-07](../../skills/faber-standards/references/DATA-07.md) | Can older clients still read and write? | A rolling migration preserves current values. |
 | [ERR-02](../../skills/faber-standards/references/ERR-02.md) | Did the directory return no contacts or fail to respond? | A failed sync preserves existing contacts. |
-| [ERR-03](../../skills/faber-standards/references/ERR-03.md) | Is another attempt safe? | A lost reply cannot cause a second submission. |
+| [ERR-03](../../skills/faber-standards/references/ERR-03.md) | Does the call have a deadline, and is another attempt safe? | A stalled call finishes at its deadline, and a lost reply cannot cause an unsafe second submission. |
 | [ERR-04](../../skills/faber-standards/references/ERR-04.md) | Does the user need to act? | An uncertain submission offers a safe way to check its status. |
 | [ERR-07](../../skills/faber-standards/references/ERR-07.md) | Who records a failed operation? | One failed import produces one diagnostic event. |
 | [ARCH-01](../../skills/faber-standards/references/ARCH-01.md) | Can the provider change without rewriting business rules? | Only a confirmed reward earns a credit with either implementation. |

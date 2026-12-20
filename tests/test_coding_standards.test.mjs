@@ -961,3 +961,46 @@ test('AC-122: the skill traces reused code and verifies outcomes where they must
   assert.match(verify, /Run relevant tests and project gates\./);
   assert.match(verify, /Cite the source of any claimed project restriction and distinguish it from an environment limitation\./);
 });
+
+test('FR-06, FR-10, FR-12, FR-13: outbound call guidance scopes active rules, bounds stalled transports, preserves retry contracts, and cleans up timers', () => {
+  const skillPath = path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'SKILL.md');
+  const skill = readText(skillPath);
+  const plan = skill.slice(skill.indexOf('## Step 4'), skill.indexOf('## Step 5'));
+  const index = readText(path.join(references, 'README.md'));
+  const err03 = readText(path.join(references, 'ERR-03.md'));
+  const node06 = readText(path.join(references, 'NODE-06.md'));
+
+  assert.match(plan, /applicable outbound call.*active and unexcepted/);
+  assert.match(plan, /\[ERR-03\]\(references\/ERR-03\.md\)/);
+  assert.match(plan, /\[NODE-06\]\(references\/NODE-06\.md\)/);
+  assert.ok(fs.statSync(path.resolve(path.dirname(skillPath), 'references/ERR-03.md')).isFile());
+  assert.ok(fs.statSync(path.resolve(path.dirname(skillPath), 'references/NODE-06.md')).isFile());
+  assert.match(plan, /retry and failure contract/);
+  assert.match(plan, /bounded timeout.*release owned timers on every exit/);
+
+  assert.match(index, /\[External call or integration\]\(ERR-03\.md\)/);
+  assert.match(index, /retry and failure contract.*stalled call/);
+
+  assert.match(err03, /wire that signal to the deadline while preserving any caller cancellation/);
+  assert.match(err03, /also bound the caller's wait with a timeout/);
+  assert.match(err03, /\[NODE-06\]\(NODE-06\.md\)/);
+  assert.match(err03, /existing retry and failure contract/);
+  assert.match(err03, /never settles.*deadline/i);
+
+  const incorrect = err03.slice(err03.indexOf('## Incorrect example'), err03.indexOf('## Correct example'));
+  const correct = err03.slice(err03.indexOf('## Correct example'), err03.indexOf('## How to check'));
+  assert.match(incorrect, /catch timeout/);
+  assert.match(correct, /catch timeout/);
+
+  assert.match(node06, /\[ERR-03\]\(ERR-03\.md\)/);
+  assert.match(node06, /clear any fallback timeout timer in `finally`/);
+
+  for (const [name, content] of [
+    ['SKILL.md', skill],
+    ['references/README.md', index],
+    ['references/ERR-03.md', err03],
+    ['references/NODE-06.md', node06],
+  ]) {
+    assert.doesNotMatch(content, /WebhookTransport|webhook\.test/i, `${name} must not embed fixture-specific identifiers`);
+  }
+});

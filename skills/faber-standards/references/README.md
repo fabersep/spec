@@ -7,7 +7,7 @@ Start with the paths and contract. Combine relevant rows and include other direc
 | [List, search, history, export](DATA-03.md) | DATA-03, DATA-02, SEC-03, SEC-07, API-03 (plus API-04, API-06 for published surfaces) | ARC-22, ARC-43–45 |
 | New or changed write | DATA-04, DATA-06, API-01, SEC-09 | ARC-40 |
 | Shared model, schema, public interface | DATA-07, API-04, API-06 | ARC-43–45 |
-| External call or integration | ERR-03, API-01, API-02, API-05, ARCH-01 | ARC-34–35, ARC-40 |
+| [External call or integration](ERR-03.md) | ERR-03, API-01, API-02, API-05, ARCH-01 | ARC-34–35, ARC-40 |
 | Upload or file access | SEC-04, SEC-06, SEC-08 | Check component storage policy |
 | Login, reset or permission change | SEC-03, SEC-04, SEC-05, SEC-08 | Check identity and access rules |
 | Failure, retry or diagnostics | ERR-02, ERR-03, ERR-04, ERR-07, SEC-05 | ARC-49–52 |
@@ -15,7 +15,9 @@ Start with the paths and contract. Combine relevant rows and include other direc
 | Refactor | CODE-01, CODE-02, CODE-03, CODE-07, ARCH-06 | Check module boundaries |
 | Changed behavior, including UI or background jobs | TEST-01, TEST-06, TEST-07 | ARC-61–63, ARC-66 |
 
-For a new or changed list or history surface, follow links from architecture §3 into split `docs/architecture/` detail documents when present and find the published contract. Test one more match than fits. Verify effective source read bounds (including through reused helpers), response bounds (default and maximum cap), cursor continuity across page boundaries (stable order with unique tie-breaker, no leaked lookahead row, clean final-page termination), and caller compatibility. For a fix, reproduce the failure before checking the repair.
+For a new or changed list or history surface, follow links from architecture §3 into split `docs/architecture/` detail documents when present and find the published contract. Test one more match than fits. Verify effective source read bounds (including through reused helpers), response bounds (default and maximum cap), cursor continuity across page boundaries (stable order with unique tie-breaker, no leaked lookahead row, clean final-page termination), and caller compatibility.
+
+For an outbound call, inspect the real transport or helper for a deadline, follow the project's retry and failure contract, and test a stalled call. For a fix, reproduce the failure before checking the repair.
 
 ## Local rule pages
 
