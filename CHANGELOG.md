@@ -2,6 +2,14 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.13.1](https://github.com/fabersep/spec/compare/v0.13.0...v0.13.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **installer:** give Codex and Cursor plain skill names through a manifest-free skill tree ([#93](https://github.com/fabersep/spec/issues/93)) ([ac6fd4e](https://github.com/fabersep/spec/commit/ac6fd4e373c5e135a79fd94ad95ca0c6c4f2eb71))
+* **installer:** keep independent skill backups out of discovery ([#95](https://github.com/fabersep/spec/issues/95)) ([56d6570](https://github.com/fabersep/spec/commit/56d657061dedee49e960a5bbed28402c1cb76d9b))
+
 ## [0.13.0](https://github.com/fabersep/spec/compare/v0.12.0...v0.13.0) (2026-12-20)
 
 
