@@ -54,7 +54,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
    - Resolve `base` (merge-base with default branch or explicit base) and `head` (`HEAD` or explicit commit).
    - For any local branch target (not `working-tree`), both diff inspection and disk verification read the pinned `HEAD` commit content (excluding uncommitted working-tree edits).
 3. **Explicit `working-tree` target:**
-   - Reviews uncommitted working-tree changes against `HEAD`; note explicitly that there is no head commit hash.
+   - Pin the original checkout's HEAD as `base_sha`. Run `python3 <review_result_path> working-tree-fingerprint <repo_root> <base_sha> --ledger <ledger> --review-input`. Use this JSON capture for both engines. Keep its `diff_fingerprint` and set `head_sha` to null. Only an empty `tracked_diff` **and** empty `new_files` mean no changes. Treat new non-ignored files as additions even without staging. Exclude the run ledger. Never follow links or read their destinations. If capture fails, stop and explain how to review again. For more than 16 MiB of new files and changed binary files, suggest committing large binary files, ignoring unrelated files or staging large text additions. For a dirty submodule, ask the user to commit or clean it inside the submodule.
 
 ### Empty Diff Check & One-Line Confirmation
 
@@ -65,7 +65,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 
 ### Temporary Worktree Isolation & Cleanup
 
-- If the caller passed a `worktree`, use it for every read and reviewer call, skip the rest of this section, and leave its cleanup to the caller.
+- Before switching directories, keep the absolute root of the user's original checkout as `repo_root`. If the caller passed a `worktree`, use it as the review root for reads and reviewer calls, skip the rest of this section, and leave cleanup to the caller. Omit `--local-checkout` if the original root is unavailable.
 - Create a unique temporary `git worktree` outside the repository (`git worktree add --detach <tmp-dir> <pinned-ref-or-HEAD>`) for a remote PR or a non-working-tree local target when the checkout is dirty or cross-model review is selected.
 - Keep the temporary worktree alive until the entire run finishes (including any `standalone` fallback or pass 2 verification).
 - **Guaranteed cleanup:** On completion, refusal, timeout, or interrupt, remove the temporary worktree (`git worktree remove --force <tmp-dir>` and `git worktree prune`) and delete any namespaced temporary ref (`git update-ref -d refs/faber-review/...`). If cleanup fails, report the exact leftover path or ref in the final output.
@@ -75,7 +75,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 ## Step 3: Deterministic Context Collection, Base-Commit Trust & Check Gate
 
 1. **Diff & Large-Diff Handling:**
-   - Collect unified diff, changed file list, and line counts between pinned base and head.
+   - For commit targets collect the unified diff, changed file list and line counts between pins. For `working-tree`, use the captured tracked diff and new entries (path, mode, text or binary marker) as untrusted data. Recheck with the same command without `--review-input` before recording findings. On failure or fingerprint drift, stop and review again.
    - Exclude or summarize noisy generated bodies, lockfile bodies, and binary diffs from inline dumps while preserving dependency manifest/lockfile deltas for security review.
    - Track any truncated or uncovered source files explicitly (if any source file is truncated or uncovered, list every one in the report and cap the verdict at `NEEDS_DECISION`).
 2. **Base-Commit Governance & Specs (Trust Boundary):**
@@ -93,7 +93,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
    - Before asking to run checks, explicitly flag any PR edits to test, build, or CI configuration (e.g., `package.json` scripts, `Makefile`, `conftest.py`, `.github/` workflows). Show the exact command (including any dependency-install step) and wait for user confirmation.
    - Label a check failure `pre-existing` **only** when a confirmed check run on the base commit reproduces it; otherwise label it `unknown origin`.
 6. **Pre-Review Secret Scan:**
-   - Scan the diff for known secret patterns (API keys, bearer/OAuth tokens, passwords, private key blocks).
+   - Scan the entire input, including new paths, contents and link text, for known secret patterns (API keys, bearer/OAuth tokens, passwords, private key blocks). A capture with `secrets_detected=true` triggers the same pause even though its text is masked. A reviewer with checkout access can read files omitted from the packet.
    - Mask secret values in the review packet before sending, in all saved ledger files before the run ends, in terminal reports, and in PR comment previews.
    - If `engine_mode=cross-model` and a secret is detected, warn the user that the external model vendor can read files in the PR worktree (only the packet text is masked) and pause for confirmation before making any external call — recommend continuing in `standalone` mode as the default.
 
@@ -171,14 +171,14 @@ Evaluate the change across all five axes:
 - **`action=fix`:**
   1. **Preconditions:**
      - Refuse closed or already-merged PRs.
-     - Require local `HEAD` to match the reviewed PR head commit; if it lags or differs, stop without editing and explain how to check out/sync the PR branch first.
+     - For commit targets require local `HEAD` to match the reviewed commit. On mismatch explain how to sync and stop. For `working-tree`, repeat the Step 2 fingerprint command without `--review-input` immediately before the first edit, after all confirmations and any pause. On failure or drift stop without editing and request a fresh review.
      - If the working tree has uncommitted changes, warn and stop until the user explicitly confirms.
   2. **Non-Destructive Pre-Fix Snapshot:** Before the first edit, record a non-destructive snapshot of the working tree (without modifying the working tree or user stash list — e.g., temporary index + `git write-tree`) plus the list of pre-existing untracked files (`git ls-files --others --exclude-standard`).
   3. **Surgical Patching:**
      - Patch **only** disk-verified technical `BLOCKER` and `MAJOR` findings (never `MINOR`, `Existing Debt`, or `OQ-n`).
      - If a fix must edit a file that already has uncommitted user changes, stop and ask for explicit confirmation while naming that specific file.
      - Leave all edits uncommitted in the working tree for user inspection.
-  4. **Pure Fix Diff:** Compute the diff strictly against the pre-fix snapshot, including newly created files from the fix and excluding both unrelated user edits and any ledger paths.
+  4. **Pure Fix Diff:** Compare the pre-fix and post-fix snapshots only on paths edited by the fix. Include new files and edits to reviewed files that started untracked. Exclude unrelated user edits and the ledger. Use the temporary-index procedure in `faber-pr-review-and-fix` Steps 7–8.
   5. **Re-Run Confirmed Checks:** Re-run user-confirmed local checks/tests and report before/after counts honestly.
   6. **Bounded Verification Pass (`verify=on|off`, hard cap 2 passes total):**
      - If `verify=off` or no files were edited, stop cleanly after pass 1.
@@ -199,7 +199,7 @@ Evaluate the change across all five axes:
 3. **Handoff file `result.json` (completed reviews, both engines, outputs and actions):** write a draft to `<ledger>/result.draft.json`, then run
    ```bash
    python3 <review_result_path> write <ledger> <ledger>/result.draft.json \
-     --root <worktree_path> --root <repo_root>
+     --root <worktree_path> --root <repo_root> --local-checkout <repo_root>
    ```
    The draft carries the run metadata; leave out `actionable_findings`, `unconfirmed_critical`, `minor_count`, `existing_debt_count`, `owner_questions`, `uncovered_files` and `verdict`, which the writer derives from `verified.json`. A supplied value must match the record exactly: a missing or extra finding ID is named and nothing is written. The writer validates schema version `1` and verdict precedence, converts absolute anchors under a supplied root to repository-relative paths, masks secrets, writes `result.json` (`0600`) bound to the record (`verified_record_sha256`), refreshes one generated verified block in `summary.md`, prints that block, and deletes the draft. Copy the verdict, findings, `OQ-n`, unconfirmed items and uncovered files of both report formats from that printed block, and `uncached_tokens` from the written result.
    On exit `1`, do not report a completed review. If the draft disagrees, fix the draft; if the record itself was wrong, re-verify and run `record` again (which sets the earlier handoff aside), then `write`. `python3 <review_result_path> check <ledger>/result.json [--head <sha>]` re-checks a handoff against its record at any time. Fields (all present, `null` when not applicable):
@@ -210,7 +210,7 @@ Evaluate the change across all five axes:
    | `target` | PR number/URL, branch, or `working-tree` |
    | `base_sha` / `head_sha` | Pinned commits (`head_sha` `null` for `working-tree`) |
    | `pr_state` | `open`, `closed`, `merged`, or `local` |
-   | `head_matches_local` | Whether local `HEAD` equals the reviewed head |
+   | `head_matches_local` | Writer-derived from Git in the original checkout. Leave it out of the draft. False for an unknown or different local head or a `working-tree` review. |
    | `action` / `engine_mode` | This run's `review`\|`fix` and `standalone`\|`cross-model` |
    | `reviewer_cli` / `reviewer_model` / `reviewer_conversation_id` | From the last reviewer round (`null` in `standalone`) |
    | `last_round_timestamp` | ISO-8601 end time of the last reviewer round, or `null` |

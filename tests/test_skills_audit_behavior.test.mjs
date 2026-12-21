@@ -232,3 +232,15 @@ test('Feature 01 AC-15: extraction names the slices before seeking scope confirm
   assert.match(skill, /Do not write files while awaiting scope confirmation/);
   assert.match(skill, /Keep a supplied pending-recheck file as an input unless the user asks to update it/);
 });
+
+test('03 AC-67..69 and 05 AC-58: working-tree safeguards apply in both fix paths', () => {
+  const review = read('skills/faber-pr-review/SKILL.md');
+  const fix = read('skills/faber-pr-review-and-fix/SKILL.md');
+  assert.match(review, /working-tree-fingerprint .*--ledger <ledger> --review-input/);
+  assert.match(review, /secrets_detected=true.*same pause/);
+  assert.match(review, /truncated or uncovered.*NEEDS_DECISION/);
+  assert.match(review, /fingerprint command.*immediately before the first edit/);
+  assert.match(fix, /secrets_detected.*link text/);
+  assert.match(fix, /before the first edit of a working-tree run/);
+  assert.match(fix, /except reviewed `working-tree` paths the user approved for editing/);
+});

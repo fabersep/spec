@@ -7,19 +7,25 @@
       and the uncovered files. Writes <ledger>/verified.json (0600). An earlier result.json in
       the ledger is kept as result.superseded-<time>.json, so it cannot stand in for this run.
       Exit 0 saved, 1 invalid record.
-  review_result.py write <ledger> <draft.json> [--root PATH ...]
+  review_result.py write <ledger> <draft.json> [--root PATH ...] [--local-checkout PATH]
       Derive the findings, counts, owner questions, uncovered files and verdict from
       <ledger>/verified.json; any of these the draft supplies must match it (a missing or extra
       finding ID is named). Rewrite absolute anchors under each --root (the temporary review
       worktree, the repository) as repository-relative paths, use recorded reviewer totals when
       available, mask secrets, write <ledger>/result.json (directory 0700, file 0600) bound to the
       record by its hash, and refresh the generated verified block in <ledger>/summary.md.
-      A draft inside the ledger is deleted once written, so no unmasked copy stays behind.
+      Derive the local head match from the explicitly supplied original checkout. A draft
+      inside the ledger is deleted once written, so no unmasked copy stays behind.
       Exit 0 written, 1 invalid draft or no verified record.
-  review_result.py check <result.json> [--head SHA]
+  review_result.py check <result.json> [--head SHA] [--local-checkout PATH]
       Validate a handoff file against the verified record next to it (and, with --head, the
-      expected reviewed head) and print a one-line summary. Exit 0 valid, 1 invalid, incomplete
+      expected reviewed head). With --local-checkout, also require the reviewed commit or
+      working-tree diff to still match in the original checkout before fixing.
+      Print a one-line summary. Exit 0 valid, 1 invalid, incomplete
       or stale, 3 written by a newer schema version than this reader understands.
+  review_result.py working-tree-fingerprint <local-checkout> <base> [--ledger PATH] [--review-input]
+      Fingerprint tracked changes and non-ignored new files together. With --review-input,
+      print JSON containing the masked review input and fingerprint from the same capture.
 
 The secret masking is the shared one in faber-discuss/discuss_log.py, found next to this skill
 (../faber-discuss) or in the staged copy (~/.faber/spec/skills/faber-discuss)."""
@@ -31,7 +37,10 @@ import hashlib
 import json
 import os
 import re
+import stat
+import subprocess
 import sys
+from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 
@@ -274,8 +283,15 @@ def validate_record(rec: dict) -> list[str]:
     for field in ("base_sha", "head_sha", "diff_fingerprint"):
         if not _is_type(rec.get(field), (str, type(None))):
             errors.append(f"{field} must be a string or null")
-    if rec.get("head_sha") is None and not rec.get("diff_fingerprint"):
-        errors.append("a working-tree record needs diff_fingerprint")
+    if rec.get("target") == "working-tree":
+        if "head_sha" not in rec or rec["head_sha"] is not None:
+            errors.append("working-tree requires an explicit null head_sha")
+        if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", str(rec.get("base_sha"))):
+            errors.append("working-tree requires a pinned base_sha")
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", str(rec.get("diff_fingerprint"))):
+            errors.append("working-tree requires a diff_fingerprint")
+    elif not rec.get("head_sha"):
+        errors.append("a commit target needs head_sha")
     threshold = rec.get("confidence_threshold")
     if not _is_type(threshold, (int,)) or not 0 <= threshold <= 100:
         errors.append("confidence_threshold must be an integer 0-100")
@@ -518,13 +534,199 @@ def _refresh_summary(ledger: Path, data: dict) -> None:
     _private_write(path, text)
 
 
-def write(ledger: Path, draft: dict, roots: list[str]) -> Path:
+def _checkout_git(checkout: Path, *args: str) -> bytes:
+    # Inherited Git overrides can redirect commands away from the supplied checkout.
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    # Suppress Git's line-ending conversion warning without changing normalization.
+    diff_config = ["-c", "core.safecrlf=false"] if args[0] == "diff" else []
+    result = subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(checkout), *diff_config, *args],
+        env=env, capture_output=True, check=True, timeout=15,
+    )
+    # Git can return success after skipping an unreadable directory.
+    if result.stderr and args[0] in ("ls-files", "diff"):
+        raise OSError("Git reported an incomplete capture")
+    return result.stdout
+
+
+def _local_head(checkout: Path) -> str | None:
+    try:
+        if not checkout.is_absolute():
+            return None
+        root = _checkout_git(checkout, "rev-parse", "--show-toplevel").removesuffix(b"\n")
+        if not root or Path(os.fsdecode(root)).resolve() != checkout.resolve():
+            return None
+        return _checkout_git(checkout, "rev-parse", "--verify", "HEAD^{commit}").decode("ascii").strip()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        return None
+
+
+_POSIX_SAFE_OPEN = os.name == "posix" and hasattr(os, "O_DIRECTORY") and hasattr(os, "O_NOFOLLOW")
+
+
+def _new_file(root: Path, name: str, remaining: int) -> tuple[int, bytes]:
+    """Read through pinned directories without following a link, even during a rename."""
+    if not _POSIX_SAFE_OPEN:
+        raise Invalid(
+            "safe working-tree file capture requires a POSIX system; commit the changes and review a commit instead"
+        )
+    path = Path(name)
+    if path.is_absolute() or ".." in path.parts or name.endswith("/"):
+        raise ValueError("unsupported path or nested repository")
+    with ExitStack() as stack:
+        parent = None
+        for directory in (root, *path.parts[:-1]):
+            parent = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            stack.callback(os.close, parent)
+        before = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+        if stat.S_ISLNK(before.st_mode):
+            raw = os.fsencode(os.readlink(path.name, dir_fd=parent))
+        elif stat.S_ISREG(before.st_mode):
+            fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+            with os.fdopen(fd, "rb") as stream:
+                if not os.path.samestat(before, os.fstat(fd)):
+                    raise ValueError("file replaced")
+                raw = stream.read(remaining + 1)
+        else:
+            raise ValueError("unsupported file type")
+        after = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+        if not os.path.samestat(before, after) or before.st_ctime_ns != after.st_ctime_ns:
+            raise ValueError("file changed")
+        if len(raw) > remaining:
+            raise Invalid(
+                f"captured files exceed 16 MiB at {mask(name)!r}; commit large binary files, ignore "
+                "unrelated files or stage large text additions, then review again"
+            )
+        return before.st_mode, raw
+
+
+def _review_paths(checkout: Path, ledger: Path | None) -> list[str]:
+    from ledger_safety import require_kind
+
+    paths = ["--", "."]
+    root = checkout.resolve()
+    if ledger is not None:
+        directory = ledger.resolve()
+        if not directory.is_relative_to(root):
+            return paths
+        if directory == root or ledger.is_symlink():
+            raise ValueError("invalid review ledger")
+        if ledger.exists() and any(ledger.iterdir()):
+            require_kind(ledger, "pr-review")
+        paths.append(f":(top,exclude,literal){directory.relative_to(root).as_posix()}")
+    return paths
+
+
+def _review_text(raw: bytes, location: str) -> str:
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise Invalid(
+            f"invalid UTF-8 in {mask(location)!r}; use UTF-8 for text paths and contents, then review again"
+        ) from exc
+
+
+def _dirty_submodule(checkout: Path, paths: list[str]) -> str | None:
+    """Name a submodule whose own edits the parent diff would only show as `-dirty`."""
+    status = _checkout_git(checkout, "status", "--porcelain=v2", "-z", "--ignore-submodules=none", *paths)
+    rows = iter(status.split(b"\0"))
+    for row in rows:
+        kind = row[:2]
+        if kind not in (b"1 ", b"2 ", b"u "):
+            continue
+        fields = row.split(b" ", {b"1 ": 8, b"2 ": 9, b"u ": 10}[kind])
+        if kind == b"2 ":
+            next(rows, None)  # A rename row is followed by its original path.
+        if fields[2].startswith(b"S") and fields[2][2:] != b"..":
+            return os.fsdecode(fields[-1])
+    return None
+
+
+def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None = None) -> dict:
+    if not base or _local_head(checkout) != base:
+        raise Invalid("cannot confirm the working-tree base in the original checkout; review the current diff again")
+    # _local_head confirmed this is the checkout root; read files through its real path.
+    root = checkout.resolve()
+    digest = hashlib.sha256()
+
+    def include(raw: bytes) -> None:
+        digest.update(len(raw).to_bytes(8, "big"))
+        digest.update(raw)
+
+    location = "original checkout"
+    try:
+        paths = _review_paths(checkout, ledger)
+        submodule = _dirty_submodule(checkout, paths)
+        if submodule is not None:
+            raise Invalid(
+                f"submodule {mask(submodule)!r} has uncommitted or untracked changes; commit or clean them "
+                "inside the submodule, then review again"
+            )
+        binary_redaction_hit = False
+        remaining = 16 * 1024 * 1024
+        # Changed tracked or staged binaries stay out of the packet, but a reviewer with checkout
+        # access can read them, so their current contents still feed the secret indicator.
+        # Enforce the shared 16 MiB cap before `git diff --binary` so oversized binaries do not buffer a huge patch.
+        numstat = _checkout_git(
+            checkout, "diff", "--numstat", "-z", "--no-renames", "--diff-filter=d", "--no-ext-diff",
+            "--no-textconv", "--ignore-submodules=none", base, *paths,
+        )
+        for row in filter(None, numstat.split(b"\0")):
+            added, deleted, name = row.split(b"\t", 2)
+            if added != b"-" or deleted != b"-":
+                continue
+            location = _review_text(name, "tracked binary path")
+            _, raw = _new_file(root, location, remaining)
+            remaining -= len(raw)
+            binary_redaction_hit |= bool(redact_text(raw.decode("utf-8", errors="replace"))[1])
+        location = "original checkout"
+        diff = _checkout_git(
+            checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color",
+            "--ignore-submodules=none", base, *paths,
+        )
+        include(base.encode())
+        include(diff)
+        # Binary patches contribute to drift detection but never enter a reviewer packet.
+        text = re.sub(rb"(?ms)^GIT binary patch\n.*?(?=^diff --git |\Z)", b"[binary omitted]\n", diff)
+        packet = {"tracked_diff": _review_text(text, "tracked diff"), "new_files": []}
+        list_args = ("ls-files", "--others", "--exclude-standard", "-z", *paths)
+        listing = _checkout_git(checkout, *list_args)
+        for name in sorted(filter(None, listing.split(b"\0"))):
+            location = _review_text(name, "new file path")
+            mode, raw = _new_file(root, location, remaining)
+            remaining -= len(raw)
+            include(name)
+            include(mode.to_bytes(4, "big"))
+            include(raw)
+            entry = {"path": location, "mode": oct(mode)}
+            if b"\0" in raw:
+                binary_redaction_hit |= bool(redact_text(raw.decode("utf-8", errors="replace"))[1])
+                entry["binary"] = True
+            else:
+                entry["content"] = _review_text(raw, location)
+            packet["new_files"].append(entry)
+        location = "original checkout"
+        if _local_head(checkout) != base or listing != _checkout_git(checkout, *list_args):
+            raise Invalid("working-tree input changed during capture; review again")
+    except Invalid:
+        raise
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise Invalid(f"cannot capture {mask(location)!r} safely; check the input and review again") from exc
+    safe = mask(packet)
+    return dict(safe, secrets_detected=binary_redaction_hit or safe != packet, diff_fingerprint="sha256:" + digest.hexdigest())
+
+
+def write(ledger: Path, draft: dict, roots: list[str], local_checkout: Path | None = None) -> Path:
     rec, digest = load_record(ledger)
     data = mask(relativize(draft, _roots(roots)))
     mismatches = _mismatches(data, rec)
     if mismatches:
         raise Invalid("handoff disagrees with the verified record: " + "; ".join(mismatches))
     data.update(derive(rec))
+    head = rec["head_sha"]
+    data["head_matches_local"] = (
+        head is not None and local_checkout is not None and _local_head(local_checkout) == head
+    )
     data["verified_record_sha256"] = digest
     data.setdefault("ledger_path", str(ledger))
     if data.get("engine_mode") == "cross-model":
@@ -543,7 +745,7 @@ def write(ledger: Path, draft: dict, roots: list[str]) -> Path:
     return target
 
 
-def read(path: Path, head: str | None = None) -> dict:
+def read(path: Path, head: str | None = None, local_checkout: Path | None = None) -> dict:
     """Load a handoff file and check it against its verified record (and the expected head).
 
     Raises Invalid for an invalid, incomplete or stale handoff, or SystemExit(3) on a newer schema."""
@@ -577,6 +779,16 @@ def read(path: Path, head: str | None = None) -> dict:
         raise Invalid("handoff disagrees with the verified record: " + "; ".join(mismatches))
     if head is not None and data["head_sha"] != head:
         raise Invalid(f"{path} reviewed head {data['head_sha']}, not the expected {head}; review again")
+    if local_checkout is not None:
+        if rec["target"] != "working-tree":
+            if head is None:
+                raise Invalid("expected a working-tree review; for a commit supply --head with the pinned SHA")
+            if not data["head_matches_local"] or _local_head(local_checkout) != rec["head_sha"]:
+                raise Invalid("cannot confirm the reviewed commit in the original checkout; sync it and review again")
+        else:
+            current = working_tree_capture(local_checkout, rec["base_sha"], path.parent)
+            if current["diff_fingerprint"] != rec["diff_fingerprint"]:
+                raise Invalid("the original checkout no longer matches the reviewed working-tree diff; review again")
     return data
 
 
@@ -598,6 +810,7 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("ledger")
     w.add_argument("draft")
     w.add_argument("--root", action="append", default=[], help="absolute prefix to strip from paths (repeatable)")
+    w.add_argument("--local-checkout", type=Path, help="absolute original checkout root for the recorded head match")
     r = sub.add_parser("record")
     r.add_argument("ledger")
     r.add_argument("draft")
@@ -605,8 +818,18 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check")
     c.add_argument("result")
     c.add_argument("--head", help="expected reviewed head SHA (continuation against the same target)")
+    c.add_argument("--local-checkout", type=Path, help="require the original checkout to match before fixing")
+    f = sub.add_parser("working-tree-fingerprint")
+    f.add_argument("local_checkout", type=Path)
+    f.add_argument("base")
+    f.add_argument("--ledger", type=Path, help="exclude the dedicated run ledger inside this checkout")
+    f.add_argument("--review-input", action="store_true", help="include the masked review input as JSON")
     args = parser.parse_args(argv)
     try:
+        if args.command == "working-tree-fingerprint":
+            capture = working_tree_capture(args.local_checkout, args.base, args.ledger)
+            print(json.dumps(capture) if args.review_input else capture["diff_fingerprint"])
+            return 0
         if args.command == "record":
             draft = Path(args.draft)
             target = record(Path(args.ledger), json.loads(draft.read_text()), args.root)
@@ -616,7 +839,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "write":
             draft = Path(args.draft)
-            target = write(Path(args.ledger), json.loads(draft.read_text()), args.root)
+            target = write(Path(args.ledger), json.loads(draft.read_text()), args.root, args.local_checkout)
             if draft.resolve().parent == Path(args.ledger).resolve() and draft.resolve() != target.resolve():
                 draft.unlink()
             print(f"result.json written: {target}")
@@ -624,7 +847,7 @@ def main(argv: list[str] | None = None) -> int:
             print(summary(data))
             print(shared_block(data), end="")
             return 0
-        print(summary(read(Path(args.result), args.head)))
+        print(summary(read(Path(args.result), args.head, args.local_checkout)))
         return 0
     except (Invalid, json.JSONDecodeError) as exc:
         print(f"ERROR: invalid handoff: {exc}", file=sys.stderr)

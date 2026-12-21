@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-19
+last_updated: 2026-12-21
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -96,6 +96,20 @@ last_updated: 2026-12-19
 | `AC-60` | `FR-02`, `FR-03` | Architecture Context | A PR-head authority downgrade to `Scoped default` does not weaken base `Explicit requirement` enforcement | `Pending` |
 | `AC-61` | `FR-02` | Architecture Context | PR-head edits to exceptions or authority tiers are surfaced as reviewed governance changes | `Pending` |
 | `AC-62` | `FR-03`, `FR-04` | Architecture | An unexplained `Scoped default` departure with material architectural direction impact also routes to `OQ-n` | `Pending` |
+| `AC-63` | `FR-01` | Boundary | New files alone constitute review input | `Pending` |
+| `AC-64` | `FR-01` | Boundary | Ignored files stay outside the capture | `Pending` |
+| `AC-65` | `FR-01` | Boundary | Ledger writes leave the capture stable | `Pending` |
+| `AC-66` | `FR-01` | Boundary | Link targets are never opened | `Pending` |
+| `AC-67` | `FR-04` | Boundary | A secret in a new file pauses external review | `Pending` |
+| `AC-68` | `FR-04` | Boundary | Incomplete coverage prevents approval | `Pending` |
+| `AC-69` | `FR-06` | Boundary | Standalone fixes reject drift | `Pending` |
+| `AC-70` | `FR-01` | Boundary | Review leaves the real index intact | `Pending` |
+| `AC-71` | `FR-01` | Boundary | Git line-ending warnings allow review capture | `Pending` — `test_feature03_AC71_line_ending_warning_allows_capture_and_AC52_pre_edit_check` |
+| `AC-72` | `FR-06` | Boundary | Unsupported text encoding is diagnosed | `Pending` — `test_feature03_AC72_unsupported_encoding_reports_recovery_and_AC59_blocks_edits` |
+| `AC-73` | `FR-01`, `FR-06` | Boundary | A dirty submodule stops the capture | `Pending` — `test_feature03_AC73_dirty_submodule_stops_capture_and_pre_edit_check` |
+| `AC-74` | `FR-04` | Boundary | A secret in a changed binary file pauses external review | `Pending` — `test_feature03_AC74_secret_in_changed_tracked_or_staged_binary_sets_indicator` |
+| `AC-75` | `FR-04` | Boundary | Binary content beyond the budget stops the capture | `Pending` — `test_feature03_AC75_tracked_binary_over_budget_stops_capture` |
+| `AC-76` | `FR-01` | Boundary | A symbolic link to the checkout still captures new files | `Pending` — `test_feature03_AC76_symlinked_checkout_path_captures_new_files` |
 
 ---
 
@@ -528,3 +542,75 @@ last_updated: 2026-12-19
 - **GIVEN:** A pull request that departs from a base `Scoped default` with no rationale and introduces a second public pagination style across the API with material compatibility impact
 - **WHEN:** The review evaluates the departure under `FR-03` and `FR-04`
 - **THEN:** The review flags the missing rationale as an `architecture` `MINOR` and also routes the unresolved architectural direction choice to a numbered `OQ-n` owner question stating its effect and a recommended option
+
+### Explicit working-tree reviews and checkout checks
+
+#### Scenario AC-63: New files alone constitute review input
+- **GIVEN:** only a new non-ignored source file.
+- **WHEN:** the user requests a working-tree review.
+- **THEN:** the review includes its path, mode and contents.
+
+#### Scenario AC-64: Ignored files stay outside the capture
+- **GIVEN:** an ignored scratch file.
+- **WHEN:** its contents change.
+- **THEN:** the working-tree fingerprint stays the same.
+
+#### Scenario AC-65: Ledger writes leave the capture stable
+- **GIVEN:** a dedicated ledger inside the checkout.
+- **WHEN:** the ledger gains a report.
+- **THEN:** the working-tree fingerprint stays the same.
+
+#### Scenario AC-66: Link targets are never opened
+- **GIVEN:** a new symbolic link points outside the checkout.
+- **WHEN:** the review captures it.
+- **THEN:** the link entry contains the target text without the destination contents.
+
+#### Scenario AC-67: A secret in a new file pauses external review
+- **GIVEN:** a recognized credential in a new file.
+- **WHEN:** a cross-model review prepares its packet.
+- **THEN:** dispatch waits for consent after masking the credential.
+
+#### Scenario AC-68: Incomplete coverage prevents approval
+- **GIVEN:** a source file exceeds the review budget.
+- **WHEN:** the reviewer skips part of it.
+- **THEN:** the report lists the uncovered path instead of approving.
+
+#### Scenario AC-69: Standalone fixes reject drift
+- **GIVEN:** a reviewed working tree.
+- **WHEN:** a new file changes while the user considers approval.
+- **THEN:** the first edit is refused.
+
+#### Scenario AC-70: Review leaves the real index intact
+- **GIVEN:** a partially staged file and an untracked file.
+- **WHEN:** the working-tree capture finishes.
+- **THEN:** the index is byte-for-byte unchanged.
+
+#### Scenario AC-71: Git line-ending warnings allow review capture
+- **GIVEN:** a changed tracked file and Git configured to warn about line-ending conversion.
+- **WHEN:** the working-tree capture runs.
+- **THEN:** it includes the tracked change without altering the checkout's Git configuration.
+
+#### Scenario AC-72: Unsupported text encoding is diagnosed
+- **GIVEN:** a working-tree change with tracked text or a new text entry containing invalid UTF-8.
+- **WHEN:** the working-tree capture runs.
+- **THEN:** it reports the affected input and tells the user to use UTF-8 and review again.
+
+#### Scenario AC-73: A dirty submodule stops the capture
+- **GIVEN:** a submodule with modified or untracked contents.
+- **WHEN:** the working-tree capture or the pre-edit check runs.
+- **THEN:** it names the submodule, tells the user to commit or clean it and review again, and prints no fingerprint.
+
+#### Scenario AC-74: A secret in a changed binary file pauses external review
+- **GIVEN:** a recognized credential in a changed tracked binary file or a staged new binary file.
+- **WHEN:** the working-tree capture runs.
+- **THEN:** the secret indicator is set and the packet omits the binary body.
+
+#### Scenario AC-75: Binary content beyond the budget stops the capture
+- **GIVEN:** a changed tracked binary file larger than 16 MiB.
+- **WHEN:** the working-tree capture runs.
+- **THEN:** it names the file, explains how to review again, and prints no fingerprint.
+
+#### Scenario AC-76: A symbolic link to the checkout still captures new files
+- **GIVEN:** a new file and a checkout path that is a symbolic link to the checkout root.
+- **WHEN:** the working-tree capture runs through that path.
+- **THEN:** it includes the new file with the same fingerprint as the direct path.

@@ -3,7 +3,7 @@ id: feature.pr-review.prd
 type: prd
 feature: pr-review
 status: in_review
-last_updated: 2026-12-19
+last_updated: 2026-12-21
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
@@ -55,7 +55,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 - Accepts any of the following review targets:
   1. A pull request number or URL (resolved via installed host CLI such as `gh`, `glab`, or `az`, or remote ref fetch when the host CLI does not return a diff directly, as with Azure DevOps).
   2. A local branch or commit range (defaulting to the current branch compared against its merge base with the repository's default branch, or an explicit base/head range).
-  3. An explicit `working-tree` target for uncommitted local changes (which has no head commit hash).
+  3. An explicit `working-tree` target for local changes against the original checkout’s pinned HEAD. Include the net tracked diff and all new non-ignored files, even if nothing is staged. Exclude the dedicated run ledger. Review and fingerprint the same capture of paths, modes and content without modifying the index or working tree. Capture symlinks as link text only. A change of representation on staging requires a fresh review. Refuse the capture while a submodule has uncommitted or untracked contents, because the parent diff shows only that the submodule is dirty. Read files through the confirmed checkout root, also when the user reaches the checkout through a symbolic link.
 - **Remote PR Read-Only Isolation:** For a remote PR, fetches the PR head into a namespaced temporary ref (for example `refs/faber-review/pr-42`) without checking it out in the user's working tree, and inspects and verifies files from a unique temporary `git worktree` outside the repository.
 - **Local Branch Commit Pinning:** For a local branch target (any target other than `working-tree`), both diff inspection and disk verification read the pinned `HEAD` commit content (excluding uncommitted working-tree edits, which is stated explicitly in the confirmation line). Whenever the working tree is dirty or `engine_mode=cross-model`, the skill uses the same temporary worktree pinned to `HEAD` so both the active agent and external reviewer inspect identical committed code.
 - **Required input:** If the requested target, base/head commit, or required diff cannot be resolved or read, stop before creating a review ledger or starting a reviewer. Report the failed reference or path and the recovery step. Clean up any temporary ref or worktree needed to resolve the target.
@@ -106,6 +106,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 - Pre-existing issues in untouched lines of modified files are listed only under **Existing Debt** and never block approval or trigger fixes.
 
 ### FR-04: Evidence Verification, Confidence Rubric, Verdict Rules & Secret Redaction
+- For explicit working-tree reviews, apply the secret scan and external consent gate to the entire capture, including new paths and link text. Also scan the current contents of changed tracked or staged binary files without placing their bodies in the packet. Binary scans and new files share the 16 MiB capture budget; exceeding it stops the capture before any reviewer call. Treat unreadable, unsupported or unstable input as incomplete and stop before fixes. Line-ending conversion warnings alone do not make a capture incomplete. If a tracked text diff, new path, or new text entry cannot be decoded as UTF-8, identify the affected input and explain how to review again. Identify skipped or truncated sources as uncovered and withhold approval.
 - Every candidate finding uses a strict structured format: sequential ID (`F-1`, `F-2`, ...), severity (`BLOCKER` | `MAJOR` | `MINOR`), axis category (`spec` | `correctness` | `security` | `architecture` | `tests`), confidence score (`0–100`), anchor (`file:line`), concrete **Evidence**, and minimal **Proposed Fix**. Raw candidate findings are capped at `20` per pass.
 - **Disk Verification (Anti-Hallucination):** Before presenting or acting on findings, the active agent verifies every candidate finding against the actual files at the pinned PR head (temporary worktree for remote PRs, pinned `HEAD` content for local branches, or working tree only when `working-tree` target was chosen) and any confirmed check outputs. Findings based on misread code or nonexistent symbols are dropped and recorded as rejected in the ledger.
 - **Confidence Rubric & Threshold:** The active agent assigns the final confidence score after disk verification using an explicit rubric:
@@ -136,13 +137,13 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 ### FR-06: Action Modes (`review` vs. `fix`) & Bounded `1 + 1` Verification
 - **`review` mode (default):** Strictly read-only. Leaves the user's working tree, git index, commits, and remote PR completely untouched.
 - **`fix` mode Preconditions:**
-  1. Runs only on an open PR (or active local branch) where local `HEAD` matches the reviewed PR head commit; refuses closed/merged PRs or lagging local checkouts with a clear explanation.
+  1. For commit targets, require an open PR or local target and a matching local HEAD. For explicit working-tree targets, recheck the base and captured changes immediately before the first edit, including after a pause. Stop on any mismatch or uncertainty and explain how to review again.
   2. If the working tree has uncommitted changes, stops and asks for explicit user confirmation before modifying any file.
   3. If a planned fix must edit a file that already has uncommitted user changes, asks first while naming the specific file.
 - **`fix` mode Execution & Pure Fix Diff:**
   - Before the first edit, records a non-destructive pre-fix snapshot of the working tree (without modifying the working tree or user stash list) plus the list of pre-existing untracked files.
   - Applies minimal, surgical edits only for disk-verified technical `BLOCKER` and `MAJOR` findings (never auto-fixing `MINOR` nitpicks, `Existing Debt`, or `OQ-n` owner questions).
-  - Computes the pure fix diff against the pre-fix snapshot (including any newly created files and excluding any ledger paths) so unrelated user edits are never mixed into verification.
+  - Computes the pure fix diff against the pre-fix snapshot (including any newly created files and excluding any ledger paths) so unrelated user edits are never mixed into verification. Include edits to reviewed files that started untracked in a working-tree review.
   - Re-runs user-confirmed local checks/tests and reports before/after counts honestly.
   - Leaves changes uncommitted in the working tree for user inspection, and reports the **initial PR verdict** and **post-fix working-tree status** separately.
 - **Bounded Verification Pass (`verify=on|off`, hard cap 2 passes):**
@@ -242,3 +243,7 @@ flowchart TD
 | 2026-12-19 | discussion | FR-02, FR-03, §6, OQ-05; AC-44–AC-59 (p2-r2 snapshot; p2-r3 edits to FR-03 Axis 4, OQ-05, AC-55, AC-59–AC-62 unreviewed due to reviewer quota error) | Gemini Neon (Medium) | agy claude-opus-5-5-medium | error | private |
 | 2026-12-19 | discussion | FR-02, FR-03, §6, OQ-05; AC-44–AC-62 | Gemini Neon (Medium) | claude opus (medium) | done | private |
 | 2026-12-19 | approval | items of the preceding 2026-12-19 discussion row (FR-02, FR-03, §6, OQ-05; AC-44–AC-62) | owner | none | Approved by the owner for implementation | private |
+| 2026-12-20 | waiver | `FR-01`, `FR-04`, `FR-06` explicit working-tree scope and safeguards, `AC-63`–`AC-70` | Codex | none | Owner accepted the completed design review and waived another review of the spec text | private |
+| 2026-12-20 | approval | Scope of the preceding waiver | owner | none | Approved for implementation and testing | private |
+| 2026-12-21 | waiver | `FR-01`, `FR-04`, `FR-06` working-tree capture follow-ups after two PR reviews: line endings, encoding, dirty submodules, binary secret scan, symlinked checkout path; `AC-71`–`AC-76` | Claude | none | Owner accepted the verified review findings and waived a separate spec discussion | private |
+| 2026-12-21 | approval | Scope of the preceding waiver | owner | none | Approved for implementation and testing | private |

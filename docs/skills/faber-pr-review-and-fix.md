@@ -37,6 +37,8 @@ Smoke-testing the skill itself: *"Test `faber-pr-review-and-fix` in cross-model 
 
 Give the ledger path from the interrupted run. The skill checks that the target head, working tree, and saved baseline and diffs still match. If the last fix was saved, the skill resumes verification in the same cycle using the saved limits and applicable check approvals. A mismatch requires a new reviewed baseline.
 
+Before fixing a commit target, the skill requires Git to confirm the reviewed commit in your original checkout. For a `working-tree` target it checks the reviewed diff fingerprint before the first edit. This includes new non-ignored files even before staging. Adding, changing, deleting or staging one requires a fresh review. Confirm the dirty checkout and each affected file before editing. Verification compares snapshots so fixes to reviewed new files appear without their original content being counted as a fix.
+
 ---
 
 ## All Parameters, Allowed Values & Defaults

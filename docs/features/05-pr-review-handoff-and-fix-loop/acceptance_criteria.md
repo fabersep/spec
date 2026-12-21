@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-15
+last_updated: 2026-12-21
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
@@ -61,6 +61,21 @@ last_updated: 2026-12-15
 | `AC-43` | `FR-02`, `FR-05` | Boundary | A fix run keeps the initial verdict and only known finding IDs | `Verified` (`test_pr_review_handoff.py: AC43`) |
 | `AC-44` | `FR-02`, `FR-03` | Error Handling | A stale, edited, unbound or unfinished handoff is not trusted | `Verified` (`test_pr_review_handoff.py: AC44`) |
 | `AC-45` | `FR-02` | Error Handling | The verified record is private, masked and repository-relative | `Verified` (`test_pr_review_handoff.py: AC45`) |
+| `AC-46` | `FR-02` | Boundary | A confirmed original HEAD overrides a negative draft | `Pending` |
+| `AC-47` | `FR-05` | Error Handling | An unverified or changed commit target stops before edits | `Pending` |
+| `AC-48` | `FR-02` | Boundary | Working-tree reviews have no commit match | `Pending` |
+| `AC-49` | `FR-02` | Boundary | A review worktree cannot establish a match | `Pending` |
+| `AC-50` | `FR-02` | Boundary | Unknown HEAD fails closed | `Pending` |
+| `AC-51` | `FR-02` | Boundary | A contradictory working-tree record is rejected | `Pending` |
+| `AC-52` | `FR-05` | Boundary | Matching changes pass the checkout check | `Pending` — `test_AC48_AC52_AC53_AC54_working_tree_target_checks_diff_and_base`, `test_feature03_AC71_line_ending_warning_allows_capture_and_AC52_pre_edit_check` |
+| `AC-53` | `FR-05` | Boundary | Tracked drift stops fixes | `Pending` — `test_AC48_AC52_AC53_AC54_working_tree_target_checks_diff_and_base`, `test_AC53_moved_clean_submodule_stops_edits_even_when_ignored` |
+| `AC-54` | `FR-05` | Boundary | Moving the base stops fixes | `Pending` |
+| `AC-55` | `FR-05` | Boundary | New path drift stops fixes | `Pending` |
+| `AC-56` | `FR-05` | Boundary | Untracked content drift stops fixes | `Pending` |
+| `AC-57` | `FR-05` | Boundary | Staging changes the review input | `Pending` |
+| `AC-58` | `FR-05` | Boundary | A fix to a reviewed new file is visible | `Pending` |
+| `AC-59` | `FR-05` | Boundary | Unknown input prevents editing | `Pending` — `test_AC59_unsupported_input_fails_closed`, `test_feature03_AC72_unsupported_encoding_reports_recovery_and_AC59_blocks_edits` |
+| `AC-60` | `FR-05` | Boundary | A strict line-ending setting does not stop the snapshot | `Pending` — `test_AC60_snapshot_tolerates_strict_line_ending_setting` |
 
 ---
 
@@ -137,6 +152,11 @@ last_updated: 2026-12-15
 - **GIVEN:** a candidate whose evidence quotes a secret and whose anchor is under the temporary worktree.
 - **WHEN:** the record is saved with `--root <worktree>`.
 - **THEN:** `verified.json` is `0600` in a `0700` ledger, the secret is masked, the anchor is repository-relative, and the unmasked draft inside the ledger is deleted.
+
+#### Scenario AC-46: A confirmed original HEAD overrides a negative draft
+- **GIVEN:** a dirty checkout at the reviewed commit.
+- **WHEN:** the draft claims a mismatch.
+- **THEN:** the handoff records a match.
 
 ### Group B: Orchestration Entry & Alignment (`FR-03`, `FR-04`)
 
@@ -258,6 +278,16 @@ last_updated: 2026-12-15
 - **WHEN:** the caller explicitly continues the ledger
 - **THEN:** the run reports the mismatch before another edit or reviewer call.
 
+#### Scenario AC-47: An unverified or changed commit target stops before edits
+- **GIVEN:** a completed review of a commit with actionable findings.
+- **WHEN:** the handoff could not confirm a match in the original checkout, or a fresh check before fixing can no longer confirm that match.
+- **THEN:** the fix phase makes no edits and reports how to recover.
+
+#### Scenario AC-48: Working-tree reviews have no commit match
+- **GIVEN:** an explicit working-tree review.
+- **WHEN:** the handoff is written.
+- **THEN:** the match flag is false.
+
 ### Group D: Reviewer Failures, Worktree & Budget (`FR-06`, `FR-07`)
 
 #### Scenario AC-24: Reviewer quota failure stops cross-model work
@@ -322,3 +352,65 @@ last_updated: 2026-12-15
 - **GIVEN:** A developer machine with the supported AI coding tools installed.
 - **WHEN:** The developer runs `faber-spec init --yes` and then `faber-spec status`.
 - **THEN:** `faber-pr-review-and-fix` is installed next to the other `faber-*` skills, is listed by `faber-spec status`, and adds no always-on global rule.
+
+### Explicit working-tree reviews and checkout checks
+
+#### Scenario AC-49: A review worktree cannot establish a match
+- **GIVEN:** only the temporary worktree is at the reviewed commit.
+- **WHEN:** a rewrite claims a match.
+- **THEN:** the flag is false.
+
+#### Scenario AC-50: Unknown HEAD fails closed
+- **GIVEN:** no readable original checkout.
+- **WHEN:** the handoff is written.
+- **THEN:** the flag is false.
+
+#### Scenario AC-51: A contradictory working-tree record is rejected
+- **GIVEN:** a working-tree record with a commit as its head.
+- **WHEN:** it is saved or loaded.
+- **THEN:** validation rejects the record even with a fingerprint.
+
+#### Scenario AC-52: Matching changes pass the checkout check
+- **GIVEN:** a working-tree handoff and unchanged input.
+- **WHEN:** the pre-edit check runs.
+- **THEN:** the checkout check succeeds.
+
+#### Scenario AC-53: Tracked drift stops fixes
+- **GIVEN:** a working-tree handoff.
+- **WHEN:** tracked content changes.
+- **THEN:** the pre-edit check refuses the edit.
+
+#### Scenario AC-54: Moving the base stops fixes
+- **GIVEN:** a working-tree handoff.
+- **WHEN:** HEAD moves to a new commit with identical files.
+- **THEN:** the check requires a new review.
+
+#### Scenario AC-55: New path drift stops fixes
+- **GIVEN:** a working-tree handoff.
+- **WHEN:** a non-ignored file is added or removed.
+- **THEN:** the original capture no longer passes the check.
+
+#### Scenario AC-56: Untracked content drift stops fixes
+- **GIVEN:** a reviewed new file.
+- **WHEN:** its contents or executable bit changes.
+- **THEN:** the check refuses the edit.
+
+#### Scenario AC-57: Staging changes the review input
+- **GIVEN:** a reviewed untracked file.
+- **WHEN:** it becomes a staged addition.
+- **THEN:** the check requires a new review.
+
+#### Scenario AC-58: A fix to a reviewed new file is visible
+- **GIVEN:** a reviewed untracked file and an unrelated scratch file.
+- **WHEN:** a confirmed fix edits the reviewed file.
+- **THEN:** verification shows only the fix relative to the original contents.
+
+#### Scenario AC-59: Unknown input prevents editing
+- **GIVEN:** a reviewed working tree.
+- **WHEN:** a path cannot be captured safely.
+- **THEN:** the pre-edit check stops with recovery guidance.
+
+#### Scenario AC-60: A strict line-ending setting does not stop the snapshot
+- **GIVEN:** Git configured to reject irreversible line-ending conversion and a new file with LF line endings.
+- **WHEN:** the pre-fix snapshot copies the working tree into a temporary index.
+- **THEN:** the snapshot tree includes the file, and the real index and Git configuration stay unchanged.

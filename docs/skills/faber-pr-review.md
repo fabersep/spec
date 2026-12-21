@@ -38,6 +38,8 @@ Review uncommitted local edits before committing:
 - Parameter style:
   > *"/faber-pr-review target=working-tree"*
 
+  Only this explicit target includes local edits and new non-ignored files, even before `git add`. PR and branch reviews stay pinned to commits. The working-tree capture excludes the dedicated review ledger and reads symbolic links as link text. It stops while a submodule has uncommitted or untracked contents. Secret detection pauses external review for consent and also scans changed binary files, whose contents stay out of the review input. A reviewer with checkout access can still read local files.
+
 Review an explicit commit range:
 
 - Natural language:
@@ -227,7 +229,7 @@ Every completed run then writes `result.json` next to `summary.md`, through `ski
 | :--- | :--- |
 | `schema_version` | `1` |
 | `target`, `base_sha`, `head_sha` | What was reviewed (`head_sha` is `null` for `working-tree`) |
-| `pr_state`, `head_matches_local` | `open`/`closed`/`merged`/`local`, and whether your local `HEAD` is the reviewed head |
+| `pr_state`, `head_matches_local` | `open`/`closed`/`merged`/`local`, and whether Git confirmed that your original checkout was at the reviewed commit when the handoff was written. A different or unavailable local head and a `working-tree` review all yield `false`. |
 | `action`, `engine_mode` | `review`/`fix`, `standalone`/`cross-model` |
 | `reviewer_cli`, `reviewer_model`, `reviewer_conversation_id`, `last_round_timestamp` | The external reviewer and its conversation, so a later tool can resume it while the prompt cache is warm (`null` in `standalone`) |
 | `uncached_tokens` | Tokens this run spent |
@@ -241,10 +243,17 @@ Every completed run then writes `result.json` next to `summary.md`, through `ski
 | `verified_record_sha256` | Hash of the `verified.json` the file was derived from (optional field for older readers) |
 
 ```bash
-python3 ~/.faber/spec/skills/faber-pr-review/review_result.py check ~/.faber/reviews/<repo>/<run>/result.json [--head <sha>]
+helper=~/.faber/spec/skills/faber-pr-review/review_result.py
+python3 "$helper" working-tree-fingerprint "$repo_root" "$base_sha" --ledger "$ledger" --review-input
+python3 "$helper" write "$ledger" "$draft" --local-checkout "$repo_root"
+python3 "$helper" check "$ledger/result.json" --head "$head_sha" --local-checkout "$repo_root"
 ```
 
-Before acting on a handoff automatically, run `check`. It re-reads `verified.json` and exits `1` when the handoff is missing (the run stopped before writing it), the record changed after it was written, the file has no record binding, or `--head` names a different reviewed head. To recover, run `write` again from the current record, or review again. In a `fix` run, `verdict` stays the initial PR verdict and `post_fix` carries the working-tree status.
+Use the first command only for an explicit `working-tree` target. Its JSON contains the masked tracked diff, new files, a secret indicator and the fingerprint to record with a null head. Omit `--review-input` to print only the fingerprint. If capture fails (including unsupported paths, a dirty submodule, or more than 16 MiB of new files and changed binary files), resolve the reported input problem and review again.
+
+Pass the absolute original checkout root on every write. A plain `check` validates the record binding and optional expected head. Add `--local-checkout` before editing. For commits supply `--head` and require both the recorded and current match. For working-tree fixes omit `--head` and require the original base and capture to match. Exit `1` means the record is invalid, incomplete or stale, or the checkout could not be confirmed. Stop, sync if needed and review again. A missing handoff can be regenerated from a valid current record.
+
+In a `fix` run, `verdict` stays the initial PR verdict and `post_fix` carries the working-tree status.
 
 **Limit:** the check proves that the handoff and reports match what was verified. It cannot reveal a defect the review never found or never recorded.
 
