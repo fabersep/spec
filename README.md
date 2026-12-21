@@ -22,7 +22,7 @@ FaberSEP Spec keeps your product goals, architecture, and feature behavior along
   <img src="docs/assets/spec-building.svg" alt="How FaberSEP Spec structures AI coding: Master PRD and Architecture form the foundation, shipped features carry specs and tests forward, each new feature moves through Spec, Discuss, Standards, and Review, backed by 59 coding standards and an optional second AI model." width="840">
 </p>
 
-**[Quick start](#quick-start)** · **[See a real review without installing](docs/examples/invite-expiry.md)** · [All 8 skills](#all-8-skills-at-a-glance) · [Benchmarks](docs/benchmarks.md) · [FAQ](docs/faq.md)
+**[Quick start](#quick-start)** · **[See a real review without installing](docs/examples/invite-expiry.md)** · **[59 coding standards & sources](docs/standards/SOURCES.md)** · [All 8 skills](#all-8-skills-at-a-glance) · [Benchmarks](docs/benchmarks.md) · [FAQ](docs/faq.md)
 
 ---
 
@@ -66,16 +66,16 @@ See **[Why FaberSEP Spec?](docs/why-faber-spec.md)** for full comparisons and wh
 
 Jump to any skill below, or see the [full skill reference](docs/skills/README.md):
 
-| Stage | Skill | What it does |
-| :--- | :--- | :--- |
-| **Project context** | **[`faber-init-master-prd`](#faber-init-master-prd-set-product-direction)** | Capture product vision, users, promises, and non-goals (`docs/master-prd.md`) |
-| **Project context** | **[`faber-init-arch`](#faber-init-arch-map-how-the-architecture-works)** | Trace the codebase to document components, boundaries, and conventions (`docs/architecture.md`) |
-| **Project context** | **[`faber-extract-features`](#faber-extract-features-recover-specs-from-existing-code)** | Recover requirements and examples from an existing repo (`docs/features/`) |
-| **Design & spec** | **[`faber-new-feature`](#faber-new-feature-specify-a-feature-with-testable-examples)** | Write a 1-page feature PRD and testable examples before coding |
-| **Design & spec** | **[`faber-discuss`](#faber-discuss-challenge-the-design-with-a-second-model)** | Have a read-only second AI model challenge the design and list open questions |
-| **Build** | **[`faber-standards`](#faber-standards-build-against-sourced-coding-standards)** | Load sourced universal and stack-specific engineering rules before implementing |
-| **Review & fix** | **[`faber-pr-review`](#faber-pr-review-audit-the-pull-request)** | Audit a PR against base-commit specs and rules (standalone or cross-model) |
-| **Review & fix** | **[`faber-pr-review-and-fix`](#faber-pr-review-and-fix-fix-verified-defects-and-recheck)** | Fix verified blockers/majors and recheck with the reviewer in bounded rounds |
+| Skill | What it does |
+| :--- | :--- |
+| **[`faber-init-master-prd`](#faber-init-master-prd-set-product-direction)** | Capture product vision, users, promises, and non-goals (`docs/master-prd.md`) |
+| **[`faber-init-arch`](#faber-init-arch-map-how-the-architecture-works)** | Trace the codebase to document components, boundaries, and conventions (`docs/architecture.md`) |
+| **[`faber-extract-features`](#faber-extract-features-recover-specs-from-existing-code)** | Recover requirements and examples from an existing repo (`docs/features/`) |
+| **[`faber-new-feature`](#faber-new-feature-specify-a-feature-with-testable-examples)** | Write a 1-page feature PRD and testable examples before coding |
+| **[`faber-discuss`](#faber-discuss-challenge-the-design-with-a-second-model)** | Have a read-only second AI model challenge the design and list open questions |
+| **[`faber-standards`](#faber-standards-build-against-sourced-coding-standards)** | Load sourced universal and stack-specific engineering rules before implementing |
+| **[`faber-pr-review`](#faber-pr-review-audit-the-pull-request)** | Audit a PR against base-commit specs and rules (standalone or cross-model) |
+| **[`faber-pr-review-and-fix`](#faber-pr-review-and-fix-fix-verified-defects-and-recheck)** | Fix verified blockers/majors and recheck with the reviewer in bounded rounds |
 
 ---
 
@@ -131,9 +131,11 @@ Your active agent briefs a read-only second AI model (for example Claude Code pa
 
 Loads a compact, stack-aware checklist right before coding — grounded in references like Cockburn's *Hexagonal Architecture* ([ARCH-01](skills/faber-standards/references/ARCH-01.md)) and Fowler's *Service Layer* ([ARCH-02](skills/faber-standards/references/ARCH-02.md)), linking each scenario to the tests that prove it ([TEST-07](skills/faber-standards/references/TEST-07.md)) and honoring repo exceptions in `docs/architecture.md`.
 
+> **Read the principles behind all 59 rules:** [Engineering sources & how we apply them](docs/standards/SOURCES.md) — grounded in OWASP, AWS Builders' Library, Martin Fowler, Alistair Cockburn, MITRE CWE, OpenTelemetry, and more.
+
 > Run `faber-standards`, then implement the approved cancellation spec and write tests for each acceptance scenario.
 
-[Skill guide](docs/skills/faber-standards.md) · [Rule index](skills/faber-standards/references/README.md) · [Sources](docs/standards/SOURCES.md)
+[Skill guide](docs/skills/faber-standards.md) · [Rule index](skills/faber-standards/references/README.md)
 
 ### `faber-pr-review`: Audit the pull request
 
