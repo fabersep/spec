@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -104,6 +104,8 @@ last_updated: 2026-12-20
 | `AC-68` | `FR-04` | Boundary | Incomplete coverage prevents approval | `Pending` |
 | `AC-69` | `FR-06` | Boundary | Standalone fixes reject drift | `Pending` |
 | `AC-70` | `FR-01` | Boundary | Review leaves the real index intact | `Pending` |
+| `AC-71` | `FR-01` | Boundary | Git line-ending warnings allow review capture | `Pending` — `test_feature03_AC71_line_ending_warning_allows_capture_and_AC52_pre_edit_check` |
+| `AC-72` | `FR-06` | Boundary | Unsupported text encoding is diagnosed | `Pending` — `test_feature03_AC72_unsupported_encoding_reports_recovery_and_AC59_blocks_edits` |
 
 ---
 
@@ -578,3 +580,13 @@ last_updated: 2026-12-20
 - **GIVEN:** a partially staged file and an untracked file.
 - **WHEN:** the working-tree capture finishes.
 - **THEN:** the index is byte-for-byte unchanged.
+
+#### Scenario AC-71: Git line-ending warnings allow review capture
+- **GIVEN:** a changed tracked file and Git configured to warn about line-ending conversion.
+- **WHEN:** the working-tree capture runs.
+- **THEN:** it includes the tracked change without altering the checkout's Git configuration.
+
+#### Scenario AC-72: Unsupported text encoding is diagnosed
+- **GIVEN:** a working-tree change with tracked text or a new text entry containing invalid UTF-8.
+- **WHEN:** the working-tree capture runs.
+- **THEN:** it reports the affected input and tells the user to use UTF-8 and review again.

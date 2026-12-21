@@ -3,7 +3,7 @@ id: feature.pr-review.prd
 type: prd
 feature: pr-review
 status: in_review
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
@@ -106,7 +106,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 - Pre-existing issues in untouched lines of modified files are listed only under **Existing Debt** and never block approval or trigger fixes.
 
 ### FR-04: Evidence Verification, Confidence Rubric, Verdict Rules & Secret Redaction
-- For explicit working-tree reviews, apply the secret scan and external consent gate to the entire capture, including new paths and link text. Treat unreadable, unsupported or unstable input as incomplete and stop before fixes. Identify skipped or truncated sources as uncovered and withhold approval.
+- For explicit working-tree reviews, apply the secret scan and external consent gate to the entire capture, including new paths and link text. Treat unreadable, unsupported or unstable input as incomplete and stop before fixes. Line-ending conversion warnings alone do not make a capture incomplete. If a tracked text diff, new path, or new text entry cannot be decoded as UTF-8, identify the affected input and explain how to review again. Identify skipped or truncated sources as uncovered and withhold approval.
 - Every candidate finding uses a strict structured format: sequential ID (`F-1`, `F-2`, ...), severity (`BLOCKER` | `MAJOR` | `MINOR`), axis category (`spec` | `correctness` | `security` | `architecture` | `tests`), confidence score (`0–100`), anchor (`file:line`), concrete **Evidence**, and minimal **Proposed Fix**. Raw candidate findings are capped at `20` per pass.
 - **Disk Verification (Anti-Hallucination):** Before presenting or acting on findings, the active agent verifies every candidate finding against the actual files at the pinned PR head (temporary worktree for remote PRs, pinned `HEAD` content for local branches, or working tree only when `working-tree` target was chosen) and any confirmed check outputs. Findings based on misread code or nonexistent symbols are dropped and recorded as rejected in the ledger.
 - **Confidence Rubric & Threshold:** The active agent assigns the final confidence score after disk verification using an explicit rubric:

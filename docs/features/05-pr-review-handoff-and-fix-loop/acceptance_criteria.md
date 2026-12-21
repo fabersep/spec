@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
@@ -67,14 +67,14 @@ last_updated: 2026-12-20
 | `AC-49` | `FR-02` | Boundary | A review worktree cannot establish a match | `Pending` |
 | `AC-50` | `FR-02` | Boundary | Unknown HEAD fails closed | `Pending` |
 | `AC-51` | `FR-02` | Boundary | A contradictory working-tree record is rejected | `Pending` |
-| `AC-52` | `FR-05` | Boundary | Matching changes pass the checkout check | `Pending` |
+| `AC-52` | `FR-05` | Boundary | Matching changes pass the checkout check | `Pending` — `test_AC48_AC52_AC53_AC54_working_tree_target_checks_diff_and_base`, `test_feature03_AC71_line_ending_warning_allows_capture_and_AC52_pre_edit_check` |
 | `AC-53` | `FR-05` | Boundary | Tracked drift stops fixes | `Pending` |
 | `AC-54` | `FR-05` | Boundary | Moving the base stops fixes | `Pending` |
 | `AC-55` | `FR-05` | Boundary | New path drift stops fixes | `Pending` |
 | `AC-56` | `FR-05` | Boundary | Untracked content drift stops fixes | `Pending` |
 | `AC-57` | `FR-05` | Boundary | Staging changes the review input | `Pending` |
 | `AC-58` | `FR-05` | Boundary | A fix to a reviewed new file is visible | `Pending` |
-| `AC-59` | `FR-05` | Boundary | Unknown input prevents editing | `Pending` |
+| `AC-59` | `FR-05` | Boundary | Unknown input prevents editing | `Pending` — `test_AC59_unsupported_input_fails_closed`, `test_feature03_AC72_unsupported_encoding_reports_recovery_and_AC59_blocks_edits` |
 
 ---
 

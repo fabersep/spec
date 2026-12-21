@@ -537,8 +537,10 @@ def _refresh_summary(ledger: Path, data: dict) -> None:
 def _checkout_git(checkout: Path, *args: str) -> bytes:
     # Inherited Git overrides can redirect commands away from the supplied checkout.
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    # Suppress Git's line-ending conversion warning without changing normalization.
+    diff_config = ["-c", "core.safecrlf=false"] if args[0] == "diff" else []
     result = subprocess.run(
-        ["git", "--no-optional-locks", "-C", str(checkout), *args],
+        ["git", "--no-optional-locks", "-C", str(checkout), *diff_config, *args],
         env=env, capture_output=True, check=True, timeout=15,
     )
     # Git can return success after skipping an unreadable directory.
@@ -608,6 +610,15 @@ def _review_paths(checkout: Path, ledger: Path | None) -> list[str]:
     return paths
 
 
+def _review_text(raw: bytes, location: str) -> str:
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise Invalid(
+            f"invalid UTF-8 in {mask(location)!r}; use UTF-8 for text paths and contents, then review again"
+        ) from exc
+
+
 def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None = None) -> dict:
     if not base or _local_head(checkout) != base:
         raise Invalid("cannot confirm the working-tree base in the original checkout; review the current diff again")
@@ -627,13 +638,13 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
         include(diff)
         # Binary patches contribute to drift detection but never enter a reviewer packet.
         text = re.sub(rb"(?ms)^GIT binary patch\n.*?(?=^diff --git |\Z)", b"[binary omitted]\n", diff)
-        packet = {"tracked_diff": text.decode("utf-8"), "new_files": []}
+        packet = {"tracked_diff": _review_text(text, "tracked diff"), "new_files": []}
         binary_secret = False
         list_args = ("ls-files", "--others", "--exclude-standard", "-z", *paths)
         listing = _checkout_git(checkout, *list_args)
         remaining = 16 * 1024 * 1024
         for name in sorted(filter(None, listing.split(b"\0"))):
-            location = name.decode("utf-8")
+            location = _review_text(name, "new file path")
             mode, raw = _new_file(checkout, location, remaining)
             remaining -= len(raw)
             include(name)
@@ -644,7 +655,7 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
                 binary_secret |= bool(redact_text(raw.decode("utf-8", errors="replace"))[1])
                 entry["binary"] = True
             else:
-                entry["content"] = raw.decode("utf-8")
+                entry["content"] = _review_text(raw, location)
             packet["new_files"].append(entry)
         location = "original checkout"
         if _local_head(checkout) != base or listing != _checkout_git(checkout, *list_args):

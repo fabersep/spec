@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.prd
 type: prd
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Product Requirements Document (PRD)
@@ -121,7 +121,7 @@ last_updated: 2026-12-20
 - If no settled `BLOCKER`/`MAJOR` finding remains after debate, the skill exits without taking a snapshot or editing files and reports the outcome plus any `OQ-n`.
 
 ### FR-05: Budget- & Progress-Bounded Iterative Surgical Fix Loop (`max_fix_cycles`)
-- Enforces the same pre-fix safety gates as `faber-pr-review`: refuses closed/merged PRs, stops for explicit confirmation on a dirty working tree (and before touching any file with pre-existing uncommitted edits), and takes a non-destructive pre-fix snapshot that never alters the user's git stash. For commit targets, the orchestrated fix requires a positive handoff flag and a fresh check that the original checkout is still at the reviewed commit before edits. For an explicit working-tree target, recheck the pinned base and fingerprint before the first edit. Include fixes to reviewed files that began untracked in both cycle and cumulative diffs against the pre-fix snapshot. Exclude unrelated changes and the ledger. If the applicable check fails or cannot be completed, stop without editing and explain how to recover. Continuations with recorded edits use the saved baseline and fix-diff checks below.
+- Enforces the same pre-fix safety gates as `faber-pr-review`: refuses closed/merged PRs, stops for explicit confirmation on a dirty working tree (and before touching any file with pre-existing uncommitted edits), and takes a non-destructive pre-fix snapshot that never alters the user's git stash. For commit targets, the orchestrated fix requires a positive handoff flag and a fresh check that the original checkout is still at the reviewed commit before edits. For an explicit working-tree target, recheck the pinned base and fingerprint before the first edit. Include fixes to reviewed files that began untracked in both cycle and cumulative diffs against the pre-fix snapshot. Exclude unrelated changes and the ledger. If the applicable check fails or cannot be completed, stop without editing and explain how to recover. The working-tree pre-edit check uses the same capture rules and diagnostics as the review. Continuations with recorded edits use the saved baseline and fix-diff checks below.
 - Local checks are confirmed once per run with the exact command shown; confirmation is asked again only if a fix edits test, build, or CI configuration. If the user declines, `checks_status` is `declined` and fixing continues without checks.
 - Check results are part of each verification: a check that passes before the fix and fails after it counts as an open regression.
 - In each fix cycle `k` (default `max_fix_cycles=5`, user-configurable, sharing the run's `budget`):

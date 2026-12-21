@@ -217,6 +217,40 @@ class TestHandoffFile(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("review the current diff again", out)
 
+    def test_feature03_AC71_line_ending_warning_allows_capture_and_AC52_pre_edit_check(self):
+        checkout, _, base = self.checkout_fixture()
+        self.git(checkout, "config", "core.autocrlf", "true")
+        self.git(checkout, "config", "core.safecrlf", "warn")
+        tracked = checkout / "tracked.txt"
+        tracked.write_bytes(b"reviewed change\n")
+        capture, check = self.working_tree_check(checkout, base)
+        self.assertIn("+reviewed change", capture["tracked_diff"])
+        self.assertEqual(self.git(checkout, "config", "core.safecrlf"), "warn")
+        tracked.write_bytes(b"later change\n")
+        code, out = quiet(review_result.main, check)
+        self.assertEqual(code, 1, out)
+        self.assertIn("no longer matches", out)
+
+    def test_feature03_AC72_unsupported_encoding_reports_recovery_and_AC59_blocks_edits(self):
+        checkout, _, base = self.checkout_fixture()
+        tracked = checkout / "tracked.txt"
+        tracked.write_text("reviewed change\n")
+        new = checkout / "latin1.txt"
+        _, check = self.working_tree_check(checkout, base)
+        capture = ["working-tree-fingerprint", str(checkout), base, "--review-input"]
+        for path, label in ((tracked, "tracked diff"), (new, "latin1.txt")):
+            with self.subTest(path=path.name):
+                path.write_bytes(b"caf\xe9\n")
+                for args in (capture, check):
+                    code, out = quiet(review_result.main, args)
+                    self.assertEqual(code, 1, out)
+                    self.assertIn(label, out)
+                    self.assertIn("invalid UTF-8", out)
+                    self.assertIn("review again", out)
+                    self.assertNotIn("diff_fingerprint", out)
+                if path == tracked:
+                    tracked.write_text("reviewed change\n")
+
     def test_AC51_contradictory_pins_rejected_on_record_and_reload(self):
         rec = record_for(draft(target="working-tree", head_sha=None))
         valid = review_result.record(self.ledger, rec, [])
