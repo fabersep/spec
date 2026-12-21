@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 ---
 
 # FaberSEP Spec — Architecture Guide
@@ -117,6 +117,7 @@ sequenceDiagram
   - Shared by `faber-discuss`, `faber-pr-review`, and `faber-pr-review-and-fix` (`cross-model` mode). Masks known secret patterns in every saved reply (`discuss_log.redact_text`).
   - Supports `--cwd <dir>` to execute the external read-only CLI rooted at a temporary PR-head worktree and `--verdicts <csv>` (default `CONTINUE,DONE`) so PR reviews accept `APPROVE,REQUEST_CHANGES,NEEDS_DECISION` (including zero-finding `APPROVE` replies without format-error retries).
   - Enforces `--test` cheapest-model guard and structured exit codes: `0` success, `2` quota, auth or missing reviewer CLI, `3` timeout, `4` malformed reply, CLI error or reused round tag, `5` resume opened a new conversation, `6` a sealed Phase 2 spec snapshot is missing or changed (checked before dispatch, and the reply is invalidated if the snapshot changed during review), `7` budget stop and `8` unsafe ledger or unknown usage (both before dispatch). A discussion launch reserves its estimate under a per-ledger lock before dispatch; `--caller pr-review|fix` keeps those flows' own dispatch and reservation.
+  - Keeps a `claude` conversation in `<ledger>/claude-session/` when a host sandbox blocks Claude Code's own session folder, using the existing sign-in, so later rounds can resume it.
 - **Generated Document Frontmatter Contract:** Every generated document starts with YAML frontmatter containing `id`, `type`, `status`, and `last_updated`.
 
 ---

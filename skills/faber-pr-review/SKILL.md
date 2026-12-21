@@ -137,7 +137,7 @@ Evaluate the change across all five axes:
        --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION --caller pr-review \
        [--timeout 540] [--test]
      ```
-  3. Clean `VERDICT: APPROVE` replies with zero findings return exit code `0` with no retry.
+  3. Clean `VERDICT: APPROVE` replies with zero findings return exit code `0` with no retry. When the output says `NOT RESUMABLE`, do not pass that conversation ID to `--conversation` in a later pass or after `continue`. Ask for the host's approval to run the next runner command outside the sandbox and send it as a new conversation.
   4. Track uncached token usage against `budget` (default `300000`).
   5. **Explicit Fallback:** On exit code `2` (quota/auth/missing CLI), `3` (timeout), or `4` (malformed/CLI error), report the exact failure reason clearly, make **no** silent model switch, keep the temporary worktree intact, and offer to continue in `standalone` mode. Clean up the worktree only after fallback finishes or is declined.
 

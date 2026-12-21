@@ -20,12 +20,15 @@ dispatch and reservation behavior."""
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import re
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -40,6 +43,8 @@ from usage_ledger import (  # noqa: E402
 )
 
 AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
+CLAUDE_SESSION_DIR = "claude-session"
+SIGN_IN_TIMEOUT = 10  # With the round limit it stays below the 600 s after which fix_state.py kills the runner.
 CLAUDE_READONLY_TOOLS = "Read,Glob,Grep"
 CLAUDE_DISALLOWED_TOOLS = "Edit,Write,Bash,Agent,WebSearch,WebFetch,NotebookEdit"
 # Codex reads files only through its shell tool, so it keeps the shell inside a read-only sandbox:
@@ -204,6 +209,99 @@ def build_command(
         return cmd, prompt
 
     raise ValueError(f"unsupported reviewer CLI: {cli}")
+
+
+class ClaudeSignInError(RuntimeError):
+    """A conversation kept in the ledger cannot be resumed because the sign-in check failed."""
+
+
+def _claude_transcript(config: Path, conversation: str) -> Path | None:
+    return next((p for p in config.glob("projects/*/*.jsonl") if p.stem == conversation), None)
+
+
+def _can_save_sessions(config: Path) -> bool:
+    """Try a real write: a host sandbox can deny one that the permission bits allow."""
+    config = config.absolute()
+    try:
+        # Claude creates missing folders itself, so the nearest existing one decides.
+        folder = next(p for p in (config / "projects", config, *config.parents) if p.is_dir())
+        with tempfile.TemporaryFile(dir=folder):
+            return True
+    except OSError:
+        return False
+
+
+def _claude_signed_in(env: dict[str, str]) -> bool:
+    try:
+        done = subprocess.run(
+            ["claude", "auth", "status"], env=env, capture_output=True, text=True, check=False,
+            timeout=SIGN_IN_TIMEOUT,
+        )
+        return json.loads(done.stdout).get("loggedIn") is True
+    except FileNotFoundError:  # A missing CLI is reported by the launch itself.
+        raise
+    except (OSError, subprocess.TimeoutExpired, ValueError, AttributeError):
+        return False
+
+
+def prune_claude_session(ledger: Path) -> None:
+    """Keep only the transcripts: Claude also writes account details, caches and synced skills there."""
+    folder = ledger / CLAUDE_SESSION_DIR
+    if folder.is_symlink() or not folder.is_dir():
+        return
+    left = []
+    for entry in folder.iterdir():
+        if entry.is_dir() and not entry.is_symlink():
+            if entry.name == "projects":
+                continue
+            shutil.rmtree(entry, ignore_errors=True)
+        else:
+            with contextlib.suppress(OSError):
+                entry.unlink()
+        if os.path.lexists(entry):
+            left.append(entry.name)
+    if left:
+        print(f"WARNING: could not remove {', '.join(sorted(left))} from {folder}; it can hold Claude account "
+              "details, so delete it yourself", file=sys.stderr)
+    for empty in (folder / "projects", folder):
+        with contextlib.suppress(OSError):  # A folder that holds transcripts stays.
+            empty.rmdir()
+
+
+def claude_session(ledger: Path, conversation: str) -> tuple[dict[str, str] | None, list[str], bool]:
+    """Choose where Claude saves this conversation: (environment, extra arguments, can be resumed).
+
+    Claude answers even when a host sandbox blocks its own session folder, but the next --resume then finds
+    nothing. In that case the session is kept in the ledger, with the user's existing sign-in and settings."""
+    configured = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    home = Path(configured) if configured else Path.home() / ".claude"
+    folder = ledger.resolve() / CLAUDE_SESSION_DIR
+    kept = _claude_transcript(folder, conversation) if conversation else None
+    if not kept and _can_save_sessions(home):
+        return None, [], True
+    # Claude looks its sign-in up by config folder; this undocumented variable keeps the original lookup
+    # (empty means the default folder), so the sign-in is checked before the reviewer starts.
+    env = {"CLAUDE_SECURESTORAGE_CONFIG_DIR": configured, **os.environ, "CLAUDE_CONFIG_DIR": str(folder)}
+    for part in (folder, folder / "projects"):
+        part.mkdir(mode=0o700, exist_ok=True)
+    if not _claude_signed_in(env):
+        if kept:
+            raise ClaudeSignInError(
+                f"conversation {conversation} is kept in the ledger, but the Claude sign-in check failed; the reviewer "
+                "was not started. Check `claude auth status`, then retry the same conversation with a new round tag"
+            )
+        return None, [], False
+    settings = home / "settings.json"
+    try:
+        earlier = _claude_transcript(home, conversation) if conversation and not kept else None
+        if earlier:
+            target = folder / "projects" / earlier.parent.name
+            target.mkdir(mode=0o700, exist_ok=True)
+            write_record(target / earlier.name, earlier.read_bytes())
+        extra = ["--settings", str(settings.resolve())] if settings.is_file() else []
+    except (OSError, LedgerError):
+        return None, [], False
+    return env, extra, True
 
 
 def parse_codex_events(stdout: str) -> dict:
@@ -646,22 +744,31 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {error}; nothing was dispatched", file=sys.stderr)
         return 8
 
+    env, extra, resumable = None, [], True
     started = time.time()
     try:
+        if cli == "claude":
+            env, extra, resumable = claude_session(ledger, args.conversation)
+        if not resumable:
+            print("NOT RESUMABLE: this environment blocks Claude's session folder and the session could not be kept "
+                  "in the ledger; run the runner outside the sandbox, or send the next round as a new conversation")
         done = subprocess.run(
-            command,
+            command + extra,
             input=stdin_text,
             cwd=run_cwd,
+            env=env,
             capture_output=True,
             text=True,
             timeout=args.timeout + 30,
             check=False,
         )
-    except FileNotFoundError:
-        print(f"ERROR: reviewer CLI '{cli}' not found on PATH", file=sys.stderr)
+    except (FileNotFoundError, ClaudeSignInError) as error:
+        missing = isinstance(error, FileNotFoundError)
+        print(f"ERROR: {f'reviewer CLI {cli!r} not found on PATH' if missing else error}", file=sys.stderr)
         _log_round(
             ledger, args.tag, cli, model, args.test, args.conversation, resolved_add_dirs,
-            args.timeout, started, {"status": "ERROR", "error": f"{cli} not found", "usage_state": "not-dispatched"},
+            args.timeout, started, {"status": "ERROR", "usage_state": "not-dispatched",
+                                    "error": f"{cli} not found" if missing else str(error)},
             2, len(prompt), verdicts=verdicts, cwd=run_cwd or "",
         )
         return 2
@@ -674,6 +781,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.caller == "discuss":
             _print_usage(ledger)
         return 3
+    finally:
+        prune_claude_session(ledger)
 
     raw = parse_codex_events(done.stdout) if cli == "codex" else _parse_stdout(done.stdout, done.stderr)
     reply = normalize_reply(cli, raw, done.stderr)
@@ -681,6 +790,8 @@ def main(argv: list[str] | None = None) -> int:
     rounds = _jsonl(ledger / "rounds.jsonl")
     _account_usage(reply, rounds, args.conversation, args.tag, started)
     reply["finished_at"] = time.time()
+    if not resumable:
+        reply["resumable"] = False
     if args.conversation:
         gap = _minutes_since_last(ledger, args.conversation, started)
         if gap is not None:
@@ -716,4 +827,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # A host that stops the runner still gets the cleanup of Claude's session folder.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
     sys.exit(main())

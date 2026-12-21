@@ -8,8 +8,15 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from isolated_home import isolate_home  # noqa: E402
+
 
 HELPER = Path(__file__).resolve().parents[1] / "skills" / "faber-pr-review-and-fix" / "fix_state.py"
+
+
+def setUpModule() -> None:
+    isolate_home(unittest.addModuleCleanup)
 
 
 class FixStateTests(unittest.TestCase):

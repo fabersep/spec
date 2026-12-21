@@ -30,7 +30,7 @@ The second model runs with read-only tools: it can read and search files but can
 
 - **What it is sent.** In a PR review, a brief with the change, the relevant base-commit rules and spec excerpts. In a discussion, your proposal, your constraints in your own words, and whole spec documents.
 - **What it can open by itself.** Files in the project or review folder. Its tool settings may also let it read outside that folder: the `codex` read-only sandbox can read any folder your user account can read.
-- **Masking.** Before a PR review brief is sent, known secret patterns (API keys, tokens, passwords, private keys) are masked in the brief, and saved records and reports are masked too. Masking does not change the files the reviewer can open, and a pattern scan can miss values. In a cross-model PR review, a detected secret makes the skill warn you and wait for your confirmation before any external call. `faber-discuss` has no such pause.
+- **Masking.** Before a PR review brief is sent, known secret patterns (API keys, tokens, passwords, private keys) are masked in the brief, and saved records and reports are masked too. One exception: a `claude` transcript kept in a `faber-discuss` ledger (see section 3) is saved unmasked. Masking does not change the files the reviewer can open, and a pattern scan can miss values. In a cross-model PR review, a detected secret makes the skill warn you and wait for your confirmation before any external call. `faber-discuss` has no such pause.
 
 Do not rely on masking as your only protection. Keep secrets out of the repository, or use standalone mode.
 
@@ -40,7 +40,7 @@ Do not rely on masking as your only protection. Keep secrets out of the reposito
 | :--- | :--- |
 | `npm install -g @fabersep/spec` | The global npm package and the `faber-spec` command |
 | `faber-spec init` | `~/.faber/spec/` (one shared copy); a link (or, where links are not allowed, a copy) in each selected tool: `~/.gemini`, `~/.claude`, `~/.codex`, `~/.cursor`; a managed pins block in `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md` |
-| Using a skill | Spec documents under your project's `docs/`; review and discussion records under `~/.faber/`; with a fix mode, edits in your working tree |
+| Using a skill | Spec documents under your project's `docs/`; review and discussion records under `~/.faber/` (with the `claude` reviewer's transcript when a sandbox blocks Claude Code's own folder); with a fix mode, edits in your working tree |
 | `faber-spec pins … --repo <path>` | That repository's `AGENTS.md` (only when you run it) |
 
 Before you set up:

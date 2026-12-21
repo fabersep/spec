@@ -14,8 +14,15 @@ import discuss_log  # noqa: E402
 import discuss_round  # noqa: E402
 import ledger_safety  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from isolated_home import isolate_home  # noqa: E402
+
 EST = ["--estimate", "1000"]
 PR = ["--caller", "pr-review"]
+
+
+def setUpModule() -> None:
+    isolate_home(unittest.addModuleCleanup)
 
 
 def discussion(ledger: Path, budget: int = 500_000, phase: str = "discuss", rounds: int | None = None) -> Path:
@@ -383,6 +390,146 @@ class TestDiscussRound(unittest.TestCase):
             self.assertEqual(add_dir_value, str(rel_ledger.resolve()))
             row = json.loads((rel_ledger / "rounds.jsonl").read_text().strip())
             self.assertEqual(row["add_dir"], [str(rel_ledger.resolve())])
+
+
+class TestClaudeSession(unittest.TestCase):
+    """AC-136..AC-140: Claude conversations stay resumable when the host sandbox blocks ~/.claude."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        self.home = root / "home" / ".claude"
+        (self.home / "projects" / "-repo").mkdir(parents=True)
+        self.ledger = discussion(root / "ledger")
+        self.session = self.ledger / discuss_round.CLAUDE_SESSION_DIR
+        self.signed_in = True
+        self.launches: list[tuple[list[str], dict | None]] = []
+        home = str(root / "home")
+        environ = mock.patch.dict(discuss_round.os.environ, {"HOME": home, "USERPROFILE": home})
+        environ.start()
+        self.addCleanup(environ.stop)
+
+    def fake_claude(self, command, **kwargs):
+        env = kwargs.get("env")
+        if command[1:] == ["auth", "status"]:
+            return mock.Mock(stdout=json.dumps({"loggedIn": self.signed_in}), stderr="")
+        self.launches.append((command, env))
+        if env:
+            config = Path(env["CLAUDE_CONFIG_DIR"])
+            (config / "projects" / "-repo").mkdir(parents=True, exist_ok=True)
+            with (config / "projects" / "-repo" / "sess-1.jsonl").open("a") as handle:
+                handle.write("turn\n")
+            (config / ".claude.json").write_text('{"oauthAccount": {}}')
+            (config / "debug").mkdir()
+            (config / "debug" / "latest").symlink_to(self.home)
+        payload = {"session_id": "sess-1", "result": "VERDICT: DONE", "usage": {"input_tokens": 1, "output_tokens": 1}}
+        return mock.Mock(stdout=json.dumps(payload), stderr="")
+
+    def round(self, tag: str, *extra: str, blocked: bool = True) -> tuple[int, str]:
+        (self.ledger / f"{tag}-prompt.md").write_text("Review")
+        out = io.StringIO()
+        denied = PermissionError(1, "Operation not permitted")
+        probe = mock.patch.object(discuss_round.tempfile, "TemporaryFile", side_effect=denied if blocked else None)
+        with probe, mock.patch.object(discuss_round.subprocess, "run", side_effect=self.fake_claude), redirect_stdout(out):
+            code = discuss_round.main([str(self.ledger), tag, "--cli", "claude", "--test", *extra, *EST])
+        return code, out.getvalue()
+
+    def test_ac136_blocked_folder_keeps_the_session_in_the_ledger(self) -> None:
+        self.assertEqual(self.round("p1-r1")[0], 0)
+        # The transcript in the ledger decides, so a later round outside the sandbox still finds it.
+        self.assertEqual(self.round("p1-r2", "--conversation", "sess-1", blocked=False)[0], 0)
+        for _, env in self.launches:
+            self.assertEqual(env["CLAUDE_CONFIG_DIR"], str(self.session))
+            self.assertEqual(env["CLAUDE_SECURESTORAGE_CONFIG_DIR"], "")
+        self.assertEqual((self.session / "projects/-repo/sess-1.jsonl").read_text(), "turn\nturn\n")
+
+    def test_ac136_custom_config_folder_keeps_its_own_sign_in_and_settings(self) -> None:
+        (self.home / "settings.json").write_text("{}")
+        with mock.patch.dict(discuss_round.os.environ, {"CLAUDE_CONFIG_DIR": str(self.home)}):
+            self.assertEqual(self.round("p1-r1")[0], 0)
+        command, env = self.launches[0]
+        self.assertEqual(env["CLAUDE_SECURESTORAGE_CONFIG_DIR"], str(self.home))
+        self.assertEqual(command[command.index("--settings") + 1], str(self.home / "settings.json"))
+
+    def test_ac137_writable_folder_changes_nothing(self) -> None:
+        self.assertEqual(self.round("p1-r1", blocked=False)[0], 0)
+        command, env = self.launches[0]
+        self.assertIsNone(env)
+        self.assertNotIn("--settings", command)
+        self.assertFalse(self.session.exists())
+
+    def test_ac138_only_transcripts_remain_after_the_round(self) -> None:
+        self.assertEqual(self.round("p1-r1")[0], 0)
+        self.assertEqual([p.name for p in self.session.iterdir()], ["projects"])
+        self.assertTrue(self.home.is_dir())
+        ledger_safety.secure_existing(self.ledger)
+        if ledger_safety.POSIX:
+            for path in self.session.rglob("*"):
+                self.assertEqual(path.stat().st_mode & 0o077, 0, path)
+
+    def test_ac139_missing_sign_in_is_reported_and_recorded(self) -> None:
+        self.signed_in = False
+        code, out = self.round("p1-r1")
+        self.assertEqual(code, 0)
+        self.assertIn("NOT RESUMABLE", out)
+        self.assertIsNone(self.launches[0][1])
+        self.assertIs(json.loads((self.ledger / "p1-r1-reply.json").read_text())["resumable"], False)
+        self.assertFalse(self.session.exists())
+
+    def test_ac140_conversation_started_outside_the_sandbox_continues_inside(self) -> None:
+        original = self.home / "projects/-repo/sess-1.jsonl"
+        original.write_text("first\n")
+        self.assertEqual(self.round("p1-r1", "--conversation", "sess-1")[0], 0)
+        self.assertEqual((self.session / "projects/-repo/sess-1.jsonl").read_text(), "first\nturn\n")
+        self.assertEqual(original.read_text(), "first\n")
+
+
+    def test_ac141_kept_conversation_waits_for_the_sign_in(self) -> None:
+        self.assertEqual(self.round("p1-r1")[0], 0)
+        self.signed_in = False
+        with redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(self.round("p1-r2", "--conversation", "sess-1", blocked=False)[0], 2)
+        self.assertIn("sign-in check failed", error.getvalue())
+        self.assertEqual(len(self.launches), 1)
+        row = json.loads((self.ledger / "rounds.jsonl").read_text().splitlines()[-1])
+        self.assertEqual(row["usage_state"], "not-dispatched")
+        self.signed_in = True
+        self.assertEqual(self.round("p1-r3", "--conversation", "sess-1")[0], 0)
+        self.assertEqual((self.session / "projects/-repo/sess-1.jsonl").read_text(), "turn\nturn\n")
+
+    @unittest.skipUnless(ledger_safety.POSIX and discuss_round.os.getuid(), "needs enforced POSIX permissions")
+    def test_ac136_unreadable_or_missing_claude_folder_is_probed_without_a_crash(self) -> None:
+        self.home.chmod(0)
+        self.addCleanup(self.home.chmod, 0o700)
+        self.assertFalse(discuss_round._can_save_sessions(self.home))
+        parent = self.home.parent / "locked"
+        parent.mkdir(mode=0o500)
+        self.assertFalse(discuss_round._can_save_sessions(parent / ".claude"))
+        self.assertTrue(discuss_round._can_save_sessions(self.home.parent / "absent" / ".claude"))
+
+    def test_ac139_failed_copy_is_not_resumable(self) -> None:
+        (self.home / "projects/-repo/sess-1.jsonl").write_text("first\n")
+        with mock.patch.object(discuss_round, "write_record", side_effect=PermissionError(1, "denied")), \
+                mock.patch.object(discuss_round.subprocess, "run", side_effect=self.fake_claude), \
+                mock.patch.object(discuss_round, "_can_save_sessions", return_value=False):
+            self.assertEqual(discuss_round.claude_session(self.ledger, "sess-1"), (None, [], False))
+
+    @unittest.skipUnless(ledger_safety.POSIX, "needs POSIX permissions")
+    def test_ac140_copied_session_folders_are_owner_only_at_creation(self) -> None:
+        (self.home / "projects/-repo/sess-1.jsonl").write_text("first\n")
+        previous = discuss_round.os.umask(0o022)
+        self.addCleanup(discuss_round.os.umask, previous)
+        with mock.patch.object(discuss_round.subprocess, "run", side_effect=self.fake_claude), \
+                mock.patch.object(discuss_round, "_can_save_sessions", return_value=False):
+            discuss_round.claude_session(self.ledger, "sess-1")
+        for path in (self.session, *self.session.rglob("*")):
+            self.assertEqual(path.stat().st_mode & 0o077, 0, path)
+
+    def test_ac138_failed_removal_is_reported(self) -> None:
+        with mock.patch.object(discuss_round.shutil, "rmtree"), redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(self.round("p1-r1")[0], 0)
+        self.assertIn("could not remove debug", error.getvalue())
 
 
 class TestDiscussLog(unittest.TestCase):

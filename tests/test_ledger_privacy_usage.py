@@ -23,8 +23,15 @@ import discuss_round  # noqa: E402
 import ledger_safety  # noqa: E402
 import usage_ledger  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from isolated_home import isolate_home  # noqa: E402
+
 LOG = SKILL_DIR / "discuss_log.py"
 RUNNER = SKILL_DIR / "discuss_round.py"
+
+
+def setUpModule() -> None:
+    isolate_home(unittest.addModuleCleanup)
 
 
 def mode(path: Path) -> int:
