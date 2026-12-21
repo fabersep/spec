@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 390" width="840" height="390" role="img" aria-label="How FaberSEP Spec structures AI coding: Master PRD and Architecture form the foundation, shipped features carry specs and tests forward, each new feature moves through Spec, Discuss, Standards, and Review, backed by 59 coding standards and an optional second AI model.">
+<style>
+:root {
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --card: #ffffff;
+  --line: #d0d7de;
+  --line-soft: #e6ebf1;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --accent: #0969da;
+  --accent-bg: #ddf4ff;
+  --accent-line: #54aeff;
+  --amber: #9a6700;
+  --amber-bg: #fff8c5;
+  --amber-line: #d4a72c;
+  --good: #1a7f37;
+  --good-bg: #dafbe1;
+  --good-line: #4ac26b;
+  --found-bg: #eef2f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --card: #1c2128;
+    --line: #30363d;
+    --line-soft: #262c36;
+    --fg: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --accent-bg: #13233a;
+    --accent-line: #388bfd;
+    --amber: #e3b341;
+    --amber-bg: #2b2109;
+    --amber-line: #9e6a03;
+    --good: #3fb950;
+    --good-bg: #12261e;
+    --good-line: #2ea043;
+    --found-bg: #161d26;
+  }
+}
+
+text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: var(--fg); }
+.bg { fill: var(--bg); stroke: var(--line-soft); stroke-width: 1; }
+.card { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+.card-accent { fill: var(--card); stroke: var(--accent-line); stroke-width: 2; }
+.card-amber { fill: var(--card); stroke: var(--amber-line); stroke-width: 2; }
+.card-good { fill: var(--card); stroke: var(--good-line); stroke-width: 2; }
+.foundation { fill: var(--found-bg); stroke: var(--line); stroke-width: 1.8; }
+.step-box { fill: var(--panel); stroke: var(--line); stroke-width: 1.4; }
+.muted { fill: var(--muted); }
+.accent { fill: var(--accent); font-weight: 700; }
+.amber { fill: var(--amber); font-weight: 700; }
+.good { fill: var(--good); font-weight: 700; }
+
+.title { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+.h2 { font-size: 16px; font-weight: 700; }
+.step-t { font-size: 14.5px; font-weight: 700; }
+.body { font-size: 14px; }
+.pill { font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; }
+.sub { font-size: 13px; }
+
+.flow-line { fill: none; stroke-width: 2.2; stroke-dasharray: 6 5; stroke-linecap: round; animation: dashFlow 1.8s linear infinite; }
+.flow-amber { stroke: var(--amber-line); }
+.flow-good { stroke: var(--good-line); }
+
+.s1 { animation: pulseStep1 8s ease-in-out infinite; }
+.s2 { animation: pulseStep2 8s ease-in-out infinite; }
+.s3 { animation: pulseStep3 8s ease-in-out infinite; }
+.s4 { animation: pulseStep4 8s ease-in-out infinite; }
+.inspector-glow { animation: pulseInspector 8s ease-in-out infinite; }
+.standards-glow { animation: pulseStandards 8s ease-in-out infinite; }
+
+@keyframes dashFlow { to { stroke-dashoffset: -22; } }
+@keyframes pulseStep1 {
+  0%, 20% { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-bg); }
+  25%, 100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
+}
+@keyframes pulseStep2 {
+  0%, 20% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
+  25%, 45% { stroke: var(--amber); stroke-width: 2.4; fill: var(--amber-bg); }
+  50%, 100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
+}
+@keyframes pulseStep3 {
+  0%, 45% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
+  50%, 70% { stroke: var(--good); stroke-width: 2.4; fill: var(--good-bg); }
+  75%, 100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
+}
+@keyframes pulseStep4 {
+  0%, 70% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
+  75%, 95% { stroke: var(--amber); stroke-width: 2.4; fill: var(--amber-bg); }
+  100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
+}
+@keyframes pulseInspector {
+  0%, 20%, 50%, 70% { stroke-width: 1.8; }
+  25%, 45%, 75%, 95% { stroke-width: 2.8; }
+  100% { stroke-width: 1.8; }
+}
+@keyframes pulseStandards {
+  0%, 45%, 75%, 100% { stroke-width: 1.8; }
+  50%, 70% { stroke-width: 2.8; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-line, .s1, .s2, .s3, .s4, .inspector-glow, .standards-glow { animation: none; }
+}
+</style>
+
+<defs>
+  <marker id="ah-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--amber-line)"/>
+  </marker>
+  <marker id="ah-good" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--good-line)"/>
+  </marker>
+</defs>
+
+<!-- Outer Frame -->
+<rect class="bg" x="1" y="1" width="838" height="388" rx="14"/>
+
+<!-- Header -->
+<text class="title" x="24" y="34">How FaberSEP Spec structures AI coding</text>
+<text class="sub muted" x="816" y="34" text-anchor="end">Claude Code · Antigravity · Codex · Cursor</text>
+<line x1="24" y1="48" x2="816" y2="48" stroke="var(--line-soft)" stroke-width="1"/>
+
+<!-- LEFT COLUMN: THE BUILDING -->
+
+<!-- New Feature Floor (4 animated steps) -->
+<rect class="card-accent" x="24" y="62" width="496" height="114" rx="12"/>
+<rect x="40" y="76" width="144" height="24" rx="12" fill="var(--accent-bg)" stroke="var(--accent-line)"/>
+<text class="pill accent" x="112" y="92" text-anchor="middle">EACH NEW FEATURE</text>
+
+<rect class="step-box s1" x="40" y="112" width="110" height="48" rx="9"/>
+<text class="step-t accent" x="95" y="141" text-anchor="middle">1. Spec</text>
+
+<rect class="step-box s2" x="158" y="112" width="110" height="48" rx="9"/>
+<text class="step-t amber" x="213" y="141" text-anchor="middle">2. Discuss</text>
+
+<rect class="step-box s3" x="276" y="112" width="110" height="48" rx="9"/>
+<text class="step-t good" x="331" y="141" text-anchor="middle">3. Standards</text>
+
+<rect class="step-box s4" x="394" y="112" width="110" height="48" rx="9"/>
+<text class="step-t amber" x="449" y="141" text-anchor="middle">4. Review</text>
+
+<!-- Shipped Features Floor -->
+<rect class="card" x="24" y="190" width="496" height="72" rx="12"/>
+<rect x="40" y="204" width="128" height="24" rx="12" fill="var(--panel)" stroke="var(--line)"/>
+<text class="pill muted" x="104" y="220" text-anchor="middle">SHIPPED FLOORS</text>
+<rect x="372" y="204" width="132" height="24" rx="12" fill="var(--good-bg)" stroke="var(--good-line)"/>
+<text class="pill good" x="438" y="220" text-anchor="middle">✓ Specs + Tests</text>
+<text class="body muted" x="40" y="248">Future features inherit agreed behavior and existing tests.</text>
+
+<!-- Foundation -->
+<rect class="foundation" x="24" y="276" width="496" height="94" rx="12"/>
+<rect x="40" y="290" width="106" height="24" rx="12" fill="var(--card)" stroke="var(--line)"/>
+<text class="pill" x="93" y="306" text-anchor="middle">FOUNDATION</text>
+<text class="sub muted" x="158" y="306">Read before every change</text>
+
+<rect class="card" x="40" y="324" width="226" height="34" rx="8"/>
+<text class="step-t accent" x="153" y="346" text-anchor="middle">Master PRD · Goals</text>
+
+<rect class="card" x="278" y="324" width="226" height="34" rx="8"/>
+<text class="step-t accent" x="391" y="346" text-anchor="middle">Architecture · Rules</text>
+
+<!-- CONNECTORS -->
+<path class="flow-line flow-amber" d="M 552 108 L 524 108" marker-end="url(#ah-amber)"/>
+<path class="flow-line flow-good" d="M 552 246 L 538 246 L 538 150 L 524 150" marker-end="url(#ah-good)"/>
+
+<!-- RIGHT COLUMN: GUARDRAILS -->
+
+<!-- Optional 2nd Model -->
+<rect class="card-amber inspector-glow" x="552" y="62" width="264" height="148" rx="12"/>
+<rect x="568" y="78" width="164" height="24" rx="12" fill="var(--amber-bg)" stroke="var(--amber-line)"/>
+<text class="pill amber" x="650" y="94" text-anchor="middle">OPTIONAL 2ND MODEL</text>
+<text class="h2" x="568" y="130">Independent review</text>
+<text class="body muted" x="568" y="158">Challenges designs before code</text>
+<text class="body muted" x="568" y="184">Audits PRs vs. base-commit specs</text>
+
+<!-- Building Code / Standards -->
+<rect class="card-good standards-glow" x="552" y="222" width="264" height="148" rx="12"/>
+<rect x="568" y="238" width="124" height="24" rx="12" fill="var(--good-bg)" stroke="var(--good-line)"/>
+<text class="pill good" x="630" y="254" text-anchor="middle">BUILDING CODE</text>
+<text class="h2" x="568" y="290">59 coding standards</text>
+<text class="body muted" x="568" y="318">Loaded on demand when coding</text>
+<text class="body muted" x="568" y="344">Stack-aware · honors exceptions</text>
+</svg>

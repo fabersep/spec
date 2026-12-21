@@ -65,7 +65,7 @@ The fixture does not contain either fix; both paths are proposals.
 
 ## Replay it (optional)
 
-After [setup](../../README.md#try-a-review-on-your-branch), clone the fixture; the clone brings both commits:
+After [setup](../../README.md#quick-start), clone the fixture; the clone brings both commits:
 
 ```bash
 git clone https://github.com/fabersep/spec-bench-fixture
@@ -80,7 +80,7 @@ Check that the reported base and head match those two commits. A fresh run uses 
 
 ## Where next
 
-- [Try a review on your own branch](../../README.md#try-a-review-on-your-branch)
+- [Try a review on your own branch](../../README.md#quick-start)
 - [`faber-pr-review` reference](../skills/faber-pr-review.md)
 - [`faber-new-feature`](../skills/faber-new-feature.md): turn a rough idea into examples like AC-03 before implementation
 - [Trust, privacy and cost](../trust-privacy-cost.md)
