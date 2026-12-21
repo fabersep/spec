@@ -106,6 +106,10 @@ last_updated: 2026-12-21
 | `AC-70` | `FR-01` | Boundary | Review leaves the real index intact | `Pending` |
 | `AC-71` | `FR-01` | Boundary | Git line-ending warnings allow review capture | `Pending` — `test_feature03_AC71_line_ending_warning_allows_capture_and_AC52_pre_edit_check` |
 | `AC-72` | `FR-06` | Boundary | Unsupported text encoding is diagnosed | `Pending` — `test_feature03_AC72_unsupported_encoding_reports_recovery_and_AC59_blocks_edits` |
+| `AC-73` | `FR-01`, `FR-06` | Boundary | A dirty submodule stops the capture | `Pending` — `test_feature03_AC73_dirty_submodule_stops_capture_and_pre_edit_check` |
+| `AC-74` | `FR-04` | Boundary | A secret in a changed binary file pauses external review | `Pending` — `test_feature03_AC74_secret_in_changed_tracked_or_staged_binary_sets_indicator` |
+| `AC-75` | `FR-04` | Boundary | Binary content beyond the budget stops the capture | `Pending` — `test_feature03_AC75_tracked_binary_over_budget_stops_capture` |
+| `AC-76` | `FR-01` | Boundary | A symbolic link to the checkout still captures new files | `Pending` — `test_feature03_AC76_symlinked_checkout_path_captures_new_files` |
 
 ---
 
@@ -590,3 +594,23 @@ last_updated: 2026-12-21
 - **GIVEN:** a working-tree change with tracked text or a new text entry containing invalid UTF-8.
 - **WHEN:** the working-tree capture runs.
 - **THEN:** it reports the affected input and tells the user to use UTF-8 and review again.
+
+#### Scenario AC-73: A dirty submodule stops the capture
+- **GIVEN:** a submodule with modified or untracked contents.
+- **WHEN:** the working-tree capture or the pre-edit check runs.
+- **THEN:** it names the submodule, tells the user to commit or clean it and review again, and prints no fingerprint.
+
+#### Scenario AC-74: A secret in a changed binary file pauses external review
+- **GIVEN:** a recognized credential in a changed tracked binary file or a staged new binary file.
+- **WHEN:** the working-tree capture runs.
+- **THEN:** the secret indicator is set and the packet omits the binary body.
+
+#### Scenario AC-75: Binary content beyond the budget stops the capture
+- **GIVEN:** a changed tracked binary file larger than 16 MiB.
+- **WHEN:** the working-tree capture runs.
+- **THEN:** it names the file, explains how to review again, and prints no fingerprint.
+
+#### Scenario AC-76: A symbolic link to the checkout still captures new files
+- **GIVEN:** a new file and a checkout path that is a symbolic link to the checkout root.
+- **WHEN:** the working-tree capture runs through that path.
+- **THEN:** it includes the new file with the same fingerprint as the direct path.

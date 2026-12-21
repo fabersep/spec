@@ -38,7 +38,7 @@ Review uncommitted local edits before committing:
 - Parameter style:
   > *"/faber-pr-review target=working-tree"*
 
-  Only this explicit target includes local edits and new non-ignored files, even before `git add`. PR and branch reviews stay pinned to commits. The working-tree capture excludes the dedicated review ledger and reads symbolic links as link text. Secret detection pauses external review for consent. A reviewer with checkout access can still read local files.
+  Only this explicit target includes local edits and new non-ignored files, even before `git add`. PR and branch reviews stay pinned to commits. The working-tree capture excludes the dedicated review ledger and reads symbolic links as link text. It stops while a submodule has uncommitted or untracked contents. Secret detection pauses external review for consent and also scans changed binary files, whose contents stay out of the review input. A reviewer with checkout access can still read local files.
 
 Review an explicit commit range:
 
@@ -249,7 +249,7 @@ python3 "$helper" write "$ledger" "$draft" --local-checkout "$repo_root"
 python3 "$helper" check "$ledger/result.json" --head "$head_sha" --local-checkout "$repo_root"
 ```
 
-Use the first command only for an explicit `working-tree` target. Its JSON contains the masked tracked diff, new files, a secret indicator and the fingerprint to record with a null head. Omit `--review-input` to print only the fingerprint. If capture fails (including unsupported paths or more than 16 MiB of new file content), resolve the reported input problem and review again.
+Use the first command only for an explicit `working-tree` target. Its JSON contains the masked tracked diff, new files, a secret indicator and the fingerprint to record with a null head. Omit `--review-input` to print only the fingerprint. If capture fails (including unsupported paths, a dirty submodule, or more than 16 MiB of new files and changed binary files), resolve the reported input problem and review again.
 
 Pass the absolute original checkout root on every write. A plain `check` validates the record binding and optional expected head. Add `--local-checkout` before editing. For commits supply `--head` and require both the recorded and current match. For working-tree fixes omit `--head` and require the original base and capture to match. Exit `1` means the record is invalid, incomplete or stale, or the checkout could not be confirmed. Stop, sync if needed and review again. A missing handoff can be regenerated from a valid current record.
 

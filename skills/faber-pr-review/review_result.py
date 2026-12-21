@@ -587,8 +587,8 @@ def _new_file(root: Path, name: str, remaining: int) -> tuple[int, bytes]:
             raise ValueError("file changed")
         if len(raw) > remaining:
             raise Invalid(
-                f"new files exceed 16 MiB at {mask(name)!r}; exclude unrelated files or stage large "
-                "additions and review again"
+                f"captured files exceed 16 MiB at {mask(name)!r}; commit large binary files, ignore "
+                "unrelated files or stage large text additions, then review again"
             )
         return before.st_mode, raw
 
@@ -619,9 +619,27 @@ def _review_text(raw: bytes, location: str) -> str:
         ) from exc
 
 
+def _dirty_submodule(checkout: Path, paths: list[str]) -> str | None:
+    """Name a submodule whose own edits the parent diff would only show as `-dirty`."""
+    status = _checkout_git(checkout, "status", "--porcelain=v2", "-z", "--ignore-submodules=none", *paths)
+    rows = iter(status.split(b"\0"))
+    for row in rows:
+        kind = row[:2]
+        if kind not in (b"1 ", b"2 ", b"u "):
+            continue
+        fields = row.split(b" ", {b"1 ": 8, b"2 ": 9, b"u ": 10}[kind])
+        if kind == b"2 ":
+            next(rows, None)  # A rename row is followed by its original path.
+        if fields[2].startswith(b"S") and fields[2][2:] != b"..":
+            return os.fsdecode(fields[-1])
+    return None
+
+
 def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None = None) -> dict:
     if not base or _local_head(checkout) != base:
         raise Invalid("cannot confirm the working-tree base in the original checkout; review the current diff again")
+    # _local_head confirmed this is the checkout root; read files through its real path.
+    root = checkout.resolve()
     digest = hashlib.sha256()
 
     def include(raw: bytes) -> None:
@@ -631,6 +649,12 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
     location = "original checkout"
     try:
         paths = _review_paths(checkout, ledger)
+        submodule = _dirty_submodule(checkout, paths)
+        if submodule is not None:
+            raise Invalid(
+                f"submodule {mask(submodule)!r} has uncommitted or untracked changes; commit or clean them "
+                "inside the submodule, then review again"
+            )
         diff = _checkout_git(
             checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", base, *paths,
         )
@@ -640,12 +664,27 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
         text = re.sub(rb"(?ms)^GIT binary patch\n.*?(?=^diff --git |\Z)", b"[binary omitted]\n", diff)
         packet = {"tracked_diff": _review_text(text, "tracked diff"), "new_files": []}
         binary_redaction_hit = False
+        remaining = 16 * 1024 * 1024
+        # Changed tracked or staged binaries stay out of the packet, but a reviewer with checkout
+        # access can read them, so their current contents still feed the secret indicator.
+        numstat = _checkout_git(
+            checkout, "diff", "--numstat", "-z", "--no-renames", "--diff-filter=d", "--no-ext-diff",
+            "--no-textconv", base, *paths,
+        )
+        for row in filter(None, numstat.split(b"\0")):
+            added, deleted, name = row.split(b"\t", 2)
+            if added != b"-" or deleted != b"-":
+                continue
+            location = _review_text(name, "tracked binary path")
+            _, raw = _new_file(root, location, remaining)
+            remaining -= len(raw)
+            binary_redaction_hit |= bool(redact_text(raw.decode("utf-8", errors="replace"))[1])
+        location = "original checkout"
         list_args = ("ls-files", "--others", "--exclude-standard", "-z", *paths)
         listing = _checkout_git(checkout, *list_args)
-        remaining = 16 * 1024 * 1024
         for name in sorted(filter(None, listing.split(b"\0"))):
             location = _review_text(name, "new file path")
-            mode, raw = _new_file(checkout, location, remaining)
+            mode, raw = _new_file(root, location, remaining)
             remaining -= len(raw)
             include(name)
             include(mode.to_bytes(4, "big"))

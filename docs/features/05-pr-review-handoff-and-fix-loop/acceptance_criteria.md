@@ -75,6 +75,7 @@ last_updated: 2026-12-21
 | `AC-57` | `FR-05` | Boundary | Staging changes the review input | `Pending` |
 | `AC-58` | `FR-05` | Boundary | A fix to a reviewed new file is visible | `Pending` |
 | `AC-59` | `FR-05` | Boundary | Unknown input prevents editing | `Pending` — `test_AC59_unsupported_input_fails_closed`, `test_feature03_AC72_unsupported_encoding_reports_recovery_and_AC59_blocks_edits` |
+| `AC-60` | `FR-05` | Boundary | A strict line-ending setting does not stop the snapshot | `Pending` — `test_AC60_snapshot_tolerates_strict_line_ending_setting` |
 
 ---
 
@@ -408,3 +409,8 @@ last_updated: 2026-12-21
 - **GIVEN:** a reviewed working tree.
 - **WHEN:** a path cannot be captured safely.
 - **THEN:** the pre-edit check stops with recovery guidance.
+
+#### Scenario AC-60: A strict line-ending setting does not stop the snapshot
+- **GIVEN:** Git configured to reject irreversible line-ending conversion and a new file with LF line endings.
+- **WHEN:** the pre-fix snapshot copies the working tree into a temporary index.
+- **THEN:** the snapshot tree includes the file, and the real index and Git configuration stay unchanged.
