@@ -561,8 +561,15 @@ def _local_head(checkout: Path) -> str | None:
         return None
 
 
+_POSIX_SAFE_OPEN = os.name == "posix" and hasattr(os, "O_DIRECTORY") and hasattr(os, "O_NOFOLLOW")
+
+
 def _new_file(root: Path, name: str, remaining: int) -> tuple[int, bytes]:
     """Read through pinned directories without following a link, even during a rename."""
+    if not _POSIX_SAFE_OPEN:
+        raise Invalid(
+            "safe working-tree file capture requires a POSIX system; commit the changes and review a commit instead"
+        )
     path = Path(name)
     if path.is_absolute() or ".." in path.parts or name.endswith("/"):
         raise ValueError("unsupported path or nested repository")
@@ -655,19 +662,11 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
                 f"submodule {mask(submodule)!r} has uncommitted or untracked changes; commit or clean them "
                 "inside the submodule, then review again"
             )
-        diff = _checkout_git(
-            checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color",
-            "--ignore-submodules=none", base, *paths,
-        )
-        include(base.encode())
-        include(diff)
-        # Binary patches contribute to drift detection but never enter a reviewer packet.
-        text = re.sub(rb"(?ms)^GIT binary patch\n.*?(?=^diff --git |\Z)", b"[binary omitted]\n", diff)
-        packet = {"tracked_diff": _review_text(text, "tracked diff"), "new_files": []}
         binary_redaction_hit = False
         remaining = 16 * 1024 * 1024
         # Changed tracked or staged binaries stay out of the packet, but a reviewer with checkout
         # access can read them, so their current contents still feed the secret indicator.
+        # Enforce the shared 16 MiB cap before `git diff --binary` so oversized binaries do not buffer a huge patch.
         numstat = _checkout_git(
             checkout, "diff", "--numstat", "-z", "--no-renames", "--diff-filter=d", "--no-ext-diff",
             "--no-textconv", "--ignore-submodules=none", base, *paths,
@@ -681,6 +680,15 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
             remaining -= len(raw)
             binary_redaction_hit |= bool(redact_text(raw.decode("utf-8", errors="replace"))[1])
         location = "original checkout"
+        diff = _checkout_git(
+            checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color",
+            "--ignore-submodules=none", base, *paths,
+        )
+        include(base.encode())
+        include(diff)
+        # Binary patches contribute to drift detection but never enter a reviewer packet.
+        text = re.sub(rb"(?ms)^GIT binary patch\n.*?(?=^diff --git |\Z)", b"[binary omitted]\n", diff)
+        packet = {"tracked_diff": _review_text(text, "tracked diff"), "new_files": []}
         list_args = ("ls-files", "--others", "--exclude-standard", "-z", *paths)
         listing = _checkout_git(checkout, *list_args)
         for name in sorted(filter(None, listing.split(b"\0"))):

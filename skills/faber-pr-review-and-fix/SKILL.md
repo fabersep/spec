@@ -128,7 +128,10 @@ Save at stage `pre-fix` before these gates, and save their outcomes before patch
 1. **Dirty tree:** if the working tree has uncommitted changes, stop and wait for explicit confirmation. Before editing any file that already has uncommitted user edits, ask again naming that file.
 2. **Snapshot (non-destructive):** In the original checkout, clear inherited Git overrides. Use a private temporary index outside the checkout, copied from the real index. Include all non-ignored new paths. For an in-repo ledger append the literal pathspec `:(top,exclude,literal)<ledger-relative-path>` to both path lists below. Keep `-c core.safecrlf=false` on `git add` so a strict line-ending setting cannot stop the snapshot; it changes no normalization or repository configuration. Stop on any error and remove only your own temporary index on every exit.
    ```bash
-   tmp_index=$(mktemp) && cp "$(git rev-parse --git-path index)" "$tmp_index"
+   # Clear inherited GIT_* overrides first; append :(top,exclude,literal)<ledger-relative-path> for an in-repo ledger.
+   tmp_index=$(mktemp) || exit 1
+   trap 'rm -f "$tmp_index"' EXIT
+   cp "$(git rev-parse --git-path index)" "$tmp_index"
    GIT_INDEX_FILE="$tmp_index" git -c core.safecrlf=false add -A -- .
    GIT_INDEX_FILE="$tmp_index" git write-tree > <ledger>/snapshot-tree
    git ls-files --others --exclude-standard -z -- . > <ledger>/pre-existing-untracked.txt

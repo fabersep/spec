@@ -449,10 +449,41 @@ class TestHandoffFile(unittest.TestCase):
         base = self.git(checkout, "rev-parse", "HEAD")
         with large.open("ab") as stream:
             stream.truncate(16 * 1024 * 1024 + 1)
-        code, out = quiet(review_result.main, ["working-tree-fingerprint", str(checkout), base, "--review-input"])
+        real_git = review_result._checkout_git
+        seen = []
+
+        def spy_git(repo, *args):
+            seen.append(args)
+            return real_git(repo, *args)
+
+        with mock.patch.object(review_result, "_checkout_git", side_effect=spy_git):
+            code, out = quiet(review_result.main, ["working-tree-fingerprint", str(checkout), base, "--review-input"])
         self.assertEqual(code, 1, out)
         self.assertIn("16 MiB at 'large.bin'", out)
         self.assertIn("commit large binary files", out)
+        self.assertNotIn("diff_fingerprint", out)
+        self.assertFalse(
+            any(args[:2] == ("diff", "--binary") for args in seen),
+            "budget check must stop before buffering git diff --binary",
+        )
+        with large.open("wb") as stream:
+            stream.write(b"\0")
+            stream.truncate(10 * 1024 * 1024)
+        with (checkout / "extra.dat").open("wb") as stream:
+            stream.truncate(7 * 1024 * 1024)
+        code, out = quiet(review_result.main, ["working-tree-fingerprint", str(checkout), base, "--review-input"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("16 MiB at 'extra.dat'", out)
+        self.assertNotIn("diff_fingerprint", out)
+
+    def test_non_posix_working_tree_capture_fails_closed(self):
+        checkout, _, base = self.checkout_fixture()
+        (checkout / "new.py").write_text("x = 1\n")
+        with mock.patch.object(review_result, "_POSIX_SAFE_OPEN", False):
+            code, out = quiet(review_result.main, ["working-tree-fingerprint", str(checkout), base, "--review-input"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("POSIX", out)
+        self.assertIn("review a commit instead", out)
         self.assertNotIn("diff_fingerprint", out)
 
     def test_feature03_AC76_symlinked_checkout_path_captures_new_files(self):
@@ -470,6 +501,7 @@ class TestHandoffFile(unittest.TestCase):
     def test_AC60_snapshot_tolerates_strict_line_ending_setting(self):
         skill = (ROOT / "skills" / "faber-pr-review-and-fix" / "SKILL.md").read_text()
         self.assertIn('GIT_INDEX_FILE="$tmp_index" git -c core.safecrlf=false add -A -- .', skill)
+        self.assertIn('trap \'rm -f "$tmp_index"\' EXIT', skill)
         checkout, _, _ = self.checkout_fixture()
         self.git(checkout, "config", "core.autocrlf", "true")
         self.git(checkout, "config", "core.safecrlf", "true")
