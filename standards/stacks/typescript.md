@@ -5,7 +5,7 @@ tier: stack
 applies_to: ["typescript"]
 detect: [["tsconfig.json"], ["tsconfig.*.json"]]
 # x-release-please-start-version
-version: 0.13.1
+version: 0.13.2
 # x-release-please-end
 summary: Type boundaries, compiler settings, runtime validation of typed data and narrowing caught values.
 ---
