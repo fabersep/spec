@@ -2,6 +2,13 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.13.2](https://github.com/fabersep/spec/compare/v0.13.1...v0.13.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **pr-review:** verify the handoff head against the original checkout ([#96](https://github.com/fabersep/spec/issues/96)) ([9844616](https://github.com/fabersep/spec/commit/9844616b87bb74a94b70ff1b04bae5ba7923775e))
+
 ## [0.13.1](https://github.com/fabersep/spec/compare/v0.13.0...v0.13.1) (2026-12-20)
 
 
