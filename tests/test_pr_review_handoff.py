@@ -379,6 +379,38 @@ class TestHandoffFile(unittest.TestCase):
                     (checkout / "lib" / name).unlink()
         self.assertEqual(quiet(review_result.main, check)[0], 0)
 
+    def test_AC53_moved_clean_submodule_stops_edits_even_when_ignored(self):
+        checkout, _, _ = self.checkout_fixture()
+        library = self.root / "library"
+        library.mkdir()
+        self.git(library, "init", "-q")
+        (library / "lib.txt").write_text("v1\n")
+        self.git(library, "add", "lib.txt")
+        self.git(library, "commit", "-qm", "lib v1")
+        self.git(checkout, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(library), "lib")
+        self.git(checkout, "commit", "-qm", "add submodule")
+        base = self.git(checkout, "rev-parse", "HEAD")
+        self.git(checkout, "config", "diff.ignoreSubmodules", "all")
+        (checkout / "tracked.txt").write_text("reviewed change\n")
+        before, check = self.working_tree_check(checkout, base)
+        sub = checkout / "lib"
+        original_sub_head = self.git(sub, "rev-parse", "HEAD")
+        (sub / "lib.txt").write_text("v2\n")
+        self.git(sub, "add", "lib.txt")
+        self.git(sub, "commit", "-qm", "lib v2")
+        moved_sub_head = self.git(sub, "rev-parse", "HEAD")
+        code, out = quiet(review_result.main, check)
+        self.assertEqual(code, 1, out)
+        self.assertIn("no longer matches", out)
+        code, out = quiet(review_result.main, ["working-tree-fingerprint", str(checkout), base, "--review-input"])
+        self.assertEqual(code, 0, out)
+        after = json.loads(out)
+        self.assertNotEqual(after["diff_fingerprint"], before["diff_fingerprint"])
+        self.assertIn(moved_sub_head, after["tracked_diff"])
+        self.assertEqual(self.git(checkout, "config", "diff.ignoreSubmodules"), "all")
+        self.git(sub, "checkout", "-q", original_sub_head)
+        self.assertEqual(quiet(review_result.main, check)[0], 0)
+
     def test_feature03_AC74_secret_in_changed_tracked_or_staged_binary_sets_indicator(self):
         checkout, _, _ = self.checkout_fixture()
         asset = checkout / "asset.bin"

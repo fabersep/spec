@@ -656,7 +656,8 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
                 "inside the submodule, then review again"
             )
         diff = _checkout_git(
-            checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", base, *paths,
+            checkout, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color",
+            "--ignore-submodules=none", base, *paths,
         )
         include(base.encode())
         include(diff)
@@ -669,7 +670,7 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
         # access can read them, so their current contents still feed the secret indicator.
         numstat = _checkout_git(
             checkout, "diff", "--numstat", "-z", "--no-renames", "--diff-filter=d", "--no-ext-diff",
-            "--no-textconv", base, *paths,
+            "--no-textconv", "--ignore-submodules=none", base, *paths,
         )
         for row in filter(None, numstat.split(b"\0")):
             added, deleted, name = row.split(b"\t", 2)
