@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -151,6 +151,11 @@ last_updated: 2026-12-20
 | `AC-133` | `FR-02` | Recovery | Relative links keep their destinations and manual recovery restores the original link text and bytes | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-134` | `FR-02`, `FR-03` | Legacy Backups | Existing in-place backups are reported and remain in place | `Implemented` (`test_first_install_safety.test.mjs`) |
 | `AC-135` | `FR-02` | Failure Recovery | Unsafe links or backup and publication failures preserve the original skill | `Implemented` (`test_first_install_safety.test.mjs`) |
+| `AC-136` | `FR-04` | Sandboxed Claude | A Claude conversation resumes when the host sandbox blocks Claude's session folder | `Implemented` (`test_faber_discuss.py`) |
+| `AC-137` | `FR-04` | Sandboxed Claude | A writable session folder leaves the Claude launch unchanged | `Implemented` (`test_faber_discuss.py`) |
+| `AC-138` | `FR-04` | Sandboxed Claude | Only owner-only transcripts remain in the ledger's session folder | `Implemented` (`test_faber_discuss.py`) |
+| `AC-139` | `FR-04` | Sandboxed Claude | An unavailable sign-in is reported as not resumable | `Implemented` (`test_faber_discuss.py`) |
+| `AC-140` | `FR-04` | Sandboxed Claude | A conversation started outside the sandbox continues inside it | `Implemented` (`test_faber_discuss.py`) |
 
 ---
 
@@ -854,3 +859,30 @@ last_updated: 2026-12-20
 - **GIVEN:** An independent skill whose link destination cannot be preserved through the planned store replacement, or a conflict that can be backed up but will encounter a backup or publication failure
 - **WHEN:** The developer installs for the affected engine
 - **THEN:** The failed command names the reason and leaves the affected skill's original bytes and link text in place, AND reports any earlier backups that were already saved.
+
+### Group I: Claude Conversations Inside a Host Sandbox
+
+#### Scenario AC-136: A blocked session folder keeps the conversation in the ledger
+- **GIVEN:** A sandbox that allows writes to the ledger and blocks Claude Code's own session folder, and a user who is signed in to Claude Code
+- **WHEN:** Two rounds run, the second with `--conversation` set to the first round's ID
+- **THEN:** Both rounds use the existing sign-in and the user's Claude settings file, AND the second continues the same conversation from `<ledger>/claude-session/`, inside or outside the sandbox.
+
+#### Scenario AC-137: A writable session folder changes nothing
+- **GIVEN:** An environment where Claude Code can write its own session folder
+- **WHEN:** A Claude round runs
+- **THEN:** Claude is launched with its normal environment and arguments, AND the ledger has no `claude-session/` folder.
+
+#### Scenario AC-138: Only transcripts remain
+- **GIVEN:** A round whose conversation is kept in the ledger
+- **WHEN:** The round ends
+- **THEN:** `<ledger>/claude-session/` holds only `projects/`, without account details, caches or links, AND after the next ledger check its entries are owner-only.
+
+#### Scenario AC-139: Sign-in is not available from the ledger
+- **GIVEN:** A blocked session folder, and a sign-in check that fails for the ledger's session folder
+- **WHEN:** A Claude round runs
+- **THEN:** The round runs with Claude's normal configuration, AND the output says `NOT RESUMABLE` with the recovery step, AND the saved reply holds `resumable: false`.
+
+#### Scenario AC-140: A conversation moves into the sandbox
+- **GIVEN:** A conversation saved in Claude Code's own session folder
+- **WHEN:** Its next round runs where that folder is blocked
+- **THEN:** The round continues from a copy in the ledger, AND the original transcript is unchanged.

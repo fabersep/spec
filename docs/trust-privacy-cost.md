@@ -40,7 +40,7 @@ Do not rely on masking as your only protection. Keep secrets out of the reposito
 | :--- | :--- |
 | `npm install -g @fabersep/spec` | The global npm package and the `faber-spec` command |
 | `faber-spec init` | `~/.faber/spec/` (one shared copy); a link (or, where links are not allowed, a copy) in each selected tool: `~/.gemini`, `~/.claude`, `~/.codex`, `~/.cursor`; a managed pins block in `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md` |
-| Using a skill | Spec documents under your project's `docs/`; review and discussion records under `~/.faber/`; with a fix mode, edits in your working tree |
+| Using a skill | Spec documents under your project's `docs/`; review and discussion records under `~/.faber/` (with the `claude` reviewer's transcript when a sandbox blocks Claude Code's own folder); with a fix mode, edits in your working tree |
 | `faber-spec pins … --repo <path>` | That repository's `AGENTS.md` (only when you run it) |
 
 Before you set up:

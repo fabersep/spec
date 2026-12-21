@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -93,6 +93,12 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
   - **Reviewer context:** resume Codex and Claude after short gaps. Apply the measured seven-minute cache window to Antigravity. In resumed spec-review rounds after the first, give the reviewer the snapshot diff first and direct it to the changed line ranges in the current snapshots.
   - **Models:** default `gpt-6-sol` with effort `medium`; `--test` allows only `gpt-6-luna` (effort `low`). A model name starting with `gpt-6` or `gpt-5` selects `codex` when `--cli` is omitted (`gpt-oss-*` stays with `agy`).
   - **Choosing the reviewer:** with no `--cli` and no model, the reviewer stays the opposite vendor of the author as today; Codex is used when the user names it (`cli=codex`) or names a Codex model. The skill docs list `codex` beside `agy` and `claude`.
+- **Claude conversations inside a host sandbox:** a host agent's sandbox (for example Codex `workspace-write`) can block Claude Code's own session folder. Claude still answers, but the next round cannot resume the conversation.
+  - Before launching `claude`, the runner tries a real write to that folder. When it succeeds, nothing changes.
+  - When it is blocked, the runner keeps the conversation in `<ledger>/claude-session/` and uses the user's existing Claude sign-in and `settings.json`. The user changes no sandbox setting, and no credential is copied. The user's global `CLAUDE.md` is not loaded in this case.
+  - Later rounds of a conversation kept in the ledger continue there. A conversation started in Claude's own folder is copied into the ledger when a later round is blocked; the original stays as it is.
+  - After every round only the transcripts remain in that folder. Account details, caches and synced skills that Claude writes there are removed.
+  - Keeping the sign-in relies on a Claude Code variable that its documentation does not list, so the runner checks the sign-in without a model call. When it is not available, the round runs as before, and the output and the saved reply say that the conversation cannot be resumed.
 - **Test models (`agy`):** `--test` allows `gemini-4-hydrogen-low` and `gemini-4-hydrogen-medium` (Gemini 3.8 Flash is no longer offered).
 - **Phase 2 outline-gate exemption:** After Phase 1, proceed directly to writing and reviewing the spec when no critical owner decision remains unanswered. Low-risk assumptions recorded by the author do not require a separate outline confirmation. Critical decisions pause the dependent work and return numbered questions to the owner; resume after the answers without treating the answers as spec approval. An unresolved technical disagreement remains visible and cannot be closed merely by choosing a default.
 - **Direct `phase=spec` handoff without `decisions.md`:** `faber-discuss` `phase=spec` must accept an existing feature spec path directly without requiring an earlier `decisions.md` (enabling handoff from `faber-new-feature`). Scope determination follows `rules/documentation-rules.md` §6 deterministically: a spec counts as **new** when it has no `approval` rows in its Review & Approval Record and is absent on the base branch (reviewed as `whole spec`); a **change to an existing spec** identifies changed items from the diff against the base branch or from the `faber-new-feature` handoff list (reviewed on the changed items and what they touch); when unsure, fall back to `whole spec`.
@@ -165,6 +171,7 @@ flowchart TD
 | **A user's own link sits at a skill or plugin path** | `uninstall` leaves it in place; `status` reports it as not managed. |
 | **Empty tool list (`--engine=`)** | Rejects with the list of supported tools and exits non-zero without modifying disk. |
 | **`codex` not installed or not signed in** | The round stops with the CLI's error (exit `2`), calls no other model, and the skill offers `standalone` mode. |
+| **Host sandbox blocks Claude's session folder** | Keeps the conversation in the ledger and resumes it from there. When the sign-in is not available that way, the round still runs, prints `NOT RESUMABLE` and records `resumable: false`. |
 | **`faber-discuss` spec path or resume ledger missing** | Stops before any round or write, names the missing path and the recovery step. |
 | **Codex answers in a new session instead of resuming** | Reported as `NEW CONVERSATION` (exit `5`), like `agy` and `claude`. |
 | **Discussion ledger path is a symbolic link, a file, another user's directory, below a path component other users can write to without the sticky bit, or (for a new run) a non-empty directory or an existing run** | The helper refuses before any write and names the recovery (choose a new path, or `continue` for an existing run); nothing at the path changes. |
@@ -210,3 +217,5 @@ flowchart TD
 | 2026-12-20 | approval | items of the preceding waiver row | Claude Opus 5.5 | none | Approved by the owner for implementation | private |
 | 2026-12-20 | waiver | `FR-02`, `FR-03` and §6 (independent per-skill backups); `AC-61`, `AC-62`, `AC-132`–`AC-135` | Codex | none | Owner explicitly waived external discussion and asked to proceed with the presented backup design. | private |
 | 2026-12-20 | approval | Items of the preceding waiver row | Codex | none | Approved by the owner for implementation. | private |
+| 2026-12-21 | waiver | `FR-04` (Claude conversations inside a host sandbox) and its §6 row; `AC-136`..`AC-140` | Claude Opus 5.6 | none | Owner chose to add the presented fix without a cross-model discussion, after a two-turn sandbox test. | private |
+| 2026-12-21 | approval | items of the preceding waiver row | Claude Opus 5.6 | none | Approved by the owner | private |

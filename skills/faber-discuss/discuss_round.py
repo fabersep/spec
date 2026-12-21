@@ -26,6 +26,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -40,6 +41,7 @@ from usage_ledger import (  # noqa: E402
 )
 
 AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
+CLAUDE_SESSION_DIR = "claude-session"
 CLAUDE_READONLY_TOOLS = "Read,Glob,Grep"
 CLAUDE_DISALLOWED_TOOLS = "Edit,Write,Bash,Agent,WebSearch,WebFetch,NotebookEdit"
 # Codex reads files only through its shell tool, so it keeps the shell inside a read-only sandbox:
@@ -204,6 +206,72 @@ def build_command(
         return cmd, prompt
 
     raise ValueError(f"unsupported reviewer CLI: {cli}")
+
+
+def _claude_transcript(config: Path, conversation: str) -> Path | None:
+    return next((p for p in config.glob("projects/*/*.jsonl") if p.stem == conversation), None)
+
+
+def _can_save_sessions(config: Path) -> bool:
+    """Try a real write: a host sandbox can deny one that the permission bits allow."""
+    folder = next((p for p in (config / "projects", config) if p.is_dir()), None)
+    if folder is None:
+        return True
+    try:
+        with tempfile.TemporaryFile(dir=folder):
+            return True
+    except OSError:
+        return False
+
+
+def _claude_signed_in(env: dict[str, str]) -> bool:
+    try:
+        done = subprocess.run(
+            ["claude", "auth", "status"], env=env, capture_output=True, text=True, timeout=30, check=False,
+        )
+        return json.loads(done.stdout).get("loggedIn") is True
+    except (OSError, subprocess.TimeoutExpired, ValueError, AttributeError):
+        return False
+
+
+def prune_claude_session(ledger: Path) -> None:
+    """Keep only the transcripts: Claude also writes account details, caches and synced skills there."""
+    folder = ledger / CLAUDE_SESSION_DIR
+    if not folder.is_dir():
+        return
+    for entry in folder.iterdir():
+        if entry.name == "projects":
+            continue
+        if entry.is_dir() and not entry.is_symlink():
+            shutil.rmtree(entry, ignore_errors=True)
+        else:
+            entry.unlink(missing_ok=True)
+
+
+def claude_session(ledger: Path, conversation: str) -> tuple[dict[str, str] | None, list[str], bool]:
+    """Choose where Claude saves this conversation: (environment, extra arguments, can be resumed).
+
+    Claude answers even when a host sandbox blocks its own session folder, but the next --resume then finds
+    nothing. In that case the session is kept in the ledger, with the user's existing sign-in and settings."""
+    configured = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    home = Path(configured) if configured else Path.home() / ".claude"
+    folder = (ledger / CLAUDE_SESSION_DIR).resolve()
+    kept = _claude_transcript(folder, conversation) if conversation else None
+    if not kept and _can_save_sessions(home):
+        return None, [], True
+    # Claude looks its sign-in up by config folder; this undocumented variable keeps the original lookup
+    # (empty means the default folder), so the sign-in is checked before the reviewer starts.
+    env = {"CLAUDE_SECURESTORAGE_CONFIG_DIR": configured, **os.environ, "CLAUDE_CONFIG_DIR": str(folder)}
+    folder.mkdir(mode=0o700, exist_ok=True)
+    if not _claude_signed_in(env):
+        return None, [], False
+    earlier = _claude_transcript(home, conversation) if conversation and not kept else None
+    if earlier:
+        target = folder / "projects" / earlier.parent.name
+        target.mkdir(mode=0o700, parents=True, exist_ok=True)
+        write_record(target / earlier.name, earlier.read_bytes())
+    settings = home / "settings.json"
+    return env, ["--settings", str(settings.resolve())] if settings.is_file() else [], True
 
 
 def parse_codex_events(stdout: str) -> dict:
@@ -646,12 +714,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {error}; nothing was dispatched", file=sys.stderr)
         return 8
 
+    env, extra, resumable = claude_session(ledger, args.conversation) if cli == "claude" else (None, [], True)
+    if not resumable:
+        print("NOT RESUMABLE: this environment blocks Claude's session folder and the sign-in is not available from "
+              "the ledger; run the runner outside the sandbox, or send the next round as a new conversation")
     started = time.time()
     try:
         done = subprocess.run(
-            command,
+            command + extra,
             input=stdin_text,
             cwd=run_cwd,
+            env=env,
             capture_output=True,
             text=True,
             timeout=args.timeout + 30,
@@ -674,6 +747,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.caller == "discuss":
             _print_usage(ledger)
         return 3
+    finally:
+        prune_claude_session(ledger)
 
     raw = parse_codex_events(done.stdout) if cli == "codex" else _parse_stdout(done.stdout, done.stderr)
     reply = normalize_reply(cli, raw, done.stderr)
@@ -681,6 +756,8 @@ def main(argv: list[str] | None = None) -> int:
     rounds = _jsonl(ledger / "rounds.jsonl")
     _account_usage(reply, rounds, args.conversation, args.tag, started)
     reply["finished_at"] = time.time()
+    if not resumable:
+        reply["resumable"] = False
     if args.conversation:
         gap = _minutes_since_last(ledger, args.conversation, started)
         if gap is not None:
