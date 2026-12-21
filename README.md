@@ -217,10 +217,6 @@ Start a new chat afterwards so your assistant loads the updated skills. To remov
 - **[User guide](docs/guide.md)** · **[Skill reference](docs/skills/README.md)** · **[What has been measured](docs/benchmarks.md)**
 - **[How this project is specified](docs/features/README.md)** · **[Contributing](CONTRIBUTING.md)** · **[Changelog](CHANGELOG.md)**
 
-### Part of FaberSEP
-
-Each tool works on its own and composes with the others: **FaberSEP Spec** *(this repo)* · **[FaberSEP Atlas](https://github.com/fabersep/atlas)** *(local code map)* · **[FaberSEP Memory](https://github.com/fabersep/memory)** *(human-approved cross-tool memory)*.
-
 ## License
 
 [Apache-2.0](LICENSE)
