@@ -22,7 +22,14 @@ import discuss_round  # noqa: E402
 import ledger_safety  # noqa: E402
 import review_result  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from isolated_home import isolate_home  # noqa: E402
+
 TOKEN = "ghp_" + "Z" * 36
+
+
+def setUpModule() -> None:
+    isolate_home(unittest.addModuleCleanup)
 
 
 def draft(**overrides) -> dict:

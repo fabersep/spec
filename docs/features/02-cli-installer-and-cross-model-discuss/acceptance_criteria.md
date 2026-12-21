@@ -156,6 +156,7 @@ last_updated: 2026-12-21
 | `AC-138` | `FR-04` | Sandboxed Claude | Only owner-only transcripts remain in the ledger's session folder | `Implemented` (`test_faber_discuss.py`) |
 | `AC-139` | `FR-04` | Sandboxed Claude | An unavailable sign-in is reported as not resumable | `Implemented` (`test_faber_discuss.py`) |
 | `AC-140` | `FR-04` | Sandboxed Claude | A conversation started outside the sandbox continues inside it | `Implemented` (`test_faber_discuss.py`) |
+| `AC-141` | `FR-04` | Sandboxed Claude | A conversation kept in the ledger is not launched without a sign-in and can be retried | `Implemented` (`test_faber_discuss.py`) |
 
 ---
 
@@ -875,10 +876,10 @@ last_updated: 2026-12-21
 #### Scenario AC-138: Only transcripts remain
 - **GIVEN:** A round whose conversation is kept in the ledger
 - **WHEN:** The round ends
-- **THEN:** `<ledger>/claude-session/` holds only `projects/`, without account details, caches or links, AND after the next ledger check its entries are owner-only.
+- **THEN:** `<ledger>/claude-session/` holds only `projects/`, without account details, caches or links, AND after the next ledger check its entries are owner-only, AND an entry that could not be removed is named in a warning.
 
 #### Scenario AC-139: Sign-in is not available from the ledger
-- **GIVEN:** A blocked session folder, and a sign-in check that fails for the ledger's session folder
+- **GIVEN:** A blocked session folder, a sign-in check that fails for the ledger's session folder, and no conversation kept in the ledger
 - **WHEN:** A Claude round runs
 - **THEN:** The round runs with Claude's normal configuration, AND the output says `NOT RESUMABLE` with the recovery step, AND the saved reply holds `resumable: false`.
 
@@ -886,3 +887,8 @@ last_updated: 2026-12-21
 - **GIVEN:** A conversation saved in Claude Code's own session folder
 - **WHEN:** Its next round runs where that folder is blocked
 - **THEN:** The round continues from a copy in the ledger, AND the original transcript is unchanged.
+
+#### Scenario AC-141: A kept conversation waits for the sign-in
+- **GIVEN:** A conversation that exists only in the ledger's session folder, and a sign-in check that fails
+- **WHEN:** Its next round runs, and later runs again with a new tag after the sign-in works
+- **THEN:** The first run exits `2` with the recovery step, without starting the reviewer or charging usage, AND the later run continues the same conversation.
