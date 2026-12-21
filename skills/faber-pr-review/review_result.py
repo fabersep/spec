@@ -639,7 +639,7 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
         # Binary patches contribute to drift detection but never enter a reviewer packet.
         text = re.sub(rb"(?ms)^GIT binary patch\n.*?(?=^diff --git |\Z)", b"[binary omitted]\n", diff)
         packet = {"tracked_diff": _review_text(text, "tracked diff"), "new_files": []}
-        binary_secret = False
+        binary_redaction_hit = False
         list_args = ("ls-files", "--others", "--exclude-standard", "-z", *paths)
         listing = _checkout_git(checkout, *list_args)
         remaining = 16 * 1024 * 1024
@@ -652,7 +652,7 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
             include(raw)
             entry = {"path": location, "mode": oct(mode)}
             if b"\0" in raw:
-                binary_secret |= bool(redact_text(raw.decode("utf-8", errors="replace"))[1])
+                binary_redaction_hit |= bool(redact_text(raw.decode("utf-8", errors="replace"))[1])
                 entry["binary"] = True
             else:
                 entry["content"] = _review_text(raw, location)
@@ -665,7 +665,7 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         raise Invalid(f"cannot capture {mask(location)!r} safely; check the input and review again") from exc
     safe = mask(packet)
-    return dict(safe, secrets_detected=binary_secret or safe != packet, diff_fingerprint="sha256:" + digest.hexdigest())
+    return dict(safe, secrets_detected=binary_redaction_hit or safe != packet, diff_fingerprint="sha256:" + digest.hexdigest())
 
 
 def write(ledger: Path, draft: dict, roots: list[str], local_checkout: Path | None = None) -> Path:
