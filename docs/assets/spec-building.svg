@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420" role="img" aria-label="How FaberSEP Spec builds software: Master PRD and Architecture form the foundation, each feature is built as a floor following 59 coding standards, and a second AI model inspects both the design via faber-discuss and the pull request via faber-pr-review.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 390" width="840" height="390" role="img" aria-label="How FaberSEP Spec structures AI coding: Master PRD and Architecture form the foundation, shipped features carry specs and tests forward, each new feature moves through Spec, Discuss, Standards, and Review, backed by 59 coding standards and an optional second AI model.">
 <style>
 :root {
   --bg: #ffffff;
@@ -42,27 +42,26 @@
 }
 
 text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: var(--fg); }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .bg { fill: var(--bg); stroke: var(--line-soft); stroke-width: 1; }
-.card { fill: var(--card); stroke: var(--line); stroke-width: 1.3; }
-.card-dashed { fill: var(--panel); stroke: var(--line); stroke-width: 1.3; stroke-dasharray: 6 4; }
-.card-accent { fill: var(--card); stroke: var(--accent-line); stroke-width: 1.8; }
-.card-amber { fill: var(--card); stroke: var(--amber-line); stroke-width: 1.8; }
-.card-good { fill: var(--card); stroke: var(--good-line); stroke-width: 1.8; }
-.foundation { fill: var(--found-bg); stroke: var(--line); stroke-width: 1.6; }
-.panel { fill: var(--panel); stroke: var(--line-soft); stroke-width: 1; }
+.card { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+.card-accent { fill: var(--card); stroke: var(--accent-line); stroke-width: 2; }
+.card-amber { fill: var(--card); stroke: var(--amber-line); stroke-width: 2; }
+.card-good { fill: var(--card); stroke: var(--good-line); stroke-width: 2; }
+.foundation { fill: var(--found-bg); stroke: var(--line); stroke-width: 1.8; }
+.step-box { fill: var(--panel); stroke: var(--line); stroke-width: 1.4; }
 .muted { fill: var(--muted); }
 .accent { fill: var(--accent); font-weight: 700; }
 .amber { fill: var(--amber); font-weight: 700; }
 .good { fill: var(--good); font-weight: 700; }
-.title { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
-.h2 { font-size: 13.5px; font-weight: 700; }
-.sm { font-size: 11.5px; }
-.xs { font-size: 10px; }
-.xxs { font-size: 9.5px; }
 
-.step-box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
-.flow-line { fill: none; stroke-width: 2; stroke-dasharray: 5 4; stroke-linecap: round; animation: dashFlow 1.8s linear infinite; }
+.title { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+.h2 { font-size: 16px; font-weight: 700; }
+.step-t { font-size: 14.5px; font-weight: 700; }
+.body { font-size: 14px; }
+.pill { font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; }
+.sub { font-size: 13px; }
+
+.flow-line { fill: none; stroke-width: 2.2; stroke-dasharray: 6 5; stroke-linecap: round; animation: dashFlow 1.8s linear infinite; }
 .flow-amber { stroke: var(--amber-line); }
 .flow-good { stroke: var(--good-line); }
 
@@ -73,38 +72,35 @@ text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Ar
 .inspector-glow { animation: pulseInspector 8s ease-in-out infinite; }
 .standards-glow { animation: pulseStandards 8s ease-in-out infinite; }
 
-@keyframes dashFlow {
-  to { stroke-dashoffset: -18; }
-}
+@keyframes dashFlow { to { stroke-dashoffset: -22; } }
 @keyframes pulseStep1 {
-  0%, 20% { stroke: var(--accent); stroke-width: 2.2; fill: var(--accent-bg); }
-  25%, 100% { stroke: var(--line); stroke-width: 1.2; fill: var(--panel); }
+  0%, 20% { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-bg); }
+  25%, 100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
 }
 @keyframes pulseStep2 {
-  0%, 20% { stroke: var(--line); stroke-width: 1.2; fill: var(--panel); }
-  25%, 45% { stroke: var(--amber); stroke-width: 2.2; fill: var(--amber-bg); }
-  50%, 100% { stroke: var(--line); stroke-width: 1.2; fill: var(--panel); }
+  0%, 20% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
+  25%, 45% { stroke: var(--amber); stroke-width: 2.4; fill: var(--amber-bg); }
+  50%, 100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
 }
 @keyframes pulseStep3 {
-  0%, 45% { stroke: var(--line); stroke-width: 1.2; fill: var(--panel); }
-  50%, 70% { stroke: var(--good); stroke-width: 2.2; fill: var(--good-bg); }
-  75%, 100% { stroke: var(--line); stroke-width: 1.2; fill: var(--panel); }
+  0%, 45% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
+  50%, 70% { stroke: var(--good); stroke-width: 2.4; fill: var(--good-bg); }
+  75%, 100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
 }
 @keyframes pulseStep4 {
-  0%, 70% { stroke: var(--line); stroke-width: 1.2; fill: var(--panel); }
-  75%, 95% { stroke: var(--amber); stroke-width: 2.2; fill: var(--amber-bg); }
-  100% { stroke: var(--line); stroke-width: 1.2; fill: var(--panel); }
+  0%, 70% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
+  75%, 95% { stroke: var(--amber); stroke-width: 2.4; fill: var(--amber-bg); }
+  100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
 }
 @keyframes pulseInspector {
-  0%, 20%, 50%, 70% { stroke-width: 1.6; }
-  25%, 45%, 75%, 95% { stroke-width: 2.6; }
-  100% { stroke-width: 1.6; }
+  0%, 20%, 50%, 70% { stroke-width: 1.8; }
+  25%, 45%, 75%, 95% { stroke-width: 2.8; }
+  100% { stroke-width: 1.8; }
 }
 @keyframes pulseStandards {
-  0%, 45%, 75%, 100% { stroke-width: 1.6; }
-  50%, 70% { stroke-width: 2.6; }
+  0%, 45%, 75%, 100% { stroke-width: 1.8; }
+  50%, 70% { stroke-width: 2.8; }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .flow-line, .s1, .s2, .s3, .s4, .inspector-glow, .standards-glow { animation: none; }
 }
@@ -120,108 +116,71 @@ text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Ar
 </defs>
 
 <!-- Outer Frame -->
-<rect class="bg" x="1" y="1" width="918" height="418" rx="14"/>
+<rect class="bg" x="1" y="1" width="838" height="388" rx="14"/>
 
 <!-- Header -->
-<text class="title" x="28" y="32">How FaberSEP Spec builds software that lasts</text>
-<text class="sm muted" x="892" y="32" text-anchor="end">Claude Code · Antigravity · Codex · Cursor</text>
-<line x1="28" y1="46" x2="892" y2="46" stroke="var(--line-soft)" stroke-width="1"/>
+<text class="title" x="24" y="34">How FaberSEP Spec structures AI coding</text>
+<text class="sub muted" x="816" y="34" text-anchor="end">Claude Code · Antigravity · Codex · Cursor</text>
+<line x1="24" y1="48" x2="816" y2="48" stroke="var(--line-soft)" stroke-width="1"/>
 
 <!-- LEFT COLUMN: THE BUILDING -->
 
-<!-- Floor 3: Future Feature (Blueprint) -->
-<rect class="card-dashed" x="28" y="60" width="528" height="44" rx="10"/>
-<rect x="42" y="72" width="78" height="20" rx="10" fill="var(--card)" stroke="var(--line)"/>
-<text class="xs muted" x="81" y="85.5" text-anchor="middle" font-weight="700">NEXT FLOOR</text>
-<text class="sm muted" x="132" y="86">Future features inherit every spec, standard &amp; test — no lost chat history</text>
+<!-- New Feature Floor (4 animated steps) -->
+<rect class="card-accent" x="24" y="62" width="496" height="114" rx="12"/>
+<rect x="40" y="76" width="144" height="24" rx="12" fill="var(--accent-bg)" stroke="var(--accent-line)"/>
+<text class="pill accent" x="112" y="92" text-anchor="middle">EACH NEW FEATURE</text>
 
-<!-- Floor 2: Active Feature (4 animated steps) -->
-<rect class="card-accent" x="28" y="116" width="528" height="100" rx="11"/>
-<rect x="42" y="128" width="78" height="20" rx="10" fill="var(--accent-bg)" stroke="var(--accent-line)"/>
-<text class="xs accent" x="81" y="141.5" text-anchor="middle">NEW FLOOR</text>
-<text class="h2" x="132" y="142.5">Each new feature is built in 4 checked steps</text>
+<rect class="step-box s1" x="40" y="112" width="110" height="48" rx="9"/>
+<text class="step-t accent" x="95" y="141" text-anchor="middle">1. Spec</text>
 
-<!-- 4 Step Mini-Cards -->
-<rect class="step-box s1" x="42" y="158" width="118" height="46" rx="8"/>
-<text class="xs accent" x="101" y="175" text-anchor="middle">1. SPECIFY</text>
-<text class="xxs mono" x="101" y="193" text-anchor="middle">faber-new-feature</text>
+<rect class="step-box s2" x="158" y="112" width="110" height="48" rx="9"/>
+<text class="step-t amber" x="213" y="141" text-anchor="middle">2. Discuss</text>
 
-<rect class="step-box s2" x="169" y="158" width="118" height="46" rx="8"/>
-<text class="xs amber" x="228" y="175" text-anchor="middle">2. CHALLENGE</text>
-<text class="xxs mono" x="228" y="193" text-anchor="middle">faber-discuss</text>
+<rect class="step-box s3" x="276" y="112" width="110" height="48" rx="9"/>
+<text class="step-t good" x="331" y="141" text-anchor="middle">3. Standards</text>
 
-<rect class="step-box s3" x="296" y="158" width="118" height="46" rx="8"/>
-<text class="xs good" x="355" y="175" text-anchor="middle">3. STANDARDS</text>
-<text class="xxs mono" x="355" y="193" text-anchor="middle">faber-standards</text>
+<rect class="step-box s4" x="394" y="112" width="110" height="48" rx="9"/>
+<text class="step-t amber" x="449" y="141" text-anchor="middle">4. Review</text>
 
-<rect class="step-box s4" x="423" y="158" width="118" height="46" rx="8"/>
-<text class="xs amber" x="482" y="175" text-anchor="middle">4. AUDIT PR</text>
-<text class="xxs mono" x="482" y="193" text-anchor="middle">faber-pr-review</text>
+<!-- Shipped Features Floor -->
+<rect class="card" x="24" y="190" width="496" height="72" rx="12"/>
+<rect x="40" y="204" width="128" height="24" rx="12" fill="var(--panel)" stroke="var(--line)"/>
+<text class="pill muted" x="104" y="220" text-anchor="middle">SHIPPED FLOORS</text>
+<rect x="372" y="204" width="132" height="24" rx="12" fill="var(--good-bg)" stroke="var(--good-line)"/>
+<text class="pill good" x="438" y="220" text-anchor="middle">✓ Specs + Tests</text>
+<text class="body muted" x="40" y="248">Future features inherit agreed behavior and existing tests.</text>
 
-<!-- Floor 1: Shipped Features -->
-<rect class="card" x="28" y="228" width="528" height="66" rx="10"/>
-<rect x="42" y="240" width="66" height="20" rx="10" fill="var(--panel)" stroke="var(--line)"/>
-<text class="xs muted" x="75" y="253.5" text-anchor="middle" font-weight="700">FLOOR 1</text>
-<text class="h2" x="118" y="254.5">Shipped features <tspan class="sm mono muted" font-weight="400">docs/features/</tspan></text>
-<rect x="404" y="240" width="138" height="20" rx="10" fill="var(--good-bg)" stroke="var(--good-line)"/>
-<text class="xs good" x="473" y="253.5" text-anchor="middle">✓ Spec + Tests Verified</text>
-<text class="sm muted" x="42" y="280">Already have code? Recover existing specs anytime with <tspan class="mono" fill="var(--fg)">faber-extract-features</tspan></text>
+<!-- Foundation -->
+<rect class="foundation" x="24" y="276" width="496" height="94" rx="12"/>
+<rect x="40" y="290" width="106" height="24" rx="12" fill="var(--card)" stroke="var(--line)"/>
+<text class="pill" x="93" y="306" text-anchor="middle">FOUNDATION</text>
+<text class="sub muted" x="158" y="306">Read before every change</text>
 
-<!-- Foundation: Master PRD + Architecture -->
-<rect class="foundation" x="28" y="306" width="528" height="94" rx="11"/>
-<rect x="42" y="318" width="88" height="20" rx="10" fill="var(--card)" stroke="var(--line)"/>
-<text class="xs" x="86" y="331.5" text-anchor="middle" font-weight="700">FOUNDATION</text>
-<text class="h2" x="140" y="332.5">Project context read before every change</text>
+<rect class="card" x="40" y="324" width="226" height="34" rx="8"/>
+<text class="step-t accent" x="153" y="346" text-anchor="middle">Master PRD · Goals</text>
 
-<rect class="card" x="42" y="346" width="244" height="42" rx="8"/>
-<text class="xs mono accent" x="54" y="363">faber-init-master-prd</text>
-<text class="xs muted" x="54" y="379">docs/master-prd.md · product goals</text>
-
-<rect class="card" x="298" y="346" width="244" height="42" rx="8"/>
-<text class="xs mono accent" x="310" y="363">faber-init-arch</text>
-<text class="xs muted" x="310" y="379">docs/architecture.md · system &amp; rules</text>
+<rect class="card" x="278" y="324" width="226" height="34" rx="8"/>
+<text class="step-t accent" x="391" y="346" text-anchor="middle">Architecture · Rules</text>
 
 <!-- CONNECTORS -->
-<path class="flow-line flow-amber" d="M 588 148 L 560 148" marker-end="url(#ah-amber)"/>
-<path class="flow-line flow-good" d="M 588 262 L 572 262 L 572 192 L 560 192" marker-end="url(#ah-good)"/>
+<path class="flow-line flow-amber" d="M 552 108 L 524 108" marker-end="url(#ah-amber)"/>
+<path class="flow-line flow-good" d="M 552 246 L 538 246 L 538 150 L 524 150" marker-end="url(#ah-good)"/>
 
-<!-- RIGHT COLUMN: INDEPENDENT INSPECTOR & BUILDING CODE -->
+<!-- RIGHT COLUMN: GUARDRAILS -->
 
-<!-- Card 1: Cross-model Inspector -->
-<rect class="card-amber inspector-glow" x="588" y="60" width="304" height="176" rx="11"/>
-<rect x="604" y="74" width="148" height="20" rx="10" fill="var(--amber-bg)" stroke="var(--amber-line)"/>
-<text class="xs amber" x="678" y="87.5" text-anchor="middle">2ND MODEL INSPECTOR</text>
-<text class="h2" x="604" y="114">Cross-model review</text>
-<text class="sm muted" x="604" y="131">One model writes; another audits read-only.</text>
+<!-- Optional 2nd Model -->
+<rect class="card-amber inspector-glow" x="552" y="62" width="264" height="148" rx="12"/>
+<rect x="568" y="78" width="164" height="24" rx="12" fill="var(--amber-bg)" stroke="var(--amber-line)"/>
+<text class="pill amber" x="650" y="94" text-anchor="middle">OPTIONAL 2ND MODEL</text>
+<text class="h2" x="568" y="130">Independent review</text>
+<text class="body muted" x="568" y="158">Challenges designs before code</text>
+<text class="body muted" x="568" y="184">Audits PRs vs. base-commit specs</text>
 
-<rect class="panel" x="604" y="144" width="272" height="36" rx="7"/>
-<text class="xs mono amber" x="614" y="159">faber-discuss</text>
-<text class="xs muted" x="614" y="173">Catches design blind spots before coding</text>
-
-<rect class="panel" x="604" y="188" width="272" height="36" rx="7"/>
-<text class="xs mono amber" x="614" y="203">faber-pr-review  /  -and-fix</text>
-<text class="xs muted" x="614" y="217">Audits PRs against base-commit specs &amp; rules</text>
-
-<!-- Card 2: Building Code / Coding Standards -->
-<rect class="card-good standards-glow" x="588" y="248" width="304" height="152" rx="11"/>
-<rect x="604" y="262" width="108" height="20" rx="10" fill="var(--good-bg)" stroke="var(--good-line)"/>
-<text class="xs good" x="658" y="275.5" text-anchor="middle">BUILDING CODE</text>
-<text class="h2" x="604" y="302">On-demand coding standards</text>
-<text class="sm muted" x="604" y="319"><tspan class="mono">faber-standards</tspan> · 59 sourced rules</text>
-
-<!-- Category Pills -->
-<rect x="604" y="332" width="42" height="20" rx="6" fill="var(--panel)" stroke="var(--line)"/>
-<text class="xxs mono" x="625" y="345" text-anchor="middle">ARCH</text>
-<rect x="651" y="332" width="42" height="20" rx="6" fill="var(--panel)" stroke="var(--line)"/>
-<text class="xxs mono" x="672" y="345" text-anchor="middle">DATA</text>
-<rect x="698" y="332" width="38" height="20" rx="6" fill="var(--panel)" stroke="var(--line)"/>
-<text class="xxs mono" x="717" y="345" text-anchor="middle">SEC</text>
-<rect x="741" y="332" width="38" height="20" rx="6" fill="var(--panel)" stroke="var(--line)"/>
-<text class="xxs mono" x="760" y="345" text-anchor="middle">ERR</text>
-<rect x="784" y="332" width="38" height="20" rx="6" fill="var(--panel)" stroke="var(--line)"/>
-<text class="xxs mono" x="803" y="345" text-anchor="middle">API</text>
-<rect x="827" y="332" width="44" height="20" rx="6" fill="var(--panel)" stroke="var(--line)"/>
-<text class="xxs mono" x="849" y="345" text-anchor="middle">TEST</text>
-
-<text class="xs muted" x="604" y="378">Stack-aware · Honors repo exceptions · Zero idle bloat</text>
+<!-- Building Code / Standards -->
+<rect class="card-good standards-glow" x="552" y="222" width="264" height="148" rx="12"/>
+<rect x="568" y="238" width="124" height="24" rx="12" fill="var(--good-bg)" stroke="var(--good-line)"/>
+<text class="pill good" x="630" y="254" text-anchor="middle">BUILDING CODE</text>
+<text class="h2" x="568" y="290">59 coding standards</text>
+<text class="body muted" x="568" y="318">Loaded on demand when coding</text>
+<text class="body muted" x="568" y="344">Stack-aware · honors exceptions</text>
 </svg>
