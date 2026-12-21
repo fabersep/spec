@@ -2,6 +2,13 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.13.3](https://github.com/fabersep/spec/compare/v0.13.2...v0.13.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **discuss:** keep Claude reviewer sessions resumable inside a host sandbox ([#101](https://github.com/fabersep/spec/issues/101)) ([10297e4](https://github.com/fabersep/spec/commit/10297e433ba53d19eb4c986d5bbd079ce5de5769))
+
 ## [0.13.2](https://github.com/fabersep/spec/compare/v0.13.1...v0.13.2) (2026-12-21)
 
 
