@@ -72,6 +72,14 @@ def draft(**overrides) -> dict:
     return base
 
 
+def decided(cand: dict) -> dict:
+    """The candidate with a default decision when it needs one and the test does not set it."""
+    if cand["disposition"] not in review_result.DECIDED:
+        return cand
+    decision = "WORTH" if cand["severity"] == "MINOR" else "MUST"
+    return {"original_severity": cand["severity"], "decision": decision, "decision_reason": "Fixture reason.", **cand}
+
+
 def record_for(data: dict, threshold: int = 80, extra: list | None = None) -> dict:
     """The verified record a handoff draft was derived from (minor and debt counts as candidates)."""
     def cand(finding: dict, disposition: str) -> dict:
@@ -95,7 +103,7 @@ def record_for(data: dict, threshold: int = 80, extra: list | None = None) -> di
         "head_sha": data["head_sha"],
         "diff_fingerprint": None if data["head_sha"] else "sha256:" + "c" * 64,
         "confidence_threshold": threshold,
-        "candidates": candidates + (extra or []),
+        "candidates": [decided(c) for c in candidates + (extra or [])],
         "owner_questions": data["owner_questions"],
         "uncovered_files": data["uncovered_files"],
     }
@@ -566,7 +574,7 @@ class TestHandoffFile(unittest.TestCase):
         result = self.ledger / "result.json"
         data = json.loads(result.read_text())
         self.assertEqual(data["schema_version"], 1)
-        self.assertEqual(set(review_result.FIELDS) | {"verified_record_sha256"}, set(data))
+        self.assertEqual(set(review_result.FIELDS) | {"verified_record_sha256", "decisions", "skip_count"}, set(data))
         self.assertEqual(stat.S_IMODE(os.stat(self.ledger).st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(os.stat(result).st_mode), 0o600)
         self.assertFalse(path.exists(), "the unmasked draft must not stay in the ledger")
@@ -687,8 +695,7 @@ F1 = {
 OQ1 = {"id": "OQ-1", "text": "Keep archived records for 30 or 90 days?", "recommended_default": "90 days"}
 
 
-class TestVerifiedRecord(unittest.TestCase):
-    """Feature 05 FR-02: the handoff is derived from and checked against the verified set."""
+class RecordFixture(unittest.TestCase):
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -706,7 +713,7 @@ class TestVerifiedRecord(unittest.TestCase):
             "head_sha": head,
             "diff_fingerprint": None,
             "confidence_threshold": threshold,
-            "candidates": candidates,
+            "candidates": [decided(c) for c in candidates],
             "owner_questions": list(questions),
             "uncovered_files": list(uncovered),
         }
@@ -719,6 +726,10 @@ class TestVerifiedRecord(unittest.TestCase):
             if field not in overrides:
                 del data[field]
         return data
+
+
+class TestVerifiedRecord(RecordFixture):
+    """Feature 05 FR-02: the handoff is derived from and checked against the verified set."""
 
     def test_AC40_known_major_and_owner_question_give_request_changes(self) -> None:
         self.record([dict(F1, disposition="actionable")], [OQ1])
@@ -942,7 +953,7 @@ class TestVerifiedRecord(unittest.TestCase):
         candidate = dict(F1, anchor=f"{worktree}/src/preview.py:2", evidence=f'TOKEN = "{TOKEN}"',
                          disposition="actionable")
         rec = {"record_version": 1, "target": "#42", "base_sha": "a" * 40, "head_sha": "b" * 40,
-               "diff_fingerprint": None, "confidence_threshold": 80, "candidates": [candidate],
+               "diff_fingerprint": None, "confidence_threshold": 80, "candidates": [decided(candidate)],
                "owner_questions": [], "uncovered_files": []}
         self.ledger.mkdir(parents=True)
         path = self.ledger / "verified.draft.json"
@@ -960,6 +971,113 @@ class TestVerifiedRecord(unittest.TestCase):
 
 def _ids(items: list) -> list:
     return [item["id"] for item in items]
+
+
+class TestFindingDecisions(RecordFixture):
+    """Feature 03 FR-09 and feature 05 FR-02: decisions in the verified record and the handoff."""
+
+    MUST = dict(F1, disposition="actionable", original_severity="MAJOR", decision="MUST", decision_reason="Crashes.")
+    MINOR = dict(F1, severity="MINOR", disposition="minor", original_severity="MINOR", decision_reason="Clearer text.")
+
+    def mixed(self) -> list:
+        return [
+            self.MUST,
+            dict(self.MINOR, id="F-2", decision="WORTH"),
+            dict(self.MINOR, id="F-3", decision="SKIP"),
+            dict(self.MINOR, id="F-4", decision="SKIP", original_severity="MAJOR", decision_reason="Blocked earlier."),
+        ]
+
+    def write(self, **overrides) -> dict:
+        return review_result.read(review_result.write(self.ledger, self.pinned(**overrides), []))
+
+    def test_AC62_handoff_carries_the_decisions(self) -> None:
+        self.record(self.mixed())
+        data = self.write()
+        by_id = {d["id"]: d for d in data["decisions"]}
+        self.assertEqual((by_id["F-1"]["decision"], by_id["F-1"]["decision_reason"]), ("MUST", "Crashes."))
+        self.assertEqual([i for i, d in by_id.items() if d["decision"] == "WORTH"], ["F-2"])
+        self.assertTrue(set(review_result.FINDING_KEYS) <= set(by_id["F-2"]))
+        self.assertEqual(data["skip_count"], 2)
+
+    def test_AC76_existing_fields_keep_their_shape_for_version_1_readers(self) -> None:
+        self.record(self.mixed())
+        data = self.write()
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual([set(f) for f in data["actionable_findings"]], [set(review_result.FINDING_KEYS)])
+        self.assertEqual(data["minor_count"], 3)
+
+    def test_AC61_a_lowered_finding_stays_visible(self) -> None:
+        self.record(self.mixed())
+        self.assertIn("Lowered F-4 `MAJOR` -> `MINOR`, SKIP: Blocked earlier.", review_result.shared_block(self.write()))
+
+    def test_AC63_AC64_contradicting_or_missing_decision_is_refused(self) -> None:
+        cases = {
+            "F-1.*MAJOR cannot be SKIP": dict(self.MUST, decision="SKIP"),
+            "F-1.*MINOR cannot be MUST": dict(self.MINOR, decision="MUST"),
+            "F-1.*one-sentence reason": dict(self.MUST, decision_reason=" "),
+            "F-1.*original_severity must be": dict(self.MUST, original_severity="HIGH"),
+            "F-1.*only a verified finding": dict(self.MUST, disposition="rejected"),
+        }
+        for message, cand in cases.items():
+            with self.subTest(message), self.assertRaisesRegex(review_result.Invalid, message):
+                self.record([cand])
+        bare = {"record_version": 1, "target": "#42", "base_sha": "a" * 40, "head_sha": "b" * 40,
+                "diff_fingerprint": None, "confidence_threshold": 80, "owner_questions": [], "uncovered_files": [],
+                "candidates": [dict(F1, disposition="actionable")]}
+        with self.assertRaisesRegex(review_result.Invalid, "F-1.*are missing"):
+            review_result.record(self.ledger, bare, [])
+        self.assertFalse((self.ledger / review_result.RECORD_NAME).exists())
+
+    def test_AC65_a_record_from_before_decisions_stays_readable(self) -> None:
+        self.record([self.MUST])
+        path = self.ledger / review_result.RECORD_NAME
+        rec = json.loads(path.read_text())
+        rec["candidates"] = [dict(F1, disposition="actionable")]
+        path.write_text(json.dumps(rec))
+        data = self.write()
+        self.assertNotIn("decisions", data)
+        code, out = quiet(review_result.main, ["check", str(self.result)])
+        self.assertEqual(code, 0, out)
+        self.assertIn("decisions not recorded", out)
+
+    def test_feature03_AC80_lowered_only_finding_approves(self) -> None:
+        self.record([dict(self.MINOR, original_severity="MAJOR", decision="WORTH")])
+        self.assertEqual(self.write()["verdict"], "APPROVE")
+
+    def test_feature03_AC81_AC82_AC87_blocker_and_security_need_agreement(self) -> None:
+        lowered = dict(self.MINOR, original_severity="BLOCKER", decision="WORTH")
+        security = dict(self.MINOR, axis="security", decision="SKIP")
+        both = dict(security, original_severity="MAJOR", lower_agreed_by="reviewer")
+        for message, cand in (("lowered only when", lowered), ("skipped only when", security),
+                              ("skipped only when", both),
+                              ("lowered only when", dict(both, lower_agreed_by=None, decision="WORTH"))):
+            with self.subTest(message), self.assertRaisesRegex(review_result.Invalid, message):
+                self.record([cand])
+        for cand in (dict(lowered, lower_agreed_by="owner"), dict(security, skip_agreed_by="owner"),
+                     dict(security, decision="WORTH"), dict(both, decision="WORTH")):
+            self.record([cand])
+
+    def test_feature03_AC86_a_question_names_the_findings_it_holds(self) -> None:
+        self.record([dict(self.MUST, severity="BLOCKER", original_severity="BLOCKER")], [dict(OQ1, holds=["F-1"])])
+        data = self.write()
+        self.assertEqual(data["verdict"], "REQUEST_CHANGES")
+        self.assertIn("Not fixed until answered: F-1", review_result.shared_block(data))
+        with self.assertRaisesRegex(review_result.Invalid, "holds must list actionable"):
+            self.record([self.MUST], [dict(OQ1, holds=["F-9"])])
+
+    def test_decision_fields_cannot_be_changed_or_invented(self) -> None:
+        self.record(self.mixed())
+        with self.assertRaisesRegex(review_result.Invalid, "skip_count does not match"):
+            self.write(skip_count=0)
+
+    def test_AC85_worth_outcomes_are_validated_and_shown(self) -> None:
+        self.record(self.mixed())
+        post_fix = {"stop_reason": "clean", "cycles": 1, "findings": {"F-1": "ADDRESSED"}, "worth": {"F-2": "declined"}}
+        self.assertIn("WORTH findings: F-2 declined",
+                      review_result.shared_block(self.write(action="fix", post_fix=post_fix)))
+        for worth, message in (({"F-2": "maybe"}, "must map"), ({"F-9": "applied"}, "without a decision")):
+            with self.subTest(message), self.assertRaisesRegex(review_result.Invalid, message):
+                self.write(action="fix", post_fix=dict(post_fix, worth=worth))
 
 
 class TestFixLoopDecision(unittest.TestCase):

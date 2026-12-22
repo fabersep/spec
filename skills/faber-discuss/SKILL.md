@@ -123,14 +123,18 @@ Only then create `<ledger>/README.md` (arguments, start time, actual loop author
 7. **Files worth reading:** Specific absolute paths and relevant line ranges (never "read the whole repo").
 8. **Decision boundary:** Apply **Decision Policy and Critical Questions** above. Put critical unanswered choices under `## Owner questions` (`OQ-n`); review the author's low-risk assumptions instead of escalating them solely by topic. Each critical question states its effect and a recommended option.
 9. **Answer format:**
-   - Findings as `F-n [BLOCKER|MAJOR|MINOR] [OPEN|CLOSED]` with **Claim**, **Evidence** (quote or `path:line`), and **Proposed change** (at most 12 per round).
+   - Findings as `F-n [BLOCKER|MAJOR|MINOR] [OPEN|CLOSED]` with **Claim**, **Evidence** (quote or `path:line`), **Consequence** (what concretely goes wrong if nothing changes), and **Proposed change** (at most 12 per round). Never drop a finding only because its consequence is missing; work it out yourself.
    - Separate `## Owner questions` (`OQ-n`) section.
    - Final line: `VERDICT: CONTINUE | DONE` (limit ~800 words).
 
 **Author Rulings & Follow-up Rounds:**
 - Verify each finding against the actual files on disk before ruling.
 - Record every ruling via `discuss_log.py rule <ledger> <round-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|SETTLED --reason valid|wrong-claim|out-of-scope|already-covered|owner-decides --note "<one line>"`. (Use `--by owner` when the user rules directly.)
-- After an answered round, open the follow-up prompt with the ruling table (`ID | ruling | reason or change`) plus any verbatim owner answers, then instruct: `"Reply only on rulings you contest and on new BLOCKER or MAJOR items. Mark accepted IDs CLOSED. Do not re-ask resolved owner questions; flag new conflicting evidence. Check the author's low-risk assumptions and their effects. New MINOR items only on the first answered round of a phase. Before outputting DONE with no findings, confirm you checked edge cases, failure modes, the project entry file (AGENTS.md / CLAUDE.md), and owner constraints."` If an earlier launch failed before a usable reply, retry with the first-round packet and a new tag.
+- **Decide on every valid finding.** The ruling says whether the claim is right; the decision says whether it is worth doing. Read and apply `../faber-pr-review/finding-decisions.md` (fallback: `~/.faber/spec/skills/faber-pr-review/finding-decisions.md`): five questions, `MUST` / `WORTH` / `SKIP`, then the smallest sufficient fix. With `ACCEPT` and `PARTIAL` pass `--decision MUST|WORTH|SKIP --why "<one sentence>"`, `--severity` when you lower it, and `--security` for a security finding; the helper refuses a ruling without them (exit `2`). `REJECT`, `OWNER` and `STALEMATE` take no decision.
+- **Lowering:** a `MAJOR` needs evidence quoted from the code or spec. A `BLOCKER` or security finding keeps its severity until the reviewer accepts (`--lower-agreed-by reviewer`) or the owner decides; propose the lower severity in the next round. Skipping a security finding needs its own agreement (`--skip-agreed-by`). If you accept an objection, rule again with the earlier severity.
+- **Oversized proposal:** when the finding is right but the change is larger than needed, rule `PARTIAL` with the smallest sufficient fix and name what you left out. Apply the same check to your own solution before and after you write it.
+- **Acting:** resolve `MUST`; apply `WORTH` to the draft without asking, before the reviewer's last read; leave `SKIP`. A `WORTH` finding alone never starts another round; list it as open when it came too late.
+- After an answered round, open the follow-up prompt with the ruling table (`ID | ruling | original -> final severity | decision | reason, evidence for a lower severity, change and what was left out`) plus any verbatim owner answers, then instruct: `"Reply only on rulings you contest and on new BLOCKER or MAJOR items. Contest a smaller fix only by naming a consequence that remains. Mark accepted IDs CLOSED. Do not re-ask resolved owner questions; flag new conflicting evidence. Check the author's low-risk assumptions and their effects. New MINOR items only on the first answered round of a phase. Before outputting DONE with no findings, confirm you checked edge cases, failure modes, the project entry file (AGENTS.md / CLAUDE.md), and owner constraints."` If an earlier launch failed before a usable reply, retry with the first-round packet and a new tag.
 
 **Phase 1 Stop Rules:**
 - Stop when `VERDICT: DONE` and zero `BLOCKER`/`MAJOR` findings remain `OPEN`, on no progress, when the shared budget cannot fund the next round, or when an explicitly configured Phase 1 ceiling or attempt cap is reached. Continue past five attempts while findings are progressing and funding allows.
@@ -179,7 +183,7 @@ Only then create `<ledger>/README.md` (arguments, start time, actual loop author
 4. Present to the user (in the user's language):
    - A short key-point summary of the design and spec for a simple `yes` / `no` approval.
    - Numbered critical unanswered owner questions (`OQ-n`) with effects and recommended options, plus **every** chosen `A-n` default with its effect and reviewer disposition (no omissions).
-   - Open `MINOR` items.
+   - The decision table and `SKIP` count that `stats` prints (`MUST`, `WORTH` and every lowered finding), with the decision words explained in the user's language, plus open `WORTH` findings. Attach the table separately when it does not fit. Decisions from an older ledger stay `not recorded`; never guess them.
    - A compact stats table, latest `conversation_id`, ledger path and outcome. Separate measured reviewer usage, the amount reserved for unknown usage (an estimate, not a provider charge), author usage and main-context growth; label unavailable measurements `unknown`. Pass measured author tokens/context to `discuss_log.py end` only when available; the reviewer allowance is not a total-cost guarantee.
    - The recorded row and the next step: the owner's approval row (after `done`), or a new discussion or the owner's waiver (after any other outcome).
 
@@ -201,6 +205,6 @@ Syntax: `continue [ledger=<path>|topic] [rounds=<additional attempts>] [budget=<
 ## Definition of Done
 
 - [ ] Execution context and `brief.md` headings are recorded; ledger (`README.md`, `run.json`, round prompts/replies, `decisions.md` when Phase 1 completed, `summary.md`) is complete and closed via `discuss_log.py end` and `stats`.
-- [ ] Every finding was verified on disk before ruling; no files were edited by the reviewer, and no spec was approved, committed, pushed, or moved in a task tracker.
+- [ ] Every finding was verified on disk before ruling, and every valid one has a decision with a reason; no files were edited by the reviewer, and no spec was approved, committed, pushed, or moved in a task tracker.
 - [ ] For `phase=spec` or `both`, one `discussion` row was appended to the feature PRD's **Review & Approval Record** (or an unwriteable row was reported), and uncovered snapshot diffs were excluded from scope.
-- [ ] User summary includes key design/spec points, all assumptions and reviewer dispositions, critical `OQ-n`, open `MINOR`, measured/unknown cost fields, `conversation_id`, ledger path and next step; critical pauses have a resumable checkpoint.
+- [ ] User summary includes key design/spec points, all assumptions and reviewer dispositions, critical `OQ-n`, the finding decisions, measured/unknown cost fields, `conversation_id`, ledger path and next step; critical pauses have a resumable checkpoint.

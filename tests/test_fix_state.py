@@ -103,6 +103,61 @@ class FixStateTests(unittest.TestCase):
         self.assertEqual(self.code.read_text(), "fixed\n")
         self.assertEqual(self.git("diff", "--cached"), "")
 
+    def snapshot_tree(self):
+        index = self.root / "index"
+        index.write_bytes((self.repo / ".git/index").read_bytes())
+        env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+        subprocess.run(["git", "-C", str(self.repo), "add", "-A", "--", ".", ":(top,exclude,literal).review"], env=env, check=True)
+        return subprocess.check_output(["git", "-C", str(self.repo), "write-tree"], env=env, text=True).strip()
+
+    def start_batch(self):
+        (self.ledger / "worth-snapshot-tree").write_text(self.snapshot_tree() + "\n")
+        saved = [name for name in ("snapshot-tree",) if (self.ledger / name).exists()]
+        self.save("worth", cycle=1, artifacts=["worth-snapshot-tree", *saved])
+
+    def test_feature05_ac_88_interrupted_offer_names_no_file(self):
+        self.save("worth")
+        state = json.loads(self.cli("resume", self.head).stdout)
+        self.assertEqual((state["interrupted_batch"], state["changed_files"]), (True, []))
+        self.assertEqual(self.code.read_text(), "before\n")
+
+    def test_feature05_ac_89_ac_90_interrupted_batch_names_files_and_leaves_them(self):
+        self.record_fix()
+        self.start_batch()
+        self.code.write_text("batch\n")
+        (self.repo / "added.txt").write_text("batch\n")
+        index = (self.repo / ".git/index").read_bytes()
+        state = json.loads(self.cli("resume", self.head).stdout)
+        self.assertEqual(state["changed_files"], ["added.txt", "example.txt"])
+        self.assertEqual(self.code.read_text(), "batch\n")
+        self.assertEqual((self.repo / "added.txt").read_text(), "batch\n")
+        self.assertEqual((self.repo / ".git/index").read_bytes(), index)
+        self.save("complete", cycle=1, artifacts=["worth-snapshot-tree", "snapshot-tree"])
+
+    def test_feature05_ac_71_batch_stage_refuses_every_reviewer_call(self):
+        self.start_batch()
+        for phase in (1, 2, 3):
+            self.assertIn("does not match", self.attempt(phase, 20, code=11).stderr)
+
+    def test_feature05_ac_72_ac_73_undo_restores_the_batch_only_or_changes_nothing(self):
+        self.record_fix()
+        self.start_batch()
+        before = (self.ledger / "worth-snapshot-tree").read_text().strip()
+        self.code.write_text("batch\n")
+        (self.repo / "added.txt").write_text("batch\n")
+        patch = self.ledger / "worth-batch.diff"
+        patch.write_text(self.git("diff", "--binary", before, self.snapshot_tree()))
+        undo = ["git", "-C", str(self.repo), "apply", "-R", str(patch)]
+        self.code.write_text("edited later\n")
+        self.assertNotEqual(subprocess.run(undo, capture_output=True).returncode, 0)
+        self.assertEqual(self.code.read_text(), "edited later\n")
+        self.assertTrue((self.repo / "added.txt").exists())
+        self.code.write_text("batch\n")
+        subprocess.run(undo, check=True)
+        self.assertEqual(self.code.read_text(), "fixed\n")
+        self.assertFalse((self.repo / "added.txt").exists())
+        self.assertEqual(self.snapshot_tree(), before)
+
     def test_ac_36_changed_worktree_head_or_diff_blocks_resume(self):
         self.record_fix()
         self.assertIn("target head changed", self.cli("resume", "different", code=11).stderr)

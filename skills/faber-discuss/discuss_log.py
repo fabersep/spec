@@ -11,6 +11,10 @@
                        remove group and other access from the ledger without following links
   discuss_log.py rule <ledger> <round-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|SETTLED|STALEMATE
                        [--reason wrong-claim|out-of-scope|already-covered|owner-decides|valid] [--note TEXT]
+                       [--decision MUST|WORTH|SKIP --why TEXT] [--severity BLOCKER|MAJOR|MINOR] [--security]
+                       [--lower-agreed-by reviewer|owner] [--skip-agreed-by reviewer|owner]
+                       ACCEPT and PARTIAL need a decision and its reason; the final severity defaults to
+                       the original one. Exit 2 when the decision breaks the rule, nothing is recorded
   discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate|zero-progress [--author-tokens N]
                        [--author-context N] [--plan-5h PCT]
   discuss_log.py outcome <ledger> F-n --was right|wrong [--note TEXT]
@@ -60,6 +64,9 @@ from usage_ledger import (  # noqa: E402
 
 RULINGS = ("ACCEPT", "REJECT", "PARTIAL", "OWNER", "SETTLED", "STALEMATE")
 REASONS = ("valid", "wrong-claim", "out-of-scope", "already-covered", "owner-decides")
+SEVERITIES = ("BLOCKER", "MAJOR", "MINOR")
+DECISIONS = ("MUST", "WORTH", "SKIP")
+VALID_RULINGS = ("ACCEPT", "PARTIAL")
 PHASES = ("both", "discuss", "spec", "review-fix")
 END_REASONS = ("done", "cap", "budget", "error", "stalemate", "zero-progress")
 TEXT_SUFFIXES = (".md", ".json", ".jsonl", ".txt", ".diff", ".patch", ".log")
@@ -235,8 +242,74 @@ def cmd_init(args: argparse.Namespace) -> int:
     return 0
 
 
+def is_lowered(row: dict) -> bool:
+    original = row.get("original_severity")
+    return original in SEVERITIES and SEVERITIES.index(row["severity"]) > SEVERITIES.index(original)
+
+
+def decision_problem(row: dict) -> str:
+    """Why a finding decision breaks the shared rule (feature 03 FR-09), or an empty string."""
+    severity, decision = row.get("severity"), row.get("decision")
+    if severity not in SEVERITIES:
+        return f"final severity must be one of {', '.join(SEVERITIES)}"
+    if decision not in DECISIONS:
+        return f"a decision is required: {', '.join(DECISIONS)}"
+    if not str(row.get("decision_reason") or "").strip():
+        return "the decision needs a one-sentence reason"
+    if (decision == "MUST") != (severity != "MINOR"):
+        return f"{severity} cannot be {decision}: BLOCKER and MAJOR are MUST, MINOR is WORTH or SKIP"
+    protected = row.get("security") or row.get("original_severity") == "BLOCKER"
+    if is_lowered(row) and protected and not row.get("lower_agreed_by"):
+        return "a BLOCKER or security finding is lowered only when the reviewer or the owner agreed"
+    if decision == "SKIP" and row.get("security") and not row.get("skip_agreed_by"):
+        return "a security finding is skipped only when the reviewer or the owner agreed to skip it"
+    return ""
+
+
+def _original_finding(ledger: Path, fid: str) -> dict:
+    """Severity a finding was first reported with, and whether it is known to be a security finding."""
+    record = ledger / "verified.json"
+    if record.exists():
+        for cand in json.loads(record.read_text())["candidates"]:
+            if cand["id"] == fid:
+                return {"severity": cand.get("original_severity", cand["severity"]),
+                        "security": cand["axis"] == "security"}
+    for row in sorted(_jsonl(ledger / "rounds.jsonl"), key=lambda r: _round_key(r["tag"])):
+        for finding in row.get("findings", []):
+            if finding["id"] == fid:
+                return {"severity": finding["severity"], "security": False}
+    return {"severity": None, "security": False}
+
+
+def _decision_row(args: argparse.Namespace, ledger: Path) -> dict:
+    original = _original_finding(ledger, args.id)
+    by_owner = "owner" if args.by == "owner" else None
+    row = {
+        "original_severity": original["severity"],
+        "severity": args.severity or original["severity"],
+        "decision": args.decision,
+        "decision_reason": args.why,
+        "security": args.security or original["security"],
+        "lower_agreed_by": args.lower_agreed_by or by_owner,
+        "skip_agreed_by": args.skip_agreed_by or by_owner,
+    }
+    problem = decision_problem(row)
+    if problem:
+        raise ValueError(f"{args.id}: {problem}")
+    return row
+
+
 def cmd_rule(args: argparse.Namespace) -> int:
     ledger = Path(args.ledger)
+    decided = {}
+    try:
+        if args.ruling in VALID_RULINGS:
+            decided = _decision_row(args, ledger)
+        elif args.decision:
+            raise ValueError(f"{args.id}: only ACCEPT and PARTIAL take a decision, not {args.ruling}")
+    except ValueError as error:
+        print(f"Not recorded. {error}", file=sys.stderr)
+        return 2
     row = {
         "at": time.time(),
         "round": args.round,
@@ -245,9 +318,10 @@ def cmd_rule(args: argparse.Namespace) -> int:
         "ruling": args.ruling,
         "reason": args.reason or ("owner-decides" if args.ruling == "OWNER" else ""),
         "note": args.note,
+        **decided,
     }
     _append(ledger / "rulings.jsonl", row)
-    print(f"{args.id}: {args.ruling} {row['reason']}")
+    print(f"{args.id}: {args.ruling} {row['reason']} {row.get('decision', '')}".rstrip())
     return 0
 
 
@@ -441,6 +515,31 @@ def cmd_outcome(args: argparse.Namespace) -> int:
     return 0
 
 
+def decision_lines(rounds: list[dict], last: dict[str, dict]) -> list[str]:
+    """Decision counts, and a table of the MUST, WORTH and lowered findings (latest decision of each)."""
+    valid = [row for row in last.values() if row["ruling"] in VALID_RULINGS]
+    if not valid:
+        return []
+    decided = sorted((row for row in valid if row.get("decision")), key=lambda row: int(row["id"][2:]))
+    counts = Counter(row["decision"] for row in decided)
+    count_text = ", ".join(f"{name} {counts[name]}" for name in DECISIONS)
+    lines = [f"- Decisions (latest per finding): {count_text}; not recorded {len(valid) - len(decided)}"]
+    answered = [_round_key(row["tag"]) for row in rounds if row.get("verdict")]
+    shown = [row for row in decided if row["decision"] != "SKIP" or is_lowered(row)]
+    if shown:
+        lines += ["", "| Finding | Original | Final | Decision | Reason |", "| :--- | :--- | :--- | :--- | :--- |"]
+    for row in shown:
+        reason = " ".join(row["decision_reason"].split()).replace("|", "\\|")
+        seen = row.get("lower_agreed_by") or any(key > _round_key(row["round"]) for key in answered)
+        if is_lowered(row) and not seen:
+            reason += " (lower severity not checked by the reviewer)"
+        lines.append(
+            f"| {row['id']} | {row['original_severity'] or 'not recorded'} | {row['severity']} | "
+            f"{row['decision']} | {reason} |"
+        )
+    return lines
+
+
 def stats(ledger: Path) -> str:
     run = json.loads((ledger / "run.json").read_text()) if (ledger / "run.json").exists() else {}
     rounds = sorted(_jsonl(ledger / "rounds.jsonl"), key=lambda r: _round_key(r["tag"]))
@@ -539,6 +638,7 @@ def stats(ledger: Path) -> str:
         lines += [f"- {line[0].upper()}{line[1:]}" for line in report_lines(attempt_usage(ledger), allowance)]
     except LedgerError as error:
         lines.append(f"- Reviewer usage accounting unavailable: {error}")
+    lines += decision_lines(rounds, last)
     return "\n".join(lines) + "\n"
 
 
@@ -589,6 +689,12 @@ def main() -> int:
     rule.add_argument("--reason", choices=REASONS)
     rule.add_argument("--note", default="")
     rule.add_argument("--by", default="author", choices=("author", "owner"))
+    rule.add_argument("--decision", choices=DECISIONS, help="required for ACCEPT and PARTIAL")
+    rule.add_argument("--why", default="", help="one-sentence reason of the decision")
+    rule.add_argument("--severity", choices=SEVERITIES, help="final severity; default: the original one")
+    rule.add_argument("--security", action="store_true", help="the finding is about security")
+    rule.add_argument("--lower-agreed-by", choices=("reviewer", "owner"))
+    rule.add_argument("--skip-agreed-by", choices=("reviewer", "owner"))
     rule.set_defaults(func=cmd_rule)
 
     end = sub.add_parser("end")

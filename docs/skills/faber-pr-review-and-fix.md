@@ -4,7 +4,7 @@ Review a pull request, local branch, or working tree with the [`faber-pr-review`
 
 - **Invocation:** Runs **only** when you explicitly ask for `faber-pr-review-and-fix` or `/faber-pr-review-and-fix`.
 - **Prerequisites:** the same as `faber-pr-review` (Git; Python 3 for the helper scripts; for `cross-model`, a signed-in `claude`, `agy`, or `codex`; for remote PRs, `gh`, `glab`, or `az`).
-- **Never** commits, pushes, merges, posts PR comments, or edits for `MINOR`, `Existing Debt`, or owner questions. All edits stay uncommitted in your working tree.
+- **Never** commits, pushes, merges, posts PR comments, or edits for `Existing Debt` or owner questions. Small useful fixes (`WORTH`) are offered once at the end and applied only after your yes. All edits stay uncommitted in your working tree.
 
 ---
 
@@ -84,6 +84,12 @@ flowchart TD
 - **Budget rule.** Every reviewer attempt uses the original shared allowance. The ledger reports measured usage and reserves the saved estimate for an interrupted attempt with unknown usage. The next estimate must fit the remaining allowance before launch.
 - **Checks.** Asked once per run with the exact command; asked again only after a fix edits test, build, or CI configuration. Declining is fine: fixing continues and the summary says `declined`.
 - **Reviewer trouble.** Quota or sign-in errors stop cross-model work with the exact error and offer a `standalone` continuation or a clean exit. A timeout or malformed reply gets one retry. If the reviewer opens a new conversation, the skill reports the old and new IDs and re-sends the round there. Each retry has its own attempt tag and preserves the previous artifacts.
+
+---
+
+### Small useful fixes at the end (`WORTH`)
+
+After an approval or a clean fix loop, the skill asks one question that lists the small useful findings. You can take all, some or none. Accepted ones are fixed in one batch, your confirmed checks run once more, and the whole batch is undone if something new breaks. No extra review round runs for them. After a stop on budget, cap, zero progress or an error they are only listed. An interrupted batch is not resumed: the skill names the changed files and leaves them to you.
 
 ---
 

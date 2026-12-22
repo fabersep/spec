@@ -3,12 +3,12 @@ id: feature.pr-review.prd
 type: prd
 feature: pr-review
 status: in_review
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-08`), boundaries, and edge cases for the `faber-pr-review` skill in `@fabersep/spec`. Verification scenarios live in `acceptance_criteria.md`.
+> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-09`), boundaries, and edge cases for the `faber-pr-review` skill in `@fabersep/spec`. Verification scenarios live in `acceptance_criteria.md`.
 
 ---
 
@@ -24,6 +24,7 @@ last_updated: 2026-12-21
 | **Action Modes (`review` default, `fix` with bounded 1+1 verify)** | `v0.3.0` | `P0 (Must Have)` | Developer wanting report-only or surgical fixes | `Implemented` |
 | **Out-of-Repo Run Ledger & Explicit PR Comment Export** | `v0.3.0` | `P1 (Should Have)` | Developer / Team auditing or sharing review output | `Implemented` |
 | **Multi-Agent Installer & Documentation Integration** | `v0.3.0` | `P0 (Must Have)` | Developer running `npx @fabersep/spec init` | `Implemented` |
+| **Decision per Finding (`MUST` / `WORTH` / `SKIP`)** | Next release | `P1 (Should Have)` | Developer deciding which findings deserve the work | `Implemented` |
 
 ---
 
@@ -45,6 +46,8 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 - **NG-04 (No Unbounded Multi-Round Debate Loops):** PR review is bounded to 1 review pass (plus at most 1 short verification pass after fixes, hard cap 2 passes total).
 - **NG-05 (No Unprompted External Posting):** Review reports are presented locally by default; posting comments to a remote Git host occurs only after explicit user preview and confirmation.
 - **NG-06 (No Parallel Multi-Lens Subagent Fan-Out in v0.3):** Because the four supported agent hosts share no portable subagent primitive, parallel subagent fan-out for extra-large PRs is deferred to a later release (`OQ-03`).
+- **NG-07 (No Necessity Score):** The skill gives no percentage for how necessary a finding is. The confidence score keeps its meaning: how well the finding is proven.
+- **NG-08 (No Decisions for Existing Debt):** Existing debt is listed without a decision.
 
 ---
 
@@ -107,7 +110,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 
 ### FR-04: Evidence Verification, Confidence Rubric, Verdict Rules & Secret Redaction
 - For explicit working-tree reviews, apply the secret scan and external consent gate to the entire capture, including new paths and link text. Also scan the current contents of changed tracked or staged binary files without placing their bodies in the packet. Binary scans and new files share the 16 MiB capture budget; exceeding it stops the capture before any reviewer call. Treat unreadable, unsupported or unstable input as incomplete and stop before fixes. Line-ending conversion warnings alone do not make a capture incomplete. If a tracked text diff, new path, or new text entry cannot be decoded as UTF-8, identify the affected input and explain how to review again. Identify skipped or truncated sources as uncovered and withhold approval.
-- Every candidate finding uses a strict structured format: sequential ID (`F-1`, `F-2`, ...), severity (`BLOCKER` | `MAJOR` | `MINOR`), axis category (`spec` | `correctness` | `security` | `architecture` | `tests`), confidence score (`0–100`), anchor (`file:line`), concrete **Evidence**, and minimal **Proposed Fix**. Raw candidate findings are capped at `20` per pass.
+- Every candidate finding uses a strict structured format: sequential ID (`F-1`, `F-2`, ...), severity (`BLOCKER` | `MAJOR` | `MINOR`), axis category (`spec` | `correctness` | `security` | `architecture` | `tests`), confidence score (`0–100`), anchor (`file:line`), concrete **Evidence**, the **Consequence** of leaving it as it is (`FR-09`), and minimal **Proposed Fix**. Raw candidate findings are capped at `20` per pass.
 - **Disk Verification (Anti-Hallucination):** Before presenting or acting on findings, the active agent verifies every candidate finding against the actual files at the pinned PR head (temporary worktree for remote PRs, pinned `HEAD` content for local branches, or working tree only when `working-tree` target was chosen) and any confirmed check outputs. Findings based on misread code or nonexistent symbols are dropped and recorded as rejected in the ledger.
 - **Confidence Rubric & Threshold:** The active agent assigns the final confidence score after disk verification using an explicit rubric:
   - `90–100`: Reproduced failure or exact quoted code proof on disk.
@@ -142,7 +145,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
   3. If a planned fix must edit a file that already has uncommitted user changes, asks first while naming the specific file.
 - **`fix` mode Execution & Pure Fix Diff:**
   - Before the first edit, records a non-destructive pre-fix snapshot of the working tree (without modifying the working tree or user stash list) plus the list of pre-existing untracked files.
-  - Applies minimal, surgical edits only for disk-verified technical `BLOCKER` and `MAJOR` findings (never auto-fixing `MINOR` nitpicks, `Existing Debt`, or `OQ-n` owner questions).
+  - Applies minimal, surgical edits only for disk-verified technical `BLOCKER` and `MAJOR` findings (never auto-fixing `MINOR` nitpicks, `Existing Debt`, `OQ-n` owner questions, or a finding whose severity waits for the owner under `FR-09`).
   - Computes the pure fix diff against the pre-fix snapshot (including any newly created files and excluding any ledger paths) so unrelated user edits are never mixed into verification. Include edits to reviewed files that started untracked in a working-tree review.
   - Re-runs user-confirmed local checks/tests and reports before/after counts honestly.
   - Leaves changes uncommitted in the working tree for user inspection, and reports the **initial PR verdict** and **post-fix working-tree status** separately.
@@ -162,6 +165,28 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 - Updates `docs/master-prd.md`, `docs/architecture.md` (including cross-model runner wiring details), both plugin manifests (`plugin.json`, `.claude-plugin/plugin.json`), and installer/runner test suites to reflect the sixth `faber-*` skill.
 - Adds zero idle token overhead and writes zero plugin/config clutter into target repositories.
 
+### FR-09: Decision per Finding (`MUST` / `WORTH` / `SKIP`)
+This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix` (feature 05) and `faber-discuss` (feature 02 `FR-05`).
+- **Who gets a decision:** the active agent (author) decides on every verified `BLOCKER`, `MAJOR` and `MINOR` finding at or above the confidence threshold. Rejected, duplicate, unconfirmed and below-threshold findings and existing debt get none.
+- **Questions:** the author weighs five questions:
+  1. What concretely goes wrong, and for whom, if nothing changes?
+  2. Can it happen in real use, or only in theory?
+  3. Does the code or spec already cover it, and is it in scope?
+  4. Is the benefit worth the size and risk of the fix?
+  5. Does it get more expensive if it waits (for example a data format or a public interface)?
+- **Decisions:**
+  - `MUST`: leaving it keeps a real defect, risk or spec violation.
+  - `WORTH`: not required, but small, safe and useful.
+  - `SKIP`: true, but not worth the work or outside the scope.
+- **Tie to severity:** a finding whose final severity is `BLOCKER` or `MAJOR` is always `MUST`; a `MINOR` finding is `WORTH` or `SKIP`. A `MAJOR` that is not really needed is lowered to `MINOR` instead of being skipped as a `MAJOR`. The verdict rules (`FR-04`) do not change and use the final severity.
+- **Reason:** every decision has a one-sentence reason that names the concrete consequence or why there is none.
+- **Smallest sufficient fix:** the decision says whether to act, not how much. For every `MUST` and `WORTH` finding the author judges the solution separately and takes the smallest change that removes the stated consequence. A part that does not serve that consequence is left out, and a simple response, such as stopping with a clear message, is preferred when it is enough. The same check applies to the author's own solution, before it is applied and again once it is written. A smaller fix never lowers the severity or the decision. When the author takes less than was proposed, the reason also says what was left out and why, and the finding carries the smaller fix.
+- **Consequence from the reviewer:** in `cross-model` mode the reviewer states for each finding what goes wrong if nothing changes. A missing line never drops a finding; the author works out the consequence.
+- **Lowering a severity:** the author may lower a `MAJOR` only with evidence quoted from the code or spec. The report always shows the original severity next to the final one. The author never lowers a `BLOCKER` or a security finding alone: it keeps its severity, and the author's disagreement goes to the owner as an `OQ-n` with the evidence, unless the reviewer accepts the lower severity in a later exchange (feature 05 `FR-04`). Until the owner answers, the finding still counts for the verdict but is held out of every automatic fix, in both engine modes; other findings are fixed as usual.
+- **Security findings:** a verified `MINOR` security finding is `SKIP` only when the reviewer or the owner explicitly agrees to skip it; otherwise it is `WORTH`. Agreeing to a lower severity is not agreeing to skip: the two are asked and recorded separately.
+- **Reports:** the full report shows the original severity, final severity, decision and reason of every decided finding. The compact report follows feature 05 `FR-01`. The decision words stay in English in files and are explained in the user's language in reports.
+- **No edits from a decision:** `faber-pr-review` only lists `WORTH` findings, also with `action=fix`; its fixes stay limited to `BLOCKER` and `MAJOR` findings (`FR-06`).
+
 ---
 
 ## 5. Primary User / Execution Flow
@@ -180,7 +205,7 @@ flowchart TD
     I -->|Quota/Auth/Timeout| J{"User accepts<br/>standalone fallback?"}
     J -->|Yes| H
     J -->|No| M["Cleanup temp worktree/ref &<br/>write 0700 ledger + output"]
-    H --> K["Disk verification, confidence rubric,<br/>secret redaction & verdict table"]
+    H --> K["Disk verification, confidence rubric,<br/>decision per finding, secret redaction & verdict table"]
     I --> K
     K --> L{"Action Mode?"}
     L -->|review default| M
@@ -217,6 +242,9 @@ flowchart TD
 | **Dirty working tree in `fix` mode** | Stops until user confirms; snapshots pre-fix state non-destructively (plus untracked files list) so verification sees only the agent's edits; asks before touching any file that already had uncommitted user edits. |
 | **Fix round fails to resolve a `BLOCKER` or introduces a regression** | Stops immediately after pass 2 (never loops to pass 3), marks finding `NOT_ADDRESSED`, and reports post-fix status honestly. |
 | **Secret detected in PR diff** | Masks/redacts known secret patterns in the packet text, saved reply/ledger files (`0700` dir), terminal output, and comment previews; in `cross-model` mode warns and asks before sending to the external vendor (default `standalone`); requires preview and confirmation before posting remotely. |
+| **A `MAJOR` finding is true but has no real consequence** | Lowered to `MINOR` with quoted evidence, then decided as `WORTH` or `SKIP`; the report shows both severities (`FR-09`). |
+| **A finding is right but its proposed fix is larger than needed** | The decision stays; the author takes the smallest fix that removes the consequence and reports what was left out (`FR-09`). |
+| **The author disagrees with the severity of a `BLOCKER` or security finding** | The severity stays, the disagreement becomes an `OQ-n` with the evidence, and the finding is not edited until the owner answers (`FR-09`). |
 
 ---
 
@@ -230,7 +258,18 @@ flowchart TD
 | **OQ-04** | Confirm out-of-repo default ledger path (`~/.faber/reviews/` vs inside target repo)? | `~/.faber/reviews/` outside target repo and managed store | Clean `git status` / survives `init` | `Decided` |
 | **OQ-05** | Confirm proposed `Scoped default` departure review policy (missing rationale is always `MINOR` in `architecture`; concrete defects reported once in their own axis at their own severity; material direction/compatibility departures—explained or unexplained—route to `OQ-n` under `FR-04`; explained sound departures accepted with no violation)? | As drafted in `FR-03` Axis 4 (owner, 2026-12-19; implementation waits on §6 gate) | Avoids double-counting defects and prevents silent departures from bypassing owner decisions | `Decided` |
 
-## 8. Review & Approval Record
+---
+
+## 8. Decisions & Rejected Alternatives
+
+| Decision | Rejected option(s) | Reason | Link |
+| :--- | :--- | :--- | :--- |
+| Three decision words with a one-sentence reason (`FR-09`) | A necessity percentage per finding | A second percentage looks exact without being so and is easily confused with the confidence score | `private` |
+| The decision follows the final severity, and an unneeded `MAJOR` is lowered with evidence (`FR-09`) | A decision independent of severity, such as a skipped `MAJOR` | A skipped `MAJOR` would contradict a verdict that still asks for changes | `private` |
+
+---
+
+## 9. Review & Approval Record
 
 | Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -247,3 +286,6 @@ flowchart TD
 | 2026-12-20 | approval | Scope of the preceding waiver | owner | none | Approved for implementation and testing | private |
 | 2026-12-21 | waiver | `FR-01`, `FR-04`, `FR-06` working-tree capture follow-ups after two PR reviews: line endings, encoding, dirty submodules, binary secret scan, symlinked checkout path; `AC-71`–`AC-76` | Claude | none | Owner accepted the verified review findings and waived a separate spec discussion | private |
 | 2026-12-21 | approval | Scope of the preceding waiver | owner | none | Approved for implementation and testing | private |
+| 2026-12-22 | discussion | `FR-04` (finding format), `FR-06` (held findings), `FR-09`, `NG-07`, `NG-08`, §6 (two severity rows), §8; `AC-77`–`AC-87` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
+| 2026-12-22 | waiver | `FR-09` (smallest sufficient fix), §6 (larger fix than needed); `AC-88`–`AC-90`, changed after the preceding discussion | Claude Opus 5.6 | none | Owner chose to skip another review round for these changes | private |
+| 2026-12-22 | approval | items of the preceding 2026-12-22 discussion and waiver rows | owner | none | Approved by the owner for implementation | private |

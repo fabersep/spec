@@ -122,13 +122,13 @@ Evaluate the change across all five axes:
 - Pre-existing issues on untouched lines of modified files go **only** under **Existing Debt** and never block the PR or trigger fixes.
 - Structured candidate format (cap **20** raw candidate findings per pass):
   - `F-n [BLOCKER|MAJOR|MINOR] [spec|correctness|security|architecture|tests] (confidence: 0-100)`
-  - Anchor (`file:line`), **Evidence** (exact code quote or check output), **Proposed Fix** (minimal).
+  - Anchor (`file:line`), **Evidence** (exact code quote or check output), **Consequence** (what concretely goes wrong if nothing changes), **Proposed Fix** (minimal).
 
 ### Execution Paths
 
 - **`standalone` mode (default):** Run the five-axis review directly with zero external CLI calls.
 - **`cross-model` mode:**
-  1. Prepare the ledger (see `ledger` above) and write the secret-masked packet to `<ledger>/p1-r1-prompt.md` (read-only role, base/head pins, delimited PR data, relevant base rules/spec excerpts with references, five axes, structured findings, `OQ-n`, final `VERDICT: APPROVE | REQUEST_CHANGES | NEEDS_DECISION`). Include proposed low-risk assumptions, their reasons and effects, and ask the reviewer for a disposition.
+  1. Prepare the ledger (see `ledger` above) and write the secret-masked packet to `<ledger>/p1-r1-prompt.md` (read-only role, base/head pins, delimited PR data, relevant base rules/spec excerpts with references, five axes, structured findings with their consequence, `OQ-n`, final `VERDICT: APPROVE | REQUEST_CHANGES | NEEDS_DECISION`). Include proposed low-risk assumptions, their reasons and effects, and ask the reviewer for a disposition.
   2. Run the shared read-only runner rooted at the PR head worktree:
      ```bash
      python3 <runner_path> <ledger> p1-r1 \
@@ -150,7 +150,7 @@ Evaluate the change across all five axes:
    - `90–100`: Reproduced failure or exact quoted code proof on disk.
    - `80–89`: Strong static proof verified across touched files/callers.
    - `< 80`: Speculative or incomplete evidence.
-3. **Threshold Filtering (default `80`):**
+3. **Threshold Filtering (default `80`), then decisions.** **Decide on every verified finding** (`MUST` / `WORTH` / `SKIP`, then the smallest sufficient fix): read and apply [finding-decisions.md](finding-decisions.md) next to this file (fallback: `~/.faber/spec/skills/faber-pr-review/finding-decisions.md`).
    - Verified non-security `MINOR`/`MAJOR` findings below threshold are excluded from the primary actionable list.
    - Any `BLOCKER` or `security` finding below threshold is **never** dropped — place it in **Unconfirmed (Manual Check)**.
 4. **Owner decisions (`OQ-n`) and assumptions:** Use explicit owner decisions already in scope. Ask about unresolved material financial, destructive data or retention, access or security, consequential external settings, or substantial unrequested behavior/scope choices, and when explicitly asked to seek input. Record the effect and recommended option. Pause dependent decisions and fixes while completing independent review work.
@@ -160,7 +160,7 @@ Evaluate the change across all five axes:
    2. `NEEDS_DECISION`: Zero verified `BLOCKER`/`MAJOR` >= threshold, AND (at least one open `OQ-n`, OR at least one unconfirmed `BLOCKER`/`security` item, OR any truncated/uncovered source file).
    3. `APPROVE`: Zero verified `BLOCKER`/`MAJOR` >= threshold, zero open `OQ-n`, zero unconfirmed `BLOCKER`/`security` items, and full diff coverage.
    Always list all open `OQ-n` items and uncovered files regardless of final verdict.
-6. **Record the verified set before any report:** write `<ledger>/verified.draft.json` and run `python3 <review_result_path> record <ledger> <ledger>/verified.draft.json --root <worktree_path> --root <repo_root>`. Fields: `record_version` `1`; `target`, `base_sha`, `head_sha` (`null` for `working-tree`, then `diff_fingerprint` is required); `confidence_threshold`; `candidates` (every candidate kept after deduplication, each with `id`, `severity`, `axis`, `confidence`, `anchor`, `evidence`, `proposed_fix` and `disposition`: `actionable`, `unconfirmed`, `minor`, `debt`, `rejected`, `below-threshold`, or `duplicate` with `duplicate_of`); `owner_questions`; `uncovered_files`. Record only disk-verified dispositions, never a raw reviewer suggestion as verified. The helper refuses a disposition that contradicts the rubric above and sets aside any earlier `result.json` in the ledger as `result.superseded-<time>.json`.
+6. **Record the verified set before any report:** write `<ledger>/verified.draft.json` and run `python3 <review_result_path> record <ledger> <ledger>/verified.draft.json --root <worktree_path> --root <repo_root>`. Fields: `record_version` `1`; `target`, `base_sha`, `head_sha` (`null` for `working-tree`, then `diff_fingerprint` is required); `confidence_threshold`; `candidates` (every candidate kept after deduplication, each with `id`, `severity`, `axis`, `confidence`, `anchor`, `evidence`, `proposed_fix` and `disposition`: `actionable`, `unconfirmed`, `minor`, `debt`, `rejected`, `below-threshold`, or `duplicate` with `duplicate_of`; every `actionable` and `minor` candidate also needs `original_severity`, `decision` and `decision_reason`, plus `lower_agreed_by` / `skip_agreed_by` (`reviewer` or `owner`) where agreement is required); `owner_questions` (optional `holds`: finding IDs that wait for the answer); `uncovered_files`. Record only disk-verified dispositions, never a raw reviewer suggestion as verified. The helper refuses a disposition that contradicts the rubric above and sets aside any earlier `result.json` in the ledger as `result.superseded-<time>.json`.
 7. **Secret Redaction:** Ensure all known secret values are masked in every ledger file (`p*-r*-*`, `rejected.md`, `summary.md`, `verified.json`), terminal output, and PR comment preview before the run ends.
 
 ---
@@ -175,7 +175,7 @@ Evaluate the change across all five axes:
      - If the working tree has uncommitted changes, warn and stop until the user explicitly confirms.
   2. **Non-Destructive Pre-Fix Snapshot:** Before the first edit, record a non-destructive snapshot of the working tree (without modifying the working tree or user stash list — e.g., temporary index + `git write-tree`) plus the list of pre-existing untracked files (`git ls-files --others --exclude-standard`).
   3. **Surgical Patching:**
-     - Patch **only** disk-verified technical `BLOCKER` and `MAJOR` findings (never `MINOR`, `Existing Debt`, or `OQ-n`).
+     - Patch **only** disk-verified technical `BLOCKER` and `MAJOR` findings (never `MINOR`, `WORTH`, `Existing Debt`, `OQ-n`, or a finding an open `OQ-n` holds).
      - If a fix must edit a file that already has uncommitted user changes, stop and ask for explicit confirmation while naming that specific file.
      - Leave all edits uncommitted in the working tree for user inspection.
   4. **Pure Fix Diff:** Compare the pre-fix and post-fix snapshots only on paths edited by the fix. Include new files and edits to reviewed files that started untracked. Exclude unrelated user edits and the ledger. Use the temporary-index procedure in `faber-pr-review-and-fix` Steps 7–8.
@@ -201,7 +201,7 @@ Evaluate the change across all five axes:
    python3 <review_result_path> write <ledger> <ledger>/result.draft.json \
      --root <worktree_path> --root <repo_root> --local-checkout <repo_root>
    ```
-   The draft carries the run metadata; leave out `actionable_findings`, `unconfirmed_critical`, `minor_count`, `existing_debt_count`, `owner_questions`, `uncovered_files` and `verdict`, which the writer derives from `verified.json`. A supplied value must match the record exactly: a missing or extra finding ID is named and nothing is written. The writer validates schema version `1` and verdict precedence, converts absolute anchors under a supplied root to repository-relative paths, masks secrets, writes `result.json` (`0600`) bound to the record (`verified_record_sha256`), refreshes one generated verified block in `summary.md`, prints that block, and deletes the draft. Copy the verdict, findings, `OQ-n`, unconfirmed items and uncovered files of both report formats from that printed block, and `uncached_tokens` from the written result.
+   The draft carries the run metadata; leave out `actionable_findings`, `unconfirmed_critical`, `minor_count`, `existing_debt_count`, `owner_questions`, `uncovered_files` and `verdict`, which the writer derives from `verified.json`. A supplied value must match the record exactly: a missing or extra finding ID is named and nothing is written. The writer validates schema version `1` and verdict precedence, converts absolute anchors under a supplied root to repository-relative paths, masks secrets, writes `result.json` (`0600`) bound to the record (`verified_record_sha256`), refreshes one generated verified block in `summary.md`, prints that block, and deletes the draft. Copy the verdict, findings, `OQ-n`, unconfirmed items and uncovered files of both report formats from that printed block (with its decision lines), and `uncached_tokens` from the written result.
    On exit `1`, do not report a completed review. If the draft disagrees, fix the draft; if the record itself was wrong, re-verify and run `record` again (which sets the earlier handoff aside), then `write`. `python3 <review_result_path> check <ledger>/result.json [--head <sha>]` re-checks a handoff against its record at any time. Fields (all present, `null` when not applicable):
 
    | Field | Value |
@@ -217,7 +217,7 @@ Evaluate the change across all five axes:
    | `uncached_tokens` | Reviewer cost (`0` in `standalone`). In cross-model mode the writer sums recorded `usage.total_tokens` from `rounds.jsonl` when available. Totals already exclude cache reads. |
    | `verdict` | The Step 5 verdict |
    | `actionable_findings` | Verified `BLOCKER`/`MAJOR` >= threshold only: `id`, `severity`, `axis`, `confidence`, `anchor`, `evidence`, `proposed_fix` |
-   | `minor_count` / `existing_debt_count` | Counts of findings kept only in the ledger |
+   | `minor_count` / `existing_debt_count`, optional `decisions` / `skip_count` | Counts of verified `MINOR` findings and existing debt; derived decisions: ID, both severities, decision and reason of each decided finding (full detail for `WORTH`), and the number of `SKIP` findings |
    | `unconfirmed_critical` | Low-confidence `BLOCKER`/`security` items |
    | `owner_questions` | `{id, text, recommended_default}` per `OQ-n` |
    | `uncovered_files` | Repository-relative truncated or uncovered source paths |
@@ -226,9 +226,9 @@ Evaluate the change across all five axes:
    | `ledger_path` | The ledger directory |
 | `verified_record_sha256` | Set by the writer: hash of the `verified.json` the file was derived from (optional for schema version `1` readers) |
 4. Mask every remaining ledger file before the run ends: `python3 <discuss_log_path> redact <ledger>`.
-5. Present the report to the user. With `output=compact`, show **only** the verdict first, then verified `BLOCKER`/`MAJOR` findings (ID, severity, axis, confidence, anchor, evidence, minimal fix), unconfirmed critical items, `OQ-n`, assumptions when present, missing-discussion note, uncovered files, ledger path and cross-model usage, plus post-fix status when applicable. Keep `MINOR` and debt in the ledger. With `output=full`, present the structured report:
+5. Present the report to the user. With `output=compact`, show **only** the verdict first, then verified `BLOCKER`/`MAJOR` findings (ID, severity, axis, confidence, anchor, evidence, minimal fix, decision reason), one line per `WORTH` finding (ID, anchor, reason), the `SKIP` count, one line per lowered finding (both severities, decision, reason; also when it is `SKIP`), unconfirmed critical items, `OQ-n`, assumptions when present, missing-discussion note, uncovered files, ledger path and cross-model usage, plus post-fix status when applicable. Keep other `MINOR` details and debt in the ledger. Explain the decision words in the user's language. With `output=full`, present the structured report:
    - **Initial PR Verdict** (and **Post-Fix Working-Tree Status** when `action=fix`)
-   - **Actionable Findings** (`BLOCKER`, `MAJOR`, `MINOR` >= threshold)
+   - **Actionable Findings** (`BLOCKER`, `MAJOR`, `MINOR` >= threshold, each with original and final severity, decision and reason)
    - **Unconfirmed (Manual Check)** (low-confidence `BLOCKER`/`security`, if any)
    - **Owner Questions (`OQ-n`)** (numbered, plain language, recommended default)
    - **Assumptions** (choice, rationale, effect, reviewer disposition)
@@ -244,6 +244,6 @@ Evaluate the change across all five axes:
 ## Definition of Done
 
 - [ ] Review read from the pinned commit/worktree (or explicit `working-tree`), with governance/specs read from the base commit.
-- [ ] Every reported finding was verified on disk; false positives were logged in `rejected.md`; the verified set was saved via `review_result.py record` before any report, and `result.json` was derived from it via `review_result.py write`.
+- [ ] Every reported finding was verified on disk and has a decision with a reason; false positives were logged in `rejected.md`; the verified set was saved via `review_result.py record` before any report, and `result.json` was derived from it via `review_result.py write`.
 - [ ] Ledger files were secret-redacted, temporary worktree/ref cleanup completed, and no unconfirmed commands or remote PR comments were run.
 - [ ] Final report matches the requested `output` format (`full` or `compact`) and strict verdict precedence (`REQUEST_CHANGES` / `NEEDS_DECISION` / `APPROVE`).

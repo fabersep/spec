@@ -609,9 +609,7 @@ class TestDiscussLog(unittest.TestCase):
                 )
                 + "\n"
             )
-            discuss_log.cmd_rule(
-                mock.Mock(ledger=str(ledger), round="p1-r1", id="F-1", by="author", ruling="ACCEPT", reason="valid", note="ok")
-            )
+            self.assertEqual(rule(ledger, "p1-r1", "F-1", "ACCEPT", "--decision", "MUST", "--why", "Data is lost."), 0)
             discuss_log.cmd_end(
                 mock.Mock(ledger=str(ledger), reason="done", author_tokens=None, author_context=None, plan_5h=None)
             )
@@ -620,6 +618,97 @@ class TestDiscussLog(unittest.TestCase):
             self.assertIn("Findings: 2 (BLOCKER 1, MINOR 1)", report)
             self.assertIn("Findings with no ruling: F-2", report)
             self.assertIn("Owner questions raised: 1", report)
+
+
+def rule(ledger: Path, tag: str, fid: str, ruling: str, *extra: str) -> int:
+    argv = ["discuss_log.py", "rule", str(ledger), tag, fid, "--ruling", ruling, "--reason", "valid", *extra]
+    with mock.patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+        return discuss_log.main()
+
+
+class TestFindingDecisions(unittest.TestCase):
+    """Feature 02 FR-05: a decision with every valid ruling, and the decision table."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.ledger = discussion(Path(tmp.name) / "run", phase="spec")
+        self.answered("p2-r1", "F-1 [MAJOR] [OPEN]\nF-2 [MINOR] [OPEN]\nF-3 [BLOCKER] [OPEN]\nF-4 [MINOR] [OPEN]\n")
+
+    def answered(self, tag: str, text: str = "") -> None:
+        row = {"tag": tag, "findings": discuss_log.parse_findings(text), "verdict": "CONTINUE"}
+        with (self.ledger / "rounds.jsonl").open("a") as rows:
+            rows.write(json.dumps(row) + "\n")
+
+    def rulings(self) -> list[dict]:
+        return discuss_log._jsonl(self.ledger / "rulings.jsonl")
+
+    def test_ac_142_valid_finding_keeps_severities_decision_and_reason(self) -> None:
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-1", "ACCEPT", "--severity", "MINOR", "--decision", "WORTH",
+                              "--why", "Cheap and clearer."), 0)
+        row = self.rulings()[0]
+        self.assertEqual((row["original_severity"], row["severity"], row["decision"], row["decision_reason"]),
+                         ("MAJOR", "MINOR", "WORTH", "Cheap and clearer."))
+
+    def test_valid_ruling_without_a_usable_decision_is_not_recorded(self) -> None:
+        for extra in ((), ("--decision", "MUST"), ("--decision", "SKIP", "--why", "x"),
+                      ("--severity", "MINOR", "--decision", "MUST", "--why", "x")):
+            with self.subTest(extra):
+                self.assertEqual(rule(self.ledger, "p2-r1", "F-1", "ACCEPT", *extra), 2)
+        self.assertEqual(self.rulings(), [])
+
+    def test_ac_143_rejected_finding_has_no_decision(self) -> None:
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-1", "REJECT", "--decision", "SKIP", "--why", "x"), 2)
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-1", "REJECT"), 0)
+        self.assertNotIn("decision", self.rulings()[0])
+
+    def test_ac_147_blocker_and_security_need_agreement(self) -> None:
+        lower = ("--severity", "MINOR", "--decision", "WORTH", "--why", "x")
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-3", "ACCEPT", *lower), 2)
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-1", "ACCEPT", *lower, "--security"), 2)
+        skip = ("--security", "--decision", "SKIP", "--why", "x")
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-2", "ACCEPT", *skip), 2)
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-2", "ACCEPT", *skip, "--by", "owner"), 0)
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-3", "ACCEPT", *lower, "--lower-agreed-by", "reviewer"), 0)
+
+    def test_ac_150_ac_151_report_table_and_skip_count(self) -> None:
+        rule(self.ledger, "p2-r1", "F-3", "ACCEPT", "--decision", "MUST", "--why", "Loses a | b.")
+        rule(self.ledger, "p2-r1", "F-2", "ACCEPT", "--decision", "SKIP", "--why", "Plain skip.")
+        rule(self.ledger, "p2-r1", "F-1", "ACCEPT", "--severity", "MINOR", "--decision", "SKIP", "--why", "Blocked earlier.")
+        report = discuss_log.stats(self.ledger)
+        self.assertIn("MUST 1, WORTH 0, SKIP 2; not recorded 0", report)
+        self.assertIn("| F-3 | BLOCKER | BLOCKER | MUST | Loses a \\| b. |", report)
+        self.assertIn("| F-1 | MAJOR | MINOR | SKIP | Blocked earlier.", report)
+        self.assertNotIn("Plain skip.", report)
+
+    def test_ac_153_ac_154_latest_decision_counts_once(self) -> None:
+        rule(self.ledger, "p2-r1", "F-1", "ACCEPT", "--severity", "MINOR", "--decision", "WORTH", "--why", "x")
+        self.answered("p2-r2")
+        rule(self.ledger, "p2-r2", "F-1", "ACCEPT", "--decision", "MUST", "--why", "The objection holds.")
+        report = discuss_log.stats(self.ledger)
+        self.assertIn("MUST 1, WORTH 0, SKIP 0", report)
+        self.assertIn("| F-1 | MAJOR | MAJOR | MUST | The objection holds. |", report)
+
+    def test_ac_155_lowering_is_labelled_until_a_later_round_reads_it(self) -> None:
+        rule(self.ledger, "p2-r1", "F-1", "ACCEPT", "--severity", "MINOR", "--decision", "WORTH", "--why", "x")
+        self.assertIn("not checked by the reviewer", discuss_log.stats(self.ledger))
+        self.answered("p2-r2")
+        self.assertNotIn("not checked by the reviewer", discuss_log.stats(self.ledger))
+
+    def test_ac_152_ac_156_older_rulings_are_shown_as_not_recorded(self) -> None:
+        old = {"at": 1, "round": "p2-r1", "id": "F-1", "by": "author", "ruling": "ACCEPT", "reason": "valid", "note": ""}
+        (self.ledger / "rulings.jsonl").write_text(json.dumps(old) + "\n")
+        self.answered("p2-r2", "F-5 [MAJOR] [OPEN]")
+        self.assertEqual(rule(self.ledger, "p2-r2", "F-5", "ACCEPT", "--decision", "MUST", "--why", "x"), 0)
+        self.assertIn("MUST 1, WORTH 0, SKIP 0; not recorded 1", discuss_log.stats(self.ledger))
+
+    def test_debate_uses_the_verified_record_as_the_original(self) -> None:
+        candidate = {"id": "F-1", "severity": "BLOCKER", "axis": "security"}
+        (self.ledger / "verified.json").write_text(json.dumps({"candidates": [candidate]}))
+        lower = ("--severity", "MINOR", "--lower-agreed-by", "reviewer", "--why", "x")
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-1", "PARTIAL", *lower, "--decision", "SKIP"), 2)
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-1", "PARTIAL", *lower, "--decision", "WORTH"), 0)
+        self.assertEqual(self.rulings()[0]["original_severity"], "BLOCKER")
 
 
 class TestCodexReviewer(unittest.TestCase):

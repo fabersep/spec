@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
@@ -16,7 +16,7 @@ last_updated: 2026-12-21
 
 | Scenario ID | Requirement | Group | Summary | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `AC-01` | `FR-01` | Happy Path | Compact output shows only verdict, verified `BLOCKER`/`MAJOR` findings, and ledger path | `Pending` |
+| `AC-01` | `FR-01` | Happy Path | Compact output shows verdict, verified `BLOCKER`/`MAJOR` findings, `WORTH` lines, `SKIP` count and ledger path | `Pending` |
 | `AC-02` | `FR-01` | Happy Path | Full output stays the default | `Pending` |
 | `AC-03` | `FR-02` | Happy Path | Every review writes a handoff file with the versioned field set | `Pending` |
 | `AC-04` | `FR-02` | Boundary | Handoff file lists only `BLOCKER`/`MAJOR` findings and counts the rest | `Pending` |
@@ -76,6 +76,36 @@ last_updated: 2026-12-21
 | `AC-58` | `FR-05` | Boundary | A fix to a reviewed new file is visible | `Pending` |
 | `AC-59` | `FR-05` | Boundary | Unknown input prevents editing | `Pending` — `test_AC59_unsupported_input_fails_closed`, `test_feature03_AC72_unsupported_encoding_reports_recovery_and_AC59_blocks_edits` |
 | `AC-60` | `FR-05` | Boundary | A strict line-ending setting does not stop the snapshot | `Pending` — `test_AC60_snapshot_tolerates_strict_line_ending_setting` |
+| `AC-61` | `FR-01` | Finding Decisions | A lowered finding stays visible in compact output | `Pending` (partial: `test_pr_review_handoff.py`: `test_AC61_*`) |
+| `AC-62` | `FR-02` | Finding Decisions | The handoff lists `WORTH` findings and counts `SKIP` findings | `Verified` (`test_pr_review_handoff.py`: `test_AC62_*`) |
+| `AC-63` | `FR-02` | Finding Decisions | A record with a decision that contradicts the severity is refused | `Verified` (`test_pr_review_handoff.py`: `test_AC63_AC64_*`) |
+| `AC-64` | `FR-02` | Finding Decisions | A new record without a decision is refused | `Verified` (`test_pr_review_handoff.py`: `test_AC63_AC64_*`) |
+| `AC-65` | `FR-02` | Finding Decisions | A record without decisions is still accepted for reading | `Verified` (`test_pr_review_handoff.py`: `test_AC65_*`) |
+| `AC-66` | `FR-04` | Finding Decisions | A finding both models agree is `MINOR` is not fixed as a defect | `Pending` |
+| `AC-67` | `FR-09` | Finding Decisions | `WORTH` findings are offered in one question | `Pending` |
+| `AC-68` | `FR-09` | Finding Decisions | `APPROVE` with `WORTH` findings leads to the offer | `Pending` |
+| `AC-69` | `FR-09` | Finding Decisions | A declined offer edits nothing | `Pending` |
+| `AC-70` | `FR-09` | Finding Decisions | Only the named findings are fixed | `Pending` |
+| `AC-71` | `FR-09` | Finding Decisions | An accepted batch makes no reviewer call | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_71_*`) |
+| `AC-72` | `FR-09` | Finding Decisions | A new check failure undoes the batch only | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_72_ac_73_*`) |
+| `AC-73` | `FR-09` | Finding Decisions | A failed undo leaves the files as they are | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_72_ac_73_*`) |
+| `AC-74` | `FR-09` | Finding Decisions | `WORTH` findings are only listed after an unfinished fix loop | `Pending` |
+| `AC-75` | `FR-09` | Finding Decisions | The summary says when a batch was not tested | `Pending` |
+| `AC-76` | `FR-02` | Finding Decisions | A reader from before the change accepts a handoff with decisions | `Verified` (`test_pr_review_handoff.py`: `test_AC76_*`; manual run 2026-12-22: the 0.13.3 `check` command accepted a new handoff with decisions (exit 0)) |
+| `AC-77` | `FR-04` | Finding Decisions | The fix loop leaves a finding that waits for the owner | `Pending` |
+| `AC-78` | `FR-04` | Finding Decisions | A finding lowered in debate stays lowered after an interruption | `Pending` |
+| `AC-79` | `FR-04` | Finding Decisions | Debate does not rewrite the verified record | `Pending` |
+| `AC-80` | `FR-09` | Finding Decisions | A finding lowered to `WORTH` in debate is offered | `Pending` |
+| `AC-81` | `FR-09` | Finding Decisions | A budget stop wins over having nothing left to fix | `Pending` |
+| `AC-82` | `FR-03` | Finding Decisions | `WORTH` findings are visible when the owner must decide | `Pending` |
+| `AC-83` | `FR-09` | Finding Decisions | A batch without earlier check results gets a baseline first | `Pending` |
+| `AC-84` | `FR-09` | Finding Decisions | A new defect without a failing check also undoes the batch | `Pending` |
+| `AC-85` | `FR-09` | Finding Decisions | The summary marks declined findings | `Pending` (partial: `test_pr_review_handoff.py`: `test_AC85_*`) |
+| `AC-86` | `FR-09` | Finding Decisions | The summary says the reviewer did not check the batch | `Pending` |
+| `AC-87` | `FR-09` | Finding Decisions | The output names files that could not be undone | `Pending` |
+| `AC-88` | `FR-09` | Finding Decisions | A continuation does not start an interrupted batch | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_88_*`) |
+| `AC-89` | `FR-09` | Finding Decisions | A continuation names the files the batch changed | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_89_ac_90_*`) |
+| `AC-90` | `FR-09` | Finding Decisions | A continuation does not touch a half-finished batch | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_89_ac_90_*`) |
 
 ---
 
@@ -92,9 +122,9 @@ last_updated: 2026-12-21
 ### Group A: Compact Output & Handoff File (`FR-01`, `FR-02`)
 
 #### Scenario AC-01: Compact output omits non-actionable noise
-- **GIVEN:** A pull request review finds one verified `MAJOR` defect, two `MINOR` suggestions, and three pre-existing debt items.
+- **GIVEN:** A pull request review finds one verified `MAJOR` defect, two `MINOR` suggestions (one decided as `WORTH`, one as `SKIP`, neither lowered), and three pre-existing debt items.
 - **WHEN:** The user runs `faber-pr-review` with `output=compact`.
-- **THEN:** The terminal report shows the verdict `REQUEST_CHANGES`, the one `MAJOR` finding, and the ledger path, and shows neither the `MINOR` suggestions nor the debt items.
+- **THEN:** The terminal report shows the verdict `REQUEST_CHANGES`, the one `MAJOR` finding, the ledger path, one line for the `WORTH` suggestion and a `SKIP` count of 1, and does not show the debt items.
 
 #### Scenario AC-02: Full output remains the default
 - **GIVEN:** A user runs `faber-pr-review` without an `output` option.
@@ -161,7 +191,7 @@ last_updated: 2026-12-21
 ### Group B: Orchestration Entry & Alignment (`FR-03`, `FR-04`)
 
 #### Scenario AC-07: Fast-path exit on clean `APPROVE`
-- **GIVEN:** A branch with no verified `BLOCKER`/`MAJOR` findings, no owner questions, and full diff coverage.
+- **GIVEN:** A branch with no verified `BLOCKER`/`MAJOR` or `WORTH` findings, no owner questions, and full diff coverage.
 - **WHEN:** The user runs `faber-pr-review-and-fix`.
 - **THEN:** The skill reports that no actionable issues were found, the working tree is unchanged, and the ledger shows exactly one review round.
 
@@ -201,7 +231,7 @@ last_updated: 2026-12-21
 - **THEN:** The finding is marked `STALEMATE`, appears in the owner question list, and no file is edited for it.
 
 #### Scenario AC-14: No edits when debate leaves nothing to fix
-- **GIVEN:** A run where debate settles every `BLOCKER`/`MAJOR` finding as rejected or stalemate.
+- **GIVEN:** A run without `WORTH` findings where debate settles every `BLOCKER`/`MAJOR` finding as rejected or stalemate.
 - **WHEN:** Debate ends.
 - **THEN:** The skill stops, no pre-fix snapshot is taken, the working tree is unchanged, and the rulings are reported.
 
@@ -414,3 +444,155 @@ last_updated: 2026-12-21
 - **GIVEN:** Git configured to reject irreversible line-ending conversion and a new file with LF line endings.
 - **WHEN:** the pre-fix snapshot copies the working tree into a temporary index.
 - **THEN:** the snapshot tree includes the file, and the real index and Git configuration stay unchanged.
+
+### Finding decisions and the `WORTH` batch (`FR-01`–`FR-04`, `FR-09`)
+
+#### Scenario AC-61: Compact report shows a lowered finding
+- **GIVEN:** A finding lowered from `MAJOR` to `MINOR` and decided as `SKIP`.
+- **WHEN:** The compact report is shown.
+- **THEN:** One line gives its ID, both severities, the decision and the reason.
+
+#### Scenario AC-62: Handoff carries the decisions
+- **GIVEN:** A verified record with one `MUST`, one `WORTH` and two `SKIP` findings.
+- **WHEN:** The handoff file is written.
+- **THEN:** It gives the decision and reason of the `MUST` finding, lists the `WORTH` finding, and gives the `SKIP` count as 2.
+
+#### Scenario AC-63: Contradicting decision is refused
+- **GIVEN:** A new record with a verified `MAJOR` finding decided as `SKIP`.
+- **WHEN:** The record is saved.
+- **THEN:** It is refused with a message naming the finding.
+
+#### Scenario AC-64: Missing decision is refused
+- **GIVEN:** A new record with a verified finding that has no decision.
+- **WHEN:** The record is saved.
+- **THEN:** It is refused with a message naming the finding.
+
+#### Scenario AC-65: Older record stays readable
+- **GIVEN:** A handoff and verified record saved before decisions existed.
+- **WHEN:** The handoff check runs.
+- **THEN:** It passes and shows the decisions as not recorded.
+
+#### Scenario AC-66: Agreed lower severity leaves the fix list
+- **GIVEN:** A debated `BLOCKER` for which the reviewer accepts the author's evidence that it is `MINOR`.
+- **WHEN:** The debate ends.
+- **THEN:** The finding is not in the fix list and has the decision `WORTH` or `SKIP`.
+
+#### Scenario AC-67: Useful findings are offered after a clean run
+- **GIVEN:** A run whose fix loop ended as clean, with two `WORTH` findings.
+- **WHEN:** The run reaches its end.
+- **THEN:** One question lists both findings with their reasons.
+
+#### Scenario AC-68: Useful findings are offered after an approval
+- **GIVEN:** A review with verdict `APPROVE` and one `WORTH` finding.
+- **WHEN:** The run reaches its end.
+- **THEN:** One question offers the finding.
+
+#### Scenario AC-69: No edit without a yes
+- **GIVEN:** An offer of two `WORTH` findings.
+- **WHEN:** The user declines.
+- **THEN:** No file is edited for them.
+
+#### Scenario AC-70: User accepts some findings
+- **GIVEN:** An offer of two `WORTH` findings.
+- **WHEN:** The user accepts only the first.
+- **THEN:** The batch diff contains a fix for the first finding only.
+
+#### Scenario AC-71: Batch starts no review round
+- **GIVEN:** A `cross-model` run with an accepted `WORTH` batch.
+- **WHEN:** The batch is finished.
+- **THEN:** The ledger shows no reviewer call after the offer.
+
+#### Scenario AC-72: Failing check undoes the batch
+- **GIVEN:** An earlier `MAJOR` fix, an accepted `WORTH` batch, and a confirmed check that passed before the batch.
+- **WHEN:** The check fails after the batch.
+- **THEN:** The files are as they were right before the batch, with the earlier fix still in place.
+
+#### Scenario AC-73: Batch that cannot be undone is kept
+- **GIVEN:** An accepted `WORTH` batch that must be undone, and a file of the batch that changed again in the meantime.
+- **WHEN:** The undo cannot be done cleanly.
+- **THEN:** The files stay as they are.
+
+#### Scenario AC-74: No offer after a stopped loop
+- **GIVEN:** A fix loop that stopped on zero progress, with one `WORTH` finding.
+- **WHEN:** The run reaches its end.
+- **THEN:** The summary lists the finding as not offered and no question is asked.
+
+#### Scenario AC-75: Untested batch is reported
+- **GIVEN:** An accepted `WORTH` batch and local checks the user declined.
+- **WHEN:** The summary is shown.
+- **THEN:** It says that the batch was not tested.
+
+#### Scenario AC-76: Existing readers accept the new handoff
+- **GIVEN:** A new handoff and verified record with decisions.
+- **WHEN:** The handoff check from before this change reads them.
+- **THEN:** It passes.
+
+#### Scenario AC-77: Severity waiting for the owner is not fixed
+- **GIVEN:** A `standalone` run with one agreed `MAJOR` and one `BLOCKER` whose severity the author disputes.
+- **WHEN:** The fix loop ends.
+- **THEN:** The cumulative fix diff has no edit for the `BLOCKER`.
+
+#### Scenario AC-78: Continuation uses the decision after debate
+- **GIVEN:** A run interrupted after debate lowered a `BLOCKER` to `MINOR`.
+- **WHEN:** The run is continued.
+- **THEN:** The finding is not in the fix list.
+
+#### Scenario AC-79: Initial handoff survives the debate
+- **GIVEN:** A verified record and a debate that lowers a `BLOCKER`.
+- **WHEN:** The debate ends.
+- **THEN:** The verified record is unchanged.
+
+#### Scenario AC-80: Offer uses the decision after debate
+- **GIVEN:** A run whose only `BLOCKER` was lowered to `MINOR` in debate and decided as `WORTH`.
+- **WHEN:** The run reaches its end.
+- **THEN:** The question offers that finding.
+
+#### Scenario AC-81: Budget stop in debate prevents the offer
+- **GIVEN:** A debate that stops on budget and leaves every disputed finding as an `OQ-n`, plus one `WORTH` finding.
+- **WHEN:** The run reaches its end.
+- **THEN:** No question about `WORTH` findings is asked.
+
+#### Scenario AC-82: `NEEDS_DECISION` lists useful findings
+- **GIVEN:** A review with verdict `NEEDS_DECISION` and one `WORTH` finding.
+- **WHEN:** The output is shown.
+- **THEN:** It has one line for the `WORTH` finding.
+
+#### Scenario AC-83: Checks run before a batch after an approval
+- **GIVEN:** An `APPROVE` run with an accepted batch and confirmed checks that have not run yet.
+- **WHEN:** The batch starts.
+- **THEN:** The checks run before the first edit.
+
+#### Scenario AC-84: Defect found on re-read undoes the batch
+- **GIVEN:** An accepted batch whose checks pass.
+- **WHEN:** The author finds a new defect while re-reading the batch diff.
+- **THEN:** The files are as they were right before the batch.
+
+#### Scenario AC-85: Declined findings are reported
+- **GIVEN:** An offer of two `WORTH` findings the user declined.
+- **WHEN:** The summary is shown.
+- **THEN:** It lists both findings as declined.
+
+#### Scenario AC-86: Unreviewed batch is reported
+- **GIVEN:** A `cross-model` run with an applied batch.
+- **WHEN:** The summary is shown.
+- **THEN:** It says that the reviewer did not check the batch.
+
+#### Scenario AC-87: Files of a failed undo are named
+- **GIVEN:** A batch that could not be undone cleanly.
+- **WHEN:** The summary is shown.
+- **THEN:** It names the files that were left as they are.
+
+#### Scenario AC-88: Interrupted offer starts no batch
+- **GIVEN:** A run interrupted after the user accepted a finding and before any batch edit.
+- **WHEN:** The run is continued.
+- **THEN:** The run ends without editing any file for the batch.
+
+#### Scenario AC-89: Changed files of an interrupted batch are named
+- **GIVEN:** A run interrupted after the batch edited two files.
+- **WHEN:** The run is continued.
+- **THEN:** The output names both files.
+
+#### Scenario AC-90: Interrupted batch is left as it is
+- **GIVEN:** A run interrupted after the batch edited two files.
+- **WHEN:** The run is continued.
+- **THEN:** Both files are exactly as the interruption left them.

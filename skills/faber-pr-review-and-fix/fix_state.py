@@ -19,8 +19,9 @@ from ledger_safety import LedgerError, secure_existing, write_record  # noqa: E4
 
 
 CHECKPOINT = "fix-checkpoint.json"
-STAGES = {"review", "debate", "pre-fix", "patch", "verify", "complete"}
-ARTIFACT = re.compile(r"(?:snapshot-tree|pre-existing-untracked\.txt|fix-(?:cycle|cumulative)-[1-9]\d*\.diff)")
+STAGES = {"review", "debate", "pre-fix", "patch", "verify", "worth", "complete"}
+WORTH_SNAPSHOT = "worth-snapshot-tree"
+ARTIFACT = re.compile(r"(?:(?:worth-)?snapshot-tree|worth-batch\.diff|pre-existing-untracked\.txt|fix-(?:cycle|cumulative)-[1-9]\d*\.diff)")
 ATTEMPT = re.compile(r"(p[123]-r([1-9]\d*))-")
 IDENTITY = ("repository", "target", "base", "target_head", "options")
 
@@ -43,12 +44,35 @@ def atomic_json(path, value):
             pending.unlink(missing_ok=True)
 
 
-def git(repo, *args):
+def git(repo, *args, env=None):
     result = subprocess.run(
         ["git", "--no-optional-locks", "-C", str(repo), *args],
-        capture_output=True, check=True, timeout=60,
+        capture_output=True, check=True, timeout=60, env=env,
     )
     return result.stdout
+
+
+def visible_paths(repo, ledger):
+    paths = ["--", "."]
+    if repo in ledger.parents:
+        paths.append(f":(top,exclude,literal){ledger.relative_to(repo).as_posix()}")
+    return paths
+
+
+def changed_since_batch_snapshot(repo, ledger, state):
+    """Paths that differ from the snapshot taken before the WORTH batch; the real index is not touched."""
+    if WORTH_SNAPSHOT not in state["artifacts"]:
+        return []
+    paths = visible_paths(repo, ledger)
+    with tempfile.TemporaryDirectory() as folder:
+        index = Path(folder) / "index"
+        index.write_bytes((repo / os.fsdecode(git(repo, "rev-parse", "--git-path", "index").rstrip(b"\n"))).read_bytes())
+        env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+        git(repo, "-c", "core.safecrlf=false", "add", "-A", *paths, env=env)
+        current = git(repo, "write-tree", env=env).decode().strip()
+    before = (ledger / WORTH_SNAPSHOT).read_text().strip()
+    names = git(repo, "diff", "--name-only", "--no-renames", "-z", before, current, *paths)
+    return [os.fsdecode(name) for name in names.split(b"\0") if name]
 
 
 def fingerprint(repo, ledger):
@@ -58,9 +82,7 @@ def fingerprint(repo, ledger):
         raise ValueError("The saved repository must be the worktree root.")
     if repo == ledger:
         raise ValueError("The ledger must be separate from the worktree root.")
-    paths = ["--", "."]
-    if repo in ledger.parents:
-        paths.append(f":(top,exclude,literal){ledger.relative_to(repo).as_posix()}")
+    paths = visible_paths(repo, ledger)
 
     digest = hashlib.sha256()
 
@@ -156,7 +178,7 @@ def save(ledger, draft):
         recorded_patch = (
             (previous["stage"], state["stage"]) == ("patch", "verify")
             and previous["progress"]["cycle"] == cycle
-        )
+        ) or (previous["stage"], state["stage"]) == ("worth", "complete")
         if state["worktree"] != previous["worktree"] and not recorded_patch:
             raise ValueError("The working tree changed outside a recorded patch. Start from a new reviewed baseline.")
         for name in ("snapshot-tree", "pre-existing-untracked.txt"):
@@ -173,6 +195,11 @@ def resume(ledger, target_head):
         raise ValueError("Unsupported fix checkpoint.")
     if state["stage"] == "complete":
         raise ValueError("The fix run has already ended.")
+    if state["stage"] == "worth":
+        # An interrupted WORTH offer or batch is reported, never resumed (feature 05 FR-09).
+        verify_artifacts(ledger, state)
+        changed = changed_since_batch_snapshot(Path(state["repository"]), ledger, state)
+        return {**state, "interrupted_batch": True, "changed_files": changed}
     if state["target_head"] != target_head:
         raise ValueError("The target head changed. Start from a new reviewed baseline.")
     verify_artifacts(ledger, state)
