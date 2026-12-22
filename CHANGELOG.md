@@ -2,6 +2,13 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.14.0](https://github.com/fabersep/spec/compare/v0.13.3...v0.14.0) (2026-12-22)
+
+
+### Features
+
+* **review:** decide whether each finding is worth fixing ([#103](https://github.com/fabersep/spec/issues/103)) ([84a550a](https://github.com/fabersep/spec/commit/84a550a8a99e82e5f2cb12a875818ec2e0e56f6c))
+
 ## [0.13.3](https://github.com/fabersep/spec/compare/v0.13.2...v0.13.3) (2026-12-21)
 
 
