@@ -148,7 +148,7 @@ class PrivateRecords(Base):
             bdd.write_text("# Scenarios")
             self.assertEqual(log("snapshot", ledger, "p2-r1", prd, bdd)[0], 0)
             self.assertEqual(launch(ledger, "p1-r1", claude_reply(10), "--estimate", "100")[0], 0)
-            self.assertEqual(log("rule", ledger, "p1-r1", "F-1", "--ruling", "ACCEPT")[0], 0)
+            self.assertEqual(log("rule", ledger, "p1-r1", "F-1", "--ruling", "REJECT")[0], 0)
             self.assertEqual(log("stats", ledger)[0], 0)
         self.assertEqual(mode(ledger / "snapshots"), 0o700)
         for path in ledger.rglob("*"):

@@ -4,7 +4,8 @@
   review_result.py record <ledger> <verified.draft.json> [--root PATH ...]
       Save the verified set right after disk verification, before any report is written:
       the pinned target and every candidate finding with its disposition, the owner questions
-      and the uncovered files. Writes <ledger>/verified.json (0600). An earlier result.json in
+      and the uncovered files. Every actionable and minor finding needs its original severity,
+      decision (MUST, WORTH or SKIP) and one-sentence reason. Writes <ledger>/verified.json (0600). An earlier result.json in
       the ledger is kept as result.superseded-<time>.json, so it cannot stand in for this run.
       Exit 0 saved, 1 invalid record.
   review_result.py write <ledger> <draft.json> [--root PATH ...] [--local-checkout PATH]
@@ -51,13 +52,13 @@ def _load_ledger_helpers():
     for folder in (here.parent / "faber-discuss", home / ".faber" / "spec" / "skills" / "faber-discuss"):
         if (folder / "discuss_log.py").exists():
             sys.path.insert(0, str(folder))
-            from discuss_log import _jsonl, redact_text  # noqa: PLC0415
+            from discuss_log import _jsonl, decision_problem, is_lowered, redact_text  # noqa: PLC0415
 
-            return _jsonl, redact_text
+            return _jsonl, redact_text, decision_problem, is_lowered
     raise SystemExit("ERROR: faber-discuss/discuss_log.py not found next to this skill or in ~/.faber/spec/")
 
 
-_jsonl, redact_text = _load_ledger_helpers()
+_jsonl, redact_text, decision_problem, is_lowered = _load_ledger_helpers()
 
 SCHEMA_VERSION = 1
 VERDICTS = ("APPROVE", "REQUEST_CHANGES", "NEEDS_DECISION")
@@ -98,6 +99,11 @@ ENUMS = {
 }
 # Added in 0.11: optional for schema version 1 readers, required by this writer and checker.
 OPTIONAL_FIELDS: dict[str, tuple] = {"verified_record_sha256": (str,)}
+# Kept apart from actionable_findings: version 1 readers compare those entries key by key.
+DECISION_FIELDS: dict[str, tuple] = {"decisions": (list,), "skip_count": (int,)}
+DECISION_KEYS = ("original_severity", "decision", "decision_reason")
+DECIDED = ("actionable", "minor")
+WORTH_MARKS = ("applied", "undone", "declined", "not-offered")
 FINDING_KEYS = ("id", "severity", "axis", "confidence", "anchor", "evidence", "proposed_fix")
 RECORD_VERSION = 1
 POST_FIX_MARKS = ("ADDRESSED", "NOT_ADDRESSED")
@@ -135,7 +141,7 @@ def validate(data: dict) -> list[str]:
             errors.append(f"missing field: {field}")
         elif not _is_type(data[field], types):
             errors.append(f"{field}: wrong type {type(data[field]).__name__}")
-    for field, types in OPTIONAL_FIELDS.items():
+    for field, types in (OPTIONAL_FIELDS | DECISION_FIELDS).items():
         if field in data and not _is_type(data[field], types):
             errors.append(f"{field}: wrong type {type(data[field]).__name__}")
     if errors:
@@ -195,6 +201,13 @@ def validate(data: dict) -> list[str]:
         unknown = sorted(set(marked) - known)
         if unknown:
             errors.append(f"post_fix.findings names IDs that are not actionable findings: {', '.join(unknown)}")
+        worth = data["post_fix"].get("worth", {})
+        if not isinstance(worth, dict) or any(mark not in WORTH_MARKS for mark in worth.values()):
+            errors.append(f"post_fix.worth must map finding IDs to {', '.join(WORTH_MARKS)}")
+        else:
+            decided = {d.get("id") for d in data.get("decisions", []) if isinstance(d, dict)}
+            if set(worth) - decided:
+                errors.append(f"post_fix.worth names IDs without a decision: {', '.join(sorted(set(worth) - decided))}")
     errors += _verdict_errors(data)
     return errors
 
@@ -271,8 +284,23 @@ def _anchor_error(where: str, anchor) -> str | None:
     return None
 
 
-def validate_record(rec: dict) -> list[str]:
-    """Every problem with a verified record, including a disposition the rubric does not allow."""
+def _decision_error(cand: dict, required: bool) -> str:
+    present = any(key in cand for key in DECISION_KEYS)
+    if cand["disposition"] not in DECIDED:
+        return "only a verified finding at or above the threshold takes a decision" if present else ""
+    if not present and not required:
+        return ""  # saved before decisions existed
+    if not present:
+        return "original_severity, decision and decision_reason are missing"
+    if cand.get("original_severity") not in (*SEVERITIES, "MINOR"):
+        return "original_severity must be BLOCKER, MAJOR or MINOR"
+    return decision_problem({**cand, "security": cand["axis"] == "security"})
+
+
+def validate_record(rec: dict, new: bool = False) -> list[str]:
+    """Every problem with a verified record, including a disposition the rubric does not allow.
+
+    A new record needs a decision for every decided finding; a saved one may predate decisions."""
     if not isinstance(rec, dict):
         return ["verified record must be a JSON object"]
     errors: list[str] = []
@@ -328,6 +356,8 @@ def validate_record(rec: dict) -> list[str]:
             continue
         if (problem := _anchor_error(where, cand["anchor"])) and disp != "rejected":
             errors.append(problem)
+        if problem := _decision_error(cand, new):
+            errors.append(f"{where}: {problem}")
         if disp in ("rejected", "debt"):
             continue
         critical = sev == "BLOCKER" or axis == "security"
@@ -357,6 +387,10 @@ def validate_record(rec: dict) -> list[str]:
     for i, question in enumerate(rec["owner_questions"]):
         if not isinstance(question, dict) or any(k not in question for k in QUESTION_KEYS):
             errors.append(f"owner_questions[{i}] needs {', '.join(QUESTION_KEYS)}")
+        elif not isinstance(held := question.get("holds", []), list) or any(
+            dispositions.get(fid) != "actionable" for fid in held
+        ):
+            errors.append(f"owner_questions[{i}].holds must list actionable finding IDs")
     for path in rec["uncovered_files"]:
         if not isinstance(path, str) or path.startswith("/"):
             errors.append(f"uncovered_files: {path!r} must be a repository-relative path")
@@ -379,6 +413,15 @@ def derive(rec: dict) -> dict:
     out["verdict"] = expected_verdict(
         out["actionable_findings"], out["owner_questions"], out["unconfirmed_critical"], out["uncovered_files"]
     )
+    decided = [c for c in rec["candidates"] if c["disposition"] in DECIDED and "decision" in c]
+    if decided:
+        # A WORTH finding carries its full detail, because no other handoff field lists it.
+        out["decisions"] = [
+            {k: c[k] for k in (("id", "severity", *DECISION_KEYS) if c["decision"] != "WORTH"
+                               else (*FINDING_KEYS, *DECISION_KEYS))}
+            for c in decided
+        ]
+        out["skip_count"] = sum(c["decision"] == "SKIP" for c in decided)
     return out
 
 
@@ -412,6 +455,11 @@ def _mismatches(data: dict, rec: dict) -> list[str]:
             errors.append(f"{field}: {detail}")
         else:
             errors.append(f"{field} {data[field]!r} does not match the verified record ({want[field]!r})")
+    errors += [
+        f"{field} does not match the verified record"
+        for field in DECISION_FIELDS
+        if field in data and data[field] != want.get(field)
+    ]
     return errors
 
 
@@ -453,7 +501,7 @@ def _private_ledger(ledger: Path) -> None:
 def record(ledger: Path, draft: dict, roots: list[str]) -> Path:
     """Save the verified set; set aside any earlier result.json so it cannot pass as this run's."""
     rec = mask(relativize(draft, _roots(roots)))
-    errors = validate_record(rec)
+    errors = validate_record(rec, new=True)
     if errors:
         raise Invalid("; ".join(errors))
     _private_ledger(ledger)
@@ -491,13 +539,32 @@ def _finding_detail(finding: dict) -> list[str]:
     return [f"  - Evidence: {one_line(finding['evidence'])}", f"  - Fix: {one_line(finding['proposed_fix'])}"]
 
 
+def _decision_lines(data: dict) -> list[str]:
+    decisions = data.get("decisions")
+    if decisions is None:
+        return ["- Decisions: not recorded"] if data["actionable_findings"] or data["minor_count"] else []
+    lines = []
+    for d in decisions:
+        reason = " ".join(str(d["decision_reason"]).split())
+        if d["decision"] == "WORTH":
+            lines.append(f"- WORTH {d['id']} `{d['anchor']}`: {reason}")
+        if is_lowered(d):
+            lines.append(
+                f"- Lowered {d['id']} `{d['original_severity']}` -> `{d['severity']}`, {d['decision']}: {reason}"
+            )
+    return [*lines, f"- SKIP: {data['skip_count']}"]
+
+
 def shared_block(data: dict) -> str:
     """The fields every report shares, rendered from the handoff (never from free-form Markdown)."""
     lines = [SUMMARY_START, "## Verified result (generated)", "", f"- Verdict: `{data['verdict']}`"]
     lines.append(f"- Target: `{data['target']}` base `{data['base_sha']}` head `{data['head_sha']}`")
+    reasons = {d["id"]: d["decision_reason"] for d in data.get("decisions", [])}
     for f in data["actionable_findings"]:
         lines.append(f"- {f['id']} `{f['severity']}` {f['axis']} ({f['confidence']}) `{f['anchor']}`")
         lines += _finding_detail(f)
+        if f["id"] in reasons:
+            lines.append(f"  - MUST: {' '.join(str(reasons[f['id']]).split())}")
     if not data["actionable_findings"]:
         lines.append("- Actionable findings: none")
     for f in data["unconfirmed_critical"]:
@@ -505,13 +572,18 @@ def shared_block(data: dict) -> str:
         lines += _finding_detail(f)
     for q in data["owner_questions"]:
         lines.append(f"- {q['id']}: {q['text']} (recommended: {q['recommended_default']})")
+        if q.get("holds"):
+            lines.append(f"  - Not fixed until answered: {', '.join(q['holds'])}")
     for path in data["uncovered_files"]:
         lines.append(f"- Uncovered: `{path}`")
     lines.append(f"- Minor: {data['minor_count']}; existing debt: {data['existing_debt_count']}")
+    lines += _decision_lines(data)
     if data["post_fix"] is not None:
         marks = data["post_fix"].get("findings") or {}
         status = ", ".join(f"{k} {v}" for k, v in marks.items()) or "none"
         lines.append(f"- Post-fix working tree (initial verdict unchanged): {status}")
+        if data["post_fix"].get("worth"):
+            lines.append(f"- WORTH findings: {', '.join(f'{k} {v}' for k, v in data['post_fix']['worth'].items())}")
     lines.append(SUMMARY_END)
     return "\n".join(lines) + "\n"
 
@@ -793,9 +865,14 @@ def read(path: Path, head: str | None = None, local_checkout: Path | None = None
 
 
 def summary(data: dict) -> str:
+    decided = data.get("decisions")
+    if decided is None:
+        decisions = "not recorded" if data["actionable_findings"] or data["minor_count"] else "none"
+    else:
+        decisions = " ".join(f"{name} {sum(d['decision'] == name for d in decided)}" for name in ("MUST", "WORTH", "SKIP"))
     return (
         f"verdict {data['verdict']}; actionable {len(data['actionable_findings'])}; "
-        f"minor {data['minor_count']}; debt {data['existing_debt_count']}; "
+        f"minor {data['minor_count']}; debt {data['existing_debt_count']}; decisions {decisions}; "
         f"owner questions {len(data['owner_questions'])}; unconfirmed {len(data['unconfirmed_critical'])}; "
         f"uncovered {len(data['uncovered_files'])}; checks {data['checks_status']}; "
         f"pr {data['pr_state']}; head matches local {'yes' if data['head_matches_local'] else 'no'}; "

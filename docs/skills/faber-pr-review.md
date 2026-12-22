@@ -61,7 +61,7 @@ Send a secret-masked review packet to a read-only reviewer CLI from the opposite
 
 ### Level 3 — Review + Surgical Fix (`action=fix`)
 
-Review the branch, apply minimal patches for disk-verified technical `BLOCKER` and `MAJOR` findings in your working tree (leaving `MINOR`, `Existing Debt`, and `OQ-n` untouched), and run 1 short verification pass on the fix diff:
+Review the branch, apply minimal patches for disk-verified technical `BLOCKER` and `MAJOR` findings in your working tree (leaving `MINOR`, `Existing Debt`, `OQ-n` and findings that wait for your answer untouched), and run 1 short verification pass on the fix diff:
 
 - Natural language:
   > *"Run `faber-pr-review` on this branch and fix verified blocker and major issues."*
@@ -120,7 +120,7 @@ Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 | `engine_mode` | `standalone` | `standalone`, `cross-model` | `standalone`: active agent only, zero external CLI calls. `cross-model`: invokes read-only external CLI via `discuss_round.py`. |
 | `action` | `review` | `review`, `fix` | `review`: strictly read-only. `fix`: patches only disk-verified technical `BLOCKER`/`MAJOR` findings in the working tree (refuses closed/merged PRs or lagging `HEAD`). |
 | `verify` | `on` (when `action=fix` edits files) | `on`, `off` | `on`: runs 1 short verification pass on the pure fix diff (hard cap: 2 passes total). `off`: stops after applying fixes and running confirmed checks. |
-| `output` | `full` | `full`, `compact` | `full`: the nine-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, the Missing-Discussion Note (if any), uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode. `MINOR`, `Existing Debt`, and prose stay in `summary.md`. |
+| `output` | `full` | `full`, `compact` | `full`: the nine-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, the Missing-Discussion Note (if any), uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode, plus one line per `WORTH` finding, the `SKIP` count and every lowered finding. Other `MINOR` details, `Existing Debt`, and prose stay in `summary.md`. |
 | `confidence` | `80` | Integer `0–100` | Minimum post-verification confidence score for the primary actionable list. Low-confidence `BLOCKER` or `security` findings are **never** dropped — they move to **Unconfirmed (Manual Check)**. |
 | `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy`, `codex` | Used only when `engine_mode=cross-model` (`codex` when named or when a `gpt-6-*` model is chosen). |
 | `model` | `opus` (`claude`), `gemini-4-neon-medium` (`agy`) or `gpt-6-sol` (`codex`) | Any model accepted by the chosen CLI | Used only when `engine_mode=cross-model`. With `--test`, only `haiku` / `gemini-4-hydrogen-low` / `gpt-6-luna` are allowed. |
@@ -219,6 +219,20 @@ By default, every run (both `standalone` and `cross-model`) writes a `0700`-perm
 └── p2-r1-reply.md      # (cross-model + fix + verify) Pass 2 verification reply
 ```
 
+### Is it worth fixing? (`MUST` / `WORTH` / `SKIP`)
+
+The confidence score says how well a finding is proven, not whether it matters. So your agent also decides on every verified finding, with a one-sentence reason:
+
+| Decision | Meaning |
+| :--- | :--- |
+| `MUST` | Leaving it keeps a real defect, risk or spec violation. Every final `BLOCKER` and `MAJOR`. |
+| `WORTH` | Not required, but small, safe and useful. A `MINOR`. |
+| `SKIP` | True, but not worth the work or out of scope. A `MINOR`. |
+
+- A `MAJOR` that is not really needed is lowered to `MINOR` only with evidence from the code or spec, and the report shows both severities.
+- Your agent cannot lower a `BLOCKER` or a security finding alone. The disagreement becomes an owner question, and the finding is not fixed until you answer.
+- For `MUST` and `WORTH` your agent takes the smallest fix that removes the problem and says what it left out of a larger proposal.
+
 ### `result.json` handoff
 
 Right after disk verification, before any report, the review saves the verified set in `verified.json` (`review_result.py record`): the pinned target and every candidate finding with its disposition (`actionable`, `unconfirmed`, `minor`, `debt`, `rejected`, `below-threshold`, `duplicate`), the owner questions and the uncovered files. A disposition that contradicts the confidence rubric is refused.
@@ -235,10 +249,11 @@ Every completed run then writes `result.json` next to `summary.md`, through `ski
 | `uncached_tokens` | Tokens this run spent |
 | `verdict` | `APPROVE`, `REQUEST_CHANGES`, or `NEEDS_DECISION` |
 | `actionable_findings` | Verified `BLOCKER`/`MAJOR` only: `id`, `severity`, `axis`, `confidence`, `anchor`, `evidence`, `proposed_fix` |
-| `minor_count`, `existing_debt_count` | Counts of what stays only in the ledger |
+| `minor_count`, `existing_debt_count` | Counts of verified `MINOR` findings and of existing debt |
+| `decisions`, `skip_count` | Optional: both severities, decision and reason of each decided finding (full detail for `WORTH`), and the number of `SKIP` findings |
 | `unconfirmed_critical`, `owner_questions`, `uncovered_files` | Items that need a person |
 | `checks_status` | `not-run`, `passed`, `failed`, or `declined` |
-| `post_fix` | `fix` runs: per-finding `ADDRESSED`/`NOT_ADDRESSED` and checks before/after |
+| `post_fix` | `fix` runs: per-finding `ADDRESSED`/`NOT_ADDRESSED`, checks before/after, and the outcome of each `WORTH` finding |
 | `ledger_path` | The ledger directory |
 | `verified_record_sha256` | Hash of the `verified.json` the file was derived from (optional field for older readers) |
 

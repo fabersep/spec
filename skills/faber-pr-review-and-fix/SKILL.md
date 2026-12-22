@@ -10,7 +10,7 @@ Review a change with the `faber-pr-review` procedure and, only when verified `BL
 **Hard guardrails:**
 - Start **only** when the user explicitly asks for `faber-pr-review-and-fix` / `/faber-pr-review-and-fix` (never unprompted).
 - Never commit, push, merge pull requests, post PR comments, or trigger deployments/releases. All edits stay uncommitted in the user's working tree.
-- Edit code only for settled, disk-verified technical `BLOCKER`/`MAJOR` findings. Never edit for `MINOR`, `Existing Debt`, `OQ-n`, `STALEMATE`, or unconfirmed items.
+- Edit code only for settled, disk-verified technical `BLOCKER`/`MAJOR` findings. Never edit for `Existing Debt`, `OQ-n`, `STALEMATE`, unconfirmed items, or a finding an open `OQ-n` holds. Edit a `MINOR` only as an accepted `WORTH` finding in the Step 8b batch.
 - Never run tests, linters, installers, or build scripts without showing the exact command and receiving explicit confirmation.
 - Never alter the user's git stash, index, or branches; never switch the reviewer model silently.
 - Do not invoke the `faber-pr-review` skill through the host: perform its steps yourself (same agent, one ledger, one budget), so the run behaves the same in every AI tool.
@@ -61,8 +61,9 @@ For an explicit continuation, accept `faber-pr-review-and-fix continue <ledger>`
 ### Save and continue a run
 
 - Save the first checkpoint at stage `review` before any reviewer launch. Prepare an English JSON draft with `repository` (absolute worktree root), `target` (resolved identifier), `base`, `target_head` (resolved SHA, or local HEAD for a working-tree target), `options` (all Step 2 settings, including `engine_mode`, `budget`, `cli`, `model`, and `test`), `stage`, `artifacts` (ledger-relative names of the original baseline and applicable immutable fix diffs), and `progress`. In `progress` record `cycle` (0 before the fix loop), the current logical review/debate/verification step and its attempt tags, open finding IDs and counts, check command/approval and results, and reviewer conversation and timestamp; use empty values where nothing exists yet. The attempt records retain estimates independently of the checkpoint.
-- Save with `python3 <fix_state_path> save <ledger> <draft.json>` at each stage transition and before yielding, including before a reviewer call or patch. Use stages `review`, `debate`, `pre-fix`, `patch`, `verify`, and `complete`. Preserve the same options, original baseline, and progress on continuation. Use the existing cycle counts and saved attempts when calculating what remains.
+- Save with `python3 <fix_state_path> save <ledger> <draft.json>` at each stage transition and before yielding, including before a reviewer call or patch. Use stages `review`, `debate`, `pre-fix`, `patch`, `verify`, `worth`, and `complete`. Preserve the same options, original baseline, and progress on continuation. Use the existing cycle counts and saved attempts when calculating what remains.
 - Continue only from the explicitly named ledger. Read its saved target and resolve the target head again without changing the working tree. Run `python3 <fix_state_path> resume <ledger> <current-target-head>` before any edit or reviewer call. When the saved stage is past `review` (the handoff was written), then run `python3 <review_result_path> check <ledger>/result.json --head <current-target-head>`, omitting `--head` for a `working-tree` target (its handoff has no head; the checkpoint fingerprint covers it); a failure stops continuation the same way. At stage `review` there may be no handoff yet: resume the review from the checkpoint and attempt records, and run the Step 4 `check` once the handoff is written, before branching on the verdict. A missing, invalid or mismatched checkpoint stops continuation; explain the mismatch and require a new reviewed baseline. Re-check that a PR is open before proceeding with fixes. Recreate an owned review worktree and temporary pin when needed, then use the saved base and head.
+- **Stage `worth` is never resumed.** `resume` returns `interrupted_batch: true` and `changed_files`, the files that differ from the snapshot before the batch. Name them, leave them as they are, start no edit, check, undo or reviewer call, list the `WORTH` findings as not applied or interrupted, and end the run. The user decides what to keep.
 - Dispatch the saved stage. At `verify`, use the saved cycle and cumulative diffs and resume verification without patching again. If an applicable reviewer reply or check result already exists, use it instead of repeating the call or check. At `patch`, the saved worktree must still match the pre-edit fingerprint; if an unrecorded edit or external change is present, stop. For all other stages resume at the recorded pending step. Use the original approvals for unchanged commands, subject to the configuration-change gate. Never run two authors against one ledger at the same time.
 - When waiting for input or interrupted, preserve the checkpoint, redact outgoing or saved text as applicable, and perform owned worktree cleanup. Keep checks that require secrets out of the checkpoint; re-confirm those commands if needed after resuming. If a fix diff would need redaction, stop and report that an exact checkpoint cannot be saved. Preserve a resumable stage; use `complete` for terminal outcomes. A completed run requires a new review.
 
@@ -86,12 +87,12 @@ Every later step reads the findings, verdict, `reviewer_conversation_id`, and `l
 
 ## Step 5: Branch on the Verdict
 
-- **`APPROVE`:** say that no actionable issues were found, make no edits and no further model calls, then go to Step 9 (end reason `done`). The ledger has one logical review round and any attempts already recorded for it.
-- **`NEEDS_DECISION`:** make no edits; present only the numbered `OQ-n` (plain language, recommended default), the unconfirmed `BLOCKER`/`security` items, and the uncovered files; go to Step 9 (`done`).
+- **`APPROVE`:** say that no actionable issues were found, make no further model calls, then go to Step 8b (which leads to Step 9, end reason `done`). The ledger has one logical review round and any attempts already recorded for it.
+- **`NEEDS_DECISION`:** make no edits; present only the numbered `OQ-n` (plain language, recommended default), the unconfirmed `BLOCKER`/`security` items, the uncovered files, the `WORTH` lines, the `SKIP` count and the lowered findings; go to Step 9 (`done`).
 - **`REQUEST_CHANGES`:** first check the fix preconditions, because a refused fix phase makes alignment pointless:
   - PR closed or merged → no edits; say the PR is closed/merged; go to Step 9 (`done`).
   - Run `python3 <review_result_path> check <ledger>/result.json --local-checkout <repo_root> --head <pinned head>` (omit `--head` for `working-tree`). This requires both the recorded and current commit match for commit targets. For a `working-tree` target it checks the current base, tracked changes and non-ignored new files against the verified fingerprint. If the check fails, report its recovery step, make no edits and go to Step 9 (`done`).
-  - Otherwise continue with the verified `BLOCKER`/`MAJOR` findings only. Carry every `OQ-n`, unconfirmed item, and uncovered file into the final report untouched.
+  - Otherwise continue with the verified `BLOCKER`/`MAJOR` findings only. A finding held by an open `OQ-n` (`holds`) is debated in `cross-model` mode and is never edited while the question is open. Carry every `OQ-n`, unconfirmed item, and uncovered file into the final report untouched.
 
 ---
 
@@ -104,9 +105,10 @@ Every later step reads the findings, verdict, `reviewer_conversation_id`, and `l
    - When a round printed `NOT RESUMABLE` (also saved as `resumable: false` in its `<tag>-reply.json`), never resume that conversation, here or in Step 8. Ask for the host's approval to run the next attempt outside the sandbox and send the cold packet in a new conversation.
    - Prompt: only the disputed IDs, your ruling (`REJECT` / `PARTIAL` with the adjusted minimal fix) and the disk evidence (`path:line` quotes). Ask the reviewer to reply per ID with `WITHDRAW` (agrees it is not a defect), `AGREE` (accepts your adjusted fix), `HOLD` (still a defect, with new evidence), or `OWNER` (needs the owner), and to end with `VERDICT: CONTINUE | DONE`.
    - Save the `debate` checkpoint and use the phase 2 attempt command from Step 4 (verdicts `CONTINUE,DONE`). If the budget blocks the launch, disputed findings become `OQ-n` and the run stops before the fix loop (Step 9, `budget`).
-   - Record every ruling: `python3 <discuss_log_path> rule <ledger> <attempt-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|STALEMATE --reason <reason> --note "<one line>"`.
+   - Record every ruling: `python3 <discuss_log_path> rule <ledger> <attempt-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|STALEMATE --reason <reason> --note "<one line>"`. `ACCEPT` and `PARTIAL` also need `--decision` and `--why`.
+   - **Decisions after debate:** `verified.json` and the initial verdict never change. When the reviewer agrees that a finding is true but only `MINOR`, rule it `PARTIAL` with `--severity MINOR --decision WORTH|SKIP --lower-agreed-by reviewer` (a security finding is `SKIP` only with `--skip-agreed-by`, after explicit agreement to skip); it leaves the fix list, and its `holds` question is closed. The latest ruling in `rulings.jsonl` wins over `verified.json` for the fix list, the `WORTH` offer, the final summary and every continuation.
 4. **Settlement:** `ACCEPT` (you agreed after the reviewer's `HOLD`) → will be fixed; `REJECT` with the reviewer's `WITHDRAW` → dropped and logged; `PARTIAL` with `AGREE` → fixed with the adjusted minimal fix; `OWNER` → `OQ-n`. A finding the reviewer still holds after your **second** `REJECT` becomes `STALEMATE` → `OQ-n`, never fixed. Any finding still disputed at the round cap or when the budget runs out → `OQ-n`, never fixed.
-5. If no settled `BLOCKER`/`MAJOR` remains, stop **before** any snapshot or edit and report the rulings (Step 9, `done`, or `stalemate` when only stalemates remain).
+5. If no settled `BLOCKER`/`MAJOR` remains, skip the fix loop **before** any snapshot or edit and report the rulings: go to Step 8b (end reason `done`, or `stalemate` when only stalemates remain).
 
 ### Reviewer failures (all phases)
 
@@ -161,9 +163,21 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
 
 ---
 
+## Step 8b: One-Question `WORTH` Batch
+
+1. **Offer or only list:** first check how the run ended. After a stop on `budget`, `error`, `cap`, `zero-progress`, an interruption, a refused fix phase or `NEEDS_DECISION`, only list the `WORTH` findings (`not-offered`), even when nothing is left to fix. Offer them only after `APPROVE`, a debate that left no settled `BLOCKER`/`MAJOR`, or a `clean` loop. Without `WORTH` findings go straight to Step 9.
+2. **Ask once:** save stage `worth`, then ask one question that lists every `WORTH` finding with its reason (from the latest decisions). The user can accept all, name some, or decline. Without an explicit yes edit nothing (`declined`).
+3. **Before the first edit:** apply the Step 5 checkout check (PR open, reviewed commit or working tree unchanged except for recorded fixes) and the Step 7 dirty-tree and check-confirmation gates that have not run yet. If a gate refuses, list the findings as `not-offered` with the reason. Reuse the loop's last check results only when the files have not changed since; otherwise run the confirmed checks now as the baseline. Capture the tree with the Step 7 snapshot commands into `<ledger>/worth-snapshot-tree` and save stage `worth` again with that artifact plus the earlier ones.
+4. **Edit:** make the smallest sufficient edits for the accepted findings together. Capture the tree again and write `git diff --binary --no-ext-diff --no-textconv <worth-snapshot-tree> <after-tree> -- <literal-fix-paths>` to `<ledger>/worth-batch.diff`.
+5. **Check:** re-read that diff and re-run the confirmed checks once. No reviewer call and no fix cycle follows.
+6. **Undo the whole batch** when a check that passed in the baseline now fails or your re-read finds a new defect: from the checkout root, `git apply -R --binary <ledger>/worth-batch.diff` (all or nothing). If it refuses, stop, keep the files as they are and name them. Earlier fixes and user edits stay.
+7. **Record:** mark each `WORTH` finding `applied`, `undone`, `declined` or `not-offered` in `post_fix.worth`. Say that the reviewer did not check the batch and, when checks were declined or none exist, that it was not tested.
+
+---
+
 ## Step 9: End of Run
 
-1. If the fix phase ran, rewrite `result.json` through `review_result.py write ... --local-checkout <repo_root>` with `action: "fix"`, the final `checks_status`, total `uncached_tokens`, the latest `reviewer_conversation_id` / `last_round_timestamp`, and `post_fix`: `{stop_reason, cycles, findings: {F-n: ADDRESSED|NOT_ADDRESSED}, regressions, checks_before, checks_after}`. The `verdict` stays the initial PR verdict; omit the derived fields and list only actionable finding IDs in `post_fix.findings`. Run the Step 4 handoff check again after the rewrite.
+1. If the fix phase or a `WORTH` batch ran, rewrite `result.json` through `review_result.py write ... --local-checkout <repo_root>` with `action: "fix"`, the final `checks_status`, total `uncached_tokens`, the latest `reviewer_conversation_id` / `last_round_timestamp`, and `post_fix`: `{stop_reason, cycles, findings: {F-n: ADDRESSED|NOT_ADDRESSED}, regressions, checks_before, checks_after, worth: {F-n: applied|undone|declined|not-offered}}`. The `verdict` stays the initial PR verdict; omit the derived fields and list only actionable finding IDs in `post_fix.findings`. Run the Step 4 handoff check again after the rewrite.
 2. At a terminal outcome save stage `complete`. Keep the pending stage for an explicit continuation when yielding. Run `python3 <fix_state_path> usage <ledger>` to report measured uncached tokens separately from estimates charged for attempts with unknown usage. Write the secret-redacted `<ledger>/summary.md`, then close the record and mask every file in the ledger:
    ```bash
    python3 <discuss_log_path> end <ledger> --reason done|cap|budget|error|stalemate|zero-progress
@@ -171,13 +185,13 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
    python3 <discuss_log_path> redact <ledger>
    ```
 3. Clean up the owned worktree and temporary ref (Step 3.4).
-4. Present a **compact final summary**: initial verdict; stop reason (`approve`, `needs decision`, `refused: <why>`, `nothing to fix`, `clean`, `zero progress`, `cap`, `budget`, `error`); per-cycle progress (open before → after); checks before/after or `declined`; remaining `NOT_ADDRESSED` findings and regressions; debate rulings; every `OQ-n` with its recommended default; unconfirmed items; uncovered files; token totals against `budget`; ledger path; any cleanup leftover. State plainly that all edits are uncommitted and nothing was pushed.
+4. Present a **compact final summary**: initial verdict; stop reason (`approve`, `needs decision`, `refused: <why>`, `nothing to fix`, `clean`, `zero progress`, `cap`, `budget`, `error`); per-cycle progress (open before → after); checks before/after or `declined`; remaining `NOT_ADDRESSED` findings and regressions; debate rulings; lowered findings with both severities; each `WORTH` finding with its outcome and the `SKIP` count; every `OQ-n` with its recommended default; unconfirmed items; uncovered files; token totals against `budget`; ledger path; any cleanup leftover. State plainly that all edits are uncommitted and nothing was pushed.
 
 ---
 
 ## Definition of Done
 
 - [ ] Pre-fix state was snapshotted non-destructively (when edits were made) and `checks_status` was recorded per Step 7.
-- [ ] Only settled `BLOCKER`/`MAJOR` findings and regressions were patched in the working tree; no `MINOR`, `Existing Debt`, or `OQ-n` items were edited.
+- [ ] Only settled `BLOCKER`/`MAJOR` findings and regressions were patched in the fix loop; `WORTH` findings were edited only after an explicit yes; no `Existing Debt`, `OQ-n` or held items were edited.
 - [ ] `result.json` was updated via `review_result.py write` (when the fix phase ran), the ledger was closed and redacted, and temporary worktree/ref cleanup completed.
 - [ ] No commits, pushes, merges, or remote PR comments were made; the final status report includes any remaining `OQ-n`, unconfirmed items, or uncovered files.

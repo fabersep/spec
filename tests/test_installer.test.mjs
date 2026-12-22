@@ -461,7 +461,8 @@ test('AC-01, AC-02 & FR-03: review skill offers compact output with full as defa
   const review = read('faber-pr-review');
   assert.match(review, /\| `output` \| `full` \|/);
   assert.match(review, /`output=compact`, show \*\*only\*\*/);
-  assert.match(review, /Keep `MINOR` and debt in the ledger/);
+  assert.match(review, /one line per `WORTH` finding \(ID, anchor, reason\), the `SKIP` count/);
+  assert.match(review, /Keep other `MINOR` details and debt in the ledger/);
   assert.match(review, /<review_result_path> write <ledger>/);
   assert.match(review, /Never loop beyond \*\*2 passes total\*\*/, 'the 1+1 cap of faber-pr-review stays');
 
@@ -480,4 +481,15 @@ test('AC-01, AC-02 & FR-03: review skill offers compact output with full as defa
   assert.match(fix, /\| `debate_rounds` \| `5` in `cross-model`, `0` in `standalone` \|/);
   assert.match(fix, /\| `max_fix_cycles` \| `5` \|/);
   assert.match(fix, /\| `budget` \| `500000` uncached tokens \|/);
+});
+
+test('02 FR-05, 03 FR-09, 05 FR-09: the shared decision rule ships with the skills that use it', () => {
+  const read = (file) => fs.readFileSync(path.join(PACKAGE_ROOT, 'skills', file), 'utf8');
+  const rule = read('faber-pr-review/finding-decisions.md');
+  for (const word of ['`MUST`', '`WORTH`', '`SKIP`', 'Smallest sufficient fix']) assert.ok(rule.includes(word), word);
+  assert.match(read('faber-pr-review/SKILL.md'), /\(finding-decisions\.md\)/);
+  const discuss = read('faber-discuss/SKILL.md');
+  assert.ok(discuss.includes('../faber-pr-review/finding-decisions.md'));
+  assert.ok(discuss.includes('**Consequence** (what concretely goes wrong if nothing changes)'));
+  assert.match(read('faber-pr-review-and-fix/SKILL.md'), /Without an explicit yes edit nothing/);
 });

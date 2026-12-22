@@ -3,12 +3,12 @@ id: feature.pr-review-handoff-and-fix-loop.prd
 type: prd
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-08`), boundaries, and edge cases for adding a compact output mode and machine-readable handoff file to `faber-pr-review`, plus a dedicated orchestration skill (`faber-pr-review-and-fix`) that chains review, optional cross-model finding alignment, and bounded iterative fixing (**WHAT** and **WHY**). Verification scenarios live in `acceptance_criteria.md`.
+> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-09`), boundaries, and edge cases for adding a compact output mode and machine-readable handoff file to `faber-pr-review`, plus a dedicated orchestration skill (`faber-pr-review-and-fix`) that chains review, optional cross-model finding alignment, and bounded iterative fixing (**WHAT** and **WHY**). Verification scenarios live in `acceptance_criteria.md`.
 
 ---
 
@@ -23,6 +23,7 @@ last_updated: 2026-12-21
 | **Bounded Iterative Surgical Fix & Verify Cycles (`max_fix_cycles`)** | `v0.4.0` | `P0 (Must Have)` | Developer resolving multiple `BLOCKER`/`MAJOR` defects cleanly | `Planned` |
 | **Shared Worktree, Ledger & Runner Extensions** | `v0.4.0` | `P0 (Must Have)` | The orchestration skill and the shared `faber-discuss` runner/logger | `Planned` |
 | **Multi-Agent Packaging & Per-Skill Reference Docs** | `v0.4.0` | `P0 (Must Have)` | Developer running `faber-spec init` across supported AI tools | `Planned` |
+| **Finding Decisions in Report & Handoff, One-Question `WORTH` Batch** | Next release | `P1 (Should Have)` | Developer wanting small useful fixes without extra review rounds | `Implemented` |
 
 ---
 
@@ -42,7 +43,7 @@ last_updated: 2026-12-21
 
 - **NG-01 (No Change to `faber-pr-review` Core `1+1` Cap):** `faber-pr-review` itself never runs multi-round debate loops or more than 2 passes; its existing `action=fix` mode stays backwards-compatible. Multi-round alignment and iterative fix cycles live exclusively in `faber-pr-review-and-fix`.
 - **NG-02 (No Automatic Commit, Push, Merge, or Release):** Neither skill ever commits, pushes, merges pull requests, or triggers deployments automatically.
-- **NG-03 (No Auto-Fixing `MINOR`, `Existing Debt`, or `OQ-n`):** Only settled, disk-verified technical `BLOCKER` and `MAJOR` findings trigger code edits.
+- **NG-03 (No Auto-Fixing `MINOR`, `Existing Debt`, or `OQ-n`):** Only settled, disk-verified technical `BLOCKER` and `MAJOR` findings trigger code edits. The one exception is the `WORTH` batch of `faber-pr-review-and-fix`, which is edited only after the user's explicit yes (`FR-09`).
 - **NG-04 (No Unbounded Token Burn or Infinite Loops):** Although round defaults are generous (`5` for debate and `5` for fix cycles, user-configurable) because warm prompt caches make follow-up rounds cheap, every run enforces one shared uncached token `budget` (default `500000`) covering the review pass, debate, and verification, automatic `STALEMATE` escalation after a second `REJECT` on the same finding, and an automatic zero-progress stop.
 - **NG-05 (No Unconfirmed Execution of Untrusted Tests or Scripts):** Local test/lint/build commands always require explicit user confirmation before running.
 - **NG-06 (No Skill-Calls-Skill Dependency):** The orchestration skill does not rely on a host feature for one skill to invoke another; it performs the review steps itself so it behaves the same in every supported AI tool.
@@ -60,8 +61,11 @@ last_updated: 2026-12-21
   4. Numbered owner questions (`OQ-n`, if any),
   5. Uncovered/truncated source files warning (if any),
   6. Ledger path (and token/model summary in `cross-model` mode),
-  7. Post-fix working-tree status, reported separately from the PR verdict (when `action=fix`).
-- `output=compact` omits `Existing Debt`, `MINOR` findings, and verbose narrative prose from the terminal report while still recording the full details in the ledger directory.
+  7. Post-fix working-tree status, reported separately from the PR verdict (when `action=fix`),
+  8. One line per `WORTH` finding (ID, anchor, reason) and the number of `SKIP` findings (if any),
+  9. One line per finding whose severity was lowered (ID, original and final severity, decision, reason), including lowered `SKIP` findings.
+- Each finding in item 2 also shows its decision reason (feature 03 `FR-09`).
+- `output=compact` omits `Existing Debt`, the details of `MINOR` findings beyond items 8 and 9, and verbose narrative prose from the terminal report while still recording the full details in the ledger directory.
 
 ### FR-02: Secret-Redacted Machine-Readable Handoff File (`result.json`)
 - Every `faber-pr-review` run (both engine modes, both output modes, both `review` and `fix` actions) writes a secret-redacted `result.json` inside its `0700`-permission ledger directory alongside `summary.md`.
@@ -93,6 +97,8 @@ last_updated: 2026-12-21
 
 - All known secret patterns are masked in `result.json` before the run finishes, matching the redaction guarantee of `summary.md`.
 - **Optional field (schema version 1):** `verified_record_sha256` (string) binds the file to the verified record it was derived from. Readers of version 1 that do not know it keep working; this writer always sets it and `check` requires it.
+- **Optional decision fields (schema version 1):** the handoff may carry one separate top-level list of decisions, with the ID, original severity, final severity, decision and reason of every decided finding, plus the full finding details for each `WORTH` finding, and the number of `SKIP` findings. The entries of `actionable_findings` and all other existing fields keep exactly their present shape, because existing readers compare them field by field. `minor_count` still counts all verified `MINOR` findings. Readers that do not know these fields keep working.
+- **Decisions in the verified record:** the record keeps the original severity, final severity, decision and reason of each decided finding, and the handoff derives its decision fields from it. A new record is refused, naming the finding, when a decision or reason is missing or when the decision contradicts the final severity (feature 03 `FR-09`). A record saved before this change stays readable, and its decisions are shown as not recorded.
 - **Verified record (`<ledger>/verified.json`):** right after disk verification and before any report, the review saves the verified set with `review_result.py record`: the pinned `target`, `base_sha`, `head_sha` (or a `diff_fingerprint` for `working-tree`), the confidence threshold, every candidate with its `disposition` (`actionable`, `unconfirmed`, `minor`, `debt`, `rejected`, `below-threshold`, `duplicate`), the `OQ-n` items and the uncovered files. The record is refused when a disposition contradicts the confidence rubric (for example a verified `MAJOR` at or above the threshold recorded as `minor`), or when a `duplicate` points to a rejected candidate, another duplicate, or one reported less strongly than the duplicate itself would be. Raw reviewer suggestions are never recorded as verified. The record is `0600`, masked and repository-relative like `result.json`, and both files are saved already masked the way the end-of-run ledger redaction masks raw text, so that redaction leaves them unchanged.
 - **Derived, never retyped:** `actionable_findings`, `unconfirmed_critical`, `minor_count`, `existing_debt_count`, `owner_questions`, `uncovered_files` and `verdict` come from the record. Any of them a draft supplies must match exactly; a missing or extra finding ID is named and nothing is written. The writer adds one generated verified block (with each finding's evidence and minimal fix) to `summary.md` and prints it, so the full and compact reports copy the same set. `result.json` is written last, so a refused write leaves no new handoff.
 - **No stale stand-in:** saving a new record keeps any earlier `result.json` as `result.superseded-<time>.json`. `check` re-reads the record next to the handoff and refuses a missing handoff, a missing or changed record, a result without the binding, or (with `--head`) a different reviewed head, and names the recovery step.
@@ -106,8 +112,8 @@ last_updated: 2026-12-21
 - Performs the `faber-pr-review` review steps itself (same agent, read-only, `output=compact`) by following that skill's procedure, writing into the orchestrator's single ledger directory and producing `result.json` there (`NG-06`); the review pass counts against the orchestrator's `budget`.
 - Reads the handoff with `review_result.py check <ledger>/result.json --head <pinned head>` (no `--head` for a `working-tree` target) before branching; an invalid, stale or unfinished handoff stops the run with the reason and no fix phase. A continuation saved at stage `review` resumes the review and runs this check once the handoff is written.
 - Branches deterministically on `verdict`:
-  - **`APPROVE`:** Exits immediately with a concise confirmation that no actionable issues were found, making zero edits and zero additional model calls.
-  - **`NEEDS_DECISION`:** Exits without editing code and presents only the numbered `OQ-n` owner questions, unconfirmed `BLOCKER`/`security` items, and uncovered files.
+  - **`APPROVE`:** Confirms concisely that no actionable issues were found and makes zero additional model calls. Without `WORTH` findings it exits immediately with zero edits; with them it makes the offer in `FR-09`, and only an accepted batch edits files.
+  - **`NEEDS_DECISION`:** Exits without editing code and presents only the numbered `OQ-n` owner questions, unconfirmed `BLOCKER`/`security` items, uncovered files, and the decision lines of `FR-01` (items 8 and 9).
   - **`REQUEST_CHANGES`:** Proceeds to `FR-04` and `FR-05` using only the verified `BLOCKER` and `MAJOR` findings. Any `OQ-n`, unconfirmed critical items, and uncovered files in the same result are never edited and are always carried into the final report.
 
 ### FR-04: Warm-Cache Cross-Model Alignment Before Fixing (`debate_rounds`)
@@ -116,9 +122,11 @@ last_updated: 2026-12-21
 - If the active agent agrees with every verified `BLOCKER`/`MAJOR` finding after checking files on disk, debate is skipped (`0` rounds).
 - If the active agent disputes any finding, it sends only the disputed finding IDs, rulings, and disk evidence for up to `debate_rounds` rounds. Debate replies end with `CONTINUE` or `DONE`.
 - Each disputed finding is settled as `ACCEPT` (will be fixed), `REJECT` (agreed false positive, dropped and logged), `PARTIAL` (adjusted minimal fix), or `OWNER` / `STALEMATE` (any finding still open after the author's second `REJECT` becomes `STALEMATE`, moves to `OQ-n`, and is never auto-fixed).
+- **Agreed lower severity:** when the author shows that a finding is true but only `MINOR` and the reviewer agrees, the finding is settled as `PARTIAL`, leaves the fix list and gets `WORTH` or `SKIP` (a security finding gets `SKIP` only with separate, explicit agreement to skip it). This is the only way to lower a `BLOCKER` or security finding without the owner. The initial verdict does not change.
+- **Final decisions after debate:** the verified record and the initial handoff stay as they were written. The final severity, decision and reason of each finding changed by debate or by an owner answer are saved separately in the ledger, with the owner questions they close. The fix list, the `WORTH` offer, the final summary and every continuation use the latest saved decision, and otherwise the one in the verified record.
 - Any disputed finding still unresolved when `debate_rounds` is reached, when `debate_rounds=0`, or when the `budget` runs out becomes `OQ-n` and is never auto-fixed. If the `budget` runs out during debate, the skill stops before the fix loop.
-- In `standalone` mode there is no second model: the active agent's disk verification (as in `faber-pr-review`) drops false positives, and every remaining verified `BLOCKER`/`MAJOR` finding goes to the fix loop without debate.
-- If no settled `BLOCKER`/`MAJOR` finding remains after debate, the skill exits without taking a snapshot or editing files and reports the outcome plus any `OQ-n`.
+- In `standalone` mode there is no second model: the active agent's disk verification (as in `faber-pr-review`) drops false positives, and every remaining verified `BLOCKER`/`MAJOR` finding goes to the fix loop without debate, except a finding whose severity waits for the owner as an `OQ-n` (feature 03 `FR-09`), which is not edited in this run.
+- If no settled `BLOCKER`/`MAJOR` finding remains after debate, the skill skips the fix loop without a snapshot or edits and reports the outcome plus any `OQ-n`; `WORTH` findings are then offered when `FR-09` allows it.
 
 ### FR-05: Budget- & Progress-Bounded Iterative Surgical Fix Loop (`max_fix_cycles`)
 - Enforces the same pre-fix safety gates as `faber-pr-review`: refuses closed/merged PRs, stops for explicit confirmation on a dirty working tree (and before touching any file with pre-existing uncommitted edits), and takes a non-destructive pre-fix snapshot that never alters the user's git stash. A strict line-ending setting does not stop the snapshot, and the repository's Git configuration stays unchanged. For commit targets, the orchestrated fix requires a positive handoff flag and a fresh check that the original checkout is still at the reviewed commit before edits. For an explicit working-tree target, recheck the pinned base and fingerprint before the first edit. Include fixes to reviewed files that began untracked in both cycle and cumulative diffs against the pre-fix snapshot. Exclude unrelated changes and the ledger. If the applicable check fails or cannot be completed, stop without editing and explain how to recover. The working-tree pre-edit check uses the same capture rules and diagnostics as the review. Continuations with recorded edits use the saved baseline and fix-diff checks below.
@@ -161,6 +169,16 @@ last_updated: 2026-12-21
 - Updates both plugin manifests (`plugin.json`, `.claude-plugin/plugin.json`), `docs/skills/faber-pr-review.md`, a new `docs/skills/faber-pr-review-and-fix.md`, `README.md`, `docs/guide.md`, `docs/master-prd.md`, `docs/architecture.md`, `docs/features/README.md`, and automated test suites (`npm test`, Node and Python).
 - Adds zero idle token overhead when not invoked.
 
+### FR-09: One-Question `WORTH` Batch
+- **When:** `faber-pr-review-and-fix` offers the `WORTH` findings once, at the end of a run that returned `APPROVE`, had no settled `BLOCKER`/`MAJOR` finding left to fix after debate, or ended its fix loop as clean. A stop on budget, error, cap, zero progress or interruption is checked first and always wins, also when it leaves no settled finding to fix; then, and when fixing is refused (for example a closed pull request), the findings are only listed.
+- **Question:** one question lists every `WORTH` finding with its reason. The user can accept all, name some, or decline. Without an explicit yes nothing is edited.
+- **Edits:** accepted findings are fixed together in one batch, under the same safety gates and local-check confirmation as `FR-05`, with a snapshot taken right before the batch.
+- **Baseline:** the check results from right before the batch decide what counts as a new failure. Results of the fix loop are reused only when the files have not changed since; otherwise, as after an `APPROVE`, the confirmed checks run once before the first edit.
+- **Check:** the author re-reads the batch diff and re-runs the confirmed checks once. No reviewer call and no further fix cycle starts for the batch.
+- **Undo:** if a check that passed before the batch fails after it, or the re-read finds a new defect, the whole batch is undone and earlier fixes and user edits stay. If the batch cannot be undone cleanly, the skill stops, keeps the files as they are and names them.
+- **Interruption:** an interrupted offer or batch is not resumed. An explicit continuation starts no batch edit, check or undo; it compares the files with the snapshot from before the batch, names those that changed, leaves them as they are and ends the run. The user decides what to keep. This replaces the `FR-05` continuation rules for this step only.
+- **Report:** the summary lists each `WORTH` finding as applied, undone, declined or not offered, and says that the reviewer did not check the batch. When checks were declined or none exist, it says the batch was not tested. The initial verdict does not change.
+
 ---
 
 ## 5. Primary User / Execution Flow
@@ -170,13 +188,13 @@ flowchart TD
     A["User invokes faber-pr-review-and-fix<br/>(target, engine_mode, debate_rounds, max_fix_cycles)"] --> W["Pin commits, open one shared ledger,<br/>create owned review worktree (PR/branch targets)"]
     W --> B["Review pass p1-r1 (faber-pr-review steps, output=compact)<br/>-> ledger/result.json"]
     B --> C{"verdict"}
-    C -->|APPROVE| Z1["Stop: zero edits, zero extra calls"]
+    C -->|APPROVE| Z1["No fix loop, zero extra calls"]
     C -->|NEEDS_DECISION| Z2["Stop without editing:<br/>OQ-n / unconfirmed / uncovered"]
     C -->|REQUEST_CHANGES| D{"cross-model & debate_rounds > 0<br/>& any disputed BLOCKER/MAJOR?"}
     D -->|No| E{"Settled BLOCKER/MAJOR left?"}
     D -->|Yes| F["Debate p2-r1..n on the same conversation<br/>(ACCEPT / REJECT / PARTIAL / STALEMATE->OQ-n)"]
     F --> E
-    E -->|No| Z4["Stop without editing: report rulings and OQ-n"]
+    E -->|No| Z4["No fix loop: report rulings and OQ-n"]
     E -->|Yes| G["Pre-fix safety gates, confirm checks once,<br/>non-destructive snapshot"]
     G --> H["Fix cycle k: surgical patch + checks,<br/>sync worktree, verify p3-r k"]
     H --> I{"Open BLOCKER/MAJOR = 0?"}
@@ -184,7 +202,11 @@ flowchart TD
     I -->|No| J{"Progress made &<br/>k < max_fix_cycles &<br/>budget left?"}
     J -->|Yes| H
     J -->|No| Z3
-    Z1 & Z2 & Z3 & Z4 --> X["Remove owned worktree and temp ref (PR/branch targets)"]
+    Z1 & Z3 & Z4 --> Q{"WORTH findings left & FR-09<br/>allows the offer?"}
+    Q -->|"Yes, user accepts"| WB["One batch: snapshot, edit, re-read,<br/>checks once; undo on a new failure"]
+    Q -->|"No or declined"| X
+    WB --> X
+    Z2 --> X["Remove owned worktree and temp ref (PR/branch targets)"]
 ```
 
 ---
@@ -193,11 +215,11 @@ flowchart TD
 
 | Condition | Expected System Response |
 | :--- | :--- |
-| **Review returns `APPROVE`** | Stops immediately with a short confirmation; no edits, no debate, no extra model calls. |
-| **Review returns `NEEDS_DECISION`** | Never edits code; presents only `OQ-n`, unconfirmed critical items, and uncovered files. |
+| **Review returns `APPROVE`** | Gives a short confirmation; no debate and no extra model calls. Stops without edits when there is no `WORTH` finding; otherwise offers them in one question (`FR-09`). |
+| **Review returns `NEEDS_DECISION`** | Never edits code; presents only `OQ-n`, unconfirmed critical items, uncovered files, and the decision lines of `FR-01`. |
 | **`REQUEST_CHANGES` with open `OQ-n` too** | Fixes only settled technical `BLOCKER`/`MAJOR` findings; lists every `OQ-n` in the final report and never claims a clean result while they remain. |
 | **All findings agreed without dispute** | Zero debate rounds; proceeds straight to fixing. |
-| **Debate leaves no settled `BLOCKER`/`MAJOR`** | Exits without snapshot or edits and reports the rulings. |
+| **Debate leaves no settled `BLOCKER`/`MAJOR`** | Skips the fix loop without snapshot or edits and reports the rulings; `WORTH` findings are offered when `FR-09` allows it. |
 | **Disputed finding still open after the second `REJECT`** | Marked `STALEMATE`, moved to `OQ-n`, never patched. |
 | **Reviewer quota/auth failure** | Reports the exact failure, keeps uncommitted edits, offers `standalone` continuation or clean exit; no silent model switch. |
 | **Reviewer opens a new conversation instead of resuming** | Tells the user (old/new ID), discards the reply, re-sends the round as a compact cold packet, records the new ID. |
@@ -214,6 +236,10 @@ flowchart TD
 | **Worktree cleanup fails** | Reports the exact leftover path or ref in the final output. |
 | **Handoff draft omits a verified finding or adds an unknown one** | The writer refuses it, naming the IDs; no `result.json` is written and the review is not reported as complete. |
 | **A new run in the same ledger stops before writing its handoff** | The earlier result is kept as `result.superseded-<time>.json`; `check` refuses the missing handoff and names the recovery step. |
+| **The user declines or does not answer the `WORTH` offer** | Nothing is edited; the findings stay listed in the summary. |
+| **A check passes before the `WORTH` batch and fails after it** | The whole batch is undone; earlier fixes and user edits stay, and the summary names the failed check. |
+| **The run stops on zero progress, cap, budget or an error, in debate or in the fix loop** | `WORTH` findings are listed but not offered. |
+| **The run is interrupted during the `WORTH` offer or batch** | The batch is not resumed; a continuation names the files changed since the snapshot, leaves them as they are and ends (`FR-09`). |
 
 ---
 
@@ -243,3 +269,6 @@ flowchart TD
 | 2026-12-20 | approval | Scope of the preceding waiver | owner | none | Approved for implementation and testing | private |
 | 2026-12-21 | waiver | `FR-05` pre-fix snapshot under a strict line-ending setting, `AC-60` | Claude | none | Owner accepted the verified review finding and waived a separate spec discussion | private |
 | 2026-12-21 | approval | Scope of the preceding waiver | owner | none | Approved for implementation and testing | private |
+| 2026-12-22 | discussion | `NG-03`, `FR-01`–`FR-04` (finding decisions), `FR-09`, §5, §6 (approval, needs-decision, debate and `WORTH` rows); `AC-01`, `AC-07`, `AC-14`, `AC-61`–`AC-90` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
+| 2026-12-22 | waiver | `FR-09` (interruption), §6 (interrupted `WORTH` offer or batch); `AC-88`–`AC-90`, changed after the preceding discussion | Claude Opus 5.6 | none | Owner chose to skip another review round for these changes | private |
+| 2026-12-22 | approval | items of the preceding 2026-12-22 discussion and waiver rows | owner | none | Approved by the owner for implementation | private |

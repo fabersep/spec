@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -157,6 +157,22 @@ last_updated: 2026-12-21
 | `AC-139` | `FR-04` | Sandboxed Claude | An unavailable sign-in is reported as not resumable | `Implemented` (`test_faber_discuss.py`) |
 | `AC-140` | `FR-04` | Sandboxed Claude | A conversation started outside the sandbox continues inside it | `Implemented` (`test_faber_discuss.py`) |
 | `AC-141` | `FR-04` | Sandboxed Claude | A conversation kept in the ledger is not launched without a sign-in and can be retried | `Implemented` (`test_faber_discuss.py`) |
+| `AC-142` | `FR-05` | Finding Decisions | A finding ruled valid is recorded with a decision and a reason | `Verified` (`test_faber_discuss.py`: `test_ac_142_*`) |
+| `AC-143` | `FR-05` | Finding Decisions | A rejected finding has no decision | `Verified` (`test_faber_discuss.py`: `test_ac_143_*`) |
+| `AC-144` | `FR-05` | Finding Decisions | The review request asks what goes wrong if nothing changes | `Pending` |
+| `AC-145` | `FR-05` | Finding Decisions | A finding without a consequence line is still checked | `Pending` |
+| `AC-146` | `FR-05` | Finding Decisions | The next round carries a lowered severity with its evidence | `Pending` |
+| `AC-147` | `FR-05` | Finding Decisions | A `BLOCKER` keeps its severity without agreement | `Pending` (partial: `test_faber_discuss.py`: `test_ac_147_*`) |
+| `AC-148` | `FR-05` | Finding Decisions | A `WORTH` finding is in the text the reviewer reads last | `Pending` |
+| `AC-149` | `FR-05` | Finding Decisions | A `WORTH` finding alone starts no extra round | `Pending` |
+| `AC-150` | `FR-05` | Finding Decisions | The report has a decision table and a `SKIP` count | `Pending` (partial: `test_faber_discuss.py`: `test_ac_150_ac_151_*`) |
+| `AC-151` | `FR-05` | Finding Decisions | A skipped finding that was lowered is listed | `Pending` (partial: `test_faber_discuss.py`: `test_ac_150_ac_151_*`) |
+| `AC-152` | `FR-05` | Finding Decisions | A ledger without decisions can still be counted | `Verified` (`test_faber_discuss.py`: `test_ac_152_ac_156_*`) |
+| `AC-153` | `FR-05` | Finding Decisions | A finding returns to `MUST` when the author accepts the objection | `Verified` (`test_faber_discuss.py`: `test_ac_153_ac_154_*`) |
+| `AC-154` | `FR-05` | Finding Decisions | Statistics use the latest decision | `Verified` (`test_faber_discuss.py`: `test_ac_153_ac_154_*`) |
+| `AC-155` | `FR-05` | Finding Decisions | A lowered `MAJOR` the reviewer did not read is marked | `Pending` (partial: `test_faber_discuss.py`: `test_ac_155_*`) |
+| `AC-156` | `FR-05` | Finding Decisions | A ledger without decisions can be continued | `Pending` (partial: `test_faber_discuss.py`: `test_ac_152_ac_156_*`) |
+| `AC-157` | `FR-05` | Finding Decisions | A reduced solution is sent back to the reviewer | `Pending` |
 
 ---
 
@@ -892,3 +908,85 @@ last_updated: 2026-12-21
 - **GIVEN:** A conversation that exists only in the ledger's session folder, and a sign-in check that fails
 - **WHEN:** Its next round runs, and later runs again with a new tag after the sign-in works
 - **THEN:** The first run exits `2` with the recovery step, without starting the reviewer or charging usage, AND the later run continues the same conversation.
+
+### Group J: Decision per Finding (`FR-05`)
+
+#### Scenario AC-142: Valid finding gets a decision
+- **GIVEN:** A discussion round in which the author rules one finding valid.
+- **WHEN:** The ruling is saved.
+- **THEN:** The ledger holds the reviewer's severity, the final severity, one of `MUST`, `WORTH` or `SKIP`, and a one-sentence reason for that finding.
+
+#### Scenario AC-143: Rejected finding gets no decision
+- **GIVEN:** A finding the author rejects as a wrong claim.
+- **WHEN:** The ruling is saved.
+- **THEN:** The ledger shows the rejection and no decision for that finding.
+
+#### Scenario AC-144: Reviewer is asked for the consequence
+- **GIVEN:** A new discussion.
+- **WHEN:** The first round is sent.
+- **THEN:** The request asks the reviewer to state, for each finding, what concretely goes wrong if nothing changes.
+
+#### Scenario AC-145: Missing consequence does not drop a finding
+- **GIVEN:** A reviewer reply with a `MAJOR` finding that states no consequence.
+- **WHEN:** The author rules on the reply.
+- **THEN:** The finding has a ruling based on the files on disk.
+
+#### Scenario AC-146: Lowered severity reaches the reviewer
+- **GIVEN:** A `MAJOR` finding the author lowers to `MINOR`, and another round that is due.
+- **WHEN:** That round is sent.
+- **THEN:** It shows both severities, the evidence and the decision for the finding.
+
+#### Scenario AC-147: Blocker is not lowered alone
+- **GIVEN:** A `BLOCKER` finding the author considers `MINOR`, with no acceptance from the reviewer or the owner.
+- **WHEN:** The run ends.
+- **THEN:** The finding is reported as an open `BLOCKER`.
+
+#### Scenario AC-148: Useful findings are applied before the last read
+- **GIVEN:** A `WORTH` finding on the draft spec and another round that is due.
+- **WHEN:** That round is sent.
+- **THEN:** The spec text given to the reviewer contains the change.
+
+#### Scenario AC-149: Late useful finding starts no round
+- **GIVEN:** A reply with no open `BLOCKER` or `MAJOR` finding and one new `WORTH` finding.
+- **WHEN:** The author finishes ruling.
+- **THEN:** The run ends without another reviewer call and lists the finding as open.
+
+#### Scenario AC-150: Final report shows the decisions
+- **GIVEN:** A finished run with one `MUST`, one `WORTH` and two `SKIP` findings, none of them lowered.
+- **WHEN:** The final report is shown.
+- **THEN:** It lists the `MUST` and `WORTH` findings with both severities, decision and reason, and gives the number of `SKIP` findings as 2.
+
+#### Scenario AC-151: Lowered and skipped finding stays visible
+- **GIVEN:** A finding lowered from `MAJOR` to `MINOR` and decided as `SKIP`.
+- **WHEN:** The final report is shown.
+- **THEN:** The finding is listed with both severities and the reason.
+
+#### Scenario AC-152: Older ledger without decisions
+- **GIVEN:** A ledger saved before decisions existed.
+- **WHEN:** Its statistics are requested.
+- **THEN:** They are produced and show the decisions as not recorded.
+
+#### Scenario AC-153: Accepted objection restores the must
+- **GIVEN:** A `MAJOR` lowered to `MINOR` with the decision `WORTH`, and a reviewer who contests it.
+- **WHEN:** The author accepts the objection.
+- **THEN:** The latest decision of the finding is `MUST` with severity `MAJOR`.
+
+#### Scenario AC-154: Changed decision is counted once
+- **GIVEN:** A finding whose decision changed from `WORTH` to `MUST`.
+- **WHEN:** The statistics are produced.
+- **THEN:** The finding is counted once, as `MUST`.
+
+#### Scenario AC-155: Unchecked lowering is labelled
+- **GIVEN:** A `MAJOR` lowered after the last round.
+- **WHEN:** The final report is shown.
+- **THEN:** The finding is marked as not checked by the reviewer.
+
+#### Scenario AC-156: Older ledger can be continued
+- **GIVEN:** A ledger saved before decisions existed.
+- **WHEN:** It is continued with a new round.
+- **THEN:** The new round runs, and earlier findings show their decisions as not recorded.
+
+#### Scenario AC-157: Reviewer sees the smaller solution
+- **GIVEN:** A valid finding the author ruled `PARTIAL` with a smaller fix, and another round that is due.
+- **WHEN:** That round is sent.
+- **THEN:** It states the smaller fix and what was left out.

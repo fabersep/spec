@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -110,6 +110,20 @@ last_updated: 2026-12-21
 | `AC-74` | `FR-04` | Boundary | A secret in a changed binary file pauses external review | `Pending` — `test_feature03_AC74_secret_in_changed_tracked_or_staged_binary_sets_indicator` |
 | `AC-75` | `FR-04` | Boundary | Binary content beyond the budget stops the capture | `Pending` — `test_feature03_AC75_tracked_binary_over_budget_stops_capture` |
 | `AC-76` | `FR-01` | Boundary | A symbolic link to the checkout still captures new files | `Pending` — `test_feature03_AC76_symlinked_checkout_path_captures_new_files` |
+| `AC-77` | `FR-09` | Finding Decisions | Verified findings carry a decision and a reason | `Pending` |
+| `AC-78` | `FR-09` | Finding Decisions | A final `MAJOR` is decided as `MUST` | `Pending` (partial: `test_pr_review_handoff.py`: `test_AC63_AC64_*`) |
+| `AC-79` | `FR-09` | Finding Decisions | A `MAJOR` without real consequence becomes `MINOR` | `Pending` |
+| `AC-80` | `FR-09` | Finding Decisions | The verdict uses the final severity | `Verified` (`test_pr_review_handoff.py`: `test_feature03_AC80_*`) |
+| `AC-81` | `FR-09` | Finding Decisions | The author cannot lower a `BLOCKER` alone | `Pending` (partial: `test_pr_review_handoff.py`: `test_feature03_AC81_*`) |
+| `AC-82` | `FR-09` | Finding Decisions | A `MINOR` security finding is `WORTH` without agreement | `Pending` (partial: `test_pr_review_handoff.py`: `test_feature03_AC81_*`) |
+| `AC-83` | `FR-09` | Finding Decisions | Existing debt is listed without a decision | `Pending` |
+| `AC-84` | `FR-09` | Finding Decisions | The cross-model request asks what goes wrong if nothing changes | `Pending` |
+| `AC-85` | `FR-09` | Finding Decisions | `action=fix` does not edit `WORTH` findings | `Pending` |
+| `AC-86` | `FR-09` | Finding Decisions | A finding waiting for the owner is held out of fixes | `Pending` (partial: `test_pr_review_handoff.py`: `test_feature03_AC86_*`) |
+| `AC-87` | `FR-09` | Finding Decisions | A security finding stays `WORTH` when only its severity was agreed | `Pending` (partial: `test_pr_review_handoff.py`: `test_feature03_AC81_*`) |
+| `AC-88` | `FR-09` | Finding Decisions | A required finding gets the smallest sufficient fix | `Pending` |
+| `AC-89` | `FR-09` | Finding Decisions | Reducing a fix does not lower the finding | `Pending` |
+| `AC-90` | `FR-09` | Finding Decisions | The reason names what was left out | `Pending` |
 
 ---
 
@@ -614,3 +628,75 @@ last_updated: 2026-12-21
 - **GIVEN:** a new file and a checkout path that is a symbolic link to the checkout root.
 - **WHEN:** the working-tree capture runs through that path.
 - **THEN:** it includes the new file with the same fingerprint as the direct path.
+
+### Decision per finding (`FR-09`)
+
+#### Scenario AC-77: Every verified finding gets a decision
+- **GIVEN:** A review with verified `MAJOR` and `MINOR` findings above the threshold.
+- **WHEN:** The full report is shown.
+- **THEN:** Each of these findings has a decision and a one-sentence reason.
+
+#### Scenario AC-78: Major finding is always a must
+- **GIVEN:** A verified finding whose final severity is `MAJOR`.
+- **WHEN:** The author decides on it.
+- **THEN:** Its decision is `MUST`.
+
+#### Scenario AC-79: Unneeded major is lowered with evidence
+- **GIVEN:** A `MAJOR` finding about input that an earlier step already blocks.
+- **WHEN:** The author decides on it.
+- **THEN:** The report shows it as lowered from `MAJOR` to `MINOR` with the quoted code that blocks the input.
+
+#### Scenario AC-80: Lowered finding does not block approval
+- **GIVEN:** A fully covered review whose only finding was lowered from `MAJOR` to `MINOR`, with no owner question or unconfirmed item.
+- **WHEN:** The verdict is set.
+- **THEN:** It is `APPROVE`.
+
+#### Scenario AC-81: Blocker disagreement goes to the owner
+- **GIVEN:** A verified `BLOCKER` the author considers `MINOR`.
+- **WHEN:** The report is shown.
+- **THEN:** The finding is still a `BLOCKER` and an `OQ-n` states the disagreement with its evidence.
+
+#### Scenario AC-82: Security finding is not skipped alone
+- **GIVEN:** A verified `MINOR` security finding and no agreement from the reviewer or the owner to skip it.
+- **WHEN:** The author decides on it.
+- **THEN:** Its decision is `WORTH`.
+
+#### Scenario AC-83: Existing debt has no decision
+- **GIVEN:** A review that lists an issue on an untouched line.
+- **WHEN:** The full report is shown.
+- **THEN:** The issue is under **Existing Debt** without a decision.
+
+#### Scenario AC-84: Reviewer is asked for the consequence
+- **GIVEN:** A review in `cross-model` mode.
+- **WHEN:** The review request is sent.
+- **THEN:** It asks the reviewer to state, for each finding, what concretely goes wrong if nothing changes.
+
+#### Scenario AC-85: Fix mode leaves useful findings alone
+- **GIVEN:** A review with one `MAJOR` and one `WORTH` finding.
+- **WHEN:** `faber-pr-review` runs with `action=fix`.
+- **THEN:** The working tree has no edit for the `WORTH` finding.
+
+#### Scenario AC-86: Contested severity is not fixed automatically
+- **GIVEN:** A `standalone` review with `action=fix` and a `BLOCKER` whose severity the author disputes.
+- **WHEN:** The fixes are applied.
+- **THEN:** No file is edited for that finding.
+
+#### Scenario AC-87: Lower severity is not permission to skip
+- **GIVEN:** A security finding for which the reviewer accepted `MINOR` but said nothing about skipping.
+- **WHEN:** The author decides on it.
+- **THEN:** Its decision is `WORTH`.
+
+#### Scenario AC-88: Oversized fix is reduced
+- **GIVEN:** A `MUST` finding whose proposed fix has one part that removes the consequence and one part that does not serve it.
+- **WHEN:** The author decides on the fix.
+- **THEN:** The fix of the finding contains only the part that removes the consequence.
+
+#### Scenario AC-89: Smaller fix keeps the decision
+- **GIVEN:** A `MAJOR` finding whose proposed fix the author reduces.
+- **WHEN:** The report is shown.
+- **THEN:** The finding is still `MAJOR` with the decision `MUST`.
+
+#### Scenario AC-90: Left-out part is reported
+- **GIVEN:** A finding whose proposed fix the author reduced.
+- **WHEN:** The report is shown.
+- **THEN:** Its reason says which part was left out and why.

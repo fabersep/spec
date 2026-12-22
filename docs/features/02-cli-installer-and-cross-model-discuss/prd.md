@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -21,6 +21,7 @@ last_updated: 2026-12-21
 | **Claude Code / Desktop Plugin Support** | `v0.2.0` | `P0 (Must Have)` | Developer using Claude Code or Desktop | `Implemented` |
 | **Cross-Model Design & Spec Review (`faber-discuss`)** | `v0.2.0` | `P0 (Must Have)` | Developer wanting a second-model review | `Implemented` |
 | **Codex as a reviewer CLI (`faber-discuss`, `faber-pr-review` cross-model)** | `v0.7.0` | `P1 (Should Have)` | Developer whose second model is OpenAI Codex | `Implemented` |
+| **Decision per finding in `faber-discuss` (`MUST` / `WORTH` / `SKIP`)** | Next release | `P1 (Should Have)` | Developer deciding which review findings deserve the work | `Implemented` |
 
 ---
 
@@ -133,7 +134,16 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
   - *Cumulative sessions:* on reviewer programs that report cumulative session usage, a measured round records which earlier unknown attempts its cost covers. An unknown attempt is covered only when it belongs to the same conversation and the same phase, started after the baseline round that the cost difference is computed from, its runner ended before this round was dispatched, and the counters did not decrease. A covered attempt counts as zero, whatever was recorded for it before or after, because the covering round's cost already includes it; a measured amount recorded for it earlier is superseded, so the shared total equals the covering difference once, whichever arrives first. Ambiguous coverage, a new conversation, a counter reset, a different phase or a fallback to reported totals keeps the reservation.
   - *Reporting:* the runner's totals, a stopped launch, the statistics and the final summary show measured usage, the amount reserved for unknown usage and the remaining allowance on separate labelled lines; reserved amounts are called estimates, never provider charges.
   - *Callers:* `faber-pr-review` keeps its existing dispatch behavior for every reviewer call. The review-and-fix loop keeps its own reservation (`FR-06`/`FR-07` of feature 05) as the single owner. Default allowance, caps, phase ceilings and reviewer selection do not change.
-- **Compact return and cost reporting:** Return approximately 400 words of narrative to the main session plus a compact statistics table and ledger reference: outcome, critical unanswered questions, all defaulted choices with effects and reviewer disposition, open minor findings, review coverage, and next step. Keep full details in `summary.md`; if the assumption list cannot fit, include a concise complete decision table separately rather than omit choices. Distinguish measured reviewer usage, measured author usage when available, and main-context growth. Label unavailable measurements unknown; the reviewer budget is not a total-cost guarantee. The actual loop author model is recorded as the author.
+- **Compact return and cost reporting:** Return approximately 400 words of narrative to the main session plus a compact statistics table and ledger reference: outcome, critical unanswered questions, all defaulted choices with effects and reviewer disposition, the finding decisions (`FR-05`), review coverage, and next step. Keep full details in `summary.md`; if the assumption list cannot fit, include a concise complete decision table separately rather than omit choices. Distinguish measured reviewer usage, measured author usage when available, and main-context growth. Label unavailable measurements unknown; the reviewer budget is not a total-cost guarantee. The actual loop author model is recorded as the author.
+
+### FR-05: Decision per Finding (`faber-discuss`)
+- **Shared rule:** every finding the author rules valid, in full or in part, gets a final severity, a decision (`MUST`, `WORTH` or `SKIP`) and a one-sentence reason, following the shared decision rule in feature 03 `FR-09`. The ruling says whether the claim is right; the decision says whether it is worth doing. A rejected finding gets no decision, and a finding that waits for the owner gets one after the answer.
+- **Consequence from the reviewer:** each finding the reviewer raises states what concretely goes wrong if nothing changes. When the line is missing, the finding is still checked and the author works out the consequence; a finding is never dropped only because the line is missing.
+- **Lowering a severity:** the author sends the lowered severity, its evidence and the decision with the rulings of the next round, so the reviewer can contest it. A `BLOCKER` or security finding keeps its severity until the reviewer accepts the lower one or the owner decides. A contested change follows the existing stalemate rule; when the author gives in, the finding returns to its earlier severity and is `MUST` again if that is `BLOCKER` or `MAJOR`. When no further round runs, a lowered `MAJOR` is reported as not checked by the reviewer.
+- **Smaller solution:** when the finding is right but the proposed change is larger than needed, the author rules it `PARTIAL` with the smallest sufficient fix (feature 03 `FR-09`) and says what was left out. The reviewer sees this in the next round and can contest it only by naming a consequence that remains.
+- **Applying decisions:** `MUST` findings are resolved in the design or spec as today. The author applies `WORTH` findings to the draft without asking, before the last round the reviewer reads. A `WORTH` finding alone never starts another round; one that was not applied in time is listed as open. `SKIP` findings change nothing.
+- **Record and report:** the ledger keeps the reviewer's severity, the final severity, the decision and the reason for each finding. The final report shows a table with these fields for `MUST` and `WORTH` findings and for every finding whose severity was lowered, plus the number of `SKIP` findings. When the table does not fit the compact report, it is attached separately. The statistics count the latest decision of each finding once.
+- **Older ledgers:** a ledger without decisions can still be continued and counted; missing decisions are shown as not recorded and are never guessed.
 
 ---
 
@@ -179,6 +189,9 @@ flowchart TD
 | **A symbolic link, hard-linked file or special file appears inside a ledger, or an entry is replaced between check and use** | The helper stops with an error naming the entry and leaves it and its target unchanged. |
 | **An attempt marker or accounting record is partial or unreadable** | Further launches and budget checks stop with a recovery step naming the file; the record is never counted as zero. |
 | **Two launches race on one ledger** | The per-ledger lock lets only launches that fit together dispatch. |
+| **The reviewer states no consequence for a finding** | The author checks the finding and works out the consequence; the finding is not dropped for the missing line. |
+| **The reviewer contests a lowered severity** | The finding keeps the reviewer's severity while contested and follows the existing stalemate rule (`FR-05`). |
+| **A `WORTH` finding arrives in the last round** | It is listed as open; no extra round starts for it. |
 
 ---
 
@@ -221,3 +234,6 @@ flowchart TD
 | 2026-12-21 | approval | items of the preceding waiver row | Claude Opus 5.6 | none | Approved by the owner | private |
 | 2026-12-21 | waiver | `FR-04` (Claude conversations inside a host sandbox: failed sign-in for a kept conversation, cleanup warning, unmasked transcripts) and its §6 row; `AC-138`, `AC-139`, `AC-141`, from the pull request review | Claude Opus 5.6 | none | Owner accepted the review's proposed fixes and asked for them, waiving a separate discussion. | private |
 | 2026-12-21 | approval | items of the preceding waiver row | Claude Opus 5.6 | none | Approved by the owner for implementation | private |
+| 2026-12-22 | discussion | `FR-04` (compact return), `FR-05`, §6 (three finding-decision rows); `AC-142`–`AC-156` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
+| 2026-12-22 | waiver | `FR-05` (smaller solution); `AC-157`, changed after the preceding discussion | Claude Opus 5.6 | none | Owner chose to skip another review round for these changes | private |
+| 2026-12-22 | approval | items of the preceding 2026-12-22 discussion and waiver rows | owner | none | Approved by the owner for implementation | private |
