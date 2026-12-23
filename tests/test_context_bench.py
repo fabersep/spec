@@ -1,6 +1,7 @@
 """Feature 08: context benchmark harness (bench/context_bench.py)."""
 
 import json
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -289,6 +290,21 @@ class CodexEventTests(unittest.TestCase):
             repo = str(Path(tmp) / "clone" / "repo")
             self.assertEqual(cb.protected_paths_in(f"cat {link}/.codex/AGENTS.md", os.path.realpath(repo), [str(home)]), [f"{link}/.codex/AGENTS.md"])
             self.assertEqual(cb.protected_paths_in("cat src/a.ts && rg x /usr/include", os.path.realpath(repo), [str(home)]), [])
+
+    def test_home_paths_written_as_text_are_not_access(self):
+        """BEN-132: a guide or script that only mentions a home path is valid; a real read is not."""
+        watched = ["/home/op", "~/"]
+        guide = "cat > GUIDE.md <<'EOF'\nConfig lives in ~/.config/immich/ and /home/op/.ssh/x\nEOF\n"
+        written = cb.parse_codex_events([cx("command_execution", command=f"/bin/zsh -lc {shlex.quote(guide)}", exit_code=0), CX_DONE],
+                                        "/tmp/clone/repo", watched)
+        self.assertEqual(written["outside_access"], [])
+        self.assertEqual(cb.classify(written, "", False), ("valid", ""))
+        echoed = cb.parse_codex_events([cx("command_execution", command="echo 'see ~/.config/immich/' > NOTES.md", exit_code=0), CX_DONE],
+                                       "/tmp/clone/repo", watched)
+        self.assertEqual(echoed["outside_access"], [])
+        for command in ("cat ~/.ssh/x", "cat <<EOF > a.txt\nhi\nEOF\ncat ~/.ssh/x", "cat /home/op/.ssh/x <<EOF\nhi\nEOF"):
+            real = cb.parse_codex_events([cx("command_execution", command=command, exit_code=0), CX_DONE], "/tmp/clone/repo", watched)
+            self.assertEqual(cb.classify(real, "", False), ("invalid", "outside-access"), command)
 
     def test_codex_home_has_only_the_sign_in(self):
         with tempfile.TemporaryDirectory() as tmp:

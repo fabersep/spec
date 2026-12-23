@@ -322,6 +322,16 @@ def command_kind(command: str) -> str:
     return "read" if "read" in kinds else "other"
 
 
+HEREDOC_RE = re.compile(r"(<<-?[ \t]*(['\"]?)(\w+)\2[^\n]*\n).*?\n[ \t]*\3[ \t]*(?=\n|$)", re.S)
+PRINT_LITERAL_RE = re.compile(r"\b(echo|printf)((?:\s+-\w+)*)\s+(?:\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*')")
+
+
+def without_text_literals(command: str) -> str:
+    """Drop heredoc bodies and echo/printf string literals: text written, not a path touched."""
+    command = HEREDOC_RE.sub(lambda m: m.group(1), command)
+    return PRINT_LITERAL_RE.sub(lambda m: m.group(1) + m.group(2), command)
+
+
 def outside_paths(params: dict, repo_root: str, watched: list[str]) -> list[str]:
     """Paths a tool call touched outside the clone, or watched locations named in a command (F-2)."""
     hits = []
@@ -333,6 +343,7 @@ def outside_paths(params: dict, repo_root: str, watched: list[str]) -> list[str]
             hits.append(path)
     command = params.get("CommandLine") or params.get("command") or ""
     if isinstance(command, str):
+        command = without_text_literals(command)
         hits += [w for w in watched if w and w in command]
         hits += protected_paths_in(command, repo_root, watched)
     return sorted(set(hits), key=hits.index)

@@ -3,7 +3,7 @@ id: feature.benchmark-suite.acceptance_criteria
 type: acceptance_criteria
 feature: benchmark-suite
 status: draft
-last_updated: 2026-12-19
+last_updated: 2026-12-24
 ---
 
 # Benchmark Suite — Acceptance Criteria (BDD)
@@ -147,6 +147,7 @@ last_updated: 2026-12-19
 | `BEN-129` | `FR-18` | Edge Case | An authority tier with denominator zero reports n/a without blocking the verdict | `Pending` |
 | `BEN-130` | `FR-18` | Error Handling | Section 3 rejects an unprefixed rule line | `Pending` |
 | `BEN-131` | `FR-18` | Edge Case | Measure 5 compares only content wrong statements excluding authority over-claims | `Pending` |
+| `BEN-132` | `FR-02` | Edge Case | A home path written only as text does not make a run invalid; a real read still does | `Pending` |
 
 ---
 
@@ -834,3 +835,8 @@ last_updated: 2026-12-19
 - **GIVEN:** a historical R2 reference document with zero content wrong statements and a new R4 run with one over-claimed requirement and zero content wrong statements
 - **WHEN:** measure 5 is evaluated against the reference
 - **THEN:** measure 5 compares only content wrong statements (0 vs 0, met) while measure 4 gates the over-claimed requirement separately
+
+#### Scenario BEN-132: Home path written as text is not outside access
+- **GIVEN:** a run whose command writes a guide that mentions a home path inside a heredoc body or an `echo` string, and another run whose command reads a file under the operator home
+- **WHEN:** the outside-access check scans both commands
+- **THEN:** the first run stays valid and the second run is invalid with reason `outside-access`
