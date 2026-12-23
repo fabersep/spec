@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -173,6 +173,8 @@ last_updated: 2026-12-22
 | `AC-155` | `FR-05` | Finding Decisions | A lowered `MAJOR` the reviewer did not read is marked | `Pending` (partial: `test_faber_discuss.py`: `test_ac_155_*`) |
 | `AC-156` | `FR-05` | Finding Decisions | A ledger without decisions can be continued | `Pending` (partial: `test_faber_discuss.py`: `test_ac_152_ac_156_*`) |
 | `AC-157` | `FR-05` | Finding Decisions | A reduced solution is sent back to the reviewer | `Pending` |
+| `AC-158` | `FR-04` | Round Time Limit | A round without a limit option may take 30 minutes | `Pending` (partial: `test_faber_discuss.py`: `test_ac_158_*`) |
+| `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Pending` (partial: `test_fix_state.py`: `test_ac_159_*`) |
 
 ---
 
@@ -990,3 +992,13 @@ last_updated: 2026-12-22
 - **GIVEN:** A valid finding the author ruled `PARTIAL` with a smaller fix, and another round that is due.
 - **WHEN:** That round is sent.
 - **THEN:** It states the smaller fix and what was left out.
+
+#### Scenario AC-158: Default round limit
+- **GIVEN:** A review round started without a time limit option.
+- **WHEN:** The reviewer is launched.
+- **THEN:** It may take up to 30 minutes before the round ends as a timeout.
+
+#### Scenario AC-159: Fix loop outlasts the round
+- **GIVEN:** A `faber-pr-review-and-fix` run that starts a reviewer round.
+- **WHEN:** The round uses its full time limit.
+- **THEN:** The round ends with its own timeout result; the fix loop does not stop it earlier.

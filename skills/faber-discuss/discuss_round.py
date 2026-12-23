@@ -44,7 +44,11 @@ from usage_ledger import (  # noqa: E402
 
 AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
 CLAUDE_SESSION_DIR = "claude-session"
-SIGN_IN_TIMEOUT = 10  # With the round limit it stays below the 600 s after which fix_state.py kills the runner.
+SIGN_IN_TIMEOUT = 10
+ROUND_TIMEOUT = 1800  # Default limit of one reviewer round, in seconds; large reviews need more than 10 minutes.
+EXIT_GRACE = 30  # Extra time for the CLI to report its own timeout before it is killed.
+# For a caller that also bounds the runner: always later than the runner's own limits.
+RUNNER_TIMEOUT = ROUND_TIMEOUT + EXIT_GRACE + SIGN_IN_TIMEOUT + 60
 CLAUDE_READONLY_TOOLS = "Read,Glob,Grep"
 CLAUDE_DISALLOWED_TOOLS = "Edit,Write,Bash,Agent,WebSearch,WebFetch,NotebookEdit"
 # Codex reads files only through its shell tool, so it keeps the shell inside a read-only sandbox:
@@ -607,7 +611,8 @@ def _parse(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="comma-separated accepted VERDICT tokens (default: CONTINUE,DONE)",
     )
-    parser.add_argument("--timeout", type=int, default=540)
+    parser.add_argument("--timeout", type=int, default=ROUND_TIMEOUT,
+                        help=f"seconds one reviewer round may take (default: {ROUND_TIMEOUT})")
     parser.add_argument("--unique-tag", action="store_true", help="reject previously used attempt tags")
     parser.add_argument("--spec-snapshots", action="store_true", help="require a sealed Phase 2 pair")
     parser.add_argument("--test", action="store_true", help="enforce cheapest model for testing the skill itself")
@@ -759,7 +764,7 @@ def main(argv: list[str] | None = None) -> int:
             env=env,
             capture_output=True,
             text=True,
-            timeout=args.timeout + 30,
+            timeout=args.timeout + EXIT_GRACE,
             check=False,
         )
     except (FileNotFoundError, ClaudeSignInError) as error:

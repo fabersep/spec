@@ -86,10 +86,10 @@ Only then create `<ledger>/README.md` (arguments, start time, actual loop author
 ## Step 3: Running Each Round
 
 1. Use the next unused tag after every saved prompt, snapshot, reply, attempt marker or logged tag in that phase. Create the exact prompt at `<ledger>/p<phase>-r<n>-prompt.md` using an exclusive create. When a file already exists, leave it intact and use a fresh tag. Phase 2 snapshots are created and checked by the helpers in Step 5.
-2. Execute `discuss_round.py` from the repository root (allow up to 600s command timeout):
+2. Execute `discuss_round.py` from the repository root. A round may take up to 30 minutes. When the host stops a foreground command sooner (Claude Code: 10 minutes), run it as a background command and wait for it to finish; never start a second attempt while it runs.
    ```bash
    python3 <plugin_dir>/skills/faber-discuss/discuss_round.py <ledger> p<phase>-r<n> --estimate <uncached-tokens> \
-     --unique-tag [--spec-snapshots] [--phase-ceiling <N>] --cli <cli> --model <model> [--effort <effort>] [--conversation <id>] [--add-dir <path>] [--timeout 540] [--test]
+     --unique-tag [--spec-snapshots] [--phase-ceiling <N>] --cli <cli> --model <model> [--effort <effort>] [--conversation <id>] [--add-dir <path>] [--timeout 1800] [--test]
    ```
    The runner reads the saved allowance (initial budget plus increments recorded by `continue`), and under the ledger lock checks measured usage plus reservations for unknown attempts plus `--estimate` against it, the attempt cap and any `--phase-ceiling`; it then saves the estimate with the attempt marker before dispatch.
 3. Handle exit codes:

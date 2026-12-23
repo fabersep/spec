@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -87,6 +87,7 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 ### FR-04: Model-Agnostic Cross-Model Review (`faber-discuss`)
 - `faber-discuss` must support the `agy`, `claude` and `codex` CLIs as read-only reviewers, enforcing strict read-only permissions: no file writes, and no shell execution for `agy` and `claude`. Codex reads files only through its shell tool, so it keeps the shell inside a read-only sandbox (it can read and search, never write; see `OQ-02`).
 - Every round must record normalized token usage, verdict, and findings in a structured run ledger and support a `--test` guard restricted to the cheapest test models.
+- **Round time limit:** one reviewer round may take 30 minutes by default in every skill that uses the shared runner; `--timeout <seconds>` changes it for a direct runner call. A caller that also limits the runner waits longer than the runner's own limit. When the host stops foreground commands sooner, the skill runs the round in the background and waits for it.
 - **Codex reviewer (`v0.7.0`):** `discuss_round.py` must also accept `--cli codex` and run OpenAI Codex as a read-only reviewer, so every skill that calls it (`faber-discuss`, `faber-pr-review` and `faber-pr-review-and-fix` in `cross-model` mode) can use Codex.
   - **Read-only run:** `codex exec -c sandbox_mode="read-only" -c approval_policy="never" --json --skip-git-repo-check` with the round prompt on stdin (`-`), the model by `-m` and the effort by `-c model_reasoning_effort=<effort>`. The sandbox is set by config because `codex exec resume` has no `--sandbox` flag; the read-only sandbox can read every folder, so `--add-dir` needs no Codex flag. The run is never `--ephemeral`, because later rounds resume it.
   - **Warm conversation:** round 1 records the session id from Codex's JSON events as the conversation id; later rounds run `codex exec resume <id> -` with the same read-only flags. An answer in a different session is reported like the other CLIs (exit `5`, `NEW CONVERSATION`).
@@ -237,3 +238,4 @@ flowchart TD
 | 2026-12-22 | discussion | `FR-04` (compact return), `FR-05`, §6 (three finding-decision rows); `AC-142`–`AC-156` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
 | 2026-12-22 | waiver | `FR-05` (smaller solution); `AC-157`, changed after the preceding discussion | Claude Opus 5.6 | none | Owner chose to skip another review round for these changes | private |
 | 2026-12-22 | approval | items of the preceding 2026-12-22 discussion and waiver rows | owner | none | Approved by the owner for implementation | private |
+| 2026-12-23 | waiver | `FR-04` (round time limit); `AC-158`, `AC-159` | Claude Opus 5.6 | none | Owner asked directly for a longer default limit after a large review was cut off; no cross-model discussion was run. The 30-minute value is the author's proposal. | private |

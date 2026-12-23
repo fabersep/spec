@@ -1,5 +1,8 @@
 """Exercise the fix ledger through its CLI with a local reviewer fixture."""
 
+import argparse
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -7,12 +10,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from isolated_home import isolate_home  # noqa: E402
 
 
 HELPER = Path(__file__).resolve().parents[1] / "skills" / "faber-pr-review-and-fix" / "fix_state.py"
+sys.path.insert(0, str(HELPER.parent))
+import fix_state  # noqa: E402
+import discuss_round  # noqa: E402  (fix_state puts its folder on the path)
 
 
 def setUpModule() -> None:
@@ -181,6 +188,20 @@ class FixStateTests(unittest.TestCase):
         self.assertEqual(failed_files, {path: path.read_bytes() for path in failed_files})
         rounds = [json.loads(row) for row in (self.ledger / "rounds.jsonl").read_text().splitlines()]
         self.assertEqual([(r["tag"], r["exit_code"]) for r in rounds], [("p1-r1", 4), ("p1-r2", 0)])
+
+    def test_ac_159_fix_loop_outlasts_the_round_limit(self):
+        self.save("review")
+        self.reply("VERDICT: APPROVE", 5)
+        self.attempt(1, 30)
+        limit = json.loads((self.ledger / "rounds.jsonl").read_text().splitlines()[0])["timeout"]
+        with mock.patch.object(fix_state.subprocess, "run", return_value=mock.Mock(returncode=0)) as run, \
+                mock.patch.object(fix_state, "resume", return_value={**self.draft, "stage": "review"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            args = argparse.Namespace(target_head=self.head, phase=1, prompt=str(self.prompt), estimate=30,
+                                      review_root=str(self.repo), conversation="")
+            self.assertEqual(fix_state.launch(args, self.ledger), 0)
+        self.assertGreater(run.call_args.kwargs["timeout"],
+                           limit + discuss_round.EXIT_GRACE + discuss_round.SIGN_IN_TIMEOUT)
 
     def test_ac_38_retry_spends_original_budget_across_phases(self):
         self.save("review")
