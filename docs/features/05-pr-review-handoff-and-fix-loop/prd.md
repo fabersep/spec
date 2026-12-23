@@ -63,7 +63,8 @@ last_updated: 2026-12-23
   6. Ledger path (and token/model summary in `cross-model` mode),
   7. Post-fix working-tree status, reported separately from the PR verdict (when `action=fix`),
   8. One line per `WORTH` finding (ID, anchor, reason) and the number of `SKIP` findings (if any),
-  9. One line per finding whose severity was lowered (ID, original and final severity, decision, reason), including lowered `SKIP` findings.
+  9. One line per finding whose severity was lowered (ID, original and final severity, decision, reason), including lowered `SKIP` findings,
+  10. The closing question of a `faber-pr-review` run with `action=review` (feature 03 `FR-09`).
 - Each finding in item 2 also shows its decision reason (feature 03 `FR-09`).
 - `output=compact` omits `Existing Debt`, the details of `MINOR` findings beyond items 8 and 9, and verbose narrative prose from the terminal report while still recording the full details in the ledger directory.
 

@@ -173,8 +173,8 @@ last_updated: 2026-12-23
 | `AC-155` | `FR-05` | Finding Decisions | A lowered `MAJOR` the reviewer did not read is marked | `Pending` (partial: `test_faber_discuss.py`: `test_ac_155_*`) |
 | `AC-156` | `FR-05` | Finding Decisions | A ledger without decisions can be continued | `Pending` (partial: `test_faber_discuss.py`: `test_ac_152_ac_156_*`) |
 | `AC-157` | `FR-05` | Finding Decisions | A reduced solution is sent back to the reviewer | `Pending` |
-| `AC-158` | `FR-04` | Round Time Limit | A round without a limit option may take 30 minutes | `Pass` (`test_faber_discuss.py`: `test_ac_158_*`) |
-| `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Pass` (`test_fix_state.py`: `test_ac_159_*`) |
+| `AC-158` | `FR-04` | Round Time Limit | A round without a limit option may take 30 minutes | `Pending` (partial: `test_faber_discuss.py`: `test_ac_158_*`) |
+| `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Pending` (partial: `test_fix_state.py`: `test_ac_159_*`) |
 
 ---
 

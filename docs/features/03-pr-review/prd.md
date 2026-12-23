@@ -145,7 +145,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
   3. If a planned fix must edit a file that already has uncommitted user changes, asks first while naming the specific file.
 - **`fix` mode Execution & Pure Fix Diff:**
   - Before the first edit, records a non-destructive pre-fix snapshot of the working tree (without modifying the working tree or user stash list) plus the list of pre-existing untracked files.
-  - Applies minimal, surgical edits only for disk-verified technical `BLOCKER` and `MAJOR` findings (never auto-fixing `MINOR` nitpicks the user did not choose in the `FR-09` closing question, `Existing Debt`, `OQ-n` owner questions, or a finding whose severity waits for the owner under `FR-09`).
+  - Applies minimal, surgical edits only for disk-verified technical `BLOCKER` and `MAJOR` findings and for `WORTH` findings the user chose in the `FR-09` closing question (never auto-fixing other `MINOR` nitpicks, `Existing Debt`, `OQ-n` owner questions, or a finding whose severity waits for the owner under `FR-09`).
   - Computes the pure fix diff against the pre-fix snapshot (including any newly created files and excluding any ledger paths) so unrelated user edits are never mixed into verification. Include edits to reviewed files that started untracked in a working-tree review.
   - Re-runs user-confirmed local checks/tests and reports before/after counts honestly.
   - Leaves changes uncommitted in the working tree for user inspection, and reports the **initial PR verdict** and **post-fix working-tree status** separately.

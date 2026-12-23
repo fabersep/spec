@@ -58,7 +58,7 @@ class TestDiscussRound(unittest.TestCase):
             with mock.patch.object(discuss_round.subprocess, "run", return_value=done) as run, \
                     redirect_stdout(io.StringIO()):
                 self.assertEqual(discuss_round.main(argv), 0)
-        self.assertGreaterEqual(run.call_args.kwargs["timeout"], 30 * 60)
+        self.assertEqual(run.call_args.kwargs["timeout"], 30 * 60 + discuss_round.EXIT_GRACE)
 
     def test_infer_cli_distinguishes_backends(self) -> None:
         self.assertEqual(discuss_round.infer_cli("gemini-4-neon-medium"), "agy")

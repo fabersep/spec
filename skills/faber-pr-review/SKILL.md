@@ -184,7 +184,7 @@ Evaluate the change across all five axes:
      - If `verify=off` or no files were edited, stop cleanly after pass 1.
      - If `verify=on` and files were edited:
        - Whenever a temporary worktree is in use, apply the pure fix diff (including newly created files) to the temporary worktree so pass 2 inspects the exact patched code without unrelated user edits.
-       - Run at most **one** follow-up pass (`p2-r1`) sending only the pure fix diff and prior finding IDs. In `cross-model` mode, invoke `discuss_round.py` with the same `--cwd <worktree_path> --add-dir <ledger> --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION --caller pr-review` flags as pass 1.
+       - Run at most **one** follow-up pass (`p2-r1`) sending only the pure fix diff and prior finding IDs. In `cross-model` mode, invoke `discuss_round.py` with the same `--cwd <worktree_path> --add-dir <ledger> --verdicts APPROVE,REQUEST_CHANGES,NEEDS_DECISION --caller pr-review` flags as pass 1, and in the background under the same condition.
        - Mark each prior finding `ADDRESSED` or `NOT_ADDRESSED` and flag any new `BLOCKER`/`MAJOR` regression in the fix diff.
        - In `standalone` mode, explicitly state in the report that pass 2 was a same-model re-read plus check re-run.
        - Terminate immediately after pass 2 even if findings remain `NOT_ADDRESSED` — never start a third pass.
@@ -226,7 +226,7 @@ Evaluate the change across all five axes:
    | `ledger_path` | The ledger directory |
 | `verified_record_sha256` | Set by the writer: hash of the `verified.json` the file was derived from (optional for schema version `1` readers) |
 4. Mask every remaining ledger file before the run ends: `python3 <discuss_log_path> redact <ledger>`.
-5. Present the report to the user. With `output=compact`, show **only** the verdict first, then verified `BLOCKER`/`MAJOR` findings (ID, severity, axis, confidence, anchor, evidence, minimal fix, decision reason), one line per `WORTH` finding (ID, anchor, reason), the `SKIP` count, one line per lowered finding (both severities, decision, reason; also when it is `SKIP`), unconfirmed critical items, `OQ-n`, assumptions when present, missing-discussion note, uncovered files, ledger path and cross-model usage, plus post-fix status when applicable. Keep other `MINOR` details and debt in the ledger. Explain the decision words in the user's language. With `output=full`, present the structured report:
+5. Present the report to the user. With `output=compact`, show **only** the verdict first, then verified `BLOCKER`/`MAJOR` findings (ID, severity, axis, confidence, anchor, evidence, minimal fix, decision reason), one line per `WORTH` finding (ID, anchor, reason), the `SKIP` count, one line per lowered finding (both severities, decision, reason; also when it is `SKIP`), unconfirmed critical items, `OQ-n`, assumptions when present, missing-discussion note, uncovered files, ledger path and cross-model usage, plus post-fix status when applicable, then the closing question of item 7. Keep other `MINOR` details and debt in the ledger. Explain the decision words in the user's language. With `output=full`, present the structured report:
    - **Initial PR Verdict** (and **Post-Fix Working-Tree Status** when `action=fix`)
    - **Actionable Findings** (`BLOCKER`, `MAJOR`, `MINOR` >= threshold, each with original and final severity, decision and reason)
    - **Unconfirmed (Manual Check)** (low-confidence `BLOCKER`/`security`, if any)
@@ -238,7 +238,7 @@ Evaluate the change across all five axes:
    - **Checks Status** (ran with counts, or `checks skipped` with exact reason)
    - **Ledger Path** (report reviewer, author and main-context usage separately where available; use `unknown` for missing measurements)
 6. **Remote PR Comment Export:** Never post a comment unless the user explicitly asks. When asked, display the full secret-redacted Markdown comment preview first and post (`gh` / `glab` / `az`) **only** after explicit user confirmation.
-7. **Closing question (`action=review`):** end the report with one question that offers two choices: fix only the `MUST` findings, or the `MUST` and `WORTH` findings. Say which one you recommend and why in one sentence. Edit nothing before the answer. The answer starts Step 6 as `action=fix` for the chosen findings, with all its preconditions and limits; then repeat items 2 to 5 and record chosen `WORTH` findings in `post_fix.worth` (`applied` or `undone`).
+7. **Closing question (`action=review`):** end the report with one question that offers two choices: fix only the `MUST` findings, or the `MUST` and `WORTH` findings. Say which one you recommend and why in one sentence. Edit nothing before the answer. The answer continues this review under item 1, so check the target again first. Then run Step 6 as `action=fix` for the chosen findings, with all its preconditions and limits; when pass 2 needs a temporary worktree, create it again at the pinned head. Repeat items 2 to 5: list applied `WORTH` findings as `applied` in `post_fix.worth`, and state their pass 2 result in the report.
 
 ## Definition of Done
 
