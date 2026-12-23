@@ -22,7 +22,7 @@ FaberSEP Spec keeps your product goals, architecture, and feature behavior along
   <img src="docs/assets/spec-building.svg" alt="How FaberSEP Spec structures AI coding: Master PRD and Architecture form the foundation, shipped features carry specs and tests forward, each new feature moves through Spec, Discuss, Standards, and Review, backed by 59 coding standards and an optional second AI model." width="840">
 </p>
 
-**[Quick start](#quick-start)** · **[See a real review without installing](docs/examples/invite-expiry.md)** · **[59 coding standards & sources](docs/standards/SOURCES.md)** · [All 8 skills](#all-8-skills-at-a-glance) · [Benchmarks](docs/benchmarks.md) · [FAQ](docs/faq.md)
+**[Quick start](#quick-start)** · **[See a real review without installing](docs/examples/invite-expiry.md)** · **[59 coding standards & sources](docs/standards/SOURCES.md)** · [All 9 skills](#all-9-skills-at-a-glance) · [Benchmarks](docs/benchmarks.md) · [FAQ](docs/faq.md)
 
 ---
 
@@ -62,13 +62,14 @@ See **[Why FaberSEP Spec?](docs/why-faber-spec.md)** for full comparisons and wh
 
 ---
 
-## All 8 skills at a glance
+## All 9 skills at a glance
 
 Jump to any skill below, or see the [full skill reference](docs/skills/README.md):
 
 | Skill | What it does |
 | :--- | :--- |
 | **[`faber-init-master-prd`](#faber-init-master-prd-set-product-direction)** | Capture product vision, users, promises, and non-goals (`docs/master-prd.md`) |
+| **[`faber-init-agents`](#faber-init-agents-write-the-agent-entry-file)** | Create or refresh `AGENTS.md` (and the `CLAUDE.md` import) from the code and project docs |
 | **[`faber-init-arch`](#faber-init-arch-map-how-the-architecture-works)** | Trace the codebase to document components, boundaries, and conventions (`docs/architecture.md`) |
 | **[`faber-extract-features`](#faber-extract-features-recover-specs-from-existing-code)** | Recover requirements and examples from an existing repo (`docs/features/`) |
 | **[`faber-new-feature`](#faber-new-feature-specify-a-feature-with-testable-examples)** | Write a 1-page feature PRD and testable examples before coding |
@@ -88,6 +89,14 @@ Records who the product serves, what it promises them, and what is out of scope 
 > Run `faber-init-master-prd` and flag any gaps in our product goals.
 
 [Skill guide](docs/skills/faber-init-master-prd.md) · [Read ours](docs/master-prd.md)
+
+### `faber-init-agents`: Write the agent entry file
+
+Fills `AGENTS.md` (Project, Map, Gates, Rules, Working here) from the code and your project docs, so every agent starts with the same short briefing. `faber-spec init --scaffold-agents` creates the empty file and a one-line `CLAUDE.md` first, without overwriting anything.
+
+> Run `faber-init-agents` for this repository.
+
+[Skill guide](docs/skills/faber-init-agents.md)
 
 ### `faber-init-arch`: Map how the architecture works
 

@@ -18,43 +18,43 @@ last_updated: 2026-12-23
 
 | Scenario ID | Requirement | Group | Summary | Status | Evidence |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `AGS-01` | `FR-01` | Packaging | The template has the five sections in order, no frontmatter, and the scaffold marker | `Pending` | `—` |
-| `AGS-02` | `FR-02` | Happy Path | `--scaffold-agents` creates `AGENTS.md` and a one-line `CLAUDE.md` in an empty repository | `Pending` | `—` |
-| `AGS-03` | `FR-02` | Boundary | Existing `AGENTS.md` and `CLAUDE.md` are left byte for byte as they were | `Pending` | `—` |
-| `AGS-04` | `FR-02` | Boundary | With only `AGENTS.md` present, only `CLAUDE.md` is created | `Pending` | `—` |
-| `AGS-05` | `FR-02` | Boundary | A `CLAUDE.md` without the import is kept and the line to add is printed | `Pending` | `—` |
-| `AGS-06` | `FR-02` | Boundary | A symlink at either path counts as existing | `Pending` | `—` |
-| `AGS-07` | `FR-02` | Happy Path | Run from a subfolder, the files go to the repository root | `Pending` | `—` |
-| `AGS-08` | `FR-02` | Error Handling | `--scaffold-agents` outside a Git repository fails before installing anything | `Pending` | `—` |
-| `AGS-09` | `FR-02` | Boundary | `--preview` with the flag lists the files and writes nothing | `Pending` | `—` |
-| `AGS-10` | `FR-02` | Boundary | `init --yes` without the flag writes nothing into the repository | `Pending` | `—` |
-| `AGS-11` | `FR-02` | Happy Path | The interactive checklist offers the step unchecked, only in a repository missing a file | `Pending` | `—` |
-| `AGS-12` | `FR-03` | Packaging | The skill exists with the `faber-` name and is installed with the other skills | `Pending` | `—` |
+| `AGS-01` | `FR-01` | Packaging | The template has the five sections in order, no frontmatter, and the scaffold marker | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-01) |
+| `AGS-02` | `FR-02` | Happy Path | `--scaffold-agents` creates `AGENTS.md` and a one-line `CLAUDE.md` in an empty repository | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-02) |
+| `AGS-03` | `FR-02` | Boundary | Existing `AGENTS.md` and `CLAUDE.md` are left byte for byte as they were | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-03) |
+| `AGS-04` | `FR-02` | Boundary | With only `AGENTS.md` present, only `CLAUDE.md` is created | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-04) |
+| `AGS-05` | `FR-02` | Boundary | A `CLAUDE.md` without the import is kept and the line to add is printed | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-05) |
+| `AGS-06` | `FR-02` | Boundary | A symlink at either path counts as existing | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-06) |
+| `AGS-07` | `FR-02` | Happy Path | Run from a subfolder, the files go to the repository root | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-07) |
+| `AGS-08` | `FR-02` | Error Handling | `--scaffold-agents` outside a Git repository fails before installing anything | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-08) |
+| `AGS-09` | `FR-02` | Boundary | `--preview` with the flag lists the files and writes nothing | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-09) |
+| `AGS-10` | `FR-02` | Boundary | `init --yes` without the flag writes nothing into the repository | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-10) |
+| `AGS-11` | `FR-02` | Happy Path | The interactive checklist offers the step unchecked, only in a repository missing a file | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-11) |
+| `AGS-12` | `FR-03` | Packaging | The skill exists with the `faber-` name and is installed with the other skills | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-12) |
 | `AGS-13` | `FR-03` | Happy Path | The skill reads the repository, Master PRD and architecture and fills the five sections | `Pending` | `—` |
 | `AGS-14` | `FR-03` | Boundary | A refresh keeps people's text | `Pending` | `—` |
-| `AGS-15` | `FR-04` | Packaging | The guide page, skills index, README and user guide list the skill | `Pending` | `—` |
-| `AGS-16` | `FR-05` | Packaging | The skill declares no pin and the default-on pin block size is unchanged | `Pending` | `—` |
-| `AGS-17` | `FR-06` | Boundary | `uninstall` leaves scaffolded files in place | `Pending` | `—` |
-| `AGS-18` | `FR-07` | Error Handling | A file created between check and write is not overwritten | `Pending` | `—` |
-| `AGS-19` | `FR-02` | Boundary | The interactive item is hidden when both files exist | `Pending` | `—` |
-| `AGS-20` | `FR-02` | Boundary | The interactive item is hidden outside a Git repository | `Pending` | `—` |
-| `AGS-21` | `FR-02` | Boundary | Cancelling the interactive screen writes nothing | `Pending` | `—` |
-| `AGS-22` | `FR-02` | Error Handling | A failed pins step leaves no repository file | `Pending` | `—` |
-| `AGS-23` | `FR-02` | Boundary | A `CLAUDE.md` that is a directory is skipped without a crash or a hint | `Pending` | `—` |
-| `AGS-24` | `FR-02` | Boundary | In a worktree (`.git` is a file) the files go to the worktree root | `Pending` | `—` |
-| `AGS-25` | `FR-02` | Boundary | A `CLAUDE.md` with a CRLF `@AGENTS.md` line counts as importing | `Pending` | `—` |
-| `AGS-26` | `FR-02` | Error Handling | `--scaffold-agents --preview` outside a Git repository fails non-zero | `Pending` | `—` |
+| `AGS-15` | `FR-04` | Packaging | The guide page, skills index, README and user guide list the skill | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-15) |
+| `AGS-16` | `FR-05` | Packaging | The skill declares no pin and the default-on pin block size is unchanged | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-16) |
+| `AGS-17` | `FR-06` | Boundary | `uninstall` leaves scaffolded files in place | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-17) |
+| `AGS-18` | `FR-07` | Error Handling | A file created between check and write is not overwritten | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-18) |
+| `AGS-19` | `FR-02` | Boundary | The interactive item is hidden when both files exist | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-19) |
+| `AGS-20` | `FR-02` | Boundary | The interactive item is hidden outside a Git repository | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-20) |
+| `AGS-21` | `FR-02` | Boundary | Cancelling the interactive screen writes nothing | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-21) |
+| `AGS-22` | `FR-02` | Error Handling | A failed pins step leaves no repository file | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-22) |
+| `AGS-23` | `FR-02` | Boundary | A `CLAUDE.md` that is a directory is skipped without a crash or a hint | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-23) |
+| `AGS-24` | `FR-02` | Boundary | In a worktree (`.git` is a file) the files go to the worktree root | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-24) |
+| `AGS-25` | `FR-02` | Boundary | A `CLAUDE.md` with a CRLF `@AGENTS.md` line counts as importing | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-25) |
+| `AGS-26` | `FR-02` | Error Handling | `--scaffold-agents --preview` outside a Git repository fails non-zero | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-26) |
 | `AGS-27` | `FR-01` | Boundary | A repository's own `docs/templates/agents.md` replaces the shipped template | `Pending` | `—` |
-| `AGS-28` | `FR-02` | Error Handling | An unreadable template writes nothing and exits non-zero | `Pending` | `—` |
+| `AGS-28` | `FR-02` | Error Handling | An unreadable template writes nothing and exits non-zero | `Pending` | partial: tests/test_agents_scaffold.test.mjs (AGS-28) covers the apply step, not the exit status |
 | `AGS-29` | `FR-03` | Boundary | The skill creates `CLAUDE.md` when it is absent | `Pending` | `—` |
 | `AGS-30` | `FR-03` | Boundary | A pins-only `AGENTS.md` gets the five sections above the untouched block | `Pending` | `—` |
-| `AGS-31` | `FR-04` | Packaging | `faber-spec status` lists `faber-init-agents` | `Pending` | `—` |
-| `AGS-32` | `FR-08` | Packaging | Features 02 and 06 carry the opt-in carve-out | `Pending` | `—` |
-| `AGS-33` | `FR-06` | Packaging | The uninstall closing note names `AGENTS.md` and `CLAUDE.md` | `Pending` | `—` |
+| `AGS-31` | `FR-04` | Packaging | `faber-spec status` lists `faber-init-agents` | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-31) |
+| `AGS-32` | `FR-08` | Packaging | Features 02 and 06 carry the opt-in carve-out | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-32) |
+| `AGS-33` | `FR-06` | Packaging | The uninstall closing note names `AGENTS.md` and `CLAUDE.md` | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-33) |
 | `AGS-35` | `FR-03` | Boundary | A refresh keeps the pins block byte for byte | `Pending` | `—` |
 | `AGS-36` | `FR-03` | Boundary | A missing Master PRD gives a visible gap line | `Pending` | `—` |
 | `AGS-37` | `FR-03` | Boundary | The skill leaves an existing `CLAUDE.md` unchanged until the user agrees | `Pending` | `—` |
-| `AGS-34` | `FR-03` | Packaging | The skill's description allows it to start only on the user's request | `Pending` | `—` |
+| `AGS-34` | `FR-03` | Packaging | The skill's description allows it to start only on the user's request | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-34) |
 
 ---
 
