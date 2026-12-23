@@ -5,7 +5,7 @@ tier: stack
 applies_to: ["node"]
 detect: [["package.json"]]
 # x-release-please-start-version
-version: 0.14.0
+version: 0.15.0
 # x-release-please-end
 summary: Node.js event loop, built-in imports and process execution. Check for Node.js runtime use in the target code.
 ---
