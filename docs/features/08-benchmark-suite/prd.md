@@ -67,7 +67,7 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 ### FR-02: Run validity
 - A run is **valid** only when the agent finished, no tool call was denied by the environment, and no background task was still running at the end.
 - An invalid run is kept with its reason, retried up to 2 times, and counted separately in the results; it is never silently dropped or counted as a pass or a fail.
-- The outside-access check flags a command that touches the operator home, the key folder or any path outside the clone. A home path that a command only writes as text (a heredoc body, or the string given to `echo` or `printf`) is not access and does not make a run invalid; a path in an argument position still does.
+- The outside-access check flags a command that touches the operator home, the key folder or any path outside the clone. A home path that a command only writes as text (the body of a heredoc whose delimiter is quoted, or the quoted strings given to `echo` or `printf` that hold no `$` or backtick) is not access and does not make a run invalid; a path in an argument position still does.
 - A run that fails with a quota or rate-limit error is neither valid nor invalid: the suite pauses and the run is repeated when the suite resumes.
 
 ### FR-03: Hidden answer keys

@@ -322,14 +322,27 @@ def command_kind(command: str) -> str:
     return "read" if "read" in kinds else "other"
 
 
-HEREDOC_RE = re.compile(r"(<<-?[ \t]*(['\"]?)(\w+)\2[^\n]*\n).*?\n[ \t]*\3[ \t]*(?=\n|$)", re.S)
-PRINT_LITERAL_RE = re.compile(r"\b(echo|printf)((?:\s+-\w+)*)\s+(?:\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*')")
+HEREDOC_RE = re.compile(r"^(?P<head>[^\n]*?)<<-?[ \t]*(?:(?P<q>['\"])(?P<w>\w+)(?P=q)|\\(?P<w2>\w+))[^\n]*\n(?:.*?\n)??[ \t]*(?P=w)?(?P=w2)?[ \t]*$", re.S | re.M)
+_LITERAL = r"""(?:'[^']*'|"(?:[^"\\$`]|\\[^$`])*")"""
+PRINT_LITERAL_RE = re.compile(r"(^|[;&|(\n]\s*)(echo|printf)((?:\s+-\w+)*)(?:\s+" + _LITERAL + r")+")
+
+
+def _heredoc_text(match: re.Match) -> str:
+    # Only a quoted or backslashed delimiter makes the body plain text (nothing in it is expanded);
+    # an odd number of quotes before `<<` means the marker itself sits inside a string.
+    head = match.group("head")
+    if head.count("'") % 2 or head.count('"') % 2 or "#" in head:
+        return match.group(0)
+    return head + "<<"
 
 
 def without_text_literals(command: str) -> str:
-    """Drop heredoc bodies and echo/printf string literals: text written, not a path touched."""
-    command = HEREDOC_RE.sub(lambda m: m.group(1), command)
-    return PRINT_LITERAL_RE.sub(lambda m: m.group(1) + m.group(2), command)
+    """Drop quoted-heredoc bodies and echo/printf string literals: text written, not a path touched.
+
+    Unquoted heredocs and double-quoted strings holding `$` or a backtick are kept, because the shell runs the
+    command substitutions inside them."""
+    command = HEREDOC_RE.sub(_heredoc_text, command)
+    return PRINT_LITERAL_RE.sub(lambda m: m.group(1) + m.group(2) + m.group(3), command)
 
 
 def outside_paths(params: dict, repo_root: str, watched: list[str]) -> list[str]:
