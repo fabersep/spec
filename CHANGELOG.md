@@ -2,6 +2,13 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.15.0](https://github.com/fabersep/spec/compare/v0.14.0...v0.15.0) (2026-12-23)
+
+
+### Features
+
+* **review:** offer a fix choice after a review and allow 30-minute reviewer rounds ([#105](https://github.com/fabersep/spec/issues/105)) ([3e4ed71](https://github.com/fabersep/spec/commit/3e4ed7129cc0a13789e6410d65848fc6b654b704))
+
 ## [0.14.0](https://github.com/fabersep/spec/compare/v0.13.3...v0.14.0) (2026-12-22)
 
 
