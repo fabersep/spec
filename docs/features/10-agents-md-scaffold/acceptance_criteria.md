@@ -44,7 +44,7 @@ last_updated: 2026-12-23
 | `AGS-24` | `FR-02` | Boundary | In a worktree (`.git` is a file) the files go to the worktree root | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-24) |
 | `AGS-25` | `FR-02` | Boundary | A `CLAUDE.md` with a CRLF `@AGENTS.md` line counts as importing | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-25) |
 | `AGS-26` | `FR-02` | Error Handling | `--scaffold-agents --preview` outside a Git repository fails non-zero | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-26) |
-| `AGS-27` | `FR-01` | Boundary | A repository's own `docs/templates/agents.md` replaces the shipped template | `Pending` | `—` |
+| `AGS-27` | `FR-01` | Boundary | A repository's own `docs/templates/agents.md` replaces the shipped template | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-27, scaffold step) |
 | `AGS-28` | `FR-02` | Error Handling | An unreadable template writes nothing and exits non-zero | `Pending` | partial: tests/test_agents_scaffold.test.mjs (AGS-28) covers the apply step, not the exit status |
 | `AGS-29` | `FR-03` | Boundary | The skill creates `CLAUDE.md` when it is absent | `Pending` | `—` |
 | `AGS-30` | `FR-03` | Boundary | A pins-only `AGENTS.md` gets the five sections above the untouched block | `Pending` | `—` |

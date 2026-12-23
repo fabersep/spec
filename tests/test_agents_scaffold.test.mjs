@@ -221,17 +221,8 @@ test('AGS-26: --scaffold-agents --preview outside a Git repository fails non-zer
 }));
 
 test('AGS-28: an unreadable template writes nothing', fixture(({ repo }) => {
-  // Plan against the repository, then apply with the template made unreadable by pointing at a missing root.
   const plan = planAgentsScaffold(repo);
-  const saved = fs.readFileSync(path.join(PACKAGE_ROOT, 'templates', 'agents.md'));
-  const tpl = path.join(PACKAGE_ROOT, 'templates', 'agents.md');
-  fs.renameSync(tpl, `${tpl}.hidden`);
-  try {
-    assert.throws(() => applyAgentsScaffold(plan));
-  } finally {
-    fs.renameSync(`${tpl}.hidden`, tpl);
-  }
-  assert.equal(read(tpl), saved.toString());
+  assert.throws(() => applyAgentsScaffold(plan, { templatePath: path.join(repo, 'no-such-template.md') }));
   assert.deepEqual(fs.readdirSync(repo).sort(), ['.git']);
 }));
 
@@ -281,3 +272,10 @@ test('AGS-32: features 02 and 06 carry the opt-in carve-out', () => {
   assert.match(f02, /NG-02:\*\*[^\n]*--scaffold-agents/);
   assert.match(f06, /NG-04:\*\*[^\n]*10-agents-md-scaffold/);
 });
+
+test('AGS-27: a repository docs/templates/agents.md replaces the shipped template for the scaffold', fixture(({ repo, cli }) => {
+  fs.mkdirSync(path.join(repo, 'docs', 'templates'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'docs', 'templates', 'agents.md'), '# own template\n');
+  assert.equal(cli(SCAFFOLD).code, 0);
+  assert.equal(read(path.join(repo, 'AGENTS.md')), '# own template\n');
+}));

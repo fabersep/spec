@@ -315,8 +315,9 @@ async function runInit(flags) {
       }
     }
     const pinsPreview = applyInitPins({ selectedIds, installedBefore, selection, dryRun: true, previousVersion, remainingIds });
-    if (scaffoldAgents) {
-      const plan = planAgentsScaffold(process.cwd());
+    const dryPlan = scaffoldAgents && !pinsPreview.failed ? planAgentsScaffold(process.cwd()) : null;
+    if (dryPlan) {
+      const plan = dryPlan;
       for (const f of plan.files) console.log(`  [dry-run] ${f.action === 'create' ? 'Would create' : 'Would skip (already there)'} ${plan.root}/${f.name}`);
     }
     return pinsPreview.failed ? 1 : 0;
@@ -383,12 +384,16 @@ function runScaffold() {
   try {
     const plan = planAgentsScaffold(process.cwd());
     if (!plan) throw new Error('the current folder is no longer inside a Git repository');
+    let ok = true;
     for (const r of applyAgentsScaffold(plan)) {
-      if (r.action === 'created') console.log(`  ${green('✓')} Created ${plan.root}/${r.name}`);
+      if (r.action === 'error') {
+        ok = false;
+        console.error(red(`  ✗ Could not create ${plan.root}/${r.name}: ${r.error}`));
+      } else if (r.action === 'created') console.log(`  ${green('✓')} Created ${plan.root}/${r.name}`);
       else console.log(`  ${dim('-')} Skipped ${plan.root}/${r.name} (already there, left as it is)`);
       if (r.hint) console.log(yellow(`    ${r.name} does not import AGENTS.md. Add this line to it:\n    @AGENTS.md`));
     }
-    return true;
+    return ok;
   } catch (err) {
     console.error(red(`  ✗ Could not scaffold AGENTS.md and CLAUDE.md: ${err.message}`));
     return false;

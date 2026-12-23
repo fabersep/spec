@@ -38,19 +38,31 @@ export function planAgentsScaffold(startDir) {
     const p = path.join(root, name);
     if (!lexists(p)) return { name, action: 'create' };
     const entry = { name, action: 'skip' };
-    if (name === 'CLAUDE.md' && isRegularFile(p) && !IMPORT_RE.test(fs.readFileSync(p, 'utf8'))) {
-      entry.hint = CLAUDE_IMPORT_LINE;
+    if (name === 'CLAUDE.md' && isRegularFile(p)) {
+      try {
+        if (!IMPORT_RE.test(fs.readFileSync(p, 'utf8'))) entry.hint = CLAUDE_IMPORT_LINE;
+      } catch {
+        // Unreadable: skip it without a hint rather than stop init.
+      }
     }
     return entry;
   });
   return { root, files };
 }
 
+// The repository's own docs/templates/agents.md replaces the shipped template (FR-01).
+function resolveTemplate(plan, templatePath) {
+  if (templatePath) return templatePath;
+  const own = path.join(plan.root, 'docs', 'templates', 'agents.md');
+  return isRegularFile(own) ? own : agentsTemplatePath();
+}
+
 // Writes the planned files with an exclusive create; a file that appeared since the plan is skipped.
-export function applyAgentsScaffold(plan) {
+// A failed write is recorded per file (action 'error') so the caller can report what was created.
+export function applyAgentsScaffold(plan, { templatePath } = {}) {
   const results = [];
   const template = plan.files.some((f) => f.name === 'AGENTS.md' && f.action === 'create')
-    ? fs.readFileSync(agentsTemplatePath(), 'utf8')
+    ? fs.readFileSync(resolveTemplate(plan, templatePath), 'utf8')
     : null;
   for (const f of plan.files) {
     if (f.action !== 'create') {
@@ -62,8 +74,8 @@ export function applyAgentsScaffold(plan) {
       fs.writeFileSync(path.join(plan.root, f.name), content, { flag: 'wx' });
       results.push({ name: f.name, action: 'created' });
     } catch (err) {
-      if (err.code !== 'EEXIST') throw err;
-      results.push({ name: f.name, action: 'skip' });
+      if (err.code === 'EEXIST') results.push({ name: f.name, action: 'skip' });
+      else results.push({ name: f.name, action: 'error', error: err.message });
     }
   }
   return results;

@@ -3,7 +3,7 @@ id: feature.pins.prd
 type: prd
 feature: pins
 status: in_review
-last_updated: 2026-12-19
+last_updated: 2026-12-23
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Product Requirements Document (PRD)

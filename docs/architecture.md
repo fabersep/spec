@@ -15,7 +15,7 @@ last_updated: 2026-12-21
 
 FaberSEP Spec (`0.10.0` at this refresh) combines:
 1. **A pure-Markdown spec & standards kit** (`rules/`, `standards/`, `templates/`, `skills/faber-*/`) plus native plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code / Desktop).
-2. **A zero-dependency Node.js (>=20) CLI installer & standards resolver** (`src/cli.mjs`, `src/installer.mjs`, `src/pins.mjs`, `src/pins-cli.mjs`, `src/prompt.mjs`, `src/term.mjs`, `skills/faber-standards/resolve.mjs`) distributed as `@fabersep/spec` on npm. It stages a single canonical copy under `~/.faber/spec/` and links it into whichever AI coding tools the user selects (Antigravity, Claude Code / Desktop, OpenAI Codex, Cursor).
+2. **A zero-dependency Node.js (>=20) CLI installer & standards resolver** (`src/cli.mjs`, `src/installer.mjs`, `src/pins.mjs`, `src/pins-cli.mjs`, `src/scaffold.mjs`, `src/prompt.mjs`, `src/term.mjs`, `skills/faber-standards/resolve.mjs`) distributed as `@fabersep/spec` on npm. It stages a single canonical copy under `~/.faber/spec/` and links it into whichever AI coding tools the user selects (Antigravity, Claude Code / Desktop, OpenAI Codex, Cursor).
 3. **Python 3 standard-library helpers**: the read-only reviewer runner (`skills/faber-discuss/discuss_round.py`, `discuss_log.py`, with `ledger_safety.py` for owner-only ledgers and `usage_ledger.py` for reviewer usage accounting) used when the user explicitly invokes `faber-discuss` or a `cross-model` review, which starts a reviewer CLI (`agy`, `claude` or `codex`) with read-only tools; the handoff writer and validator `skills/faber-pr-review/review_result.py`, used by `faber-pr-review` in both modes; and the fix-loop state helper `skills/faber-pr-review-and-fix/fix_state.py` (continuation and shared allowance). `faber-pr-review` reuses the sibling runner at `../faber-discuss/discuss_round.py` (with `--cwd` for temporary PR-head worktrees and `--verdicts` for PR review verdicts) so no non-`faber-*` shared skill directory is introduced, and writes its default out-of-repo run ledgers under `~/.faber/reviews/` (`0700`) so they survive `init` updates and `uninstall`. `faber-discuss` ledgers go to `~/.faber/discuss/` and are created owner-only (`0700`/`0600`) from the first write via `ledger_safety.py`.
 
 No background daemon, database, build step, or runtime npm dependencies are required.
@@ -104,8 +104,9 @@ sequenceDiagram
   - `--help`, `--version`
 - **Plugin Manifests:**
   - `plugin.json` (Antigravity) and `.claude-plugin/plugin.json` (Claude Code / Desktop), synchronized with the `package.json` version
-- **Agent Skills (`skills/faber-*/SKILL.md`, 8 total):**
+- **Agent Skills (`skills/faber-*/SKILL.md`, 9 total):**
   - `faber-init-arch` -> writes `docs/architecture.md`
+  - `faber-init-agents` -> writes `AGENTS.md` (and a one-line `CLAUDE.md` when absent)
   - `faber-init-master-prd` -> writes `docs/master-prd.md`
   - `faber-extract-features` -> writes `docs/features/README.md` and `docs/features/<NN>-<slug>/{prd.md,acceptance_criteria.md}`
   - `faber-new-feature` -> verifies the feature was talked through in chat, confirms a short outline, writes `docs/features/<NN>-<slug>/{prd.md,acceptance_criteria.md}`, updates `docs/features/README.md`, and hands off to `faber-standards`
