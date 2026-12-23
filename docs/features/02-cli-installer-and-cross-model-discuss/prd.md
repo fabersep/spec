@@ -38,7 +38,7 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 ## 3. Explicit Non-Goals
 
 - **NG-01:** Running an MCP server or automated spec linter CLI (deferred to `v0.3`).
-- **NG-02:** Editing user repository files during `init` or `uninstall`.
+- **NG-02:** Editing user repository files during `init` or `uninstall`, except the explicit opt-in scaffold of `AGENTS.md` and `CLAUDE.md` (`init --scaffold-agents`, or one unchecked item on the interactive screen), which never overwrites a file (`10-agents-md-scaffold` `FR-02`).
 - **NG-03:** Allowing the `faber-discuss` reviewer to edit files, or (for `agy` and `claude`) to execute shell commands. Codex's read-only shell is the one exception (`OQ-02`).
 
 ---
@@ -48,6 +48,7 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 ### FR-01: Auto-Detection & Interactive Tool Selection
 - Running `npx @fabersep/spec init` must detect which supported AI coding tools are present on the user's machine (Antigravity, Claude Code / Desktop, OpenAI Codex, Cursor).
 - In an interactive terminal, the installer must show a checkbox list with detected tools pre-checked so the user can toggle any tool on or off before installing.
+- An interactive `init` inside a Git repository that lacks `AGENTS.md` or `CLAUDE.md` also offers one unchecked scaffold item on its pre-mutation screen (`10-agents-md-scaffold` `FR-02`).
 - Running `init` applies the installation directly (no separate confirm or setup step); unmanaged paths are backed up and `init --undo` reverses it.
 - Non-interactive flags control which screens are skipped: `--engine <list>` skips only the tool selection screen (the interactive pins screen still runs in a TTY when at least one selected tool supports global pins and neither `--yes` nor `--pins` is given, so `--engine cursor` skips it); `--pins <ids|all|none>` skips only the pins screen; `--yes`, `--preview` / `--dry-run`, or a non-TTY stdin skip both interactive screens. `--apply` is accepted as a backwards-compatible alias of the default behavior.
 - An empty tool list (for example `--engine=`) must be rejected with the list of supported tools instead of reporting a successful install.

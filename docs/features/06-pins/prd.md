@@ -55,7 +55,7 @@ last_updated: 2026-12-19
 - **NG-01:** No full rule sets or document content in the always-on block. A pin is a condition and rule (`FR-01` limits), never the body of a skill, the full coding standards, a template, or the text of a project's Master PRD or architecture document.
 - **NG-02:** No machine evaluation of pin conditions. The agent reads the condition and applies it; the installer does not inspect repositories to decide which pins apply.
 - **NG-03:** No change to how skills are installed, discovered or invoked. Skills stay installed by default and load on demand exactly as before.
-- **NG-04:** No editing of repository files by `init` or `uninstall`. Only an explicit `faber-spec pins … --repo <path>` command writes to a repository (`02-cli-installer-and-cross-model-discuss` `NG-02` stays true for `init` and `uninstall`).
+- **NG-04:** No editing of repository files by `init` or `uninstall`. Only an explicit `faber-spec pins … --repo <path>` command writes to a repository (`02-cli-installer-and-cross-model-discuss` `NG-02` stays true for `init` and `uninstall`, apart from the explicit opt-in scaffold of `10-agents-md-scaffold`, which creates `AGENTS.md` and `CLAUDE.md` only when absent and never writes a pins block).
 - **NG-05:** No stored "scope" mode and no separate state file. What is pinned is read from the managed blocks themselves (`FR-06`).
 - **NG-06:** No web page in `v0.5`. The local web page (scope matrix, `P2`) is a later release.
 - **NG-07:** No new release automation in this feature. The release-rules pin describes the convention; installing a release workflow into a repository is a separate feature.

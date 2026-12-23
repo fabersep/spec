@@ -2,7 +2,7 @@
 id: feature.agents-md-scaffold.acceptance_criteria
 type: acceptance_criteria
 feature: agents-md-scaffold
-status: draft
+status: in_review
 last_updated: 2026-12-23
 ---
 
@@ -29,13 +29,32 @@ last_updated: 2026-12-23
 | `AGS-09` | `FR-02` | Boundary | `--preview` with the flag lists the files and writes nothing | `Pending` | `—` |
 | `AGS-10` | `FR-02` | Boundary | `init --yes` without the flag writes nothing into the repository | `Pending` | `—` |
 | `AGS-11` | `FR-02` | Happy Path | The interactive checklist offers the step unchecked, only in a repository missing a file | `Pending` | `—` |
-| `AGS-12` | `FR-03` | Packaging | The skill exists with the `faber-` name, is user-invoked only and is installed with the other skills | `Pending` | `—` |
+| `AGS-12` | `FR-03` | Packaging | The skill exists with the `faber-` name and is installed with the other skills | `Pending` | `—` |
 | `AGS-13` | `FR-03` | Happy Path | The skill reads the repository, Master PRD and architecture and fills the five sections | `Pending` | `—` |
-| `AGS-14` | `FR-03` | Boundary | The skill keeps people's text and the pins block, and marks unverifiable facts as gaps | `Pending` | `—` |
+| `AGS-14` | `FR-03` | Boundary | A refresh keeps people's text | `Pending` | `—` |
 | `AGS-15` | `FR-04` | Packaging | The guide page, skills index, README and user guide list the skill | `Pending` | `—` |
 | `AGS-16` | `FR-05` | Packaging | The skill declares no pin and the default-on pin block size is unchanged | `Pending` | `—` |
 | `AGS-17` | `FR-06` | Boundary | `uninstall` leaves scaffolded files in place | `Pending` | `—` |
 | `AGS-18` | `FR-07` | Error Handling | A file created between check and write is not overwritten | `Pending` | `—` |
+| `AGS-19` | `FR-02` | Boundary | The interactive item is hidden when both files exist | `Pending` | `—` |
+| `AGS-20` | `FR-02` | Boundary | The interactive item is hidden outside a Git repository | `Pending` | `—` |
+| `AGS-21` | `FR-02` | Boundary | Cancelling the interactive screen writes nothing | `Pending` | `—` |
+| `AGS-22` | `FR-02` | Error Handling | A failed pins step leaves no repository file | `Pending` | `—` |
+| `AGS-23` | `FR-02` | Boundary | A `CLAUDE.md` that is a directory is skipped without a crash or a hint | `Pending` | `—` |
+| `AGS-24` | `FR-02` | Boundary | In a worktree (`.git` is a file) the files go to the worktree root | `Pending` | `—` |
+| `AGS-25` | `FR-02` | Boundary | A `CLAUDE.md` with a CRLF `@AGENTS.md` line counts as importing | `Pending` | `—` |
+| `AGS-26` | `FR-02` | Error Handling | `--scaffold-agents --preview` outside a Git repository fails non-zero | `Pending` | `—` |
+| `AGS-27` | `FR-01` | Boundary | A repository's own `docs/templates/agents.md` replaces the shipped template | `Pending` | `—` |
+| `AGS-28` | `FR-02` | Error Handling | An unreadable template writes nothing and exits non-zero | `Pending` | `—` |
+| `AGS-29` | `FR-03` | Boundary | The skill creates `CLAUDE.md` when it is absent | `Pending` | `—` |
+| `AGS-30` | `FR-03` | Boundary | A pins-only `AGENTS.md` gets the five sections above the untouched block | `Pending` | `—` |
+| `AGS-31` | `FR-04` | Packaging | `faber-spec status` lists `faber-init-agents` | `Pending` | `—` |
+| `AGS-32` | `FR-08` | Packaging | Features 02 and 06 carry the opt-in carve-out | `Pending` | `—` |
+| `AGS-33` | `FR-06` | Packaging | The uninstall closing note names `AGENTS.md` and `CLAUDE.md` | `Pending` | `—` |
+| `AGS-35` | `FR-03` | Boundary | A refresh keeps the pins block byte for byte | `Pending` | `—` |
+| `AGS-36` | `FR-03` | Boundary | A missing Master PRD gives a visible gap line | `Pending` | `—` |
+| `AGS-37` | `FR-03` | Boundary | The skill leaves an existing `CLAUDE.md` unchanged until the user agrees | `Pending` | `—` |
+| `AGS-34` | `FR-03` | Packaging | The skill's description allows it to start only on the user's request | `Pending` | `—` |
 
 ---
 
@@ -52,6 +71,16 @@ last_updated: 2026-12-23
 - **GIVEN:** a throwaway home and `init --engine codex,claude-code`
 - **WHEN:** the per-skill folders are listed
 - **THEN:** `faber-init-agents` is present beside the other skills and its frontmatter name is `faber-init-agents`
+
+#### Scenario AGS-34: User-invoked only
+- **GIVEN:** `skills/faber-init-agents/SKILL.md`
+- **WHEN:** its description is read
+- **THEN:** it says to use the skill when the user runs it or asks for it by name, like the other `faber-init-*` skills, and names no automatic trigger
+
+#### Scenario AGS-31: Status lists the skill
+- **GIVEN:** a throwaway home with a completed `init`
+- **WHEN:** `faber-spec status` runs
+- **THEN:** its skill list contains `faber-init-agents`
 
 #### Scenario AGS-15: Docs list the skill
 - **GIVEN:** the repository docs
@@ -112,8 +141,68 @@ last_updated: 2026-12-23
 
 #### Scenario AGS-11: Interactive offer
 - **GIVEN:** a terminal session in a repository missing `CLAUDE.md`
-- **WHEN:** `init` reaches the scaffold step
-- **THEN:** one item is shown unchecked; with both files present, or outside a repository, no item is shown
+- **WHEN:** `init` reaches the scaffold screen
+- **THEN:** one item is shown, unchecked
+
+#### Scenario AGS-19: No offer when both files exist
+- **GIVEN:** a terminal session in a repository with both files
+- **WHEN:** `init` runs
+- **THEN:** no scaffold item is shown
+
+#### Scenario AGS-20: No offer outside a repository
+- **GIVEN:** a terminal session in a folder outside any Git repository
+- **WHEN:** `init` runs
+- **THEN:** no scaffold item is shown
+
+#### Scenario AGS-21: Cancel
+- **GIVEN:** a terminal session in a repository missing both files
+- **WHEN:** the user cancels the screen
+- **THEN:** `init` stops, and neither skills nor repository files were written
+
+#### Scenario AGS-22: Pins failure
+- **GIVEN:** a global instruction file with a malformed pins block and `--scaffold-agents`
+- **WHEN:** `init` runs in an empty repository
+- **THEN:** it exits non-zero and neither repository file exists
+
+#### Scenario AGS-23: Directory at CLAUDE.md
+- **GIVEN:** `CLAUDE.md` is a directory
+- **WHEN:** `init … --scaffold-agents` runs
+- **THEN:** the directory is unchanged, `init` does not crash, and no `@AGENTS.md` hint is printed
+
+#### Scenario AGS-24: Worktree
+- **GIVEN:** a Git worktree whose `.git` is a file
+- **WHEN:** `init … --scaffold-agents` runs in a subfolder of it
+- **THEN:** the files are created in the worktree root
+
+#### Scenario AGS-25: CRLF import
+- **GIVEN:** `CLAUDE.md` contains the line `@AGENTS.md` ending in CRLF
+- **WHEN:** `init … --scaffold-agents` runs
+- **THEN:** no hint is printed and the file is unchanged
+
+#### Scenario AGS-26: Preview outside a repository
+- **GIVEN:** a folder outside any Git repository
+- **WHEN:** `init --scaffold-agents --preview` runs
+- **THEN:** it exits non-zero with a message that names the problem
+
+#### Scenario AGS-27: Repository template
+- **GIVEN:** a repository with `docs/templates/agents.md` and no `AGENTS.md`
+- **WHEN:** the user asks for `faber-init-agents`
+- **THEN:** the new `AGENTS.md` follows the repository template
+
+#### Scenario AGS-28: Unreadable template
+- **GIVEN:** the packaged template cannot be read
+- **WHEN:** `init … --scaffold-agents` runs
+- **THEN:** no repository file is written and the exit status is non-zero
+
+#### Scenario AGS-32: Specs carry the carve-out
+- **GIVEN:** the repository specs
+- **WHEN:** `02` `NG-02` and `06` `NG-04` are read
+- **THEN:** each names the explicit opt-in scaffold of `10` as the one exception
+
+#### Scenario AGS-33: Uninstall note
+- **GIVEN:** an installed throwaway home
+- **WHEN:** `uninstall` runs
+- **THEN:** its closing note names `AGENTS.md` and `CLAUDE.md` as untouched
 
 #### Scenario AGS-17: Uninstall
 - **GIVEN:** scaffolded files in a repository
@@ -132,7 +221,32 @@ last_updated: 2026-12-23
 - **WHEN:** the user asks for `faber-init-agents`
 - **THEN:** the five sections hold facts from those sources, every named command and path exists, and the scaffold marker line is removed
 
-#### Scenario AGS-14: Refresh
-- **GIVEN:** an `AGENTS.md` with a pins block and a paragraph written by a person under Rules
+#### Scenario AGS-14: Refresh keeps people's text
+- **GIVEN:** an `AGENTS.md` with a paragraph written by a person under Rules
 - **WHEN:** the user asks for `faber-init-agents` again
-- **THEN:** the pins block and the person's paragraph are unchanged, and a fact that cannot be verified appears as a gap line
+- **THEN:** the paragraph is unchanged
+
+#### Scenario AGS-35: Refresh keeps the pins block
+- **GIVEN:** an `AGENTS.md` with a pins block between its markers
+- **WHEN:** the user asks for `faber-init-agents`
+- **THEN:** the block is byte for byte unchanged
+
+#### Scenario AGS-36: Unverifiable fact
+- **GIVEN:** a repository with no Master PRD
+- **WHEN:** the user asks for `faber-init-agents`
+- **THEN:** the Project section holds a visible gap line instead of an invented fact
+
+#### Scenario AGS-29: CLAUDE.md created
+- **GIVEN:** a repository with `AGENTS.md` and no `CLAUDE.md`
+- **WHEN:** the user asks for `faber-init-agents`
+- **THEN:** `CLAUDE.md` is created containing exactly `@AGENTS.md`
+
+#### Scenario AGS-37: CLAUDE.md kept
+- **GIVEN:** a repository with a `CLAUDE.md` that lacks the import
+- **WHEN:** the user asks for `faber-init-agents`
+- **THEN:** `CLAUDE.md` is unchanged until the user agrees to the change
+
+#### Scenario AGS-30: Pins-only AGENTS.md
+- **GIVEN:** an `AGENTS.md` that holds only a pins block
+- **WHEN:** the user asks for `faber-init-agents`
+- **THEN:** the five sections stand above the block and the block is byte for byte unchanged

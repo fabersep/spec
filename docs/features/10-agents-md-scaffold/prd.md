@@ -2,13 +2,13 @@
 id: feature.agents-md-scaffold.prd
 type: prd
 feature: agents-md-scaffold
-status: draft
+status: in_review
 last_updated: 2026-12-23
 ---
 
 # AGENTS.md Scaffold and `faber-init-agents` — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, user goals, functional requirements (`FR-01`–`FR-07`), boundaries, and edge cases for giving a repository one cross-tool entry file: an `AGENTS.md` template, an optional `init` step that scaffolds `AGENTS.md` and a one-line `CLAUDE.md` without overwriting anything, and a `faber-init-agents` skill that fills and refreshes `AGENTS.md` from the repository and its FaberSEP documents (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`AGS-` prefix). Builds on `02-cli-installer-and-cross-model-discuss` (`init`) and `06-pins` (repository pins also live in `AGENTS.md`).
+> **Purpose:** Defines the intended behavior, user goals, functional requirements (`FR-01`–`FR-08`), boundaries, and edge cases for giving a repository one cross-tool entry file: an `AGENTS.md` template, an optional `init` step that scaffolds `AGENTS.md` and a one-line `CLAUDE.md` without overwriting anything, and a `faber-init-agents` skill that fills and refreshes `AGENTS.md` from the repository and its FaberSEP documents (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`AGS-` prefix). Builds on `02-cli-installer-and-cross-model-discuss` (`init`) and `06-pins` (repository pins also live in `AGENTS.md`).
 
 ---
 
@@ -61,12 +61,12 @@ last_updated: 2026-12-23
 - A repository's own `docs/templates/agents.md` takes the place of the shipped template, as for the other templates.
 
 ### FR-02: Optional Scaffold Step in `init`
-- `faber-spec init --scaffold-agents` creates, in the root of the Git repository that contains the current folder, `AGENTS.md` from the template (when absent) and `CLAUDE.md` containing exactly the line `@AGENTS.md` (when absent).
-- Interactive `init` (a terminal, no `--yes`, no `--preview`) offers the step as one checklist item, unchecked by default, only when the current folder is inside a Git repository and at least one of the two files is absent. Choosing nothing, or cancelling the screen, writes nothing (cancelling also stops `init` as before).
-- Neither file is ever overwritten or edited. A file counts as existing when anything is at its path, including a symlink (even a broken one) or a directory; the step then skips it and names it.
-- If `CLAUDE.md` exists but has no line importing `AGENTS.md`, the step leaves it as is and prints the one line to add (`@AGENTS.md`), as `pins --repo` does.
-- `--preview` lists what would be created or skipped and writes nothing. `--scaffold-agents` outside a Git repository fails before anything is installed, with a message naming the problem and no change on disk.
-- The step runs after the skills and pins are installed, so a failed install never leaves new repository files, and it reports each file as created or skipped.
+- `faber-spec init --scaffold-agents` creates, in the root of the Git repository that contains the current folder, `AGENTS.md` from the template (when absent) and `CLAUDE.md` containing exactly the line `@AGENTS.md` and a line feed (when absent). The repository root is the nearest ancestor holding a `.git` entry, a folder or a file, so worktrees and submodules resolve to their own root.
+- **Prompt before any change, writes last.** Interactive `init` (a terminal, no `--yes`, no `--preview`) offers the step as one checklist item, unchecked by default, answered together with the other screens before anything on disk changes. It is offered only when the current folder is inside a Git repository, at least one of the two files is absent, and at least one tool remains selected. Cancelling the screen cancels `init` with nothing modified, as before. The files are written only after the skills and the pins were installed successfully; if either fails, or `init` stops early, no repository file is written.
+- Neither file is ever overwritten or edited. A file counts as existing when anything is at its path, including a symlink (even a broken one) or a directory; the step then skips it and names it, without reading it.
+- If a regular `CLAUDE.md` exists and has no line that imports `AGENTS.md` (`@AGENTS.md` or `@./AGENTS.md`, LF or CRLF), the step leaves it as is and prints the one line to add (`@AGENTS.md`), as `pins --repo` does. For any other entry type (directory, symlink) it prints no hint.
+- `--preview` lists what would be created or skipped and writes nothing. `--scaffold-agents` outside a Git repository fails before anything is installed (with or without `--preview`), exits non-zero, with a message naming the problem and no change on disk.
+- Each file is reported as created or skipped.
 
 ### FR-03: `faber-init-agents` Skill
 - A new skill `faber-init-agents` (listed with the other skills and installed with them for every tool) creates or refreshes the repository's `AGENTS.md` from evidence: the repository's manifests, scripts and CI for **Map** and **Gates**, `docs/master-prd.md` for **Project**, `docs/architecture.md` and its rules for new code (and the repository's coding-standard exceptions) for **Rules**.
@@ -74,6 +74,7 @@ last_updated: 2026-12-23
 - It uses the repository's `docs/templates/agents.md`, else the shipped template, for a new file.
 - Every command and path it writes is verified to exist; a fact it cannot verify becomes a visible gap line, not a guess.
 - On refresh it edits only the five sections, keeps text people added, and leaves the FaberSEP pins block (between its markers) and any other content outside the five sections untouched.
+- When `AGENTS.md` exists but holds none of the five sections (for example one that `faber-spec pins --repo` created with only the pins block), it inserts the five sections from the template above the pins block and leaves the block byte for byte as it was.
 - It ensures `CLAUDE.md` imports `AGENTS.md` only by asking first when `CLAUDE.md` exists without the import; it creates the one-line file when `CLAUDE.md` is absent.
 - `AGENTS.md` stays short: a target of at most about 100 lines, linking to documents instead of copying them.
 
@@ -82,13 +83,16 @@ last_updated: 2026-12-23
 - The skill appears in `faber-spec status` and in every tool's install like the other skills, with no installer code change beyond the skills list.
 
 ### FR-05: Idle Footprint
-- The skill declares no pin and adds nothing to the always-on block; the template is read only by the scaffold step and the skill.
+- The skill declares no pin and adds nothing to the always-on block. `templates/agents.md` ships without a companion pin declaration (`06` `FR-13` applies to FaberSEP documents under `docs/`, not to a tool entry file), and it is read only by the scaffold step and the skill.
 
 ### FR-06: Uninstall
-- `faber-spec uninstall` never touches a scaffolded `AGENTS.md` or `CLAUDE.md` (they belong to the repository), and its closing note already says repository files were not touched.
+- `faber-spec uninstall` never touches a scaffolded `AGENTS.md` or `CLAUDE.md` (they belong to the repository). Its closing note is widened to say that `docs/`, `AGENTS.md` and `CLAUDE.md` in repositories were not touched.
 
 ### FR-07: Safe Writes
 - The scaffold creates each file with an exclusive-create write, so a file that appears between the check and the write is not overwritten; that file is reported as skipped.
+
+### FR-08: Contracts Updated With This Change
+- The same change updates `02` (`NG-02`, `FR-01`: init writes into a repository only for this explicit opt-in, and the checklist gains one screen item) and `06` (`NG-04`: same carve-out), so no spec contradicts another.
 
 ---
 
@@ -120,7 +124,10 @@ flowchart TD
 | **`CLAUDE.md` exists without the import** | Left as is; the line to add is printed. |
 | **`AGENTS.md` is a symlink, broken or not** | Counts as existing; skipped. |
 | **Template file unreadable** | The step reports the error, writes nothing and exits non-zero after the install result is printed. |
-| **Repository is read-only** | The failed write is reported, the exit code is non-zero, and an already created file stays. |
+| **Install or pins failed** | No repository file is written (`FR-02`). |
+| **`CLAUDE.md` is a directory or a broken symlink** | Skipped without reading; no hint, no crash. |
+| **`AGENTS.md` holds only a pins block** | `faber-init-agents` adds the five sections above the block and leaves the block untouched (`FR-03`). |
+| **Repository is read-only or a write fails** | The failed write is reported, the exit code is non-zero, and an already created file stays. |
 | **`faber-init-agents` finds no Master PRD or architecture** | Fills what the code shows and marks the rest as visible gaps. |
 
 ---
@@ -139,8 +146,7 @@ flowchart TD
 
 | ID | Question / Dependency | Impact | Status |
 | :--- | :--- | :--- | :--- |
-| **OQ-01** | Should `uninstall` offer to remove scaffolded files? Default taken: no, they belong to the repository (`FR-06`). | Scope | `Answered (default)` |
-| **OQ-02** | The card asks for the PRD status `approved`; the documentation rules have no such status. Default taken: `in_review`, never `verified` without the owner. | Process | `Answered (default)` |
+| **OQ-01** | Should `uninstall` offer to remove scaffolded files? Proposed default: no, they belong to the repository (`FR-06`). | Scope | `Proposed default` |
 
 ---
 
@@ -150,3 +156,5 @@ flowchart TD
 
 | Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-23 | discussion | whole spec | Claude Sonnet 5.5 (medium) | Gemini 4 Neon (medium) | done | private |
+| 2026-12-23 | approval | whole spec | Claude Sonnet 5.5 | none | Approved by the two-model discussion; the owner decides at the pull request | private |
