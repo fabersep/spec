@@ -15,6 +15,7 @@ import tempfile
 DISCUSS = Path(__file__).resolve().parent.parent / "faber-discuss"
 sys.path.insert(0, str(DISCUSS))
 from discuss_log import redact_text  # noqa: E402
+from discuss_round import RUNNER_TIMEOUT  # noqa: E402
 from ledger_safety import LedgerError, secure_existing, write_record  # noqa: E402
 
 
@@ -297,7 +298,7 @@ def launch(args, ledger):
         command.append("--test")
         if options["cli"] in ("codex", "claude"):
             command.extend(["--effort", "low"])
-    return subprocess.run(command, check=False, timeout=600).returncode
+    return subprocess.run(command, check=False, timeout=RUNNER_TIMEOUT).returncode
 
 
 def main():
