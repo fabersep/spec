@@ -1,186 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 390" width="840" height="390" role="img" aria-label="How FaberSEP Spec structures AI coding: Master PRD and Architecture form the foundation, shipped features carry specs and tests forward, each new feature moves through Spec, Discuss, Standards, and Review, backed by 59 coding standards and an optional second AI model.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 470" width="840" height="470" role="img" aria-label="FaberSEP Spec drawn as a Victorian house. 1: the Master PRD is the foundation, the purpose. 2: the architecture document is the skeleton. 3: a new feature is a new window that fits the house. 4: a second model gives a second opinion on the plan. 5: 59 coding standards are the building code. 6: the pull request review is the final inspection.">
 <style>
-:root {
-  --bg: #ffffff;
-  --panel: #f6f8fa;
-  --card: #ffffff;
-  --line: #d0d7de;
-  --line-soft: #e6ebf1;
-  --fg: #1f2328;
-  --muted: #59636e;
-  --accent: #0969da;
-  --accent-bg: #ddf4ff;
-  --accent-line: #54aeff;
-  --amber: #9a6700;
-  --amber-bg: #fff8c5;
-  --amber-line: #d4a72c;
-  --good: #1a7f37;
-  --good-bg: #dafbe1;
-  --good-line: #4ac26b;
-  --found-bg: #eef2f7;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1117;
-    --panel: #161b22;
-    --card: #1c2128;
-    --line: #30363d;
-    --line-soft: #262c36;
-    --fg: #e6edf3;
-    --muted: #8b949e;
-    --accent: #58a6ff;
-    --accent-bg: #13233a;
-    --accent-line: #388bfd;
-    --amber: #e3b341;
-    --amber-bg: #2b2109;
-    --amber-line: #9e6a03;
-    --good: #3fb950;
-    --good-bg: #12261e;
-    --good-line: #2ea043;
-    --found-bg: #161d26;
-  }
-}
-
-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: var(--fg); }
-.bg { fill: var(--bg); stroke: var(--line-soft); stroke-width: 1; }
-.card { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
-.card-accent { fill: var(--card); stroke: var(--accent-line); stroke-width: 2; }
-.card-amber { fill: var(--card); stroke: var(--amber-line); stroke-width: 2; }
-.card-good { fill: var(--card); stroke: var(--good-line); stroke-width: 2; }
-.foundation { fill: var(--found-bg); stroke: var(--line); stroke-width: 1.8; }
-.step-box { fill: var(--panel); stroke: var(--line); stroke-width: 1.4; }
-.muted { fill: var(--muted); }
-.accent { fill: var(--accent); font-weight: 700; }
-.amber { fill: var(--amber); font-weight: 700; }
-.good { fill: var(--good); font-weight: 700; }
-
-.title { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
-.h2 { font-size: 16px; font-weight: 700; }
-.step-t { font-size: 14.5px; font-weight: 700; }
-.body { font-size: 14px; }
-.pill { font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; }
-.sub { font-size: 13px; }
-
-.flow-line { fill: none; stroke-width: 2.2; stroke-dasharray: 6 5; stroke-linecap: round; animation: dashFlow 1.8s linear infinite; }
-.flow-amber { stroke: var(--amber-line); }
-.flow-good { stroke: var(--good-line); }
-
-.s1 { animation: pulseStep1 8s ease-in-out infinite; }
-.s2 { animation: pulseStep2 8s ease-in-out infinite; }
-.s3 { animation: pulseStep3 8s ease-in-out infinite; }
-.s4 { animation: pulseStep4 8s ease-in-out infinite; }
-.inspector-glow { animation: pulseInspector 8s ease-in-out infinite; }
-.standards-glow { animation: pulseStandards 8s ease-in-out infinite; }
-
-@keyframes dashFlow { to { stroke-dashoffset: -22; } }
-@keyframes pulseStep1 {
-  0%, 20% { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-bg); }
-  25%, 100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
-}
-@keyframes pulseStep2 {
-  0%, 20% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
-  25%, 45% { stroke: var(--amber); stroke-width: 2.4; fill: var(--amber-bg); }
-  50%, 100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
-}
-@keyframes pulseStep3 {
-  0%, 45% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
-  50%, 70% { stroke: var(--good); stroke-width: 2.4; fill: var(--good-bg); }
-  75%, 100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
-}
-@keyframes pulseStep4 {
-  0%, 70% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
-  75%, 95% { stroke: var(--amber); stroke-width: 2.4; fill: var(--amber-bg); }
-  100% { stroke: var(--line); stroke-width: 1.4; fill: var(--panel); }
-}
-@keyframes pulseInspector {
-  0%, 20%, 50%, 70% { stroke-width: 1.8; }
-  25%, 45%, 75%, 95% { stroke-width: 2.8; }
-  100% { stroke-width: 1.8; }
-}
-@keyframes pulseStandards {
-  0%, 45%, 75%, 100% { stroke-width: 1.8; }
-  50%, 70% { stroke-width: 2.8; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .flow-line, .s1, .s2, .s3, .s4, .inspector-glow, .standards-glow { animation: none; }
-}
+:root { --bg:#ffffff; --soft:#e6ebf1; --line:#8c959f; --fg:#1f2328; --muted:#59636e;
+  --wall:#f6f8fa; --roof:#d0d7de; --glass:#ffffff; --found:#dfe5ec; --beam:#9a6700;
+  --accent:#0969da; --accent-bg:#b6e3ff; --violet:#8250df; --good:#1a7f37; --num:#ffffff; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --soft:#262c36; --line:#6e7681; --fg:#e6edf3; --muted:#9198a1;
+  --wall:#1c2128; --roof:#30363d; --glass:#0d1117; --found:#262f3a; --beam:#e3b341;
+  --accent:#58a6ff; --accent-bg:#1f4b7f; --violet:#bc8cff; --good:#3fb950; --num:#0d1117; } }
+text { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; fill:var(--fg); }
+.bg { fill:var(--bg); stroke:var(--soft); }
+.title { font-size:19px; font-weight:700; } .h { font-size:15.5px; font-weight:700; }
+.b { font-size:13px; fill:var(--muted); }
+.m { font-size:12px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.n { font-size:12.5px; font-weight:700; fill:var(--num); text-anchor:middle; }
+.wall { fill:var(--wall); stroke:var(--line); stroke-width:1.4; } .roof { fill:var(--roof); stroke:var(--line); stroke-width:1.4; }
+.trim { fill:var(--line); } .barge { fill:none; stroke:var(--line); stroke-width:5; stroke-linejoin:round; }
+.finial { stroke:var(--line); stroke-width:3; } .win { fill:var(--glass); stroke:var(--line); stroke-width:1.8; }
+.bar { fill:none; stroke:var(--line); stroke-width:1.4; } .door { fill:var(--roof); stroke:var(--line); stroke-width:1.8; }
+.fan { fill:var(--glass); stroke:var(--line); } .knob { fill:var(--fg); }
+.win.new { fill:var(--accent-bg); stroke:var(--accent); stroke-width:3; } .bar.new { stroke:var(--accent); stroke-width:2; } .trim.new { fill:var(--accent); }
+.beam { fill:none; stroke:var(--beam); stroke-width:4; stroke-linecap:round; }
+.found { fill:var(--found); stroke:var(--line); stroke-width:1.6; } .ground { stroke:var(--line); stroke-width:1.5; }
+.lead { fill:none; stroke-width:1.6; stroke-dasharray:4 3; }
+.c1{fill:var(--fg)} .c2{fill:var(--beam)} .c3{fill:var(--accent)} .c4{fill:var(--violet)} .c5,.c6{fill:var(--good)}
+.l1{stroke:var(--fg)} .l2{stroke:var(--beam)} .l3{stroke:var(--accent)}
 </style>
-
-<defs>
-  <marker id="ah-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-    <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--amber-line)"/>
-  </marker>
-  <marker id="ah-good" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-    <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--good-line)"/>
-  </marker>
-</defs>
-
-<!-- Outer Frame -->
-<rect class="bg" x="1" y="1" width="838" height="388" rx="14"/>
-
-<!-- Header -->
-<text class="title" x="24" y="34">How FaberSEP Spec structures AI coding</text>
-<text class="sub muted" x="816" y="34" text-anchor="end">Claude Code · Antigravity · Codex · Cursor</text>
-<line x1="24" y1="48" x2="816" y2="48" stroke="var(--line-soft)" stroke-width="1"/>
-
-<!-- LEFT COLUMN: THE BUILDING -->
-
-<!-- New Feature Floor (4 animated steps) -->
-<rect class="card-accent" x="24" y="62" width="496" height="114" rx="12"/>
-<rect x="40" y="76" width="144" height="24" rx="12" fill="var(--accent-bg)" stroke="var(--accent-line)"/>
-<text class="pill accent" x="112" y="92" text-anchor="middle">EACH NEW FEATURE</text>
-
-<rect class="step-box s1" x="40" y="112" width="110" height="48" rx="9"/>
-<text class="step-t accent" x="95" y="141" text-anchor="middle">1. Spec</text>
-
-<rect class="step-box s2" x="158" y="112" width="110" height="48" rx="9"/>
-<text class="step-t amber" x="213" y="141" text-anchor="middle">2. Discuss</text>
-
-<rect class="step-box s3" x="276" y="112" width="110" height="48" rx="9"/>
-<text class="step-t good" x="331" y="141" text-anchor="middle">3. Standards</text>
-
-<rect class="step-box s4" x="394" y="112" width="110" height="48" rx="9"/>
-<text class="step-t amber" x="449" y="141" text-anchor="middle">4. Review</text>
-
-<!-- Shipped Features Floor -->
-<rect class="card" x="24" y="190" width="496" height="72" rx="12"/>
-<rect x="40" y="204" width="128" height="24" rx="12" fill="var(--panel)" stroke="var(--line)"/>
-<text class="pill muted" x="104" y="220" text-anchor="middle">SHIPPED FLOORS</text>
-<rect x="372" y="204" width="132" height="24" rx="12" fill="var(--good-bg)" stroke="var(--good-line)"/>
-<text class="pill good" x="438" y="220" text-anchor="middle">✓ Specs + Tests</text>
-<text class="body muted" x="40" y="248">Future features inherit agreed behavior and existing tests.</text>
-
-<!-- Foundation -->
-<rect class="foundation" x="24" y="276" width="496" height="94" rx="12"/>
-<rect x="40" y="290" width="106" height="24" rx="12" fill="var(--card)" stroke="var(--line)"/>
-<text class="pill" x="93" y="306" text-anchor="middle">FOUNDATION</text>
-<text class="sub muted" x="158" y="306">Read before every change</text>
-
-<rect class="card" x="40" y="324" width="226" height="34" rx="8"/>
-<text class="step-t accent" x="153" y="346" text-anchor="middle">Master PRD · Goals</text>
-
-<rect class="card" x="278" y="324" width="226" height="34" rx="8"/>
-<text class="step-t accent" x="391" y="346" text-anchor="middle">Architecture · Rules</text>
-
-<!-- CONNECTORS -->
-<path class="flow-line flow-amber" d="M 552 108 L 524 108" marker-end="url(#ah-amber)"/>
-<path class="flow-line flow-good" d="M 552 246 L 538 246 L 538 150 L 524 150" marker-end="url(#ah-good)"/>
-
-<!-- RIGHT COLUMN: GUARDRAILS -->
-
-<!-- Optional 2nd Model -->
-<rect class="card-amber inspector-glow" x="552" y="62" width="264" height="148" rx="12"/>
-<rect x="568" y="78" width="164" height="24" rx="12" fill="var(--amber-bg)" stroke="var(--amber-line)"/>
-<text class="pill amber" x="650" y="94" text-anchor="middle">OPTIONAL 2ND MODEL</text>
-<text class="h2" x="568" y="130">Independent review</text>
-<text class="body muted" x="568" y="158">Challenges designs before code</text>
-<text class="body muted" x="568" y="184">Audits PRs vs. base-commit specs</text>
-
-<!-- Building Code / Standards -->
-<rect class="card-good standards-glow" x="552" y="222" width="264" height="148" rx="12"/>
-<rect x="568" y="238" width="124" height="24" rx="12" fill="var(--good-bg)" stroke="var(--good-line)"/>
-<text class="pill good" x="630" y="254" text-anchor="middle">BUILDING CODE</text>
-<text class="h2" x="568" y="290">59 coding standards</text>
-<text class="body muted" x="568" y="318">Loaded on demand when coding</text>
-<text class="body muted" x="568" y="344">Stack-aware · honors exceptions</text>
+<rect class="bg" x="0.5" y="0.5" width="839" height="469" rx="12"/>
+<text class="title" x="24" y="37">Show your agent the house before it adds a window</text>
+<g transform="translate(224 88)">
+<rect class="wall" x="288" y="2" width="34" height="50"/>
+<rect class="trim" x="284" y="-2" width="42" height="7" rx="1"/>
+<rect class="roof" x="292" y="-13" width="8" height="11"/><rect class="roof" x="310" y="-13" width="8" height="11"/>
+<path class="roof" d="M-10 122 L48 40 H332 L390 122 Z"/>
+<rect class="wall" x="10" y="122" width="360" height="170"/>
+<path class="wall" d="M22 124 L110 14 L198 124 Z"/>
+<path class="barge" d="M12 128 L110 8 L208 128"/>
+<path class="finial" d="M110 8 V-10"/>
+<circle class="win" cx="110" cy="80" r="15"/><path class="bar" d="M110 65 V95 M95 80 H125"/>
+<path class="beam" d="M10 124 H370 M10 290 H370 M10 124 V290 M200 124 V290 M370 124 V290 M200 160 L228 126 M370 160 L342 126"/>
+<rect class="trim" x="6" y="203" width="368" height="5" rx="1"/>
+<path class="win " d="M52 190 V148.16 Q66.0 135.84 80 148.16 V190 Z"/><path class="bar " d="M66.0 143 V190 M52 166.0 H80"/><rect class="trim " x="48" y="190" width="36" height="4.5" rx="1"/>
+<path class="win " d="M52 274 V230.16 Q66.0 217.84 80 230.16 V274 Z"/><path class="bar " d="M66.0 225 V274 M52 249.0 H80"/><rect class="trim " x="48" y="274" width="36" height="4.5" rx="1"/>
+<path class="win " d="M91 190 V148.16 Q105.0 135.84 119 148.16 V190 Z"/><path class="bar " d="M105.0 143 V190 M91 166.0 H119"/><rect class="trim " x="87" y="190" width="36" height="4.5" rx="1"/>
+<path class="win " d="M91 274 V230.16 Q105.0 217.84 119 230.16 V274 Z"/><path class="bar " d="M105.0 225 V274 M91 249.0 H119"/><rect class="trim " x="87" y="274" width="36" height="4.5" rx="1"/>
+<path class="win " d="M130 190 V148.16 Q144.0 135.84 158 148.16 V190 Z"/><path class="bar " d="M144.0 143 V190 M130 166.0 H158"/><rect class="trim " x="126" y="190" width="36" height="4.5" rx="1"/>
+<path class="win " d="M130 274 V230.16 Q144.0 217.84 158 230.16 V274 Z"/><path class="bar " d="M144.0 225 V274 M130 249.0 H158"/><rect class="trim " x="126" y="274" width="36" height="4.5" rx="1"/>
+<path class="win " d="M222 274 V230.6 Q237.0 217.4 252 230.6 V274 Z"/><path class="bar " d="M237.0 225 V274 M222 249.0 H252"/><rect class="trim " x="218" y="274" width="38" height="4.5" rx="1"/>
+<path class="door" d="M296 292 V234 Q318 212 340 234 V292 Z"/>
+<path class="fan" d="M300 238 Q318 219 336 238 Z"/>
+<circle class="knob" cx="333" cy="266" r="2.2"/>
+<path class="win new" d="M262 190 V150.8 Q282.0 133.2 302 150.8 V190 Z"/><path class="bar new" d="M282.0 143 V190 M262 166.0 H302"/><rect class="trim new" x="258" y="190" width="48" height="4.5" rx="1"/>
+<rect class="found" x="-8" y="292" width="396" height="38" rx="3"/>
+<text class="h" x="190" y="316" text-anchor="middle">Purpose</text>
+<path class="ground" d="M-16 330 H396"/>
+</g>
+<path class="lead l3" d="M196 112 H212 V66 H506 V222"/>
+<path class="lead l2" d="M196 247 H232"/>
+<path class="lead l1" d="M196 398 H214"/>
+<circle class="c3" cx="34" cy="99" r="10"/><text class="n" x="34" y="103.5">3</text><text class="h" x="51" y="104">New feature</text><text class="m c3" x="24" y="125">faber-new-feature</text><text class="b" x="24" y="144">A window that fits:</text><text class="b" x="24" y="161">a short spec with</text><text class="b" x="24" y="178">testable examples</text>
+<circle class="c2" cx="34" cy="233" r="10"/><text class="n" x="34" y="237.5">2</text><text class="h" x="51" y="238">Skeleton</text><text class="m c2" x="24" y="259">faber-init-arch</text><text class="b" x="24" y="278">The structure and</text><text class="b" x="24" y="295">choices already made</text>
+<circle class="c1" cx="34" cy="367" r="10"/><text class="n" x="34" y="371.5">1</text><text class="h" x="51" y="372">Foundation</text><text class="m c1" x="24" y="393">faber-init-master-prd</text><text class="b" x="24" y="412">What it is for, who it</text><text class="b" x="24" y="429">is for, what it is not</text>
+<circle class="c4" cx="642" cy="99" r="10"/><text class="n" x="642" y="103.5">4</text><text class="h" x="659" y="104">Second opinion</text><text class="m c4" x="632" y="125">faber-discuss</text><text class="b" x="632" y="144">Another model challenges</text><text class="b" x="632" y="161">the plan before the code</text>
+<circle class="c5" cx="642" cy="233" r="10"/><text class="n" x="642" y="237.5">5</text><text class="h" x="659" y="238">Building code</text><text class="m c5" x="632" y="259">faber-standards</text><text class="b" x="632" y="278">The rules that fit your</text><text class="b" x="632" y="295">project, from a set of 59</text>
+<circle class="c6" cx="642" cy="367" r="10"/><text class="n" x="642" y="371.5">6</text><text class="h" x="659" y="372">Final inspection</text><text class="m c6" x="632" y="393">faber-pr-review</text><text class="b" x="632" y="412">Checks the change against</text><text class="b" x="632" y="429">what you agreed</text>
 </svg>

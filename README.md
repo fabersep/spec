@@ -10,16 +10,16 @@ Turn requirements into testable specs, build against 59 sourced coding standards
 
 **Works with a single AI assistant.** Add a second model whenever you want an independent review.
 
-*Pre-1.0 (`0.13.x`) — used daily on our own repositories; feedback and issues are welcome.*
+*Pre-1.0 — used daily on our own repositories; feedback and issues are welcome.*
 
 ---
 
 Ask an AI assistant to “let customers cancel their subscription.” It writes the code and passes every test. But should customers lose access today or keep it until the end of the month? If the team never wrote down the answer, the agent just made a product decision on its own.
 
-FaberSEP Spec keeps your product goals, architecture, and feature behavior alongside the code so every new feature builds on the same foundation instead of old chat history.
+It is like fitting modern uPVC windows to a Victorian house: great windows, wrong house. FaberSEP Spec shows your agent the house first. It keeps your product goals, architecture, and feature behavior alongside the code so every new feature builds on the same foundation instead of old chat history.
 
 <p align="center">
-  <img src="docs/assets/spec-building.svg" alt="How FaberSEP Spec structures AI coding: Master PRD and Architecture form the foundation, shipped features carry specs and tests forward, each new feature moves through Spec, Discuss, Standards, and Review, backed by 59 coding standards and an optional second AI model." width="840">
+  <img src="docs/assets/spec-building.svg" alt="FaberSEP Spec drawn as a Victorian house. The Master PRD is the foundation, the architecture document is the skeleton, and a new feature is a window that fits. A second model gives a second opinion on the plan, 59 coding standards are the building code, and the pull request review is the final inspection." width="840">
 </p>
 
 **[Quick start](#quick-start)** · **[See a real review without installing](docs/examples/invite-expiry.md)** · **[59 coding standards & sources](docs/standards/SOURCES.md)** · [All 8 skills](#all-8-skills-at-a-glance) · [Benchmarks](docs/benchmarks.md) · [FAQ](docs/faq.md)
@@ -81,6 +81,8 @@ Jump to any skill below, or see the [full skill reference](docs/skills/README.md
 
 ## Project context
 
+An agent may add a library because it has 100,000 GitHub stars. The library can be excellent and still not belong in your project. These documents tell the agent what you are building and which choices you have already made.
+
 ### `faber-init-master-prd`: Set product direction
 
 Records who the product serves, what it promises them, and what is out of scope in `docs/master-prd.md` — so agents know whether cancelled subscriptions keep access until period end.
@@ -120,6 +122,8 @@ Talk through the feature in plain chat. Once you agree, the agent confirms an ou
 [Skill guide](docs/skills/faber-new-feature.md)
 
 ### `faber-discuss`: Challenge the design with a second model
+
+Checking every detail in depth takes time and tokens, so a model may give some details only a quick look. A second model comes at the problem differently and may catch what the first one skimmed over.
 
 Your active agent briefs a read-only second AI model (for example Claude Code paired with Codex or Antigravity), checks each objection against real files on disk, updates the spec, and hands you numbered yes/no product questions to approve.
 
