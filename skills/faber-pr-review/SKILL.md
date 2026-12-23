@@ -175,7 +175,7 @@ Evaluate the change across all five axes:
      - If the working tree has uncommitted changes, warn and stop until the user explicitly confirms.
   2. **Non-Destructive Pre-Fix Snapshot:** Before the first edit, record a non-destructive snapshot of the working tree (without modifying the working tree or user stash list — e.g., temporary index + `git write-tree`) plus the list of pre-existing untracked files (`git ls-files --others --exclude-standard`).
   3. **Surgical Patching:**
-     - Patch **only** disk-verified technical `BLOCKER` and `MAJOR` findings (never `MINOR`, `WORTH`, `Existing Debt`, `OQ-n`, or a finding an open `OQ-n` holds).
+     - Patch **only** disk-verified technical `BLOCKER` and `MAJOR` findings (never `MINOR`, `WORTH`, `Existing Debt`, `OQ-n`, or a finding an open `OQ-n` holds). The only exception: `WORTH` findings the user chose in the Step 7 question.
      - If a fix must edit a file that already has uncommitted user changes, stop and ask for explicit confirmation while naming that specific file.
      - Leave all edits uncommitted in the working tree for user inspection.
   4. **Pure Fix Diff:** Compare the pre-fix and post-fix snapshots only on paths edited by the fix. Include new files and edits to reviewed files that started untracked. Exclude unrelated user edits and the ledger. Use the temporary-index procedure in `faber-pr-review-and-fix` Steps 7–8.
@@ -238,8 +238,7 @@ Evaluate the change across all five axes:
    - **Checks Status** (ran with counts, or `checks skipped` with exact reason)
    - **Ledger Path** (report reviewer, author and main-context usage separately where available; use `unknown` for missing measurements)
 6. **Remote PR Comment Export:** Never post a comment unless the user explicitly asks. When asked, display the full secret-redacted Markdown comment preview first and post (`gh` / `glab` / `az`) **only** after explicit user confirmation.
-
----
+7. **Closing question (`action=review`):** end the report with one question that offers two choices: fix only the `MUST` findings, or the `MUST` and `WORTH` findings. Say which one you recommend and why in one sentence. Edit nothing before the answer. The answer starts Step 6 as `action=fix` for the chosen findings, with all its preconditions and limits; then repeat items 2 to 5 and record chosen `WORTH` findings in `post_fix.worth` (`applied` or `undone`).
 
 ## Definition of Done
 

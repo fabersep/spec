@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -124,6 +124,9 @@ last_updated: 2026-12-22
 | `AC-88` | `FR-09` | Finding Decisions | A required finding gets the smallest sufficient fix | `Pending` |
 | `AC-89` | `FR-09` | Finding Decisions | Reducing a fix does not lower the finding | `Pending` |
 | `AC-90` | `FR-09` | Finding Decisions | The reason names what was left out | `Pending` |
+| `AC-91` | `FR-09` | Finding Decisions | A review ends with a recommended choice between two fix scopes | `Pending` |
+| `AC-92` | `FR-09` | Finding Decisions | Nothing is edited before the user chooses | `Pending` |
+| `AC-93` | `FR-09` | Finding Decisions | Choosing both scopes fixes the useful findings too | `Pending` |
 
 ---
 
@@ -700,3 +703,18 @@ last_updated: 2026-12-22
 - **GIVEN:** A finding whose proposed fix the author reduced.
 - **WHEN:** The report is shown.
 - **THEN:** Its reason says which part was left out and why.
+
+#### Scenario AC-91: Review ends with a recommended choice
+- **GIVEN:** A review with one `MUST` and one `WORTH` finding and `action=review`.
+- **WHEN:** The report is shown.
+- **THEN:** It ends with one question that offers fixing the `MUST` findings or the `MUST` and `WORTH` findings, and recommends one with a reason.
+
+#### Scenario AC-92: No edit before the answer
+- **GIVEN:** A report that ended with the closing question.
+- **WHEN:** The user has not answered.
+- **THEN:** The working tree has no edit from the review.
+
+#### Scenario AC-93: Useful findings are fixed when chosen
+- **GIVEN:** A report with one `MUST` and one `WORTH` finding, and a checkout that meets the `action=fix` preconditions.
+- **WHEN:** The user chooses the `MUST` and `WORTH` findings.
+- **THEN:** Both findings are fixed in the working tree and nothing is committed.

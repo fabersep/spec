@@ -3,7 +3,7 @@ id: feature.pr-review.prd
 type: prd
 feature: pr-review
 status: in_review
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
@@ -145,7 +145,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
   3. If a planned fix must edit a file that already has uncommitted user changes, asks first while naming the specific file.
 - **`fix` mode Execution & Pure Fix Diff:**
   - Before the first edit, records a non-destructive pre-fix snapshot of the working tree (without modifying the working tree or user stash list) plus the list of pre-existing untracked files.
-  - Applies minimal, surgical edits only for disk-verified technical `BLOCKER` and `MAJOR` findings (never auto-fixing `MINOR` nitpicks, `Existing Debt`, `OQ-n` owner questions, or a finding whose severity waits for the owner under `FR-09`).
+  - Applies minimal, surgical edits only for disk-verified technical `BLOCKER` and `MAJOR` findings (never auto-fixing `MINOR` nitpicks the user did not choose in the `FR-09` closing question, `Existing Debt`, `OQ-n` owner questions, or a finding whose severity waits for the owner under `FR-09`).
   - Computes the pure fix diff against the pre-fix snapshot (including any newly created files and excluding any ledger paths) so unrelated user edits are never mixed into verification. Include edits to reviewed files that started untracked in a working-tree review.
   - Re-runs user-confirmed local checks/tests and reports before/after counts honestly.
   - Leaves changes uncommitted in the working tree for user inspection, and reports the **initial PR verdict** and **post-fix working-tree status** separately.
@@ -185,7 +185,8 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
 - **Lowering a severity:** the author may lower a `MAJOR` only with evidence quoted from the code or spec. The report always shows the original severity next to the final one. The author never lowers a `BLOCKER` or a security finding alone: it keeps its severity, and the author's disagreement goes to the owner as an `OQ-n` with the evidence, unless the reviewer accepts the lower severity in a later exchange (feature 05 `FR-04`). Until the owner answers, the finding still counts for the verdict but is held out of every automatic fix, in both engine modes; other findings are fixed as usual.
 - **Security findings:** a verified `MINOR` security finding is `SKIP` only when the reviewer or the owner explicitly agrees to skip it; otherwise it is `WORTH`. Agreeing to a lower severity is not agreeing to skip: the two are asked and recorded separately.
 - **Reports:** the full report shows the original severity, final severity, decision and reason of every decided finding. The compact report follows feature 05 `FR-01`. The decision words stay in English in files and are explained in the user's language in reports.
-- **No edits from a decision:** `faber-pr-review` only lists `WORTH` findings, also with `action=fix`; its fixes stay limited to `BLOCKER` and `MAJOR` findings (`FR-06`).
+- **Closing question:** a report with `action=review` ends with one question that offers two choices: fix only the `MUST` findings, or the `MUST` and `WORTH` findings. It names the recommended choice with a one-sentence reason. Nothing is edited before the answer; the chosen findings are then fixed under the `action=fix` rules (`FR-06`). `faber-pr-review-and-fix` keeps its own question (feature 05 `FR-09`).
+- **No edits from a decision:** a decision alone never edits a file. With `action=fix` from the start, `WORTH` findings are only listed and fixes stay limited to `BLOCKER` and `MAJOR` findings (`FR-06`). A `WORTH` finding is fixed only when the user chose it in the closing question.
 
 ---
 
@@ -289,3 +290,5 @@ flowchart TD
 | 2026-12-22 | discussion | `FR-04` (finding format), `FR-06` (held findings), `FR-09`, `NG-07`, `NG-08`, §6 (two severity rows), §8; `AC-77`–`AC-87` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
 | 2026-12-22 | waiver | `FR-09` (smallest sufficient fix), §6 (larger fix than needed); `AC-88`–`AC-90`, changed after the preceding discussion | Claude Opus 5.6 | none | Owner chose to skip another review round for these changes | private |
 | 2026-12-22 | approval | items of the preceding 2026-12-22 discussion and waiver rows | owner | none | Approved by the owner for implementation | private |
+| 2026-12-23 | waiver | `FR-06` (chosen `WORTH` findings), `FR-09` (closing question); `AC-91`–`AC-93` | Claude Opus 5.6 | none | Owner asked to add the presented change directly; no cross-model discussion was run | private |
+| 2026-12-23 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

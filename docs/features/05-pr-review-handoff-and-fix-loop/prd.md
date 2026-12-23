@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.prd
 type: prd
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Product Requirements Document (PRD)
@@ -43,7 +43,7 @@ last_updated: 2026-12-22
 
 - **NG-01 (No Change to `faber-pr-review` Core `1+1` Cap):** `faber-pr-review` itself never runs multi-round debate loops or more than 2 passes; its existing `action=fix` mode stays backwards-compatible. Multi-round alignment and iterative fix cycles live exclusively in `faber-pr-review-and-fix`.
 - **NG-02 (No Automatic Commit, Push, Merge, or Release):** Neither skill ever commits, pushes, merges pull requests, or triggers deployments automatically.
-- **NG-03 (No Auto-Fixing `MINOR`, `Existing Debt`, or `OQ-n`):** Only settled, disk-verified technical `BLOCKER` and `MAJOR` findings trigger code edits. The one exception is the `WORTH` batch of `faber-pr-review-and-fix`, which is edited only after the user's explicit yes (`FR-09`).
+- **NG-03 (No Auto-Fixing `MINOR`, `Existing Debt`, or `OQ-n`):** Only settled, disk-verified technical `BLOCKER` and `MAJOR` findings trigger code edits. The exceptions are `WORTH` findings the user explicitly chose: in the batch of `faber-pr-review-and-fix` (`FR-09`) or in the closing question of `faber-pr-review` (feature 03 `FR-09`).
 - **NG-04 (No Unbounded Token Burn or Infinite Loops):** Although round defaults are generous (`5` for debate and `5` for fix cycles, user-configurable) because warm prompt caches make follow-up rounds cheap, every run enforces one shared uncached token `budget` (default `500000`) covering the review pass, debate, and verification, automatic `STALEMATE` escalation after a second `REJECT` on the same finding, and an automatic zero-progress stop.
 - **NG-05 (No Unconfirmed Execution of Untrusted Tests or Scripts):** Local test/lint/build commands always require explicit user confirmation before running.
 - **NG-06 (No Skill-Calls-Skill Dependency):** The orchestration skill does not rely on a host feature for one skill to invoke another; it performs the review steps itself so it behaves the same in every supported AI tool.
