@@ -2,8 +2,8 @@
 id: feature.agents-md-scaffold.prd
 type: prd
 feature: agents-md-scaffold
-status: in_review
-last_updated: 2026-12-23
+status: verified
+last_updated: 2026-12-24
 ---
 
 # AGENTS.md Scaffold and `faber-init-agents` — Product Requirements Document (PRD)
@@ -16,9 +16,9 @@ last_updated: 2026-12-23
 
 | Capability | Target Release | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **`AGENTS.md` template (Project, Map, Gates, Rules, Working here)** | Next release | `P0 (Must Have)` | Developer and agent starting or onboarding a repository | `Planned` |
-| **Optional `init` step that scaffolds `AGENTS.md` and `CLAUDE.md` without overwriting** | Next release | `P0 (Must Have)` | Developer running `faber-spec init` inside a repository | `Planned` |
-| **`faber-init-agents` skill (fill and refresh `AGENTS.md`)** | Next release | `P0 (Must Have)` | Developer and agent onboarding a repository | `Planned` |
+| **`AGENTS.md` template (Project, Map, Gates, Rules, Working here)** | Next release | `P0 (Must Have)` | Developer and agent starting or onboarding a repository | `Implemented` |
+| **Optional `init` step that scaffolds `AGENTS.md` and `CLAUDE.md` without overwriting** | Next release | `P0 (Must Have)` | Developer running `faber-spec init` inside a repository | `Implemented` |
+| **`faber-init-agents` skill (fill and refresh `AGENTS.md`)** | Next release | `P0 (Must Have)` | Developer and agent onboarding a repository | `Implemented` |
 
 ### Checked Concerns
 
@@ -146,7 +146,7 @@ flowchart TD
 
 | ID | Question / Dependency | Impact | Status |
 | :--- | :--- | :--- | :--- |
-| **OQ-01** | Should `uninstall` offer to remove scaffolded files? Proposed default: no, they belong to the repository (`FR-06`). | Scope | `Proposed default` |
+| **OQ-01** | Should `uninstall` offer to remove scaffolded files? | Scope | `Resolved` (owner, 2026-12-24): no, they belong to the repository (`FR-06`). |
 
 ---
 
@@ -158,3 +158,4 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-23 | discussion | whole spec | Claude Sonnet 5.5 (medium) | Gemini 4 Neon (medium) | done | private |
 | 2026-12-23 | approval | whole spec | Claude Sonnet 5.5 | none | Approved by the two-model discussion; the owner decides at the pull request | private |
+| 2026-12-24 | approval | whole spec, with `OQ-01` answered: no | - | - | approved by the owner | - |

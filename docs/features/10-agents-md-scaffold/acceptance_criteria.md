@@ -2,8 +2,8 @@
 id: feature.agents-md-scaffold.acceptance_criteria
 type: acceptance_criteria
 feature: agents-md-scaffold
-status: in_review
-last_updated: 2026-12-23
+status: verified
+last_updated: 2026-12-24
 ---
 
 # AGENTS.md Scaffold and `faber-init-agents` — Acceptance Criteria (BDD)
@@ -30,8 +30,8 @@ last_updated: 2026-12-23
 | `AGS-10` | `FR-02` | Boundary | `init --yes` without the flag writes nothing into the repository | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-10) |
 | `AGS-11` | `FR-02` | Happy Path | The interactive checklist offers the step unchecked, only in a repository missing a file | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-11) |
 | `AGS-12` | `FR-03` | Packaging | The skill exists with the `faber-` name and is installed with the other skills | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-12) |
-| `AGS-13` | `FR-03` | Happy Path | The skill reads the repository, Master PRD and architecture and fills the five sections | `Pending` | `—` |
-| `AGS-14` | `FR-03` | Boundary | A refresh keeps people's text | `Pending` | `—` |
+| `AGS-13` | `FR-03` | Happy Path | The skill reads the repository, Master PRD and architecture and fills the five sections | `Verified` | [hand test 2026-12-24](../../testing/results/2026-12-24-init-agents-haiku-low.md) |
+| `AGS-14` | `FR-03` | Boundary | A refresh keeps people's text | `Verified` | [hand test 2026-12-24](../../testing/results/2026-12-24-init-agents-haiku-low.md) |
 | `AGS-15` | `FR-04` | Packaging | The guide page, skills index, README and user guide list the skill | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-15) |
 | `AGS-16` | `FR-05` | Packaging | The skill declares no pin and the default-on pin block size is unchanged | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-16) |
 | `AGS-17` | `FR-06` | Boundary | `uninstall` leaves scaffolded files in place | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-17) |
@@ -45,15 +45,15 @@ last_updated: 2026-12-23
 | `AGS-25` | `FR-02` | Boundary | A `CLAUDE.md` with a CRLF `@AGENTS.md` line counts as importing | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-25) |
 | `AGS-26` | `FR-02` | Error Handling | `--scaffold-agents --preview` outside a Git repository fails non-zero | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-26) |
 | `AGS-27` | `FR-01` | Boundary | A repository's own `docs/templates/agents.md` replaces the shipped template | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-27, scaffold step) |
-| `AGS-28` | `FR-02` | Error Handling | An unreadable template writes nothing and exits non-zero | `Pending` | partial: tests/test_agents_scaffold.test.mjs (AGS-28) covers the apply step, not the exit status |
-| `AGS-29` | `FR-03` | Boundary | The skill creates `CLAUDE.md` when it is absent | `Pending` | `—` |
-| `AGS-30` | `FR-03` | Boundary | A pins-only `AGENTS.md` gets the five sections above the untouched block | `Pending` | `—` |
+| `AGS-28` | `FR-02` | Error Handling | An unreadable template writes nothing and exits non-zero | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-28, apply step); [hand test 2026-12-24](../../testing/results/2026-12-24-init-agents-haiku-low.md) |
+| `AGS-29` | `FR-03` | Boundary | The skill creates `CLAUDE.md` when it is absent | `Verified` | [hand test 2026-12-24](../../testing/results/2026-12-24-init-agents-haiku-low.md) |
+| `AGS-30` | `FR-03` | Boundary | A pins-only `AGENTS.md` gets the five sections above the untouched block | `Verified` | [hand test 2026-12-24](../../testing/results/2026-12-24-init-agents-haiku-low.md) |
 | `AGS-31` | `FR-04` | Packaging | `faber-spec status` lists `faber-init-agents` | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-31) |
 | `AGS-32` | `FR-08` | Packaging | Features 02 and 06 carry the opt-in carve-out | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-32) |
 | `AGS-33` | `FR-06` | Packaging | The uninstall closing note names `AGENTS.md` and `CLAUDE.md` | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-33) |
-| `AGS-35` | `FR-03` | Boundary | A refresh keeps the pins block byte for byte | `Pending` | `—` |
-| `AGS-36` | `FR-03` | Boundary | A missing Master PRD gives a visible gap line | `Pending` | `—` |
-| `AGS-37` | `FR-03` | Boundary | The skill leaves an existing `CLAUDE.md` unchanged until the user agrees | `Pending` | `—` |
+| `AGS-35` | `FR-03` | Boundary | A refresh keeps the pins block byte for byte | `Verified` | [hand test 2026-12-24](../../testing/results/2026-12-24-init-agents-haiku-low.md) |
+| `AGS-36` | `FR-03` | Boundary | A missing Master PRD gives a visible gap line | `Verified` | [hand test 2026-12-24](../../testing/results/2026-12-24-init-agents-haiku-low.md) |
+| `AGS-37` | `FR-03` | Boundary | The skill leaves an existing `CLAUDE.md` unchanged until the user agrees | `Verified` | [hand test 2026-12-24](../../testing/results/2026-12-24-init-agents-haiku-low.md) |
 | `AGS-34` | `FR-03` | Packaging | The skill's description allows it to start only on the user's request | `Verified` | `tests/test_agents_scaffold.test.mjs` (AGS-34) |
 
 ---
