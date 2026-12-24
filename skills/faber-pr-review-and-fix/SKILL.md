@@ -121,7 +121,7 @@ Every later step reads the findings, verdict, `reviewer_conversation_id`, and `l
 | `3` timeout, `4` no findings and no verdict | Retry the same logical step once with a short format reminder through the attempt helper. Keep both attempt tags, prompts, replies, and usage records. Resume uses the same retry count. A second failure is handled like exit `2`. |
 | `5` new conversation | Tell the user the old and new conversation IDs and that history was lost; discard that reply; send the same logical round as a compact cold packet through the helper under a new tag; use and record the new conversation ID for every later round. Save the retry state before dispatch. |
 | `10` budget | Stop before dispatch with reason `budget`. Report measured usage and estimates reserved for unknown usage. |
-| `8` unsafe or unreadable ledger | Stop before dispatch, keep all edits, and report the runner diagnostic and its recovery step. |
+| `8` unsafe or unreadable ledger, or an `agy` conversation from an older runner | Stop before dispatch, keep all edits, and report the runner diagnostic and its recovery step. |
 | `11` unsafe checkpoint or unknown usage without an estimate | Stop before dispatch, keep all edits, and report the helper diagnostic. |
 
 ---
