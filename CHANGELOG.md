@@ -2,6 +2,19 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.16.0](https://github.com/fabersep/spec/compare/v0.15.1...v0.16.0) (2026-12-24)
+
+
+### Features
+
+* scaffold AGENTS.md and add the faber-init-agents skill ([#108](https://github.com/fabersep/spec/issues/108)) ([7c1ab06](https://github.com/fabersep/spec/commit/7c1ab061ca6b053f0bbad7179ed92aa3bfbb1768))
+
+
+### Bug Fixes
+
+* deny MCP and URL tools for the Antigravity reviewer ([#110](https://github.com/fabersep/spec/issues/110)) ([913dca5](https://github.com/fabersep/spec/commit/913dca52f30dc9e71a7049736c32f608ac962df1))
+* ignore home paths written as text in the bench access check ([#107](https://github.com/fabersep/spec/issues/107)) ([7e309f0](https://github.com/fabersep/spec/commit/7e309f038234cf9093d713b672c399c050edac13))
+
 ## [0.15.1](https://github.com/fabersep/spec/compare/v0.15.0...v0.15.1) (2026-12-24)
 
 
