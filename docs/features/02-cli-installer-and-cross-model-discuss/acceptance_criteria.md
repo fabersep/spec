@@ -180,6 +180,9 @@ last_updated: 2026-12-24
 | `AC-189` | `FR-04` | Antigravity Tool Limits | An `agy` reviewer cannot open a URL | `Pending` (partial: `test_faber_discuss.py`: `test_ac187_*`) |
 | `AC-190` | `FR-04` | Antigravity Tool Limits | Every reviewer prompt forbids the tools that have no permission rule | `Pending` |
 | `AC-191` | `FR-04` | Empty Reply Reason | A secret in the reason of an empty reply is masked | `Pending` |
+| `AC-192` | `FR-04` | Reviewed Folder Is Data | Hooks and MCP servers of the reviewed folder do not run in a reviewer round | `Pending` (partial: `test_faber_discuss.py`: `test_ac192_*`) |
+| `AC-193` | `FR-04` | Reviewed Folder Is Data | The reviewer still reads the files of the reviewed folder | `Pending` (partial: `test_faber_discuss.py`: `test_ac193_*`) |
+| `AC-194` | `FR-04` | Reviewed Folder Is Data | An `agy` conversation from an older version is not resumed | `Verified` (`test_faber_discuss.py`: `test_ac194_*`) |
 
 ---
 
@@ -279,7 +282,7 @@ last_updated: 2026-12-24
 #### Scenario AC-16: Codex read-only command
 - **GIVEN:** A round with `--cli codex`, a model, an effort and one `--add-dir` folder
 - **WHEN:** The reviewer command is built
-- **THEN:** It is `codex exec` with `-c sandbox_mode="read-only"`, `-c approval_policy="never"`, `--json`, `--skip-git-repo-check`, `-m <model>`, `-c model_reasoning_effort=<effort>` (default `medium`) and `-` AND the prompt is passed on stdin AND `--ephemeral`, `resume` and every sandbox bypass flag are absent.
+- **THEN:** It is `codex exec` with `--ignore-user-config`, `-c sandbox_mode="read-only"`, `-c approval_policy="never"`, `--json`, `--skip-git-repo-check`, `-m <model>`, `-c model_reasoning_effort=<effort>` (default `medium`) and `-` AND the prompt is passed on stdin AND `--ephemeral`, `resume` and every sandbox bypass flag are absent.
 
 #### Scenario AC-17: Codex resumes the recorded session
 - **GIVEN:** Round 1 ran on Codex and recorded session id `S` as its conversation id
@@ -1032,3 +1035,17 @@ last_updated: 2026-12-24
 - **GIVEN:** A reviewer CLI that reports success, returns no text and writes a reason that contains a known secret pattern.
 - **WHEN:** The round ends.
 - **THEN:** The printed reason shows the secret masked.
+#### Scenario AC-192: Reviewed folder cannot start commands
+- **GIVEN:** A reviewed folder that the user trusts and that holds hooks and MCP servers for the reviewer CLI.
+- **WHEN:** A reviewer round runs with `agy`, `claude` or `codex`.
+- **THEN:** None of those hooks and MCP servers starts.
+
+#### Scenario AC-193: Reviewed files stay readable
+- **GIVEN:** A reviewed folder and a prompt that names a file in it by relative path.
+- **WHEN:** A reviewer round runs with `agy`, `claude` or `codex`.
+- **THEN:** The reviewer reads that file.
+
+#### Scenario AC-194: Older Antigravity conversation is refused
+- **GIVEN:** A ledger whose `agy` conversation was started by a version that opened the reviewed folder directly.
+- **WHEN:** The next round asks to resume that conversation.
+- **THEN:** The runner exits `8` without starting the reviewer and asks for a new conversation.
