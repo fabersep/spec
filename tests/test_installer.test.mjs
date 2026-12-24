@@ -483,6 +483,21 @@ test('AC-01, AC-02 & FR-03: review skill offers compact output with full as defa
   assert.match(fix, /\| `budget` \| `500000` uncached tokens \|/);
 });
 
+test('03 FR-10: the shared review questions ship with the skills and match the recorded families', () => {
+  const read = (file) => fs.readFileSync(path.join(PACKAGE_ROOT, 'skills', file), 'utf8');
+  const questions = read('faber-pr-review/review-questions.md');
+  const families = [...read('faber-discuss/discuss_log.py').match(/^FAMILIES = \(([\s\S]*?)\)/m)[1].matchAll(/"([a-z-]+)"/g)];
+  assert.deepEqual([...questions.matchAll(/^\| `([a-z-]+)` \|/gm)].map((m) => m[1]), families.map((m) => m[1]));
+  assert.match(questions, /ten times the expected scale/);
+  for (const [, id] of questions.matchAll(/`([A-Z]+-\d+)`/g)) {
+    assert.ok(fs.existsSync(path.join(PACKAGE_ROOT, 'skills/faber-standards/references', `${id}.md`)), id);
+  }
+  for (const skill of ['faber-new-feature', 'faber-discuss', 'faber-pr-review']) {
+    assert.ok(read(`${skill}/SKILL.md`).includes('~/.faber/spec/skills/faber-pr-review/review-questions.md'), skill);
+  }
+  assert.ok(read('faber-pr-review/finding-decisions.md').includes('(review-questions.md)'));
+});
+
 test('02 FR-05, 03 FR-09, 05 FR-09: the shared decision rule ships with the skills that use it', () => {
   const read = (file) => fs.readFileSync(path.join(PACKAGE_ROOT, 'skills', file), 'utf8');
   const rule = read('faber-pr-review/finding-decisions.md');

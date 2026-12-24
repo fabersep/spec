@@ -77,7 +77,8 @@ def decided(cand: dict) -> dict:
     if cand["disposition"] not in review_result.DECIDED:
         return cand
     decision = "WORTH" if cand["severity"] == "MINOR" else "MUST"
-    return {"original_severity": cand["severity"], "decision": decision, "decision_reason": "Fixture reason.", **cand}
+    return {"original_severity": cand["severity"], "decision": decision, "decision_reason": "Fixture reason.",
+            "family": "logic", **cand}
 
 
 def record_for(data: dict, threshold: int = 80, extra: list | None = None) -> dict:
@@ -984,7 +985,8 @@ class TestFindingDecisions(RecordFixture):
             self.MUST,
             dict(self.MINOR, id="F-2", decision="WORTH"),
             dict(self.MINOR, id="F-3", decision="SKIP"),
-            dict(self.MINOR, id="F-4", decision="SKIP", original_severity="MAJOR", decision_reason="Blocked earlier."),
+            dict(self.MINOR, id="F-4", decision="SKIP", original_severity="MAJOR", decision_reason="Blocked earlier.",
+                 lower_agreed_by="reviewer"),
         ]
 
     def write(self, **overrides) -> dict:
@@ -1033,6 +1035,7 @@ class TestFindingDecisions(RecordFixture):
         path = self.ledger / review_result.RECORD_NAME
         rec = json.loads(path.read_text())
         rec["candidates"] = [dict(F1, disposition="actionable")]
+        del rec["skill"]
         path.write_text(json.dumps(rec))
         data = self.write()
         self.assertNotIn("decisions", data)
@@ -1041,7 +1044,7 @@ class TestFindingDecisions(RecordFixture):
         self.assertIn("decisions not recorded", out)
 
     def test_feature03_AC80_lowered_only_finding_approves(self) -> None:
-        self.record([dict(self.MINOR, original_severity="MAJOR", decision="WORTH")])
+        self.record([dict(self.MINOR, original_severity="MAJOR", decision="WORTH", lower_agreed_by="reviewer")])
         self.assertEqual(self.write()["verdict"], "APPROVE")
 
     def test_feature03_AC81_AC82_AC87_blocker_and_security_need_agreement(self) -> None:
@@ -1056,6 +1059,48 @@ class TestFindingDecisions(RecordFixture):
         for cand in (dict(lowered, lower_agreed_by="owner"), dict(security, skip_agreed_by="owner"),
                      dict(security, decision="WORTH"), dict(both, decision="WORTH")):
             self.record([cand])
+
+    def test_feature03_AC94_a_major_is_not_lowered_alone(self) -> None:
+        lowered = dict(self.MINOR, original_severity="MAJOR", decision="WORTH")
+        with self.assertRaisesRegex(review_result.Invalid, "F-1.*MAJOR is lowered only when"):
+            self.record([lowered])
+        self.record([dict(lowered, lower_agreed_by="owner")])
+
+    def test_AC91_a_record_without_a_family_is_refused(self) -> None:
+        for family in (None, "speed"):
+            with self.subTest(family), self.assertRaisesRegex(review_result.Invalid, "F-1.*problem family is required"):
+                self.record([dict(self.MUST, family=family)])
+
+    def test_AC92_an_older_record_with_a_lowered_major_stays_readable(self) -> None:
+        self.record([dict(self.MINOR, original_severity="MAJOR", decision="WORTH", lower_agreed_by="reviewer")])
+        path = self.ledger / review_result.RECORD_NAME
+        rec = json.loads(path.read_text())
+        for key in ("family", "lower_agreed_by"):
+            del rec["candidates"][0][key]
+        path.write_text(json.dumps(rec))
+        with self.assertRaisesRegex(review_result.Invalid, "MAJOR is lowered only when"):
+            self.write()  # it names its skill version, so the current rules apply
+        del rec["skill"]
+        path.write_text(json.dumps(rec))
+        self.write()
+        self.assertEqual(quiet(review_result.main, ["check", str(self.result)])[0], 0)
+
+    def test_AC93_family_and_skill_version_stay_out_of_the_handoff(self) -> None:
+        self.record(self.mixed())
+        saved = json.loads((self.ledger / review_result.RECORD_NAME).read_text())
+        self.assertEqual(saved["candidates"][0]["family"], "logic")
+        self.assertRegex(saved["skill"]["fingerprint"], r"^[0-9a-f]{12}$")
+        text = json.dumps(self.write())
+        self.assertNotIn('"family"', text)
+        self.assertNotIn('"skill"', text)
+
+    def test_AC94_missing_review_records_are_named(self) -> None:
+        discuss_log.prepare(self.ledger, "pr-review", new_run=True)
+        self.assertEqual(len(discuss_log.record_gaps(self.ledger)), 2)
+        self.record([self.MUST])
+        self.assertEqual(discuss_log.record_gaps(self.ledger), ["result.json: no handoff (review_result.py write)"])
+        self.write()
+        self.assertEqual(discuss_log.record_gaps(self.ledger), [])
 
     def test_feature03_AC86_a_question_names_the_findings_it_holds(self) -> None:
         self.record([dict(self.MUST, severity="BLOCKER", original_severity="BLOCKER")], [dict(OQ1, holds=["F-1"])])

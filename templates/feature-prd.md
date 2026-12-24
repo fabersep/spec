@@ -37,6 +37,9 @@ Explain the specific user or developer friction this feature addresses.
 ### 2.2 Expected Outcome
 State the concrete improvement once this feature is in place.
 
+### 2.3 Expected Scale
+State the amounts the design must handle, today and in about a year (records, users, calls, cost per call), or `N/A` when nothing grows. Mark a guess as an assumption.
+
 ---
 
 ## 3. Explicit Non-Goals

@@ -12,9 +12,17 @@
   discuss_log.py rule <ledger> <round-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|SETTLED|STALEMATE
                        [--reason wrong-claim|out-of-scope|already-covered|owner-decides|valid] [--note TEXT]
                        [--decision MUST|WORTH|SKIP --why TEXT] [--severity BLOCKER|MAJOR|MINOR] [--security]
-                       [--lower-agreed-by reviewer|owner] [--skip-agreed-by reviewer|owner]
-                       ACCEPT and PARTIAL need a decision and its reason; the final severity defaults to
-                       the original one. Exit 2 when the decision breaks the rule, nothing is recorded
+                       [--lower-agreed-by reviewer|owner] [--skip-agreed-by reviewer|owner] [--family NAME]
+                       ACCEPT and PARTIAL need a decision, its reason and the problem family; the final
+                       severity defaults to the original one, and the family to the one already recorded.
+                       Exit 2 when the decision breaks the rule, nothing is recorded
+  discuss_log.py comment <ledger> --text TEXT|- [--about ID ...] [--family NAME]
+                       save the owner's own words before acting on them; - reads them from standard input.
+                       Prints the comment ID (C-n)
+  discuss_log.py comment-result <ledger> C-n --changed TEXT
+                       record what the comment changed, or why nothing changed
+  discuss_log.py check-records <ledger>
+                       name every record the run should have and does not; exit 0 complete, 1 incomplete
   discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate|zero-progress [--author-tokens N]
                        [--author-context N] [--plan-5h PCT]
   discuss_log.py outcome <ledger> F-n --was right|wrong [--note TEXT]
@@ -34,8 +42,8 @@
                        mask known secret patterns in every text file of the ledger
   discuss_log.py stats <ledger>
 
-Files in the ledger: run.json, rounds.jsonl, rulings.jsonl, outcomes.jsonl, cycles.jsonl, stats.md,
-transcript.md, usage.jsonl, continuations.jsonl, and per-round p<phase>-r<n>-prompt.md / -reply.json /
+Files in the ledger: run.json, rounds.jsonl, rulings.jsonl, owner-comments.jsonl, outcomes.jsonl,
+cycles.jsonl, stats.md, transcript.md, usage.jsonl, continuations.jsonl, and per-round p<phase>-r<n>-prompt.md / -reply.json /
 -reply.md / -attempt. Every helper validates and tightens the ledger before it reads or writes it; ledger and
 helper errors exit 3 with a recovery step."""
 
@@ -67,6 +75,11 @@ REASONS = ("valid", "wrong-claim", "out-of-scope", "already-covered", "owner-dec
 SEVERITIES = ("BLOCKER", "MAJOR", "MINOR")
 DECISIONS = ("MUST", "WORTH", "SKIP")
 VALID_RULINGS = ("ACCEPT", "PARTIAL")
+# The problem families of ../faber-pr-review/review-questions.md.
+FAMILIES = ("environment", "growth-cost", "interruption", "concurrency", "data-privacy", "permission-target",
+            "version", "definition", "logic", "value")
+OWNER_COMMENTS = "owner-comments.jsonl"
+LOOP_SKILLS = ("faber-new-feature", "faber-discuss", "faber-pr-review", "faber-pr-review-and-fix")
 PHASES = ("both", "discuss", "spec", "review-fix")
 END_REASONS = ("done", "cap", "budget", "error", "stalemate", "zero-progress")
 TEXT_SUFFIXES = (".md", ".json", ".jsonl", ".txt", ".diff", ".patch", ".log")
@@ -219,6 +232,22 @@ def _commit(path: str) -> str:
     return done.stdout.strip()
 
 
+def skill_version() -> dict:
+    """The package version plus a fingerprint of the loop skills, so records of a trial copy with an
+    unchanged version number can be told apart. Works without Git, in every installed form."""
+    root = Path(__file__).resolve().parents[2]
+    try:
+        version = json.loads((root / "plugin.json").read_text(encoding="utf-8")).get("version", "unknown")
+    except (OSError, ValueError):
+        version = "unknown"
+    digest = hashlib.sha256()
+    for name in LOOP_SKILLS:
+        for path in sorted((root / "skills" / name).rglob("*")):
+            if path.suffix in (".md", ".py") and path.is_file():
+                digest.update(path.relative_to(root).as_posix().encode("utf-8") + b"\0" + path.read_bytes() + b"\0")
+    return {"version": version, "fingerprint": digest.hexdigest()[:12]}
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     ledger = Path(args.ledger)
     prepare(ledger, "review-fix" if args.phase == "review-fix" else "discuss", new_run=True)
@@ -231,6 +260,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         "budget": args.budget,
         "rounds_per_phase": args.rounds,
         "phase": args.phase,
+        "skill": skill_version(),
         "repos": {repo: _commit(repo) for repo in args.repo},
     }
     if args.author_context is not None:
@@ -247,8 +277,10 @@ def is_lowered(row: dict) -> bool:
     return original in SEVERITIES and SEVERITIES.index(row["severity"]) > SEVERITIES.index(original)
 
 
-def decision_problem(row: dict) -> str:
-    """Why a finding decision breaks the shared rule (feature 03 FR-09), or an empty string."""
+def decision_problem(row: dict, saved_before_families: bool = False) -> str:
+    """Why a finding decision breaks the shared rule (feature 03 FR-09), or an empty string.
+
+    A record saved before problem families existed could lower a MAJOR alone; it stays readable."""
     severity, decision = row.get("severity"), row.get("decision")
     if severity not in SEVERITIES:
         return f"final severity must be one of {', '.join(SEVERITIES)}"
@@ -261,24 +293,35 @@ def decision_problem(row: dict) -> str:
     protected = row.get("security") or row.get("original_severity") == "BLOCKER"
     if is_lowered(row) and protected and not row.get("lower_agreed_by"):
         return "a BLOCKER or security finding is lowered only when the reviewer or the owner agreed"
+    if is_lowered(row) and not row.get("lower_agreed_by") and not saved_before_families:
+        return "a MAJOR is lowered only when the reviewer or the owner agreed; until then it keeps its severity"
     if decision == "SKIP" and row.get("security") and not row.get("skip_agreed_by"):
         return "a security finding is skipped only when the reviewer or the owner agreed to skip it"
     return ""
 
 
+def family_problem(row: dict) -> str:
+    if row.get("family") in FAMILIES:
+        return ""
+    return f"a problem family is required: {', '.join(FAMILIES)}"
+
+
 def _original_finding(ledger: Path, fid: str) -> dict:
-    """Severity a finding was first reported with, and whether it is known to be a security finding."""
+    """Severity a finding was first reported with, whether it is known to be a security finding, and the
+    problem family already recorded for it."""
+    ruled = [row["family"] for row in _jsonl(ledger / "rulings.jsonl") if row["id"] == fid and row.get("family")]
+    family = ruled[-1] if ruled else None
     record = ledger / "verified.json"
     if record.exists():
         for cand in json.loads(record.read_text())["candidates"]:
             if cand["id"] == fid:
                 return {"severity": cand.get("original_severity", cand["severity"]),
-                        "security": cand["axis"] == "security"}
+                        "security": cand["axis"] == "security", "family": family or cand.get("family")}
     for row in sorted(_jsonl(ledger / "rounds.jsonl"), key=lambda r: _round_key(r["tag"])):
         for finding in row.get("findings", []):
             if finding["id"] == fid:
-                return {"severity": finding["severity"], "security": False}
-    return {"severity": None, "security": False}
+                return {"severity": finding["severity"], "security": False, "family": family}
+    return {"severity": None, "security": False, "family": family}
 
 
 def _decision_row(args: argparse.Namespace, ledger: Path) -> dict:
@@ -292,8 +335,9 @@ def _decision_row(args: argparse.Namespace, ledger: Path) -> dict:
         "security": args.security or original["security"],
         "lower_agreed_by": args.lower_agreed_by or by_owner,
         "skip_agreed_by": args.skip_agreed_by or by_owner,
+        "family": args.family or original["family"],
     }
-    problem = decision_problem(row)
+    problem = decision_problem(row) or family_problem(row)
     if problem:
         raise ValueError(f"{args.id}: {problem}")
     return row
@@ -318,11 +362,99 @@ def cmd_rule(args: argparse.Namespace) -> int:
         "ruling": args.ruling,
         "reason": args.reason or ("owner-decides" if args.ruling == "OWNER" else ""),
         "note": args.note,
+        **({"family": args.family} if args.family else {}),
         **decided,
     }
     _append(ledger / "rulings.jsonl", row)
     print(f"{args.id}: {args.ruling} {row['reason']} {row.get('decision', '')}".rstrip())
     return 0
+
+
+def owner_comments(ledger: Path) -> dict[str, dict]:
+    """Every owner comment by ID, with the latest recorded result under "changed"."""
+    comments: dict[str, dict] = {}
+    for row in _jsonl(ledger / OWNER_COMMENTS):
+        comments.setdefault(row["id"], {}).update(row)
+    return comments
+
+
+def cmd_comment(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    text = redact_text(sys.stdin.read() if args.text == "-" else args.text)[0].strip()
+    if not text:
+        print("Not recorded. The owner's words are empty.", file=sys.stderr)
+        return 2
+    with ledger_lock(ledger):
+        cid = f"C-{len(owner_comments(ledger)) + 1}"
+        row = {"id": cid, "at": time.time(), "text": text, "about": args.about, "family": args.family,
+               "skill": skill_version()}
+        _append(ledger / OWNER_COMMENTS, row)
+    print(f"{cid} recorded; when you have acted on it, run: comment-result {ledger} {cid} --changed \"<what changed>\"")
+    return 0
+
+
+def cmd_comment_result(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    changed = redact_text(args.changed)[0].strip()
+    with ledger_lock(ledger):
+        known = owner_comments(ledger)
+        if args.id not in known or not changed:
+            why = f"{args.id} is not a recorded comment ({', '.join(known) or 'none yet'})" if changed else "--changed is empty"
+            print(f"Not recorded. {why}.", file=sys.stderr)
+            return 2
+        _append(ledger / OWNER_COMMENTS, {"id": args.id, "changed_at": time.time(), "changed": changed})
+    print(f"{args.id}: result recorded")
+    return 0
+
+
+def latest_rulings(rulings: list[dict]) -> dict[str, dict]:
+    """The last ruling of each finding; an author ruling never replaces the owner's."""
+    last: dict[str, dict] = {}
+    for row in rulings:
+        if last.get(row["id"], {}).get("by") == "owner" and row.get("by", "author") != "owner":
+            continue
+        last[row["id"]] = row
+    return last
+
+
+def _undecided(where: str, row: dict) -> list[str]:
+    missing = [name for name in ("decision", "family") if not row.get(name)]
+    return [f"{where}: no {' and no '.join(missing)}"] if missing else []
+
+
+def record_gaps(ledger: Path) -> list[str]:
+    """Records this run should have by now and does not. It cannot see a comment nobody saved."""
+    gaps = [f"{cid}: owner comment without a result" for cid, row in owner_comments(ledger).items()
+            if not row.get("changed")]
+    last = latest_rulings(_jsonl(ledger / "rulings.jsonl"))
+    for fid, row in last.items():
+        if row["ruling"] in VALID_RULINGS:
+            gaps += _undecided(f"{fid} ({row['round']})", row)
+    if ledger_kind(ledger) == "discuss":
+        rounds = _jsonl(ledger / "rounds.jsonl")
+        raised = {finding["id"] for row in rounds for finding in row.get("findings", [])}
+        if not rounds:
+            gaps.append("rounds.jsonl: no reviewer round")
+        gaps += [f"{fid}: no ruling" for fid in sorted(raised - set(last), key=lambda i: int(i[2:]))]
+        if "ended_at" not in json.loads((ledger / "run.json").read_text()):
+            gaps.append("run.json: the run was not ended (discuss_log.py end)")
+        return gaps
+    record = ledger / "verified.json"
+    if not record.exists():
+        gaps.append("verified.json: no verified record (review_result.py record)")
+    else:
+        for cand in json.loads(record.read_text())["candidates"]:
+            if cand["disposition"] in ("actionable", "minor") and cand["id"] not in last:
+                gaps += _undecided(cand["id"], cand)
+    if not (ledger / "result.json").exists():
+        gaps.append("result.json: no handoff (review_result.py write)")
+    return gaps
+
+
+def cmd_check_records(args: argparse.Namespace) -> int:
+    gaps = record_gaps(Path(args.ledger))
+    print("\n".join([f"{len(gaps)} missing record(s):", *(f"- {gap}" for gap in gaps)]) if gaps else "records complete")
+    return 1 if gaps else 0
 
 
 def cmd_end(args: argparse.Namespace) -> int:
@@ -558,6 +690,8 @@ def stats(ledger: Path) -> str:
             f"- Wall time: {round((run['ended_at'] - run['started_at']) / 60, 1)} min; "
             f"ended: {run.get('end_reason', '?')}"
         )
+    if run.get("skill"):
+        lines.append(f"- Skills: {run['skill']['version']} ({run['skill']['fingerprint']})")
     if "tokens" in author:
         lines.append(f"- Author tokens: {author['tokens']}")
     if "context_start" in author and "context_end" in author:
@@ -597,11 +731,9 @@ def stats(ledger: Path) -> str:
     for row in rounds:
         if row.get("usage_fallback"):
             lines.append(f"\n- {row['tag']} used reported tokens ({row['usage_fallback']}).")
-    last: dict[str, dict] = {}
-    for row in rulings:
-        if last.get(row["id"], {}).get("by") == "owner" and row.get("by", "author") != "owner":
-            continue
-        last[row["id"]] = row
+    last = latest_rulings(rulings)
+    comments = owner_comments(ledger)
+    families = Counter(row["family"] for row in last.values() if row.get("family"))
     by_owner = sum(1 for r in last.values() if r.get("by") == "owner")
     outcomes = {row["id"]: row["was"] for row in _jsonl(ledger / "outcomes.jsonl")}
     severity = Counter(f["severity"] for f in raised.values())
@@ -627,7 +759,10 @@ def stats(ledger: Path) -> str:
         f"- Findings: {len(raised)} ({', '.join(f'{k} {v}' for k, v in sorted(severity.items())) or 'none'})",
         f"- Rulings (last per finding): {', '.join(f'{k} {v}' for k, v in sorted(ruling.items())) or 'none'}",
         f"- Reasons: {', '.join(f'{k} {v}' for k, v in sorted(reason.items())) or 'none'}",
+        f"- Problem families: {', '.join(f'{k} {v}' for k, v in families.most_common()) or 'not recorded'}",
         f"- Rulings set by the owner: {by_owner}",
+        f"- Owner comments: {len(comments)}, without a result: "
+        f"{', '.join(cid for cid, row in comments.items() if not row.get('changed')) or 'none'}",
         f"- Later outcomes: right {sum(1 for v in outcomes.values() if v == 'right')}, "
         f"wrong {sum(1 for v in outcomes.values() if v == 'wrong')}",
         f"- Owner questions raised: {len(owner_qs)}",
@@ -695,7 +830,25 @@ def main() -> int:
     rule.add_argument("--security", action="store_true", help="the finding is about security")
     rule.add_argument("--lower-agreed-by", choices=("reviewer", "owner"))
     rule.add_argument("--skip-agreed-by", choices=("reviewer", "owner"))
+    rule.add_argument("--family", choices=FAMILIES, help="problem family; needed for ACCEPT and PARTIAL")
     rule.set_defaults(func=cmd_rule)
+
+    com = sub.add_parser("comment")
+    com.add_argument("ledger")
+    com.add_argument("--text", required=True, help="the owner's own words, unchanged; - reads standard input")
+    com.add_argument("--about", action="append", default=[], help="related F-n, OQ-n, FR-n or AC-n (repeatable)")
+    com.add_argument("--family", choices=FAMILIES)
+    com.set_defaults(func=cmd_comment)
+
+    res = sub.add_parser("comment-result")
+    res.add_argument("ledger")
+    res.add_argument("id")
+    res.add_argument("--changed", required=True, help="what the comment changed, or why nothing changed")
+    res.set_defaults(func=cmd_comment_result)
+
+    gap = sub.add_parser("check-records")
+    gap.add_argument("ledger")
+    gap.set_defaults(func=cmd_check_records)
 
     end = sub.add_parser("end")
     end.add_argument("ledger")

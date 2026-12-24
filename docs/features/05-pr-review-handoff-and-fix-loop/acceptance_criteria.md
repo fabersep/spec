@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-22
+last_updated: 2026-12-24
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
@@ -106,6 +106,10 @@ last_updated: 2026-12-22
 | `AC-88` | `FR-09` | Finding Decisions | A continuation does not start an interrupted batch | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_88_*`) |
 | `AC-89` | `FR-09` | Finding Decisions | A continuation names the files the batch changed | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_89_ac_90_*`) |
 | `AC-90` | `FR-09` | Finding Decisions | A continuation does not touch a half-finished batch | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_89_ac_90_*`) |
+| `AC-91` | `FR-02` | Review Questions | A record without a family is refused | `Verified` (`test_pr_review_handoff.py`: `test_AC91_*`) |
+| `AC-92` | `FR-02` | Review Questions | An older record with a lowered `MAJOR` stays readable | `Verified` (`test_pr_review_handoff.py`: `test_AC92_*`) |
+| `AC-93` | `FR-02` | Review Questions | The handoff keeps its shape | `Verified` (`test_pr_review_handoff.py`: `test_AC93_*`) |
+| `AC-94` | `FR-02` | Review Questions | Missing review records are named | `Verified` (`test_pr_review_handoff.py`: `test_AC94_*`) |
 
 ---
 
@@ -596,3 +600,23 @@ last_updated: 2026-12-22
 - **GIVEN:** A run interrupted after the batch edited two files.
 - **WHEN:** The run is continued.
 - **THEN:** Both files are exactly as the interruption left them.
+
+#### Scenario AC-91: A record without a family is refused
+- **GIVEN:** A decided finding without a problem family.
+- **WHEN:** The verified set is recorded.
+- **THEN:** It is refused and names the finding.
+
+#### Scenario AC-92: An older record with a lowered `MAJOR` stays readable
+- **GIVEN:** A record saved before problem families, with a `MAJOR` lowered without agreement.
+- **WHEN:** The handoff is written and checked.
+- **THEN:** Both succeed.
+
+#### Scenario AC-93: The handoff keeps its shape
+- **GIVEN:** A record with families and a skill version.
+- **WHEN:** The handoff is written.
+- **THEN:** The handoff contains neither, and the record contains both.
+
+#### Scenario AC-94: Missing review records are named
+- **GIVEN:** A review with a verified record and no handoff.
+- **WHEN:** The completeness check runs.
+- **THEN:** It names the missing handoff.

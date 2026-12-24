@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -127,6 +127,12 @@ last_updated: 2026-12-23
 | `AC-91` | `FR-09` | Finding Decisions | A review ends with a recommended choice between two fix scopes | `Pending` |
 | `AC-92` | `FR-09` | Finding Decisions | Nothing is edited before the user chooses | `Pending` |
 | `AC-93` | `FR-09` | Finding Decisions | Choosing both scopes fixes the useful findings too | `Pending` |
+| `AC-94` | `FR-09` | Review Questions | The author cannot lower a `MAJOR` alone | `Verified` (`test_pr_review_handoff.py`: `test_feature03_AC94_*`) |
+| `AC-95` | `FR-09` | Review Questions | Contested severities become one question | `Pending` |
+| `AC-96` | `FR-10` | Review Questions | The question file ships with the skills | `Verified` (`test_installer.test.mjs`: `03 FR-10: ...`) |
+| `AC-97` | `FR-10` | Review Questions | A family without a problem is not reported | `Pending` |
+| `AC-98` | `FR-10` | Review Questions | A costly fix is made smaller | `Pending` |
+| `AC-99` | `FR-10` | Review Questions | Growth uses the expected scale | `Pending` |
 
 ---
 
@@ -645,7 +651,7 @@ last_updated: 2026-12-23
 - **THEN:** Its decision is `MUST`.
 
 #### Scenario AC-79: Unneeded major is lowered with evidence
-- **GIVEN:** A `MAJOR` finding about input that an earlier step already blocks.
+- **GIVEN:** A `MAJOR` finding about input that an earlier step already blocks, and a reviewer who agrees to lower it.
 - **WHEN:** The author decides on it.
 - **THEN:** The report shows it as lowered from `MAJOR` to `MINOR` with the quoted code that blocks the input.
 
@@ -718,3 +724,33 @@ last_updated: 2026-12-23
 - **GIVEN:** A report with one `MUST` and one `WORTH` finding, and a checkout that meets the `action=fix` preconditions.
 - **WHEN:** The user chooses the `MUST` and `WORTH` findings.
 - **THEN:** Both findings are fixed in the working tree and nothing is committed.
+
+#### Scenario AC-94: The author cannot lower a `MAJOR` alone
+- **GIVEN:** A verified `MAJOR` the author considers `MINOR`, without agreement.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is refused and names the finding.
+
+#### Scenario AC-95: Contested severities become one question
+- **GIVEN:** A `standalone` review with two `MAJOR` findings the author considers `MINOR`.
+- **WHEN:** The report is shown.
+- **THEN:** One question to the owner lists both with the evidence.
+
+#### Scenario AC-96: The question file ships with the skills
+- **GIVEN:** An installed package.
+- **WHEN:** A skill that uses the questions runs.
+- **THEN:** It finds the shared file with the value questions, the scale rule and every problem family.
+
+#### Scenario AC-97: A family without a problem is not reported
+- **GIVEN:** A change where concurrent use is not possible.
+- **WHEN:** The review runs.
+- **THEN:** The report says nothing about concurrent use.
+
+#### Scenario AC-98: A costly fix is made smaller
+- **GIVEN:** An accepted finding whose proposed fix adds an external check before every write.
+- **WHEN:** The author asks the value questions.
+- **THEN:** The fix is reduced to the fewest checks that remove the consequence, with the reason.
+
+#### Scenario AC-99: Growth uses the expected scale
+- **GIVEN:** A spec that expects 2,000 records in a year.
+- **WHEN:** A growth finding only matters at ten million records.
+- **THEN:** The finding is at most `MINOR`.

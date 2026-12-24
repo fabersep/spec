@@ -1,0 +1,53 @@
+# Review Questions (value, scale and problem families)
+
+Shared by `faber-new-feature`, `faber-discuss`, `faber-pr-review` and `faber-pr-review-and-fix`. Use these questions to think, not to fill in a form: ask only what applies, skip the rest silently, and report nothing when there is no problem. An answer names a real case, a number or a file; "should be fine" is not an answer.
+
+## 1. Value questions
+
+Ask them for every feature, and again for every fix you are about to accept:
+
+1. Is it really needed? What happens if we do not do it?
+2. How much is enough: all of it, or a part?
+3. What are the benefits, the drawbacks and the side effects?
+4. How much other work does this one unit of work create (code, tests, documents, support, later changes)?
+5. Does it add a recurring cost or upkeep: per call, per day, per release?
+
+A fix can fail these questions although its finding is right. Then take a smaller fix.
+
+## 2. Expected scale
+
+Write the expected scale before asking about growth: today, and in about a year (for example "100 records today, 2,000 in a year; one user; 50 calls a day"). Ask every growth question at ten times the expected scale, not at an imagined one. A growth problem that appears only far beyond that is at most `MINOR`. If nobody knows the scale, state an assumption and mark it as one.
+
+## 3. Problem families
+
+Give each finding and each owner comment the one family that fits best. The rule IDs lead to detail in `faber-standards`.
+
+| Family | Ask | Rules |
+| :--- | :--- | :--- |
+| `environment` | Which assumption about the user's real setup is wrong somewhere: folder layout, tool, platform, input, configuration? Which real project would break it? Was the assumption checked, or only repeated from the request? | `ERR-05`, `API-05` |
+| `growth-cost` | How often does it run, and what does one run cost in time, money, memory or tokens? Multiply: frequency x size x unit cost. What does it cost at ten times the scale? Give numbers. | `DATA-01`, `DATA-02`, `DATA-03`, `DATA-05` |
+| `interruption` | What is left behind if it stops halfway? What if it runs twice? Can it report success although a step failed? | `DATA-04`, `ERR-02`, `API-01` |
+| `concurrency` | What if two users, tabs, processes or agents do this at the same moment? | `DATA-06`, `API-02` |
+| `data-privacy` | Can data be lost, overwritten or leaked, also through logs, reports and commits? Can it be undone? | `SEC-01`, `SEC-05` |
+| `permission-target` | Who may do this, and who checks it? Can it act on the wrong target, or before someone approved it? | `SEC-03`, `SEC-06`, `SEC-09` |
+| `version` | What if the external service does not answer, or answers differently? What if an old client, file or record is still in use? | `ERR-03`, `API-04`, `DATA-07` |
+| `definition` | Which state, term or case is undefined or contradicts another part? Which test would fail if this broke? | `TEST-02`, `TEST-07` |
+| `logic` | Plain mistakes that fit no other family: a wrong condition, value or call. | `CODE-01` |
+| `value` | The value questions above: not needed, too much, or too expensive for what it gives. | |
+
+## 4. Extra questions by platform
+
+- **Mobile:** no connection, an old app version still installed, the app stopped in the background.
+- **Web:** two open tabs, a slow network, the back button, a double click.
+- **API and service:** the same request twice, a sudden peak of callers, one very large customer.
+- **CLI and tooling:** a folder inside another repository, a missing command, a default branch that is not `main`, a workspace with several packages.
+- **AI tool or agent:** tokens per call and per session, a change that breaks the prompt cache, text from outside read as an instruction, a step the model skips.
+
+## 5. Where they are used
+
+| Step | Use | Result |
+| :--- | :--- | :--- |
+| Talking a feature through | Value questions, expected scale | A smaller or clearer feature; the scale in the PRD |
+| Spec discussion | The families that apply, at the expected scale | Missing answers become requirements or acceptance criteria |
+| Code review | Do the answers in the spec hold in the code? Which family did the spec miss? | Findings with a family |
+| Accepting a fix | Value questions again, then `growth-cost` | The smallest sufficient fix |

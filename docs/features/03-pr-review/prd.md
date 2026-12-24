@@ -3,12 +3,12 @@ id: feature.pr-review.prd
 type: prd
 feature: pr-review
 status: in_review
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-09`), boundaries, and edge cases for the `faber-pr-review` skill in `@fabersep/spec`. Verification scenarios live in `acceptance_criteria.md`.
+> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-10`), boundaries, and edge cases for the `faber-pr-review` skill in `@fabersep/spec`. Verification scenarios live in `acceptance_criteria.md`.
 
 ---
 
@@ -25,6 +25,7 @@ last_updated: 2026-12-23
 | **Out-of-Repo Run Ledger & Explicit PR Comment Export** | `v0.3.0` | `P1 (Should Have)` | Developer / Team auditing or sharing review output | `Implemented` |
 | **Multi-Agent Installer & Documentation Integration** | `v0.3.0` | `P0 (Must Have)` | Developer running `npx @fabersep/spec init` | `Implemented` |
 | **Decision per Finding (`MUST` / `WORTH` / `SKIP`)** | Next release | `P1 (Should Have)` | Developer deciding which findings deserve the work | `Implemented` |
+| **Shared Review Questions (value, scale, problem families)** | Next release | `P1 (Should Have)` | Developer who wants common problems found before code | `Implemented` |
 
 ---
 
@@ -178,15 +179,23 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
   - `MUST`: leaving it keeps a real defect, risk or spec violation.
   - `WORTH`: not required, but small, safe and useful.
   - `SKIP`: true, but not worth the work or outside the scope.
-- **Tie to severity:** a finding whose final severity is `BLOCKER` or `MAJOR` is always `MUST`; a `MINOR` finding is `WORTH` or `SKIP`. A `MAJOR` that is not really needed is lowered to `MINOR` instead of being skipped as a `MAJOR`. The verdict rules (`FR-04`) do not change and use the final severity.
+- **Tie to severity:** a finding whose final severity is `BLOCKER` or `MAJOR` is always `MUST`; a `MINOR` finding is `WORTH` or `SKIP`. A `MAJOR` that is not really needed is lowered to `MINOR`, with the agreement described below, instead of being skipped as a `MAJOR`. The verdict rules (`FR-04`) do not change and use the final severity.
 - **Reason:** every decision has a one-sentence reason that names the concrete consequence or why there is none.
 - **Smallest sufficient fix:** the decision says whether to act, not how much. For every `MUST` and `WORTH` finding the author judges the solution separately and takes the smallest change that removes the stated consequence. A part that does not serve that consequence is left out, and a simple response, such as stopping with a clear message, is preferred when it is enough. The same check applies to the author's own solution, before it is applied and again once it is written. A smaller fix never lowers the severity or the decision. When the author takes less than was proposed, the reason also says what was left out and why, and the finding carries the smaller fix.
 - **Consequence from the reviewer:** in `cross-model` mode the reviewer states for each finding what goes wrong if nothing changes. A missing line never drops a finding; the author works out the consequence.
-- **Lowering a severity:** the author may lower a `MAJOR` only with evidence quoted from the code or spec. The report always shows the original severity next to the final one. The author never lowers a `BLOCKER` or a security finding alone: it keeps its severity, and the author's disagreement goes to the owner as an `OQ-n` with the evidence, unless the reviewer accepts the lower severity in a later exchange (feature 05 `FR-04`). Until the owner answers, the finding still counts for the verdict but is held out of every automatic fix, in both engine modes; other findings are fixed as usual.
+- **Lowering a severity:** the author may contest a severity with evidence quoted from the code or spec, but never lowers it alone. The finding keeps its severity unless the reviewer accepts the lower one or the owner decides. In `cross-model` mode the author sends all lower severities it proposes together in at most one short follow-up round within the budget (or in the debate of feature 05 `FR-04`). What stays contested, and every contested severity in `standalone` mode, goes to the owner in one `OQ-n` that lists the findings with the evidence. The report always shows the original severity next to the final one. Until the owner answers, a contested finding still counts for the verdict but is held out of every automatic fix, in both engine modes; other findings are fixed as usual.
 - **Security findings:** a verified `MINOR` security finding is `SKIP` only when the reviewer or the owner explicitly agrees to skip it; otherwise it is `WORTH`. Agreeing to a lower severity is not agreeing to skip: the two are asked and recorded separately.
 - **Reports:** the full report shows the original severity, final severity, decision and reason of every decided finding. The compact report follows feature 05 `FR-01`. The decision words stay in English in files and are explained in the user's language in reports.
 - **Closing question:** a report with `action=review` ends with one question that offers two choices: fix only the `MUST` findings, or the `MUST` and `WORTH` findings. It names the recommended choice with a one-sentence reason. Nothing is edited before the answer; the chosen findings are then fixed under the `action=fix` rules (`FR-06`). `faber-pr-review-and-fix` keeps its own question (feature 05 `FR-09`).
 - **No edits from a decision:** a decision alone never edits a file. With `action=fix` from the start, `WORTH` findings are only listed and fixes stay limited to `BLOCKER` and `MAJOR` findings (`FR-06`). A `WORTH` finding is fixed only when the user chose it in the closing question.
+
+### FR-10: Shared Review Questions
+- **One shared file:** a question file of about one page ships with the skills and is used while a feature is talked through (`faber-new-feature`), in a discussion (`faber-discuss`), in a review and before a fix is accepted. It loads only when one of these skills runs.
+- **Value questions:** whether the work is needed and what happens without it; how much is enough; benefits, drawbacks and side effects; how much other work it creates; whether it adds a recurring cost or upkeep. They are asked for a feature and again for each fix before it is accepted.
+- **Expected scale first:** growth questions use the stated scale (today and in about a year) at ten times its size. A growth problem that appears only far beyond that is at most `MINOR`. An unknown scale is a marked assumption.
+- **Problem families:** real environment, growth and cost, interruption, concurrent use, data and privacy, permission and target, external service and version, definition and evidence, plus plain logic mistakes and value. Extra questions exist for mobile, web, API and service, command-line and AI tools. Only the families that apply are asked, and a family without a problem is not reported.
+- **Review use:** the reviewer checks whether the answers in the spec hold in the code and what the spec missed. Every decided finding carries one family. The five review axes, the verdict rules and the confidence rubric do not change.
+- **Coding rules stay the detail:** a family points to rule IDs of feature 04 instead of repeating the rules.
 
 ---
 

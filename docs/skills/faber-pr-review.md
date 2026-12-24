@@ -229,7 +229,8 @@ The confidence score says how well a finding is proven, not whether it matters. 
 | `WORTH` | Not required, but small, safe and useful. A `MINOR`. |
 | `SKIP` | True, but not worth the work or out of scope. A `MINOR`. |
 
-- A `MAJOR` that is not really needed is lowered to `MINOR` only with evidence from the code or spec, and the report shows both severities.
+- A `MAJOR` that is not really needed is lowered to `MINOR` only with evidence from the code or spec **and** the agreement of the reviewer or you. The report shows both severities. Without a second reviewer, contested severities reach you as one question.
+- Each finding also gets a problem family (for example `growth-cost` or `environment`) from the shared [review questions](../../skills/faber-pr-review/review-questions.md), and each fix is checked for its own value and running cost before it is accepted.
 - Your agent cannot lower a `BLOCKER` or a security finding alone. The disagreement becomes an owner question, and the finding is not fixed until you answer.
 - For `MUST` and `WORTH` your agent takes the smallest fix that removes the problem and says what it left out of a larger proposal.
 

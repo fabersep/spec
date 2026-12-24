@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-19
+last_updated: 2026-12-24
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -214,6 +214,8 @@ last_updated: 2026-12-19
 | `AC-197` | `FR-08` | Verification Guidance | Testing strategy records per-component levels and harnesses without prescribing tools or coverage | `Pending` |
 | `AC-198` | `FR-08` | Verification Guidance | Quality gates distinguish merge, release, and unverifiable external gates | `Pending` |
 | `AC-199` | `FR-06` | Verification Guidance | Distinct test levels and gates have separate command rows | `Pending` |
+| `AC-200` | `FR-04` | Review Questions | A feature is tested for value and size | `Pending` |
+| `AC-201` | `FR-04` | Review Questions | The outline states the expected scale | `Pending` |
 
 ---
 
@@ -1233,3 +1235,13 @@ last_updated: 2026-12-19
 - **GIVEN:** a component defines separate unit, integration, and end-to-end test commands in its manifest or task runner
 - **WHEN:** `faber-init-arch` populates `Build, Run & Test` (`ARC-66`)
 - **THEN:** each distinct test command has its own row with the component, operation name, command, repository-relative working directory, defining file, and underlying tool (or `None` / `GAP-XX` when absent or external-only).
+
+#### Scenario AC-200: A feature is tested for value and size
+- **GIVEN:** A feature idea with one part nobody needs.
+- **WHEN:** It is talked through.
+- **THEN:** The agent says that the part is not needed or that a smaller version is enough, with the reason.
+
+#### Scenario AC-201: The outline states the expected scale
+- **GIVEN:** A feature that stores a growing list.
+- **WHEN:** The outline is shown.
+- **THEN:** It states the amounts expected today and in about a year, or marks them as an assumption.

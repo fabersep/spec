@@ -5,7 +5,7 @@
       Save the verified set right after disk verification, before any report is written:
       the pinned target and every candidate finding with its disposition, the owner questions
       and the uncovered files. Every actionable and minor finding needs its original severity,
-      decision (MUST, WORTH or SKIP) and one-sentence reason. Writes <ledger>/verified.json (0600). An earlier result.json in
+      decision (MUST, WORTH or SKIP), one-sentence reason and problem family. Writes <ledger>/verified.json (0600). An earlier result.json in
       the ledger is kept as result.superseded-<time>.json, so it cannot stand in for this run.
       Exit 0 saved, 1 invalid record.
   review_result.py write <ledger> <draft.json> [--root PATH ...] [--local-checkout PATH]
@@ -52,13 +52,14 @@ def _load_ledger_helpers():
     for folder in (here.parent / "faber-discuss", home / ".faber" / "spec" / "skills" / "faber-discuss"):
         if (folder / "discuss_log.py").exists():
             sys.path.insert(0, str(folder))
-            from discuss_log import _jsonl, decision_problem, is_lowered, redact_text  # noqa: PLC0415
+            import discuss_log  # noqa: PLC0415
 
-            return _jsonl, redact_text, decision_problem, is_lowered
+            return discuss_log
     raise SystemExit("ERROR: faber-discuss/discuss_log.py not found next to this skill or in ~/.faber/spec/")
 
 
-_jsonl, redact_text, decision_problem, is_lowered = _load_ledger_helpers()
+_helpers = _load_ledger_helpers()
+_jsonl, redact_text, is_lowered = _helpers._jsonl, _helpers.redact_text, _helpers.is_lowered
 
 SCHEMA_VERSION = 1
 VERDICTS = ("APPROVE", "REQUEST_CHANGES", "NEEDS_DECISION")
@@ -294,15 +295,18 @@ def _decision_error(cand: dict, required: bool) -> str:
         return "original_severity, decision and decision_reason are missing"
     if cand.get("original_severity") not in (*SEVERITIES, "MINOR"):
         return "original_severity must be BLOCKER, MAJOR or MINOR"
-    return decision_problem({**cand, "security": cand["axis"] == "security"})
+    problem = _helpers.decision_problem({**cand, "security": cand["axis"] == "security"}, not required)
+    return problem or (_helpers.family_problem(cand) if required or "family" in cand else "")
 
 
 def validate_record(rec: dict, new: bool = False) -> list[str]:
     """Every problem with a verified record, including a disposition the rubric does not allow.
 
-    A new record needs a decision for every decided finding; a saved one may predate decisions."""
+    A new record needs a decision and a problem family for every decided finding; a saved one may predate
+    them. A saved record that names its skill version was written under the current rules."""
     if not isinstance(rec, dict):
         return ["verified record must be a JSON object"]
+    new = new or "skill" in rec
     errors: list[str] = []
     if rec.get("record_version") != RECORD_VERSION:
         errors.append(f"record_version must be {RECORD_VERSION}")
@@ -504,6 +508,7 @@ def record(ledger: Path, draft: dict, roots: list[str]) -> Path:
     errors = validate_record(rec, new=True)
     if errors:
         raise Invalid("; ".join(errors))
+    rec["skill"] = _helpers.skill_version()
     _private_ledger(ledger)
     old = ledger / "result.json"
     if old.exists():

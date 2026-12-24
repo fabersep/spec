@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -22,6 +22,7 @@ last_updated: 2026-12-23
 | **Cross-Model Design & Spec Review (`faber-discuss`)** | `v0.2.0` | `P0 (Must Have)` | Developer wanting a second-model review | `Implemented` |
 | **Codex as a reviewer CLI (`faber-discuss`, `faber-pr-review` cross-model)** | `v0.7.0` | `P1 (Should Have)` | Developer whose second model is OpenAI Codex | `Implemented` |
 | **Decision per finding in `faber-discuss` (`MUST` / `WORTH` / `SKIP`)** | Next release | `P1 (Should Have)` | Developer deciding which review findings deserve the work | `Implemented` |
+| **Review questions, owner comments and complete records** | Next release | `P1 (Should Have)` | Developer who wants reviews to learn from their own comments | `Implemented` |
 
 ---
 
@@ -140,11 +141,19 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 ### FR-05: Decision per Finding (`faber-discuss`)
 - **Shared rule:** every finding the author rules valid, in full or in part, gets a final severity, a decision (`MUST`, `WORTH` or `SKIP`) and a one-sentence reason, following the shared decision rule in feature 03 `FR-09`. The ruling says whether the claim is right; the decision says whether it is worth doing. A rejected finding gets no decision, and a finding that waits for the owner gets one after the answer.
 - **Consequence from the reviewer:** each finding the reviewer raises states what concretely goes wrong if nothing changes. When the line is missing, the finding is still checked and the author works out the consequence; a finding is never dropped only because the line is missing.
-- **Lowering a severity:** the author sends the lowered severity, its evidence and the decision with the rulings of the next round, so the reviewer can contest it. A `BLOCKER` or security finding keeps its severity until the reviewer accepts the lower one or the owner decides. A contested change follows the existing stalemate rule; when the author gives in, the finding returns to its earlier severity and is `MUST` again if that is `BLOCKER` or `MAJOR`. When no further round runs, a lowered `MAJOR` is reported as not checked by the reviewer.
+- **Lowering a severity:** the author sends the lowered severity, its evidence and the decision with the rulings of the next round, so the reviewer can contest it. Every finding keeps its severity until the reviewer accepts the lower one or the owner decides; until then its ruling is recorded with the present severity. A contested change follows the existing stalemate rule; when the author gives in, the finding returns to its earlier severity and is `MUST` again if that is `BLOCKER` or `MAJOR`. A contested `MAJOR` alone does not start another round; when none runs, it stays `MAJOR` and is listed for the owner. A `MAJOR` that an older ledger lowered without agreement is still reported as not checked by the reviewer.
 - **Smaller solution:** when the finding is right but the proposed change is larger than needed, the author rules it `PARTIAL` with the smallest sufficient fix (feature 03 `FR-09`) and says what was left out. The reviewer sees this in the next round and can contest it only by naming a consequence that remains.
 - **Applying decisions:** `MUST` findings are resolved in the design or spec as today. The author applies `WORTH` findings to the draft without asking, before the last round the reviewer reads. A `WORTH` finding alone never starts another round; one that was not applied in time is listed as open. `SKIP` findings change nothing.
 - **Record and report:** the ledger keeps the reviewer's severity, the final severity, the decision and the reason for each finding. The final report shows a table with these fields for `MUST` and `WORTH` findings and for every finding whose severity was lowered, plus the number of `SKIP` findings. When the table does not fit the compact report, it is attached separately. The statistics count the latest decision of each finding once.
+- **Problem family:** each valid finding also carries one problem family from the shared question file (feature 03 `FR-10`), recorded with the ruling. A later ruling of the same finding keeps the family unless a new one is given.
 - **Older ledgers:** a ledger without decisions can still be continued and counted; missing decisions are shown as not recorded and are never guessed.
+
+### FR-06: Review Questions, Owner Comments & Complete Records
+- **Questions in a discussion:** the author states the expected scale and gives the reviewer the value questions and only the problem families and platform questions that apply (feature 03 `FR-10`). An answer that matters becomes a requirement or a scenario. A question without a problem is not reported.
+- **Owner comment first:** when the owner comments on a finding, a fix, the design or the spec, or answers a question, the agent saves the owner's own words, unchanged except for masked secrets, with the related IDs before it acts. Afterwards it records what the comment changed, or why nothing changed. This holds for discussions, reviews and the review-and-fix loop. Comments made while the feature was talked through are recorded when the discussion starts.
+- **Private:** owner comments stay in the owner-only ledger. They are never copied into the repository, a pull request or a commit.
+- **Completeness check:** a command names each record a run should have and does not: a finding without a ruling, a valid finding without a decision or family, an owner comment without a result, a discussion that was not ended, and a review without its verified record or handoff. The agent runs it at the end of the run and after the owner's approval, completes what the saved replies prove and reports the rest. It never invents a record, and the approval does not wait for it. The command cannot notice a comment that was never saved.
+- **Skill version:** a discussion, a verified review record and an owner comment keep the package version and a fingerprint of the skill files used, so that runs with different skill texts can be compared even when the version number is the same.
 
 ---
 

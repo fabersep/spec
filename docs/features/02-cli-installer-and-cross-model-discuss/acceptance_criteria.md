@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -175,6 +175,19 @@ last_updated: 2026-12-23
 | `AC-157` | `FR-05` | Finding Decisions | A reduced solution is sent back to the reviewer | `Pending` |
 | `AC-158` | `FR-04` | Round Time Limit | A round without a limit option may take 30 minutes | `Pending` (partial: `test_faber_discuss.py`: `test_ac_158_*`) |
 | `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Pending` (partial: `test_fix_state.py`: `test_ac_159_*`) |
+| `AC-160` | `FR-05` | Review Questions | A `MAJOR` is not lowered alone | `Verified` (`test_faber_discuss.py`: `test_ac_160_*`) |
+| `AC-161` | `FR-05` | Review Questions | A valid finding needs a problem family | `Verified` (`test_faber_discuss.py`: `test_ac_161_*`) |
+| `AC-162` | `FR-05` | Review Questions | A later ruling keeps the family | `Verified` (`test_faber_discuss.py`: `test_ac_162_*`) |
+| `AC-163` | `FR-06` | Review Questions | The owner's words are saved unchanged | `Verified` (`test_faber_discuss.py`: `test_ac_163_*`) |
+| `AC-164` | `FR-06` | Review Questions | A secret in a comment is masked | `Verified` (`test_faber_discuss.py`: `test_ac_164_*`) |
+| `AC-165` | `FR-06` | Review Questions | A comment gets a result | `Verified` (`test_faber_discuss.py`: `test_ac_165_*`) |
+| `AC-166` | `FR-06` | Review Questions | A result for an unknown comment is refused | `Verified` (`test_faber_discuss.py`: `test_ac_166_*`) |
+| `AC-167` | `FR-06` | Review Questions | Missing discussion records are named | `Verified` (`test_faber_discuss.py`: `test_ac_167_*`) |
+| `AC-168` | `FR-06` | Review Questions | A complete discussion passes the check | `Verified` (`test_faber_discuss.py`: `test_ac_168_*`) |
+| `AC-169` | `FR-06` | Review Questions | A run names the skill text it used | `Verified` (`test_faber_discuss.py`: `test_ac_169_*`) |
+| `AC-170` | `FR-06` | Review Questions | A comment is saved before the agent acts | `Pending` |
+| `AC-171` | `FR-06` | Review Questions | Only the families that apply reach the reviewer | `Pending` |
+| `AC-172` | `FR-06` | Review Questions | Approval completes the records | `Pending` |
 
 ---
 
@@ -934,9 +947,9 @@ last_updated: 2026-12-23
 - **THEN:** The finding has a ruling based on the files on disk.
 
 #### Scenario AC-146: Lowered severity reaches the reviewer
-- **GIVEN:** A `MAJOR` finding the author lowers to `MINOR`, and another round that is due.
+- **GIVEN:** A `MAJOR` finding the author wants to lower to `MINOR`, and another round that is due.
 - **WHEN:** That round is sent.
-- **THEN:** It shows both severities, the evidence and the decision for the finding.
+- **THEN:** It shows the present and the proposed severity, the evidence and the decision for the finding.
 
 #### Scenario AC-147: Blocker is not lowered alone
 - **GIVEN:** A `BLOCKER` finding the author considers `MINOR`, with no acceptance from the reviewer or the owner.
@@ -979,7 +992,7 @@ last_updated: 2026-12-23
 - **THEN:** The finding is counted once, as `MUST`.
 
 #### Scenario AC-155: Unchecked lowering is labelled
-- **GIVEN:** A `MAJOR` lowered after the last round.
+- **GIVEN:** An older ledger with a `MAJOR` that was lowered after the last round without agreement.
 - **WHEN:** The final report is shown.
 - **THEN:** The finding is marked as not checked by the reviewer.
 
@@ -1002,3 +1015,68 @@ last_updated: 2026-12-23
 - **GIVEN:** A `faber-pr-review-and-fix` run that starts a reviewer round.
 - **WHEN:** The round uses its full time limit.
 - **THEN:** The round ends with its own timeout result; the fix loop does not stop it earlier.
+
+#### Scenario AC-160: A `MAJOR` is not lowered alone
+- **GIVEN:** A `MAJOR` finding and no agreement from the reviewer or the owner.
+- **WHEN:** The author records it as `MINOR`.
+- **THEN:** Nothing is recorded and the message says whose agreement is missing.
+
+#### Scenario AC-161: A valid finding needs a problem family
+- **GIVEN:** A valid finding with a decision, a reason and no family.
+- **WHEN:** The ruling is recorded.
+- **THEN:** It is refused and the message lists the families.
+
+#### Scenario AC-162: A later ruling keeps the family
+- **GIVEN:** A finding already ruled with a family.
+- **WHEN:** It is ruled again without naming one.
+- **THEN:** The new ruling has the same family.
+
+#### Scenario AC-163: The owner's words are saved unchanged
+- **GIVEN:** An owner comment with quotes and special characters.
+- **WHEN:** The agent records it.
+- **THEN:** The ledger holds the same words with the related finding.
+
+#### Scenario AC-164: A secret in a comment is masked
+- **GIVEN:** An owner comment that contains an access token.
+- **WHEN:** It is recorded.
+- **THEN:** The ledger shows a mask instead of the token.
+
+#### Scenario AC-165: A comment gets a result
+- **GIVEN:** A recorded owner comment.
+- **WHEN:** The agent records what it changed.
+- **THEN:** The comment shows that result.
+
+#### Scenario AC-166: A result for an unknown comment is refused
+- **GIVEN:** A ledger without the named comment.
+- **WHEN:** A result is recorded for it.
+- **THEN:** It is refused and the known comments are named.
+
+#### Scenario AC-167: Missing discussion records are named
+- **GIVEN:** A discussion with an unruled finding, a comment without a result and no end record.
+- **WHEN:** The completeness check runs.
+- **THEN:** It names all three and reports the run as incomplete.
+
+#### Scenario AC-168: A complete discussion passes the check
+- **GIVEN:** A discussion where every finding, comment and the end are recorded.
+- **WHEN:** The completeness check runs.
+- **THEN:** It reports complete records.
+
+#### Scenario AC-169: A run names the skill text it used
+- **GIVEN:** Two copies with the same version number and different skill texts.
+- **WHEN:** Each starts a discussion.
+- **THEN:** The two run records have different fingerprints.
+
+#### Scenario AC-170: A comment is saved before the agent acts
+- **GIVEN:** A running discussion.
+- **WHEN:** The owner comments on a finding.
+- **THEN:** The comment is in the ledger before the draft changes.
+
+#### Scenario AC-171: Only the families that apply reach the reviewer
+- **GIVEN:** A design for a command-line tool without stored data.
+- **WHEN:** The first round is prepared.
+- **THEN:** The packet has the expected scale and the families that apply, and leaves out the mobile and web questions.
+
+#### Scenario AC-172: Approval completes the records
+- **GIVEN:** An owner comment that was not recorded during the run.
+- **WHEN:** The owner approves the spec.
+- **THEN:** The missing comment is recorded and the approval is not delayed.

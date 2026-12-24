@@ -19,6 +19,7 @@ Turn a talked-through feature design into an owner-ready `prd.md` and `acceptanc
 - **While talking it through (before and after the gate):**
   - **Start light and match the feature's scale:** Assume a small, simple feature by default and stay aligned with `docs/master-prd.md` and `docs/architecture.md` when present (if those docs are absent, work from the conversation alone). Do not scan the repository; read a specific touched file only when an open question cannot be settled without it. Do not introduce extra layers (APIs, databases, caches, rate limits) the user did not ask for. Ask about scale only when the request names a capability that clearly could be either small or large (for example, sync, roles, or payments); otherwise assume small.
   - **Ask incrementally and match the user's level:** Ask a few high-impact questions (choices that would cause rework in code or review) at a time rather than a long questionnaire, settling big decisions before details. Use plain product language and pair technical choices with a one-sentence effect and a recommended default; when the user speaks in technical terms, match their level directly. Carry minor, reversible details as recommended defaults instead of grilling the user, and offer to move to the outline once key decisions are settled.
+  - **Test the value and the size:** use the value questions and the expected scale of `../faber-pr-review/review-questions.md` (fallback: `~/.faber/spec/skills/faber-pr-review/review-questions.md`). Say plainly when a part is not needed or a smaller version is enough. Settle the expected scale (today and in about a year) in one short question or as a stated assumption. Leave the problem families to the discussion, except one that would change what is built.
 
 ## Step 2: Load Rules, Templates, and Project Context
 
@@ -44,6 +45,7 @@ Use these docs (when present) as your primary context. Do not scan the repositor
   - **FR titles:** numbered functional requirements
   - **Non-goals:** what is explicitly out of scope
   - **Flow:** the primary user or execution flow
+  - **Expected scale:** today and in about a year, when the feature stores, lists, calls or repeats something
   - **Assumptions:** any defaults carried from the conversation
   - **Open questions:** anything still undecided
 - Ask the owner to confirm the outline and **end your turn**. Wait for the owner's explicit yes before running Step 4. If the owner adjusts the outline, revise it or keep talking until they approve.
@@ -68,7 +70,7 @@ When updating an existing feature spec instead of creating a new one (the same S
 2. Preserve all existing `FR-XX` / `AC-XX` IDs and the existing **Review & Approval Record**; mark removed requirements or scenarios as `Deprecated` rather than silently deleting them (`rules/documentation-rules.md` §2.6).
 3. On a behavior change (§6), move a `verified` spec to `in_review` (keep `draft` or `in_review` as-is; never reset to `draft`).
 4. Use the closed status set (`Pending`, `Verified`, `Failed`, `Deprecated`) for any rows you add or change; leave untouched legacy rows as-is.
-5. Hand off to `faber-discuss` (`phase=spec`) scoped to the changed items and what they touch (`rules/documentation-rules.md` §6).
+5. Hand off to `faber-discuss` (`phase=spec`) with the owner's comments in their own words, scoped to the changed items and what they touch (`rules/documentation-rules.md` §6).
 
 ## Definition of Done
 
@@ -78,5 +80,5 @@ When updating an existing feature spec instead of creating a new one (the same S
 - [ ] Every `FR-XX` maps to at least one atomic `AC-XX` scenario.
 - [ ] BDD scenarios describe observable behavior. Both documents pass the shared final document check.
 - [ ] Present a short key-point summary of the spec so the owner can approve it before implementation starts.
-- [ ] **Discussion next:** tell the owner that the next step is a discussion of the whole spec with a reviewer model (`faber-discuss`, `phase=spec` — or of the changed items and what they touch for an existing spec), or the owner's waiver, and that approval and code come after it; the pull request that completes the implementation sets the spec to `verified`, so the owner's merge approves it (`rules/documentation-rules.md` §4, §6).
+- [ ] **Discussion next:** tell the owner that the next step is a discussion of the whole spec with a reviewer model (`faber-discuss`, `phase=spec` — or of the changed items and what they touch for an existing spec), or the owner's waiver, and that approval and code come after it (the owner's comments from the talk go along in their own words, so the discussion can record them); the pull request that completes the implementation sets the spec to `verified`, so the owner's merge approves it (`rules/documentation-rules.md` §4, §6).
 - [ ] **Next step handoff:** Remind the developer/agent to invoke `faber-standards` before starting implementation so the universal and matching stack coding standards load on demand.
