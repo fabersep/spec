@@ -18,6 +18,7 @@ import {
   staleWarnings,
   statusPinsLine,
 } from './pins-cli.mjs';
+import { applyAgentsScaffold, planAgentsScaffold } from './scaffold.mjs';
 import { bold, dim, green, red, yellow } from './term.mjs';
 
 function printHelp() {
@@ -41,6 +42,7 @@ ${bold('Init options:')}
   --apply                    Accepted for compatibility; init applies by default
   --link                     Link directly to this local checkout (for contributors)
   --pins <ids|all|none>      Global pins to turn on (default: default-on pins on first install; keep current on upgrade, plus new default-on pins once)
+  --scaffold-agents          Also create AGENTS.md and a one-line CLAUDE.md (@AGENTS.md) in the current Git repository; never overwrites a file
   --undo                     Alias for uninstall
 
 ${bold('Pins options:')}
@@ -73,6 +75,7 @@ function parseArgs(argv) {
     yes: false,
     dryRun: false,
     link: false,
+    scaffoldAgents: false,
     undo: false,
     help: false,
     version: false,
@@ -93,6 +96,8 @@ function parseArgs(argv) {
       // Backwards-compatible alias: init applies by default.
     } else if (arg === '--link') {
       flags.link = true;
+    } else if (arg === '--scaffold-agents') {
+      flags.scaffoldAgents = true;
     } else if (arg === '--undo') {
       flags.undo = true;
     } else if (arg === '--engine' || arg === '--engines') {
@@ -153,6 +158,10 @@ async function runInit(flags) {
     return runUninstall(flags);
   }
 
+  if (flags.scaffoldAgents && !planAgentsScaffold(process.cwd())) {
+    console.error(red('Error: --scaffold-agents needs the current folder to be inside a Git repository. Nothing was installed or written.'));
+    return 1;
+  }
   const version = getPackageVersion();
   const pinSelection = parseInitPins(flags.pins);
   if (flags.engines) validateEngineIds(flags.engines);
@@ -235,6 +244,24 @@ async function runInit(flags) {
     selection = answer.selection;
   }
 
+  // The scaffold item is answered with the other screens, before anything changes (feature 10 FR-02).
+  let scaffoldAgents = flags.scaffoldAgents;
+  if (!scaffoldAgents && interactive && selectedIds.length > 0) {
+    const plan = planAgentsScaffold(process.cwd());
+    if (plan && plan.files.some((f) => f.action === 'create')) {
+      const answer = await promptMultiSelect({
+        title: 'Optional: create the agent entry files in this repository',
+        subtitle: 'Creates only the missing ones and never overwrites. Press Space to choose, then Enter.',
+        items: [{ id: 'scaffold', label: 'AGENTS.md + CLAUDE.md', hint: `(${plan.root})`, checked: false }],
+      });
+      if (answer === null) {
+        console.log(dim(CANCELLED));
+        return 0;
+      }
+      scaffoldAgents = answer.includes('scaffold');
+    }
+  }
+
   // Plans (and refuses, if a path cannot be kept safe) before the first change.
   const summary = installEngines({
     engines: selectedIds,
@@ -262,7 +289,7 @@ async function runInit(flags) {
       console.log(`  ${green('✓')} ${prefix} canonical store: ${removed.canonicalRoot}`);
     }
     if (selectedIds.length === 0) {
-      console.log(dim('\nProject docs/ folders in your repositories were not touched.'));
+      console.log(dim('\nProject docs/ folders, AGENTS.md and CLAUDE.md in your repositories were not touched.'));
       return 0;
     }
   }
@@ -288,6 +315,11 @@ async function runInit(flags) {
       }
     }
     const pinsPreview = applyInitPins({ selectedIds, installedBefore, selection, dryRun: true, previousVersion, remainingIds });
+    const dryPlan = scaffoldAgents && !pinsPreview.failed ? planAgentsScaffold(process.cwd()) : null;
+    if (dryPlan) {
+      const plan = dryPlan;
+      for (const f of plan.files) console.log(`  [dry-run] ${f.action === 'create' ? 'Would create' : 'Would skip (already there)'} ${plan.root}/${f.name}`);
+    }
     return pinsPreview.failed ? 1 : 0;
   }
 
@@ -332,6 +364,8 @@ async function runInit(flags) {
     );
     return 1;
   }
+  let scaffoldFailed = false;
+  if (scaffoldAgents) scaffoldFailed = !runScaffold();
   if (installedBefore.length === 0 && !pinsResult.anyOn) {
     console.log('');
     console.log(PINS_HINT);
@@ -342,7 +376,28 @@ async function runInit(flags) {
   console.log('  Open any project in your AI coding tool and ask:');
   console.log(dim('  "Run faber-init-arch to document this repository\'s architecture."'));
   console.log('');
-  return 0;
+  return scaffoldFailed ? 1 : 0;
+}
+
+// Feature 10: writes the missing entry files; returns false when a write failed.
+function runScaffold() {
+  try {
+    const plan = planAgentsScaffold(process.cwd());
+    if (!plan) throw new Error('the current folder is no longer inside a Git repository');
+    let ok = true;
+    for (const r of applyAgentsScaffold(plan)) {
+      if (r.action === 'error') {
+        ok = false;
+        console.error(red(`  ✗ Could not create ${plan.root}/${r.name}: ${r.error}`));
+      } else if (r.action === 'created') console.log(`  ${green('✓')} Created ${plan.root}/${r.name}`);
+      else console.log(`  ${dim('-')} Skipped ${plan.root}/${r.name} (already there, left as it is)`);
+      if (r.hint) console.log(yellow(`    ${r.name} does not import AGENTS.md. Add this line to it:\n    @AGENTS.md`));
+    }
+    return ok;
+  } catch (err) {
+    console.error(red(`  ✗ Could not scaffold AGENTS.md and CLAUDE.md: ${err.message}`));
+    return false;
+  }
 }
 
 function reportLegacyBackups(backups = []) {
@@ -448,7 +503,7 @@ function runUninstall(flags) {
     console.log(`  ${green('✓')} ${prefix} linked templates: ${res.removedTemplates}`);
   }
   for (const note of keptNotes) console.log(yellow(`  ${note}`));
-  console.log(dim('\nProject docs/ folders in your repositories were not touched.'));
+  console.log(dim('\nProject docs/ folders, AGENTS.md and CLAUDE.md in your repositories were not touched.'));
   console.log(dim(REPO_RESET_HINT));
   return res.blockErrors.length > 0 ? 1 : 0;
 }

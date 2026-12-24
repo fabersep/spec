@@ -22,10 +22,10 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start, and
 
 After `npm install -g @fabersep/spec`, running `faber-spec init` does two things:
 
-1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the four templates (`templates/`), the eight `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
-2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code. For Codex and Cursor it also stages `~/.faber/spec-skills/`, a copy of the eight skills whose `rules`, `templates` and `standards` link back to `~/.faber/spec/`, and links each skill there. That folder has no plugin manifest above it, so Codex lists the skills by their plain names (`faber-pr-review`, not `faber-spec:faber-pr-review`). If you keep a `.claude-plugin/plugin.json` of your own in a folder above it, such as your home folder, `init` and `status` name it, because Codex may then still add a prefix. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`; a local standards pack added later then reaches Codex and Cursor after the next `init`.
+1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the templates (`templates/`), the nine `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
+2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code. For Codex and Cursor it also stages `~/.faber/spec-skills/`, a copy of the nine skills whose `rules`, `templates` and `standards` link back to `~/.faber/spec/`, and links each skill there. That folder has no plugin manifest above it, so Codex lists the skills by their plain names (`faber-pr-review`, not `faber-spec:faber-pr-review`). If you keep a `.claude-plugin/plugin.json` of your own in a folder above it, such as your home folder, `init` and `status` name it, because Codex may then still add a prefix. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`; a local standards pack added later then reaches Codex and Cursor after the next `init`.
 
-Nothing is written into your project repositories. Skills write only the `docs/` files you ask them for.
+Nothing is written into your project repositories, unless you ask: `faber-spec init --scaffold-agents` creates a missing `AGENTS.md` and `CLAUDE.md`, and skills write only the `docs/` files you ask them for.
 
 ## Supported AI coding tools
 
@@ -41,8 +41,8 @@ Each skill finds the rules and templates next to itself (`../../rules/`, `../../
 To check that a tool really loads the plugin:
 
 ```bash
-agy plugin list                     # Antigravity: faber-spec (enabled, 0.10.0), 8 skills, 4 rules
-claude plugin validate ~/.faber/spec  # Claude Code: lists the 8 faber-spec:* skills
+agy plugin list                     # Antigravity: faber-spec (enabled, 0.10.0), 9 skills, 4 rules
+claude plugin validate ~/.faber/spec  # Claude Code: lists the 9 faber-spec:* skills
 ```
 
 ## Commands and flags
@@ -58,6 +58,7 @@ Install once globally with `npm install -g @fabersep/spec` (or prefix any comman
 | `faber-spec init --apply` | Same as plain `init` (kept for scripts written for other FaberSEP tools). |
 | `faber-spec init --link` | Links your tools to the current checkout instead of `~/.faber/spec/` (for contributors). |
 | `faber-spec init --pins <ids\|all\|none>` | Sets the global pins without asking (see [Pins](#pins-always-on-rules)). Without it, `init` keeps each tool's pins. |
+| `faber-spec init --scaffold-agents` | Also creates `AGENTS.md` and a one-line `CLAUDE.md` (`@AGENTS.md`) in the Git repository you run it in. Files that already exist are never changed; nothing is created without this flag (or the unchecked item on the interactive screen). |
 | `faber-spec init --undo` | Same as `uninstall`. |
 | `faber-spec status` | Shows the installed version, the skills and each tool's state: `installed`, `detected (not linked)`, `not detected`, or `not managed` when a folder FaberSEP Spec did not create sits at its path. An installed tool also lists any `faber-*` skill folders that are not its own. |
 | `faber-spec pins` | Lists every skill and rule file with its pin and whether it is on; `--json` for scripts. |
@@ -89,6 +90,7 @@ Each skill has its own full reference page under [`docs/skills/`](skills/README.
 | Skill | Use it when | Output |
 | :--- | :--- | :--- |
 | [`faber-init-arch`](skills/faber-init-arch.md) | Documenting an existing codebase, or drafting the architecture of a new one | `docs/architecture.md` |
+| [`faber-init-agents`](skills/faber-init-agents.md) | Giving every coding agent one short entry file for the repository | `AGENTS.md` (+ `CLAUDE.md` with `@AGENTS.md`) |
 | [`faber-init-master-prd`](skills/faber-init-master-prd.md) | Writing down the product's vision, users, journeys, non-goals and KPIs | `docs/master-prd.md` |
 | [`faber-extract-features`](skills/faber-extract-features.md) | Bringing an existing repository up to the standard, feature by feature | `docs/features/README.md` + one `prd.md` and `acceptance_criteria.md` per feature |
 | [`faber-new-feature`](skills/faber-new-feature.md) | After talking through a feature in chat: confirms a short outline, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
@@ -217,7 +219,7 @@ An older `<skill>.bak.<timestamp>` entry inside the engine's skills directory ca
 
 ## Safety: what it never touches
 
-- **Your repositories.** `init` and `uninstall` never write to or delete anything in a project; `docs/` folders stay as they are. Only an explicit `faber-spec pins … --repo <path>` writes a repository's `AGENTS.md`.
+- **Your repositories.** `init` and `uninstall` never write to or delete anything in a project; `docs/` folders stay as they are. Only `faber-spec init --scaffold-agents` (creates `AGENTS.md` and `CLAUDE.md` when they do not exist, never overwrites) and an explicit `faber-spec pins … --repo <path>` writes a repository's `AGENTS.md`.
 - **Folders and links that are not its own.** A `faber-*` name or a `SKILL.md` file is not enough: a path counts as FaberSEP Spec's only when it carries the `.faber-spec-meta.json` marker (or, for a plugin folder, the `faber-spec` plugin manifest), or is a link into FaberSEP Spec's own store or a FaberSEP Spec checkout. A conflicting path is backed up before `init` links. Codex and Cursor skill backups go outside discovery as described above. Plugin-path backups use `<path>.bak.<timestamp>`. The backups survive `uninstall`. Backups are never removed.
 - **`~/.faber/spec/` when it is not its own.** If that folder holds files FaberSEP Spec did not write, `init` moves it to `~/.faber/spec.bak.<timestamp>` and `uninstall` leaves it alone. A new store is built next to the old one first; if anything fails, the previous one stays in place. If one of your links reaches your own files through `~/.faber/spec/`, `init` and `uninstall` stop and say which link to move.
 - **`~/.faber/spec-skills/` when it is not its own.** The same rules apply: `status` says `not managed`, `uninstall` keeps it, and `init` for Codex or Cursor moves it to `~/.faber/spec-skills.bak.<timestamp>` (an init for Antigravity or Claude Code alone leaves it untouched). The store is updated first and the skills folder second; if the second step fails, both are put back as they were.

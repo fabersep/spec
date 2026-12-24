@@ -322,6 +322,52 @@ def command_kind(command: str) -> str:
     return "read" if "read" in kinds else "other"
 
 
+_LITERAL = r"""(?:'[^']*'|"(?:[^"\\$`]|\\[^$`])*")"""
+_NAME = r"""(?:'[^']*'|"[^"\\$`]*")"""  # a quoted file name
+# A heredoc that `cat` or `tee` writes out. Only a quoted or backslashed delimiter makes the body plain text.
+TEXT_HEREDOC_RE = re.compile(
+    r"^(?:(?:[^'\"#<\\]|" + _NAME + r")*(?:&&|;))?\s*(?:cat|tee)\b(?:[^'\"#|;&<()`$\\]|" + _NAME + r")*"
+    r"<<(?P<dash>-?)[ \t]*(?:'(?P<single>\w+)'|\"(?P<double>\w+)\"|\\(?P<escaped>\w+))(?P<tail>[^<]*)(?<!\\)$")
+PRINT_LITERAL_RE = re.compile(r"(^|[;&|(\n]\s*)(echo|printf)((?:[ \t]+-\w+)*)(?:[ \t]+" + _LITERAL + r")+")
+# Written text counts as unused only when nothing but these commands runs beside it, with no pipe or substitution.
+SUBSTITUTION_OR_PIPE_RE = re.compile(r"(?<!\|)\|(?!\|)|\$\(|`|[<>]\(")
+COMMAND_SPLIT_RE = re.compile(r"&&|\|\||[;\n]|(?<![<>])&(?!>)")
+HARMLESS_COMMAND_RE = re.compile(
+    r"\s*(?:$|#|(?:cat|tee|echo|printf|mkdir|cd|ls|pwd|touch|chmod|cp|mv|rm|wc|head|tail|grep|rg|test|true|set"
+    r"|sed -n|git (?:add|status|diff))(?=\s|$))")
+
+
+def _without_heredoc_text(command: str) -> str:
+    lines = command.split("\n")
+    kept: list[str] = []
+    i = 0
+    while i < len(lines):
+        kept.append(lines[i])
+        before = "\n".join(kept[:-1])
+        match = TEXT_HEREDOC_RE.match(lines[i])
+        i += 1
+        # An open quote before this line means the marker itself sits inside a string.
+        if not match or before.count("'") % 2 or before.count('"') % 2:
+            continue
+        word = match.group("single") or match.group("double") or match.group("escaped")
+        for end in range(i, len(lines)):
+            if (lines[end].lstrip("\t") if match.group("dash") else lines[end]) == word:
+                i = end + 1
+                break
+    return "\n".join(kept)
+
+
+def without_text_literals(command: str) -> str:
+    """Drop text that a command only writes: heredoc bodies of `cat` and `tee`, and echo/printf string literals.
+
+    The command is returned unchanged when anything in it may use that text, so a real read stays visible.
+    A script that is written here and run by a later command is not detected."""
+    stripped = PRINT_LITERAL_RE.sub(lambda m: m.group(1) + m.group(2) + m.group(3), _without_heredoc_text(command))
+    unused = (not SUBSTITUTION_OR_PIPE_RE.search(stripped)
+              and all(HARMLESS_COMMAND_RE.match(part) for part in COMMAND_SPLIT_RE.split(stripped)))
+    return stripped if unused else command
+
+
 def outside_paths(params: dict, repo_root: str, watched: list[str]) -> list[str]:
     """Paths a tool call touched outside the clone, or watched locations named in a command (F-2)."""
     hits = []
@@ -333,6 +379,7 @@ def outside_paths(params: dict, repo_root: str, watched: list[str]) -> list[str]
             hits.append(path)
     command = params.get("CommandLine") or params.get("command") or ""
     if isinstance(command, str):
+        command = without_text_literals(command)
         hits += [w for w in watched if w and w in command]
         hits += protected_paths_in(command, repo_root, watched)
     return sorted(set(hits), key=hits.index)
