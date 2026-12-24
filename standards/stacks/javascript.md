@@ -5,7 +5,7 @@ tier: stack
 applies_to: ["javascript", "typescript"]
 detect: [["package.json"], ["tsconfig.json"], ["tsconfig.*.json"]]
 # x-release-please-start-version
-version: 0.14.0
+version: 0.15.1
 # x-release-please-end
 summary: Promise handling, cancellation, cleanup and nullish values shared by JavaScript and TypeScript.
 ---

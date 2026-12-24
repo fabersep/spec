@@ -42,7 +42,15 @@ from usage_ledger import (  # noqa: E402
     saved_limits,
 )
 
-AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
+# agy loads the user's MCP servers and has no flag to skip them. An action in neither list can run unasked or end the
+# turn with an empty reply; a denied one returns a tool error and the turn goes on. agy has no working permission
+# action for web search, subagents, workflows, schedules or MCP resources: only the reviewer prompts forbid those.
+AGY_PERMISSIONS = {
+    "permissions": {
+        "allow": ["read_file(*)"],
+        "deny": ["write_file(*)", "edit_file(*)", "command(*)", "mcp(*)", "read_url(*)", "execute_url(*)"],
+    }
+}
 CLAUDE_SESSION_DIR = "claude-session"
 SIGN_IN_TIMEOUT = 10
 ROUND_TIMEOUT = 1800  # Default limit of one reviewer round, in seconds; large reviews need more than 10 minutes.
@@ -53,7 +61,11 @@ CLAUDE_READONLY_TOOLS = "Read,Glob,Grep"
 CLAUDE_DISALLOWED_TOOLS = "Edit,Write,Bash,Agent,WebSearch,WebFetch,NotebookEdit"
 # Codex reads files only through its shell tool, so it keeps the shell inside a read-only sandbox:
 # it can read and search, never write, and never asks for approval.
-CODEX_READONLY_CONFIG = ("-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"')
+# The user's config holds the trusted folders, and a worktree inherits that trust. Without it Codex starts no MCP
+# server or hook from the reviewed folder; sign-in still works.
+CODEX_READONLY_CONFIG = (
+    "--ignore-user-config", "-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"',
+)
 
 DEFAULT_MODELS = {
     "agy": "gemini-4-neon-medium",
@@ -138,6 +150,19 @@ def resolve_cli_and_model(cli: str | None, model: str | None, effort: str | None
     return resolved_cli, resolved_model
 
 
+def locate_review(prompt: str, root: str, add_dirs: list[str]) -> str:
+    """Tell agy where the files are.
+
+    agy runs hooks and MCP servers that its working folder or an --add-dir folder brings, without asking for
+    trust. It therefore starts in an empty folder and reads the reviewed files by absolute path."""
+    lines = [
+        f"The folder under review is {root}. Your working directory is an empty folder, so open every file by its "
+        "absolute path. A relative path below is relative to the folder under review.",
+        *(f"You may also read {folder}." for folder in add_dirs),
+    ]
+    return "\n".join(lines) + "\n\n" + prompt
+
+
 def build_command(
     cli: str,
     model: str,
@@ -163,8 +188,7 @@ def build_command(
             "--settings",
             json.dumps(AGY_PERMISSIONS),
         ]
-        for folder in add_dirs:
-            cmd += ["--add-dir", folder]
+        # No --add-dir: agy would run the hooks of that folder (see locate_review).
         if conversation:
             cmd += ["--conversation", conversation]
         return cmd, None
@@ -183,6 +207,8 @@ def build_command(
             "--disallowedTools",
             CLAUDE_DISALLOWED_TOOLS,
             "--strict-mcp-config",
+            "--setting-sources",
+            "user",  # Settings of the reviewed folder can hold hooks, which run without a trust question.
             "--output-format",
             "json",
         ]
@@ -553,6 +579,8 @@ def _log_round(
         row["covers"] = reply["covers"]
     if cwd:
         row["cwd"] = cwd
+    if cli == "agy":
+        row["isolated"] = True  # Started in an empty folder; only such a conversation may be resumed.
     raw = reply.get("raw_provider") or {}
     if raw.get("usage_cumulative"):
         row["raw_provider"] = {"usage": raw["usage"], "usage_cumulative": True}
@@ -586,13 +614,16 @@ def _report(
         return 6
     if reply.get("status") != "SUCCESS":
         found = stderr + reply.get("raw", "") + str(reply.get("error", "")) + text
-        print(f"ERROR: {(reply.get('error') or reply.get('raw') or stderr or text)[:600]}")
+        print(f"ERROR: {redact_text(str(reply.get('error') or reply.get('raw') or stderr or text))[0][:600]}")
         if "DEADLINE_EXCEEDED" in found or "print timeout" in found:
             return 3
         return 2 if STOP_WORDS.search(found) else 4
     verdict = extract_verdicts(text, verdicts)
     findings = re.findall(r"\bF-\d+\b", text)
     print(f"verdict: {verdict[-1] if verdict else 'none'}  finding ids: {len(set(findings))}")
+    if not text.strip():
+        reason = redact_text(stderr.strip())[0][-600:] or "the reviewer CLI gave no reason"
+        print(f"EMPTY REPLY: {reason}")
     return 0 if verdict or findings else 4
 
 
@@ -721,10 +752,20 @@ def main(argv: list[str] | None = None) -> int:
     except (LedgerError, FileNotFoundError, UnicodeDecodeError) as error:
         print(f"ERROR: {error}; nothing was dispatched", file=sys.stderr)
         return 8
+    sent = prompt
+    if cli == "agy":
+        # An agy conversation keeps the folders it was started with, so an older one would still run their hooks.
+        if args.conversation and not any(row.get("isolated") and row.get("conversation_id") == args.conversation
+                                         for row in _jsonl(ledger / "rounds.jsonl")):
+            print(f"ERROR: conversation {args.conversation} was not started in an empty folder by this runner; "
+                  "nothing was dispatched. Send the round as a new conversation (without --conversation), with the "
+                  "packet for a cold start", file=sys.stderr)
+            return 8
+        sent = locate_review(prompt, run_cwd or os.getcwd(), [str(Path(d).resolve()) for d in args.add_dir])
     command, stdin_text = build_command(
         cli=cli,
         model=model,
-        prompt=prompt,
+        prompt=sent,
         timeout=args.timeout,
         add_dirs=resolved_add_dirs,
         conversation=args.conversation,
@@ -750,6 +791,7 @@ def main(argv: list[str] | None = None) -> int:
         return 8
 
     env, extra, resumable = None, [], True
+    empty_dir = tempfile.mkdtemp(prefix="faber-reviewer-") if cli == "agy" else None
     started = time.time()
     try:
         if cli == "claude":
@@ -760,7 +802,7 @@ def main(argv: list[str] | None = None) -> int:
         done = subprocess.run(
             command + extra,
             input=stdin_text,
-            cwd=run_cwd,
+            cwd=empty_dir or run_cwd,
             env=env,
             capture_output=True,
             text=True,
@@ -788,6 +830,8 @@ def main(argv: list[str] | None = None) -> int:
         return 3
     finally:
         prune_claude_session(ledger)
+        if empty_dir:
+            shutil.rmtree(empty_dir, ignore_errors=True)
 
     raw = parse_codex_events(done.stdout) if cli == "codex" else _parse_stdout(done.stdout, done.stderr)
     reply = normalize_reply(cli, raw, done.stderr)
