@@ -837,6 +837,6 @@ last_updated: 2026-12-24
 - **THEN:** measure 5 compares only content wrong statements (0 vs 0, met) while measure 4 gates the over-claimed requirement separately
 
 #### Scenario BEN-132: Home path written as text is not outside access
-- **GIVEN:** a run whose command writes a guide that mentions a home path inside a heredoc body or an `echo` string, and another run whose command reads a file under the operator home
+- **GIVEN:** a run whose command writes a guide that mentions a home path inside a heredoc body (also after a blank line) or an `echo` string, and another run whose command reads a file under the operator home, directly or through text passed to a shell or interpreter
 - **WHEN:** the outside-access check scans both commands
 - **THEN:** the first run stays valid and the second run is invalid with reason `outside-access`

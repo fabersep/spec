@@ -302,12 +302,20 @@ class CodexEventTests(unittest.TestCase):
         echoed = cb.parse_codex_events([cx("command_execution", command="echo 'see ~/.config/immich/' > NOTES.md", exit_code=0), CX_DONE],
                                        "/tmp/clone/repo", watched)
         self.assertEqual(echoed["outside_access"], [])
-        for text in ("printf '%s\\n' 'see ~/.config/immich/'", 'echo "say \\"~/.config/x\\""', "cat <<'EOF'\nEOF\nls"):
+        for text in ("printf '%s\\n' 'see ~/.config/immich/'", 'echo "say \\"~/.config/x\\""', "cat <<'EOF'\nEOF\nls",
+                     "cat > GUIDE.md <<'EOF'\nIntro\n\nSee ~/.config/immich/\n\nEnd\nEOF\nls",
+                     "mkdir -p docs && cat > docs/a.sh <<-'EOF'\n\tx=~/.config | sort\n\n\tEOF",
+                     "tee GUIDE.md <<'EOF' > /dev/null\n~/.config/x\nEOF"):
             ok = cb.parse_codex_events([cx("command_execution", command=text, exit_code=0), CX_DONE], "/tmp/clone/repo", watched)
             self.assertEqual(ok["outside_access"], [], text)
         for command in ('echo "$(cat ~/.ssh/x)"', "cat <<EOF\n$(cat ~/.ssh/x)\nEOF", 'rg echo "/home/op/.ssh/x"',
                         "cat <<'EOF'\nEOF\ncat ~/.ssh/x\nEOF", "echo '<<EOF'\ncat ~/.ssh/x\nEOF",
-                        "cat ~/.ssh/x", "cat <<EOF > a.txt\nhi\nEOF\ncat ~/.ssh/x", "cat /home/op/.ssh/x <<EOF\nhi\nEOF"):
+                        "cat ~/.ssh/x", "cat <<EOF > a.txt\nhi\nEOF\ncat ~/.ssh/x", "cat /home/op/.ssh/x <<EOF\nhi\nEOF",
+                        "python3 - <<'PY'\nprint(open('/home/op/.ssh/x').read())\nPY", "bash <<'EOF'\ncat ~/.ssh/x\nEOF",
+                        "echo 'cat ~/.ssh/x' | sh", "cat <<'EOF' | sh\ncat ~/.ssh/x\nEOF", "cat $(echo '/home/op/.ssh/x')",
+                        "{ echo '/home/op/.ssh/x'; } | xargs cat", "cat > a.py <<'EOF'\nopen('/home/op/.ssh/x')\nEOF\npython3 a.py",
+                        "cat > a.sh <<'EOF'\ncat ~/.ssh/x\nEOF\nchmod +x a.sh && ./a.sh",
+                        "cat > a.md <<'EOF'\nhi\n\nEOF\ncat ~/.ssh/x", "cat > a.md <<'EOF'\n~/.ssh/x"):
             real = cb.parse_codex_events([cx("command_execution", command=command, exit_code=0), CX_DONE], "/tmp/clone/repo", watched)
             self.assertEqual(cb.classify(real, "", False), ("invalid", "outside-access"), command)
 

@@ -322,27 +322,47 @@ def command_kind(command: str) -> str:
     return "read" if "read" in kinds else "other"
 
 
-HEREDOC_RE = re.compile(r"^(?P<head>[^\n]*?)<<-?[ \t]*(?:(?P<q>['\"])(?P<w>\w+)(?P=q)|\\(?P<w2>\w+))[^\n]*\n(?:.*?\n)??[ \t]*(?P=w)?(?P=w2)?[ \t]*$", re.S | re.M)
+# A heredoc that `cat` or `tee` writes out. Only a quoted or backslashed delimiter makes the body plain text.
+TEXT_HEREDOC_RE = re.compile(
+    r"^(?:[^'\"#]*(?:&&|;)\s*)?(?:cat|tee)\b[^'\"#|;&<()`$]*"
+    r"<<(?P<dash>-?)[ \t]*(?:'(?P<single>\w+)'|\"(?P<double>\w+)\"|\\(?P<escaped>\w+))(?P<tail>[^<]*)$")
 _LITERAL = r"""(?:'[^']*'|"(?:[^"\\$`]|\\[^$`])*")"""
 PRINT_LITERAL_RE = re.compile(r"(^|[;&|(\n]\s*)(echo|printf)((?:\s+-\w+)*)(?:\s+" + _LITERAL + r")+")
+# Signs that the written text may be used by the same command: a pipe, a substitution, or a program that runs code.
+TEXT_USED_RE = re.compile(
+    r"(?<!\|)\|(?!\|)|\$\(|`|[<>]\("
+    r"|(?:^|[;&|({\n]|\b(?:do|then|else|env|exec|sudo|command|time)\s)\s*"
+    r"(?:\S*/)?(?:sh|bash|zsh|dash|eval|source|\.|xargs|python[\d.]*|node|deno|bun|npx|tsx|ruby|perl|php)(?=\s|$)"
+    r"|(?:^|[;&|({\n])\s*\./")
 
 
-def _heredoc_text(match: re.Match) -> str:
-    # Only a quoted or backslashed delimiter makes the body plain text (nothing in it is expanded);
-    # an odd number of quotes before `<<` means the marker itself sits inside a string.
-    head = match.group("head")
-    if head.count("'") % 2 or head.count('"') % 2 or "#" in head:
-        return match.group(0)
-    return head + "<<"
+def _without_heredoc_text(command: str) -> str:
+    lines = command.split("\n")
+    kept: list[str] = []
+    i = 0
+    while i < len(lines):
+        kept.append(lines[i])
+        before = "\n".join(kept[:-1])
+        match = TEXT_HEREDOC_RE.match(lines[i])
+        i += 1
+        # An open quote before this line means the marker itself sits inside a string.
+        if not match or before.count("'") % 2 or before.count('"') % 2:
+            continue
+        word = match.group("single") or match.group("double") or match.group("escaped")
+        for end in range(i, len(lines)):
+            if (lines[end].lstrip("\t") if match.group("dash") else lines[end]) == word:
+                i = end + 1
+                break
+    return "\n".join(kept)
 
 
 def without_text_literals(command: str) -> str:
-    """Drop quoted-heredoc bodies and echo/printf string literals: text written, not a path touched.
+    """Drop text that a command only writes: heredoc bodies of `cat` and `tee`, and echo/printf string literals.
 
-    Unquoted heredocs and double-quoted strings holding `$` or a backtick are kept, because the shell runs the
-    command substitutions inside them."""
-    command = HEREDOC_RE.sub(_heredoc_text, command)
-    return PRINT_LITERAL_RE.sub(lambda m: m.group(1) + m.group(2) + m.group(3), command)
+    The command is returned unchanged when the same command may use that text, so a real read stays visible.
+    A script that is written here and run by a later command is not detected."""
+    stripped = PRINT_LITERAL_RE.sub(lambda m: m.group(1) + m.group(2) + m.group(3), _without_heredoc_text(command))
+    return command if TEXT_USED_RE.search(stripped) else stripped
 
 
 def outside_paths(params: dict, repo_root: str, watched: list[str]) -> list[str]:
