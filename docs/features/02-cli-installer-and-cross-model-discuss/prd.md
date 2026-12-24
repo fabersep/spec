@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -89,12 +89,16 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 - Every round must record normalized token usage, verdict, and findings in a structured run ledger and support a `--test` guard restricted to the cheapest test models.
 - **Round time limit:** one reviewer round may take 30 minutes by default in every skill that uses the shared runner; `--timeout <seconds>` changes it for a direct runner call. A caller that also limits the runner waits longer than the runner's own limit. When the host stops foreground commands sooner, the skill runs the round in the background and waits for it.
 - **Codex reviewer (`v0.7.0`):** `discuss_round.py` must also accept `--cli codex` and run OpenAI Codex as a read-only reviewer, so every skill that calls it (`faber-discuss`, `faber-pr-review` and `faber-pr-review-and-fix` in `cross-model` mode) can use Codex.
-  - **Read-only run:** `codex exec -c sandbox_mode="read-only" -c approval_policy="never" --json --skip-git-repo-check` with the round prompt on stdin (`-`), the model by `-m` and the effort by `-c model_reasoning_effort=<effort>`. The sandbox is set by config because `codex exec resume` has no `--sandbox` flag; the read-only sandbox can read every folder, so `--add-dir` needs no Codex flag. The run is never `--ephemeral`, because later rounds resume it.
+  - **Read-only run:** `codex exec --ignore-user-config -c sandbox_mode="read-only" -c approval_policy="never" --json --skip-git-repo-check` with the round prompt on stdin (`-`), the model by `-m` and the effort by `-c model_reasoning_effort=<effort>`. The sandbox is set by config because `codex exec resume` has no `--sandbox` flag; the read-only sandbox can read every folder, so `--add-dir` needs no Codex flag. The run is never `--ephemeral`, because later rounds resume it.
   - **Warm conversation:** round 1 records the session id from Codex's JSON events as the conversation id; later rounds run `codex exec resume <id> -` with the same read-only flags. An answer in a different session is reported like the other CLIs (exit `5`, `NEW CONVERSATION`).
   - **Usage and status:** the last Codex completion event supplies the cumulative counters. On resume, subtract the prior recorded counters for the same conversation to report per-round uncached input, output, reasoning and cache reads. The ledger retains the raw totals for audit. If the baseline is missing or a counter decreases, use the reported tokens and flag the fallback in the ledger and stats. Round reports, stats and budget checks use the recorded round cost. The last agent message supplies the reply text. A quota, usage-limit or sign-in error stops the round like the other CLIs.
   - **Reviewer context:** resume Codex and Claude after short gaps. Apply the measured seven-minute cache window to Antigravity. In resumed spec-review rounds after the first, give the reviewer the snapshot diff first and direct it to the changed line ranges in the current snapshots.
   - **Models:** default `gpt-6-sol` with effort `medium`; `--test` allows only `gpt-6-luna` (effort `low`). A model name starting with `gpt-6` or `gpt-5` selects `codex` when `--cli` is omitted (`gpt-oss-*` stays with `agy`).
   - **Choosing the reviewer:** with no `--cli` and no model, the reviewer stays the opposite vendor of the author as today; Codex is used when the user names it (`cli=codex`) or names a Codex model. The skill docs list `codex` beside `agy` and `claude`.
+- **The reviewed folder is data:** a folder under review can hold settings, hooks and MCP servers for the reviewer CLI. The runner starts every reviewer so that none of them is loaded, also when the user trusts the folder or its main repository. The reviewer can still read the files.
+  - `agy` starts in an empty temporary folder and gets the location of the reviewed files in the prompt. An `agy` conversation keeps the folders it was started with, so the runner refuses to resume one that an older version started (exit `8`, nothing dispatched) and asks for a new conversation.
+  - `claude` loads only the user's own settings; project settings and project instruction files are not loaded.
+  - `codex` runs without the user's `config.toml`, because that file holds the trusted folders and a worktree inherits the trust of its repository. Sign-in still works; a custom model provider or MCP server set there is not used in a review.
 - **Claude conversations inside a host sandbox:** a host agent's sandbox (for example Codex `workspace-write`) can block Claude Code's own session folder. Claude still answers, but the next round cannot resume the conversation.
   - Before launching `claude`, the runner tries a real write to that folder. When it succeeds, nothing changes.
   - When it is blocked, the runner keeps the conversation in `<ledger>/claude-session/` and uses the user's existing Claude sign-in and `settings.json`. The user changes no sandbox setting, and no credential is copied. The user's global `CLAUDE.md` is not loaded in this case.
@@ -184,6 +188,8 @@ flowchart TD
 | **`codex` not installed or not signed in** | The round stops with the CLI's error (exit `2`), calls no other model, and the skill offers `standalone` mode. |
 | **Host sandbox blocks Claude's session folder** | Keeps the conversation in the ledger and resumes it from there. When the sign-in is not available that way, the round still runs, prints `NOT RESUMABLE` and records `resumable: false`. A conversation already kept in the ledger is not launched and stays available for a retry. |
 | **`faber-discuss` spec path or resume ledger missing** | Stops before any round or write, names the missing path and the recovery step. |
+| **The reviewed folder brings hooks, settings or MCP servers for the reviewer CLI** | They are not loaded, even in a trusted folder; the review runs normally. |
+| **An `agy` conversation from an older version is resumed** | The runner stops before dispatch (exit `8`) and asks for a new conversation. |
 | **Codex answers in a new session instead of resuming** | Reported as `NEW CONVERSATION` (exit `5`), like `agy` and `claude`. |
 | **Discussion ledger path is a symbolic link, a file, another user's directory, below a path component other users can write to without the sticky bit, or (for a new run) a non-empty directory or an existing run** | The helper refuses before any write and names the recovery (choose a new path, or `continue` for an existing run); nothing at the path changes. |
 | **Reviewer times out, is interrupted or replies without usage after dispatch** | The attempt is unknown: its saved reservation is charged until a measured amount replaces it or a verified cumulative measurement of the same conversation includes it; without a saved estimate, further launches stop with the recovery step. |
@@ -239,3 +245,5 @@ flowchart TD
 | 2026-12-22 | waiver | `FR-05` (smaller solution); `AC-157`, changed after the preceding discussion | Claude Opus 5.6 | none | Owner chose to skip another review round for these changes | private |
 | 2026-12-22 | approval | items of the preceding 2026-12-22 discussion and waiver rows | owner | none | Approved by the owner for implementation | private |
 | 2026-12-23 | waiver | `FR-04` (round time limit); `AC-158`, `AC-159` | Claude Opus 5.6 | none | Owner asked directly for a longer default limit after a large review was cut off; no cross-model discussion was run. The 30-minute value is the author's proposal. | private |
+| 2026-12-24 | waiver | `FR-04` (the reviewed folder is data; Codex runs without the user config) and its two §6 rows; `AC-16` (the added option), `AC-192`..`AC-194` | Claude Opus 5.6 | none | Owner accepted the presented security fix without a cross-model discussion. | private |
+| 2026-12-24 | approval | items of the preceding waiver row | Claude Opus 5.6 | none | Approved by the owner | private |

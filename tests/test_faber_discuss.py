@@ -80,7 +80,7 @@ class TestDiscussRound(unittest.TestCase):
         self.assertIsNone(agy_stdin)
         self.assertIn("--conversation", agy_cmd)
         self.assertIn("conv-1", agy_cmd)
-        self.assertIn("--add-dir", agy_cmd)
+        self.assertNotIn("--add-dir", agy_cmd)
         self.assertIn("write_file(*)", agy_cmd[agy_cmd.index("--settings") + 1])
 
         claude_cmd, claude_stdin = discuss_round.build_command(
@@ -184,6 +184,67 @@ class TestDiscussRound(unittest.TestCase):
             self.assertEqual(row["findings"], [])
             self.assertEqual(row["cwd"], str(worktree.resolve()))
             self.assertEqual(row["model"], "haiku")
+
+    def agy_round(self, ledger: Path, tag: str, *extra: str) -> tuple[int, mock.Mock, list[tuple[Path, list]]]:
+        """Run one agy round; also return each working folder the CLI saw and what that folder held."""
+        ledger_safety.write_record(ledger / f"{tag}-prompt.md", b"Read note.txt")
+        reply = {"status": "SUCCESS", "response": "VERDICT: DONE", "conversation_id": "c-1", "usage": {"total_tokens": 5}}
+        seen = []
+
+        def run(*_args, **kwargs):
+            folder = Path(kwargs["cwd"])
+            seen.append((folder, list(folder.iterdir())))
+            return mock.Mock(stdout=json.dumps(reply), stderr="", returncode=0)
+
+        with mock.patch("discuss_round.subprocess.run", side_effect=run) as run_mock:
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+                code = discuss_round.main([str(ledger), tag, "--cli", "agy", "--test", *extra, *PR])
+        self.last_error = err.getvalue()
+        return code, run_mock, seen
+
+    def test_ac192_ac193_agy_starts_in_an_empty_folder_and_knows_the_reviewed_one(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger, reviewed = review(Path(tmp) / "ledger"), Path(tmp) / "reviewed"
+            reviewed.mkdir()
+            for tag, extra, root in (
+                ("p1-r1", ["--cwd", str(reviewed), "--add-dir", str(ledger)], reviewed.resolve()),
+                ("p1-r2", [], Path.cwd()),
+            ):
+                with self.subTest(tag=tag):
+                    code, run_mock, seen = self.agy_round(ledger, tag, *extra)
+                    self.assertEqual(code, 0)
+                    [(folder, content)] = seen
+                    self.assertEqual(content, [])
+                    self.assertNotIn(folder.resolve(), (root, *root.parents))
+                    self.assertFalse(folder.exists())
+                    command = run_mock.call_args.args[0]
+                    self.assertNotIn("--add-dir", command)
+                    prompt = command[command.index("-p") + 1]
+                    self.assertIn(f"The folder under review is {root}.", prompt)
+                    self.assertTrue(prompt.endswith("Read note.txt"))
+            self.assertEqual((ledger / "p1-r1-prompt.md").read_text(), "Read note.txt")
+
+    def test_ac192_claude_and_codex_do_not_load_folder_settings(self) -> None:
+        for conversation in ("", "c-1"):
+            claude, _ = discuss_round.build_command("claude", "haiku", "p", 120, [], conversation, "")
+            self.assertEqual(claude[claude.index("--setting-sources") + 1], "user")
+            self.assertIn("--strict-mcp-config", claude)
+            codex, _ = discuss_round.build_command("codex", "gpt-6-luna", "p", 120, [], conversation, "low")
+            self.assertIn("--ignore-user-config", codex)
+            self.assertNotIn("--trust", codex)
+
+    def test_ac194_agy_conversation_of_an_older_runner_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = review(Path(tmp) / "ledger")
+            old = {"tag": "p1-r1", "cli": "agy", "conversation_id": "c-1", "usage": {"total_tokens": 5}}
+            ledger_safety.write_record(ledger / "rounds.jsonl", (json.dumps(old) + "\n").encode())
+            code, run_mock, _ = self.agy_round(ledger, "p1-r2", "--conversation", "c-1")
+            self.assertEqual(code, 8)
+            run_mock.assert_not_called()
+            self.assertIn("new conversation", self.last_error)
+            self.assertFalse((ledger / "p1-r2-attempt").exists())
+            self.assertEqual(self.agy_round(ledger, "p1-r3")[0], 0)
+            self.assertEqual(self.agy_round(ledger, "p1-r4", "--conversation", "c-1")[0], 0)
 
     def test_main_rejects_missing_cwd_without_running_cli(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
