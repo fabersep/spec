@@ -245,3 +245,5 @@ flowchart TD
 | 2026-12-22 | waiver | `FR-05` (smaller solution); `AC-157`, changed after the preceding discussion | Claude Opus 5.6 | none | Owner chose to skip another review round for these changes | private |
 | 2026-12-22 | approval | items of the preceding 2026-12-22 discussion and waiver rows | owner | none | Approved by the owner for implementation | private |
 | 2026-12-23 | waiver | `FR-04` (round time limit); `AC-158`, `AC-159` | Claude Opus 5.6 | none | Owner asked directly for a longer default limit after a large review was cut off; no cross-model discussion was run. The 30-minute value is the author's proposal. | private |
+| 2026-12-24 | waiver | `FR-04` (the reviewed folder is data; Codex runs without the user config) and its two §6 rows; `AC-16` (the added option), `AC-192`..`AC-194` | Claude Opus 5.6 | none | Owner accepted the presented security fix without a cross-model discussion. | private |
+| 2026-12-24 | approval | items of the preceding waiver row | Claude Opus 5.6 | none | Approved by the owner | private |
