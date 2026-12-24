@@ -42,9 +42,9 @@ from usage_ledger import (  # noqa: E402
     saved_limits,
 )
 
-# agy loads the user's MCP servers and has no flag to skip them. An action in neither list runs unasked or ends the
-# turn with an empty reply, depending on the agy version; a denied one returns a tool error and the turn goes on.
-# agy has no working permission action for web search or starting subagents (subagents inherit these rules).
+# agy loads the user's MCP servers and has no flag to skip them. An action in neither list can run unasked or end the
+# turn with an empty reply; a denied one returns a tool error and the turn goes on. agy has no working permission
+# action for web search, subagents, workflows, schedules or MCP resources: only the reviewer prompts forbid those.
 AGY_PERMISSIONS = {
     "permissions": {
         "allow": ["read_file(*)"],
@@ -614,7 +614,7 @@ def _report(
         return 6
     if reply.get("status") != "SUCCESS":
         found = stderr + reply.get("raw", "") + str(reply.get("error", "")) + text
-        print(f"ERROR: {(reply.get('error') or reply.get('raw') or stderr or text)[:600]}")
+        print(f"ERROR: {redact_text(str(reply.get('error') or reply.get('raw') or stderr or text))[0][:600]}")
         if "DEADLINE_EXCEEDED" in found or "print timeout" in found:
             return 3
         return 2 if STOP_WORDS.search(found) else 4

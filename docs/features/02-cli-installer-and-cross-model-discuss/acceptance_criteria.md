@@ -178,8 +178,8 @@ last_updated: 2026-12-24
 | `AC-187` | `FR-04` | Antigravity Tool Limits | A denied MCP call does not end an `agy` round | `Pending` (partial: `test_faber_discuss.py`: `test_ac187_*`) |
 | `AC-188` | `FR-04` | Empty Reply Reason | A successful status without text exits `4` and prints the reason the CLI gave | `Verified` (`test_ac188_*`) |
 | `AC-189` | `FR-04` | Antigravity Tool Limits | An `agy` reviewer cannot open a URL | `Pending` (partial: `test_faber_discuss.py`: `test_ac187_*`) |
-| `AC-190` | `FR-04` | Antigravity Tool Limits | Every reviewer prompt forbids the tools that have no permission rule | `Pending` |
-| `AC-191` | `FR-04` | Empty Reply Reason | A secret in the reason of an empty reply is masked | `Pending` |
+| `AC-190` | `FR-04` | Antigravity Tool Limits | Every reviewer prompt forbids the tools that have no permission rule | `Pending` (partial: `test_faber_discuss.py`: `test_ac190_*`) |
+| `AC-191` | `FR-04` | Empty Reply Reason | A secret in the reason of an empty reply is masked | `Verified` (`test_faber_discuss.py`: `test_ac191_*`) |
 | `AC-192` | `FR-04` | Reviewed Folder Is Data | Hooks and MCP servers of the reviewed folder do not run in a reviewer round | `Pending` (partial: `test_faber_discuss.py`: `test_ac192_*`) |
 | `AC-193` | `FR-04` | Reviewed Folder Is Data | The reviewer still reads the files of the reviewed folder | `Pending` (partial: `test_faber_discuss.py`: `test_ac193_*`) |
 | `AC-194` | `FR-04` | Reviewed Folder Is Data | An `agy` conversation from an older version is not resumed | `Verified` (`test_faber_discuss.py`: `test_ac194_*`) |
