@@ -3,7 +3,7 @@ id: feature.benchmark-suite.prd
 type: prd
 feature: benchmark-suite
 status: draft
-last_updated: 2026-12-20
+last_updated: 2026-12-24
 ---
 
 # Benchmark Suite — Product Requirements Document (PRD)
@@ -67,6 +67,7 @@ For each stage of the loop, a reproducible measurement with two answers: **(A) d
 ### FR-02: Run validity
 - A run is **valid** only when the agent finished, no tool call was denied by the environment, and no background task was still running at the end.
 - An invalid run is kept with its reason, retried up to 2 times, and counted separately in the results; it is never silently dropped or counted as a pass or a fail.
+- The outside-access check flags a file tool call on any path outside the clone, and a command that names a path in a watched location (the operator home, the key folder and any other location the suite watches, such as the source fixture). A flagged call makes the run invalid with reason `outside-access`. A watched path that a command only writes as text is not access: the body of a heredoc with a quoted delimiter that `cat` or `tee` writes, or the quoted strings given to `echo` or `printf` (a double-quoted string only when it holds no `$` or backtick). The text still counts when the same command may use it: it holds a pipe or a substitution, or it runs anything outside a short list of harmless commands (such as `cat`, `mkdir`, `ls`). A path in an argument position always counts. A script that one command writes and a later command runs is not detected. Published results are not recalculated when this check changes.
 - A run that fails with a quota or rate-limit error is neither valid nor invalid: the suite pauses and the run is repeated when the suite resumes.
 
 ### FR-03: Hidden answer keys
@@ -303,3 +304,5 @@ flowchart TD
 | 2026-12-19 | discussion | FR-18, OQ-08; BEN-83, BEN-122–BEN-130 (p2-r2 snapshot; p2-r3 edits to BEN-127, BEN-131 unreviewed due to reviewer quota error) | Gemini Neon (Medium) | agy claude-opus-5-5-medium | error | private |
 | 2026-12-19 | discussion | FR-18, OQ-08; BEN-83, BEN-122–BEN-131 | Gemini Neon (Medium) | claude opus (medium) | done | private |
 | 2026-12-19 | approval | items of the preceding 2026-12-19 discussion row (FR-18, OQ-08; BEN-83, BEN-122–BEN-131) | owner | none | Approved by the owner for implementation | private |
+| 2026-12-24 | discussion | FR-02 (outside-access check bullet); BEN-132–BEN-134 | claude-opus-5-6 | agy gemini-4-neon-medium | done | private |
+| 2026-12-24 | approval | items of the 2026-12-24 discussion row (FR-02 outside-access check bullet; BEN-132–BEN-134) | - | - | approved by the owner | - |
