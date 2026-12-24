@@ -98,7 +98,7 @@ To keep a first trial small, review one committed change in standalone mode. For
 | Review records (`~/.faber/reviews/`) and discussion records (`~/.faber/discuss/`) | Stay. They are kept apart from the installation on purpose. |
 | History at the AI providers | Governed by each provider and account. |
 
-Review and discussion records can hold prompts, your constraints, spec snapshots, source excerpts, reviewer replies, decisions and a `result.json`. Treat them as sensitive. Review folders are created readable only by you (`0700`); discussion folders use your system's default permissions, so check who can read them. To remove a record, delete that run's folder; a deleted run cannot be continued later. Do not delete the whole `~/.faber/` folder: other FaberSEP tools may keep their data there.
+Review and discussion records can hold prompts, your constraints, spec snapshots, source excerpts, reviewer replies, decisions and a `result.json`. Treat them as sensitive. Review and discussion folders are created readable only by you (`0700`) on macOS and Linux. Windows and some network or synced folders do not enforce these permissions, so check who can read them there. On Windows two discussion rounds started at the same moment are also not locked against each other, so both may start although the allowance covers only one; run one at a time. To remove a record, delete that run's folder; a deleted run cannot be continued later. Do not delete the whole `~/.faber/` folder: other FaberSEP tools may keep their data there.
 
 ## 7. What do teammates get without installing it?
 
