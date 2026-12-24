@@ -188,6 +188,20 @@ last_updated: 2026-12-24
 | `AC-170` | `FR-06` | Review Questions | A comment is saved before the agent acts | `Pending` |
 | `AC-171` | `FR-06` | Review Questions | Only the families that apply reach the reviewer | `Pending` |
 | `AC-172` | `FR-06` | Review Questions | Approval completes the records | `Pending` |
+| `AC-173` | `FR-05` | Review Questions | A raised finding is not lowered alone | `Verified` (`test_faber_discuss.py`: `test_ac_173_*`) |
+| `AC-174` | `FR-06` | Review Questions | A comment is refused where Git would commit it | `Verified` (`test_faber_discuss.py`: `test_ac_174_*`) |
+| `AC-175` | `FR-06` | Review Questions | A continued run is incomplete until it ends again | `Verified` (`test_faber_discuss.py`: `test_ac_175_*`) |
+| `AC-176` | `FR-06` | Review Questions | A reopened finding needs a new ruling | `Verified` (`test_faber_discuss.py`: `test_ac_176_*`) |
+| `AC-177` | `FR-06` | Review Questions | A comment takes the family of its finding | `Verified` (`test_faber_discuss.py`: `test_ac_177_*`) |
+| `AC-178` | `FR-06` | Review Questions | Per-skill tools record the package version | `Verified` (`test_faber_discuss.py`: `test_ac_178_*`) |
+| `AC-179` | `FR-05` | Review Questions | A contested finding is not applied | `Pending` |
+| `AC-180` | `FR-06` | Review Questions | A lost comment does not stop the approval | `Pending` |
+| `AC-181` | `FR-05` | Review Questions | A raised severity survives a ruling without one | `Verified` (`test_faber_discuss.py`: `test_ac_181_*`) |
+| `AC-182` | `FR-05` | Review Questions | A reviewer's later escalation counts | `Verified` (`test_faber_discuss.py`: `test_ac_182_*`) |
+| `AC-183` | `FR-06` | Review Questions | New evidence against an owner ruling needs an answer | `Verified` (`test_faber_discuss.py`: `test_ac_183_*`) |
+| `AC-184` | `FR-06` | Review Questions | Unusual line separators do not break the record | `Verified` (`test_faber_discuss.py`: `test_ac_184_*`) |
+| `AC-185` | `FR-06` | Review Questions | An unclear answer from Git refuses the comment | `Verified` (`test_faber_discuss.py`: `test_ac_185_*`) |
+| `AC-186` | `FR-05` | Review Questions | An escalation after a rejection counts | `Verified` (`test_faber_discuss.py`: `test_ac_186_*`) |
 
 ---
 
@@ -1072,11 +1086,81 @@ last_updated: 2026-12-24
 - **THEN:** The comment is in the ledger before the draft changes.
 
 #### Scenario AC-171: Only the families that apply reach the reviewer
-- **GIVEN:** A design for a command-line tool without stored data.
+- **GIVEN:** A design for a command-line tool that one person runs, without stored data or an external service.
 - **WHEN:** The first round is prepared.
-- **THEN:** The packet has the expected scale and the families that apply, and leaves out the mobile and web questions.
+- **THEN:** The packet has the expected scale, the `environment`, `interruption` and `definition` families and the command-line questions, and leaves out `concurrency` and the mobile and web questions.
 
 #### Scenario AC-172: Approval completes the records
-- **GIVEN:** An owner comment that was not recorded during the run.
+- **GIVEN:** An owner comment that was not recorded during the run and can still be read in the conversation.
 - **WHEN:** The owner approves the spec.
 - **THEN:** The missing comment is recorded and the approval is not delayed.
+
+#### Scenario AC-173: A raised finding is not lowered alone
+- **GIVEN:** A finding reported as `MINOR` and later ruled `MAJOR`.
+- **WHEN:** The author records it as `MINOR` without agreement.
+- **THEN:** Nothing is recorded.
+
+#### Scenario AC-174: A comment is refused where Git would commit it
+- **GIVEN:** A ledger inside a repository that Git does not ignore.
+- **WHEN:** An owner comment is recorded.
+- **THEN:** It is refused, no comment is written, and the message names both ways out.
+
+#### Scenario AC-175: A continued run is incomplete until it ends again
+- **GIVEN:** A completed discussion that was continued.
+- **WHEN:** The completeness check runs before the new end record.
+- **THEN:** It says that the run was not ended.
+
+#### Scenario AC-176: A reopened finding needs a new ruling
+- **GIVEN:** A ruled finding that the reviewer lists as open in a later round.
+- **WHEN:** The completeness check runs.
+- **THEN:** It names the finding and that round.
+
+#### Scenario AC-177: A comment takes the family of its finding
+- **GIVEN:** A finding ruled with a family.
+- **WHEN:** A comment about it is recorded without a family.
+- **THEN:** The comment has the finding's family.
+
+#### Scenario AC-178: Per-skill tools record the package version
+- **GIVEN:** The managed skill tree used by tools that link single skills.
+- **WHEN:** A discussion starts from it.
+- **THEN:** The run record has the version of the installed package.
+
+#### Scenario AC-179: A contested finding is not applied
+- **GIVEN:** A `MAJOR` whose severity the author contests.
+- **WHEN:** The author edits the draft for the next round.
+- **THEN:** The draft has no change for that finding and the finding stays open.
+
+#### Scenario AC-180: A lost comment does not stop the approval
+- **GIVEN:** A comment whose words can no longer be read.
+- **WHEN:** The owner approves the spec.
+- **THEN:** The loss is reported, no words are invented and the approval goes on.
+
+#### Scenario AC-181: A raised severity survives a ruling without one
+- **GIVEN:** A finding reported as `MINOR`, ruled `MAJOR` and then left to the owner.
+- **WHEN:** The author records it as `MINOR` without agreement.
+- **THEN:** Nothing is recorded.
+
+#### Scenario AC-182: A reviewer's later escalation counts
+- **GIVEN:** A finding ruled `MINOR` that the reviewer lists as an open `MAJOR` in the next round.
+- **WHEN:** The author records it as `MINOR` again without agreement.
+- **THEN:** Nothing is recorded.
+
+#### Scenario AC-183: New evidence against an owner ruling needs an answer
+- **GIVEN:** A finding the owner ruled on, which the reviewer lists as open in a later round.
+- **WHEN:** The completeness check runs.
+- **THEN:** It names the finding and that round.
+
+#### Scenario AC-184: Unusual line separators do not break the record
+- **GIVEN:** An owner comment with a Unicode line separator inside.
+- **WHEN:** The comment is read again.
+- **THEN:** The words are the same and later comments can still be recorded.
+
+#### Scenario AC-185: An unclear answer from Git refuses the comment
+- **GIVEN:** A ledger where Git fails without saying that it is outside a repository.
+- **WHEN:** An owner comment is recorded.
+- **THEN:** It is refused.
+
+#### Scenario AC-186: An escalation after a rejection counts
+- **GIVEN:** A finding reported as `MINOR` and rejected, which the reviewer lists as an open `MAJOR` in the next round.
+- **WHEN:** The author accepts it as `MINOR` without agreement.
+- **THEN:** Nothing is recorded.

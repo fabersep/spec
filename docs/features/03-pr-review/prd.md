@@ -173,7 +173,7 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
   1. What concretely goes wrong, and for whom, if nothing changes?
   2. Can it happen in real use, or only in theory?
   3. Does the code or spec already cover it, and is it in scope?
-  4. Is the benefit worth the size and risk of the fix?
+  4. Is the benefit worth the fix: its size, risk and side effects, the other work it creates, and what it costs each time it runs?
   5. Does it get more expensive if it waits (for example a data format or a public interface)?
 - **Decisions:**
   - `MUST`: leaving it keeps a real defect, risk or spec violation.
@@ -183,7 +183,7 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
 - **Reason:** every decision has a one-sentence reason that names the concrete consequence or why there is none.
 - **Smallest sufficient fix:** the decision says whether to act, not how much. For every `MUST` and `WORTH` finding the author judges the solution separately and takes the smallest change that removes the stated consequence. A part that does not serve that consequence is left out, and a simple response, such as stopping with a clear message, is preferred when it is enough. The same check applies to the author's own solution, before it is applied and again once it is written. A smaller fix never lowers the severity or the decision. When the author takes less than was proposed, the reason also says what was left out and why, and the finding carries the smaller fix.
 - **Consequence from the reviewer:** in `cross-model` mode the reviewer states for each finding what goes wrong if nothing changes. A missing line never drops a finding; the author works out the consequence.
-- **Lowering a severity:** the author may contest a severity with evidence quoted from the code or spec, but never lowers it alone. The finding keeps its severity unless the reviewer accepts the lower one or the owner decides. In `cross-model` mode the author sends all lower severities it proposes together in at most one short follow-up round within the budget (or in the debate of feature 05 `FR-04`). What stays contested, and every contested severity in `standalone` mode, goes to the owner in one `OQ-n` that lists the findings with the evidence. The report always shows the original severity next to the final one. Until the owner answers, a contested finding still counts for the verdict but is held out of every automatic fix, in both engine modes; other findings are fixed as usual.
+- **Lowering a severity:** the author may contest a severity with evidence quoted from the code or spec, but never lowers it alone. The finding keeps its severity unless the reviewer accepts the lower one or the owner decides. In `cross-model` mode the author sends all lower severities it proposes together in at most one short follow-up round within the budget; the review-and-fix loop uses its debate (feature 05 `FR-04`) instead of that round. What stays contested, and every contested severity in `standalone` mode, goes to the owner in one `OQ-n` that lists the findings with the evidence. The report always shows the original severity next to the final one. Each finding is released on its own when the reviewer agrees or the owner answers about it, and the question stays open until its last finding is released. Only the reviewer and the owner can agree. Until then, a contested finding still counts for the verdict but is held out of every automatic fix, in both engine modes; other findings are fixed as usual.
 - **Security findings:** a verified `MINOR` security finding is `SKIP` only when the reviewer or the owner explicitly agrees to skip it; otherwise it is `WORTH`. Agreeing to a lower severity is not agreeing to skip: the two are asked and recorded separately.
 - **Reports:** the full report shows the original severity, final severity, decision and reason of every decided finding. The compact report follows feature 05 `FR-01`. The decision words stay in English in files and are explained in the user's language in reports.
 - **Closing question:** a report with `action=review` ends with one question that offers two choices: fix only the `MUST` findings, or the `MUST` and `WORTH` findings. It names the recommended choice with a one-sentence reason. Nothing is edited before the answer; the chosen findings are then fixed under the `action=fix` rules (`FR-06`). `faber-pr-review-and-fix` keeps its own question (feature 05 `FR-09`).
@@ -191,7 +191,7 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
 
 ### FR-10: Shared Review Questions
 - **One shared file:** a question file of about one page ships with the skills and is used while a feature is talked through (`faber-new-feature`), in a discussion (`faber-discuss`), in a review and before a fix is accepted. It loads only when one of these skills runs.
-- **Value questions:** whether the work is needed and what happens without it; how much is enough; benefits, drawbacks and side effects; how much other work it creates; whether it adds a recurring cost or upkeep. They are asked for a feature and again for each fix before it is accepted.
+- **Value questions:** whether the work is needed and what happens without it; how much is enough; benefits, drawbacks and side effects; how much other work it creates; whether it adds a recurring cost or upkeep. They are asked for a feature. For a fix, the fourth decision question (`FR-09`) covers them.
 - **Expected scale first:** growth questions use the stated scale (today and in about a year) at ten times its size. A growth problem that appears only far beyond that is at most `MINOR`. An unknown scale is a marked assumption.
 - **Problem families:** real environment, growth and cost, interruption, concurrent use, data and privacy, permission and target, external service and version, definition and evidence, plus plain logic mistakes and value. Extra questions exist for mobile, web, API and service, command-line and AI tools. Only the families that apply are asked, and a family without a problem is not reported.
 - **Review use:** the reviewer checks whether the answers in the spec hold in the code and what the spec missed. Every decided finding carries one family. The five review axes, the verdict rules and the confidence rubric do not change.
@@ -276,6 +276,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | Three decision words with a one-sentence reason (`FR-09`) | A necessity percentage per finding | A second percentage looks exact without being so and is easily confused with the confidence score | `private` |
 | The decision follows the final severity, and an unneeded `MAJOR` is lowered with evidence (`FR-09`) | A decision independent of severity, such as a skipped `MAJOR` | A skipped `MAJOR` would contradict a verdict that still asks for changes | `private` |
+| A severity is lowered only with the agreement of the reviewer or the owner (`FR-09`) | The author lowers a `MAJOR` alone when the evidence is quoted | The author judges its own work; in earlier runs many `MAJOR` findings were lowered without anyone else seeing it | private |
 
 ---
 
@@ -301,3 +302,5 @@ flowchart TD
 | 2026-12-22 | approval | items of the preceding 2026-12-22 discussion and waiver rows | owner | none | Approved by the owner for implementation | private |
 | 2026-12-23 | waiver | `FR-06` (chosen `WORTH` findings), `FR-09` (closing question); `AC-91`–`AC-93` | Claude Opus 5.6 | none | Owner asked to add the presented change directly; no cross-model discussion was run | private |
 | 2026-12-23 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-24 | discussion | §1 (review questions row), `FR-09` (fourth question, lowering, held findings), `FR-10`, §8 (lowering row); `AC-79`, `AC-94`–`AC-101` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
+| 2026-12-24 | approval | items of the preceding 2026-12-24 discussion row | owner | none | Approved by the owner for implementation | private |

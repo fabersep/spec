@@ -110,6 +110,10 @@ last_updated: 2026-12-24
 | `AC-92` | `FR-02` | Review Questions | An older record with a lowered `MAJOR` stays readable | `Verified` (`test_pr_review_handoff.py`: `test_AC92_*`) |
 | `AC-93` | `FR-02` | Review Questions | The handoff keeps its shape | `Verified` (`test_pr_review_handoff.py`: `test_AC93_*`) |
 | `AC-94` | `FR-02` | Review Questions | Missing review records are named | `Verified` (`test_pr_review_handoff.py`: `test_AC94_*`) |
+| `AC-95` | `FR-04` | Review Questions | A severity dispute uses the debate only | `Pending` |
+| `AC-96` | `FR-05` | Review Questions | A late comment has a result at the end | `Pending` |
+| `AC-97` | `FR-05` | Review Questions | A regression without a decision is named | `Verified` (`test_pr_review_handoff.py`: `test_AC97_*`) |
+| `AC-98` | `FR-05` | Review Questions | The first review does not run the completeness check | `Pending` |
 
 ---
 
@@ -620,3 +624,23 @@ last_updated: 2026-12-24
 - **GIVEN:** A review with a verified record and no handoff.
 - **WHEN:** The completeness check runs.
 - **THEN:** It names the missing handoff.
+
+#### Scenario AC-95: A severity dispute uses the debate only
+- **GIVEN:** A `cross-model` review-and-fix run with a contested severity.
+- **WHEN:** The dispute is settled.
+- **THEN:** It takes place in a debate round and no separate severity round was sent.
+
+#### Scenario AC-96: A late comment has a result at the end
+- **GIVEN:** An owner comment made while the `WORTH` question is open.
+- **WHEN:** The run ends.
+- **THEN:** The comment and its result are in the ledger.
+
+#### Scenario AC-97: A regression without a decision is named
+- **GIVEN:** A verification round that found a regression with no recorded decision.
+- **WHEN:** The completeness check runs.
+- **THEN:** It names the regression.
+
+#### Scenario AC-98: The first review does not run the completeness check
+- **GIVEN:** A review-and-fix run that has just finished its first review.
+- **WHEN:** It goes on to the debate or the fixes.
+- **THEN:** No completeness check has run and the run is still open.

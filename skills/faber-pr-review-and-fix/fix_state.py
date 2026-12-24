@@ -231,7 +231,7 @@ def attempt_usage(ledger, paths):
     rows_path = ledger / "rounds.jsonl"
     rows = []
     if rows_path.exists():
-        rows = [json.loads(line) for line in rows_path.read_text().splitlines() if line.strip()]
+        rows = [json.loads(line) for line in rows_path.read_text().split("\n") if line.strip()]
     rounds = {row["tag"]: row for row in rows}
     reservations = {
         path.name.removesuffix("-attempt.json"): read_json(path)

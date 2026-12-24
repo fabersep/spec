@@ -133,6 +133,8 @@ last_updated: 2026-12-24
 | `AC-97` | `FR-10` | Review Questions | A family without a problem is not reported | `Pending` |
 | `AC-98` | `FR-10` | Review Questions | A costly fix is made smaller | `Pending` |
 | `AC-99` | `FR-10` | Review Questions | Growth uses the expected scale | `Pending` |
+| `AC-100` | `FR-09` | Review Questions | A partial answer releases one finding | `Pending` |
+| `AC-101` | `FR-09` | Review Questions | The author is not a valid agreement | `Verified` (`test_pr_review_handoff.py`: `test_feature03_AC101_*`) |
 
 ---
 
@@ -746,11 +748,21 @@ last_updated: 2026-12-24
 - **THEN:** The report says nothing about concurrent use.
 
 #### Scenario AC-98: A costly fix is made smaller
-- **GIVEN:** An accepted finding whose proposed fix adds an external check before every write.
-- **WHEN:** The author asks the value questions.
-- **THEN:** The fix is reduced to the fewest checks that remove the consequence, with the reason.
+- **GIVEN:** An accepted finding whose proposed fix adds an external check before each of 20 writes in one operation, where the checked state cannot change during the operation.
+- **WHEN:** The author decides on the fix.
+- **THEN:** The accepted fix has one check per operation, and the reason names what was left out.
 
 #### Scenario AC-99: Growth uses the expected scale
 - **GIVEN:** A spec that expects 2,000 records in a year.
-- **WHEN:** A growth finding only matters at ten million records.
+- **WHEN:** A growth finding causes no problem at 20,000 records and one at ten million.
 - **THEN:** The finding is at most `MINOR`.
+
+#### Scenario AC-100: A partial answer releases one finding
+- **GIVEN:** One owner question that holds two contested findings.
+- **WHEN:** The owner answers about the first one only.
+- **THEN:** The first finding is released, and the second stays held and is not fixed.
+
+#### Scenario AC-101: The author is not a valid agreement
+- **GIVEN:** A `MAJOR` recorded as `MINOR` with the author named as the one who agreed.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is refused.

@@ -4,15 +4,13 @@ Shared by `faber-new-feature`, `faber-discuss`, `faber-pr-review` and `faber-pr-
 
 ## 1. Value questions
 
-Ask them for every feature, and again for every fix you are about to accept:
+Ask them for every feature. For a fix, question 4 of [finding-decisions.md](finding-decisions.md) covers them:
 
 1. Is it really needed? What happens if we do not do it?
 2. How much is enough: all of it, or a part?
 3. What are the benefits, the drawbacks and the side effects?
 4. How much other work does this one unit of work create (code, tests, documents, support, later changes)?
 5. Does it add a recurring cost or upkeep: per call, per day, per release?
-
-A fix can fail these questions although its finding is right. Then take a smaller fix.
 
 ## 2. Expected scale
 
@@ -37,11 +35,11 @@ Give each finding and each owner comment the one family that fits best. The rule
 
 ## 4. Extra questions by platform
 
-- **Mobile:** no connection, an old app version still installed, the app stopped in the background.
+- **Mobile:** no connection, an old app version still installed, the app stopped in the background, a sync that ends halfway.
 - **Web:** two open tabs, a slow network, the back button, a double click.
-- **API and service:** the same request twice, a sudden peak of callers, one very large customer.
+- **API and service:** the same request twice, a retry after a timeout whose first call did succeed, a sudden peak of callers, one very large customer.
 - **CLI and tooling:** a folder inside another repository, a missing command, a default branch that is not `main`, a workspace with several packages.
-- **AI tool or agent:** tokens per call and per session, a change that breaks the prompt cache, text from outside read as an instruction, a step the model skips.
+- **AI tool or agent:** tokens per call and per session, the price of a failed call that runs again, a change that breaks the prompt cache, text from outside read as an instruction, a step the model skips.
 
 ## 5. Where they are used
 
@@ -50,4 +48,4 @@ Give each finding and each owner comment the one family that fits best. The rule
 | Talking a feature through | Value questions, expected scale | A smaller or clearer feature; the scale in the PRD |
 | Spec discussion | The families that apply, at the expected scale | Missing answers become requirements or acceptance criteria |
 | Code review | Do the answers in the spec hold in the code? Which family did the spec miss? | Findings with a family |
-| Accepting a fix | Value questions again, then `growth-cost` | The smallest sufficient fix |
+| Accepting a fix | The five questions of `finding-decisions.md` | The smallest sufficient fix |

@@ -1066,6 +1066,10 @@ class TestFindingDecisions(RecordFixture):
             self.record([lowered])
         self.record([dict(lowered, lower_agreed_by="owner")])
 
+    def test_feature03_AC101_the_author_is_not_a_valid_agreement(self) -> None:
+        with self.assertRaisesRegex(review_result.Invalid, "lower_agreed_by must be reviewer or owner"):
+            self.record([dict(self.MINOR, original_severity="MAJOR", decision="WORTH", lower_agreed_by="author")])
+
     def test_AC91_a_record_without_a_family_is_refused(self) -> None:
         for family in (None, "speed"):
             with self.subTest(family), self.assertRaisesRegex(review_result.Invalid, "F-1.*problem family is required"):
@@ -1101,6 +1105,16 @@ class TestFindingDecisions(RecordFixture):
         self.assertEqual(discuss_log.record_gaps(self.ledger), ["result.json: no handoff (review_result.py write)"])
         self.write()
         self.assertEqual(discuss_log.record_gaps(self.ledger), [])
+
+    def test_AC97_a_regression_without_a_decision_is_named(self) -> None:
+        discuss_log.prepare(self.ledger, "pr-review", new_run=True)
+        self.record([self.MUST])
+        self.write()
+        rows = [{"tag": "p3-r1", "findings": [{"id": i, "severity": "MAJOR", "status": "OPEN"} for i in ("F-1", "F-8")]}]
+        (self.ledger / "rounds.jsonl").write_text(json.dumps(rows[0]) + "\n")
+        self.assertEqual(discuss_log.record_gaps(self.ledger), ["F-8: regression without a ruling"])
+        self.write(action="fix", post_fix={"stop_reason": "cap", "cycles": 1, "findings": {}, "regressions": ["F-9"]})
+        self.assertIn("F-9: regression without a ruling", discuss_log.record_gaps(self.ledger))
 
     def test_feature03_AC86_a_question_names_the_findings_it_holds(self) -> None:
         self.record([dict(self.MUST, severity="BLOCKER", original_severity="BLOCKER")], [dict(OQ1, holds=["F-1"])])

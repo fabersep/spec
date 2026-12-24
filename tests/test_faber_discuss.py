@@ -746,6 +746,45 @@ class TestFindingDecisions(unittest.TestCase):
         self.assertEqual(raw_rule(self.ledger, "p2-r1", "F-1", "ACCEPT", *decided), 2)
         self.assertEqual(raw_rule(self.ledger, "p2-r1", "F-1", "ACCEPT", *decided, "--family", "interruption"), 0)
 
+    def test_ac_173_a_raised_finding_is_not_lowered_alone(self) -> None:
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-2", "ACCEPT", "--severity", "MAJOR", "--decision", "MUST",
+                              "--why", "x"), 0)
+        lower = ("--severity", "MINOR", "--decision", "WORTH", "--why", "x")
+        self.assertEqual(rule(self.ledger, "p2-r2", "F-2", "ACCEPT", *lower), 2)
+        self.assertEqual(rule(self.ledger, "p2-r2", "F-2", "ACCEPT", *lower, "--lower-agreed-by", "reviewer"), 0)
+        self.assertEqual(self.rulings()[-1]["original_severity"], "MINOR")
+
+    def test_ac_181_raised_severity_survives_a_ruling_without_one(self) -> None:
+        rule(self.ledger, "p2-r1", "F-2", "ACCEPT", "--severity", "MAJOR", "--decision", "MUST", "--why", "x")
+        rule(self.ledger, "p2-r2", "F-2", "OWNER")
+        lower = ("--severity", "MINOR", "--decision", "WORTH", "--why", "x")
+        self.assertEqual(rule(self.ledger, "p2-r3", "F-2", "ACCEPT", *lower), 2)
+
+    def test_ac_182_a_later_escalation_by_the_reviewer_counts(self) -> None:
+        minor = ("--severity", "MINOR", "--decision", "WORTH", "--why", "x")
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-2", "ACCEPT", *minor), 0)
+        self.answered("p2-r2", "F-2 [MAJOR] [OPEN]")
+        self.assertEqual(rule(self.ledger, "p2-r2", "F-2", "ACCEPT", *minor), 2)
+        self.assertEqual(rule(self.ledger, "p2-r2", "F-2", "ACCEPT", *minor, "--lower-agreed-by", "reviewer"), 0)
+
+    def test_ac_186_an_escalation_after_a_rejection_counts(self) -> None:
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-2", "REJECT"), 0)
+        self.answered("p2-r2", "F-2 [MAJOR] [OPEN]")
+        minor = ("--severity", "MINOR", "--decision", "WORTH", "--why", "x")
+        self.assertEqual(rule(self.ledger, "p2-r2", "F-2", "ACCEPT", *minor), 2)
+        self.assertEqual(rule(self.ledger, "p2-r2", "F-2", "ACCEPT", *minor, "--lower-agreed-by", "reviewer"), 0)
+
+    def test_escalation_in_a_debate_counts_but_raw_review_suggestions_do_not(self) -> None:
+        candidate = {"id": "F-2", "severity": "MINOR", "original_severity": "MINOR", "axis": "tests", "family": "logic"}
+        (self.ledger / "verified.json").write_text(json.dumps({"candidates": [candidate]}))
+        (self.ledger / "rounds.jsonl").write_text("")
+        self.answered("p1-r1", "F-2 [BLOCKER] [OPEN]")
+        minor = ("--decision", "WORTH", "--why", "x")
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-2", "ACCEPT", *minor), 0)
+        (self.ledger / "rulings.jsonl").unlink()
+        self.answered("p2-r1", "F-2 [MAJOR] [OPEN]")
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-2", "ACCEPT", *minor), 2)
+
     def test_ac_162_later_ruling_keeps_the_family(self) -> None:
         decided = ("--decision", "MUST", "--why", "x")
         raw_rule(self.ledger, "p2-r1", "F-1", "ACCEPT", *decided, "--family", "growth-cost")
@@ -772,8 +811,8 @@ class TestOwnerCommentsAndRecords(unittest.TestCase):
             return discuss_log.main(), out.getvalue()
 
     def test_ac_163_owner_words_are_saved_unchanged(self) -> None:
-        words = 'Is it "really" needed? $HOME `x` \\ maliyeti ne?\nSecond line.'
-        code, out = self.log("comment", "--text", "-", "--about", "F-1", "--family", "growth-cost", stdin=words + "\n")
+        words = '  Is it "really" needed? $HOME `x` \\ maliyeti ne?\nSecond line.\n'
+        code, out = self.log("comment", "--text", "-", "--about", "F-1", "--family", "growth-cost", stdin=words)
         self.assertEqual(code, 0, out)
         saved = discuss_log.owner_comments(self.ledger)["C-1"]
         self.assertEqual((saved["text"], saved["about"], saved["family"]), (words, ["F-1"], "growth-cost"))
@@ -814,6 +853,75 @@ class TestOwnerCommentsAndRecords(unittest.TestCase):
         rule(self.ledger, "p2-r1", "F-1", "ACCEPT", "--decision", "MUST", "--why", "x")
         self.log("end", "--reason", "done")
         self.assertEqual(self.log("check-records"), (0, "records complete\n"))
+
+    def test_ac_174_comment_is_refused_where_git_would_commit_it(self) -> None:
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True, timeout=30)
+        code, out = self.log("comment", "--text", "one")
+        self.assertEqual(code, 2)
+        self.assertIn("outside the repository", out)
+        self.assertFalse((self.ledger / "owner-comments.jsonl").exists())
+        (self.root / ".gitignore").write_text("run/\n")
+        self.assertEqual(self.log("comment", "--text", "one")[0], 0)
+
+    def complete(self) -> None:
+        rule(self.ledger, "p2-r1", "F-1", "ACCEPT", "--decision", "MUST", "--why", "x", "--family", "growth-cost")
+        self.log("end", "--reason", "done")
+        self.assertEqual(self.log("check-records")[0], 0)
+
+    def test_ac_175_continued_run_is_incomplete_until_it_ends(self) -> None:
+        self.complete()
+        self.log("continue", "--note", "again")
+        self.assertIn("the run was not ended", self.log("check-records")[1])
+        self.log("end", "--reason", "done")
+        self.assertEqual(self.log("check-records")[0], 0)
+
+    def test_ac_176_reopened_finding_needs_a_new_ruling(self) -> None:
+        self.complete()
+        with (self.ledger / "rounds.jsonl").open("a") as rows:
+            for tag, status in (("p2-r2", "OPEN"), ("p2-r3", "CLOSED")):
+                rows.write(json.dumps({"tag": tag, "findings": [{"id": "F-1", "severity": "MAJOR", "status": status}]}) + "\n")
+        self.assertIn("F-1: no ruling on p2-r2", self.log("check-records")[1])
+
+    def test_ac_183_new_evidence_against_an_owner_ruling_needs_an_answer(self) -> None:
+        self.complete()
+        rule(self.ledger, "p2-r1", "F-1", "REJECT", "--by", "owner")
+        row = {"tag": "p2-r2", "findings": [{"id": "F-1", "severity": "MAJOR", "status": "OPEN"}]}
+        with (self.ledger / "rounds.jsonl").open("a") as rows:
+            rows.write(json.dumps(row) + "\n")
+        self.assertIn("F-1: no ruling on p2-r2", self.log("check-records")[1])
+        rule(self.ledger, "p2-r2", "F-1", "SETTLED")
+        self.assertEqual(self.log("check-records")[0], 0)
+        self.assertEqual(discuss_log.latest_rulings(discuss_log._jsonl(self.ledger / "rulings.jsonl"))["F-1"]["by"], "owner")
+
+    def test_ac_184_unusual_line_separators_do_not_break_the_record(self) -> None:
+        words = "one\u2028two\u2029three\x85four"
+        self.log("comment", "--text", words)
+        self.assertIn("C-2 recorded", self.log("comment", "--text", "next")[1])
+        self.assertEqual(discuss_log.owner_comments(self.ledger)["C-1"]["text"], words)
+        self.log("continue", "--note", words)
+        self.assertEqual(discuss_log.read_jsonl(self.ledger / "continuations.jsonl")[0]["note"], words)
+
+    def test_ac_185_unclear_answer_from_git_refuses_the_comment(self) -> None:
+        failed = subprocess.CompletedProcess([], 128, "", "fatal: detected dubious ownership in repository")
+        with mock.patch.object(discuss_log.subprocess, "run", return_value=failed):
+            self.assertEqual(self.log("comment", "--text", "one")[0], 2)
+
+    def test_ac_177_comment_takes_the_family_of_its_finding(self) -> None:
+        self.complete()
+        self.log("comment", "--text", "too expensive", "--about", "F-1")
+        self.assertEqual(discuss_log.owner_comments(self.ledger)["C-1"]["family"], "growth-cost")
+
+    def test_ac_178_per_skill_tree_records_the_package_version(self) -> None:
+        package = Path(discuss_log.__file__).resolve().parents[2]
+        shutil.copytree(package / "skills", self.root / "spec-skills/skills", ignore=shutil.ignore_patterns("__pycache__"))
+        (self.root / "spec").mkdir()
+        shutil.copy(package / "plugin.json", self.root / "spec/plugin.json")
+        ledger = self.root / "per-skill"
+        subprocess.run([sys.executable, str(self.root / "spec-skills/skills/faber-discuss/discuss_log.py"), "init",
+                        str(ledger), "--topic", "t", "--author-model", "a", "--reviewer-model", "r"],
+                       check=True, capture_output=True, timeout=30)
+        expected = json.loads((package / "plugin.json").read_text())["version"]
+        self.assertEqual(json.loads((ledger / "run.json").read_text())["skill"]["version"], expected)
 
     def test_ac_169_fingerprint_follows_the_skill_text(self) -> None:
         package = Path(discuss_log.__file__).resolve().parents[2]

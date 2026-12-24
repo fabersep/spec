@@ -215,7 +215,7 @@ last_updated: 2026-12-24
 | `AC-198` | `FR-08` | Verification Guidance | Quality gates distinguish merge, release, and unverifiable external gates | `Pending` |
 | `AC-199` | `FR-06` | Verification Guidance | Distinct test levels and gates have separate command rows | `Pending` |
 | `AC-200` | `FR-04` | Review Questions | A feature is tested for value and size | `Pending` |
-| `AC-201` | `FR-04` | Review Questions | The outline states the expected scale | `Pending` |
+| `AC-201` | `FR-04` | Review Questions | The confirmed scale reaches the PRD | `Pending` |
 
 ---
 
@@ -1241,7 +1241,7 @@ last_updated: 2026-12-24
 - **WHEN:** It is talked through.
 - **THEN:** The agent says that the part is not needed or that a smaller version is enough, with the reason.
 
-#### Scenario AC-201: The outline states the expected scale
+#### Scenario AC-201: The confirmed scale reaches the PRD
 - **GIVEN:** A feature that stores a growing list.
-- **WHEN:** The outline is shown.
-- **THEN:** It states the amounts expected today and in about a year, or marks them as an assumption.
+- **WHEN:** The spec is written after the outline was confirmed.
+- **THEN:** Its expected-scale section has the amounts from the outline for today and in about a year, with a guess marked as an assumption.

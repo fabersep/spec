@@ -100,7 +100,7 @@ Every later step reads the findings, verdict, `reviewer_conversation_id`, and `l
 
 ## Step 6: Align on Disputed Findings (`debate_rounds`)
 
-1. Re-check each actionable finding on disk (targeted reads). Mark it **agreed** or **disputed** with your disk evidence.
+1. Re-check each actionable finding on disk (targeted reads). Mark it **agreed** or **disputed** (the defect, its severity or the fix) with your disk evidence.
 2. **No debate** when every finding is agreed, when `engine_mode=standalone` (log dropped false positives in `<ledger>/rejected.md` and fix the rest), or when `debate_rounds=0` (disputed findings become `OQ-n`).
 3. **Debate (`cross-model`)**, up to `debate_rounds` logical rounds in phase 2. A retry consumes allowance under the same logical round.
    - **Warm or cold:** resume `reviewer_conversation_id` (`--conversation <id>`) when less than 7 minutes passed since `last_round_timestamp` (or the last round) or the prior input was at most 30K tokens. Otherwise send a compact cold packet (role, settled and open IDs, needed excerpts only) in a new conversation.
@@ -108,7 +108,7 @@ Every later step reads the findings, verdict, `reviewer_conversation_id`, and `l
    - Prompt: only the disputed IDs, your ruling (`REJECT` / `PARTIAL` with the adjusted minimal fix) and the disk evidence (`path:line` quotes). Ask the reviewer to reply per ID with `WITHDRAW` (agrees it is not a defect), `AGREE` (accepts your adjusted fix), `HOLD` (still a defect, with new evidence), or `OWNER` (needs the owner), and to end with `VERDICT: CONTINUE | DONE`.
    - Save the `debate` checkpoint and use the phase 2 attempt command from Step 4 (verdicts `CONTINUE,DONE`). If the budget blocks the launch, disputed findings become `OQ-n` and the run stops before the fix loop (Step 9, `budget`).
    - Record every ruling: `python3 <discuss_log_path> rule <ledger> <attempt-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|STALEMATE --reason <reason> --note "<one line>"`. `ACCEPT` and `PARTIAL` also need `--decision` and `--why`; the family comes from `verified.json`. Save an owner's comment with `<discuss_log_path> comment` before acting on it (`faber-pr-review` Step 7).
-   - **Decisions after debate:** `verified.json` and the initial verdict never change. When the reviewer agrees that a finding is true but only `MINOR`, rule it `PARTIAL` with `--severity MINOR --decision WORTH|SKIP --lower-agreed-by reviewer` (a security finding is `SKIP` only with `--skip-agreed-by`, after explicit agreement to skip); it leaves the fix list, and its `holds` question is closed. The latest ruling in `rulings.jsonl` wins over `verified.json` for the fix list, the `WORTH` offer, the final summary and every continuation.
+   - **Decisions after debate:** `verified.json` and the initial verdict never change. When the reviewer agrees that a finding is true but only `MINOR`, rule it `PARTIAL` with `--severity MINOR --decision WORTH|SKIP --lower-agreed-by reviewer` (a security finding is `SKIP` only with `--skip-agreed-by`, after explicit agreement to skip); it leaves the fix list and is no longer held; its question closes when no held finding is left. The latest ruling in `rulings.jsonl` wins over `verified.json` for the fix list, the `WORTH` offer, the final summary and every continuation.
 4. **Settlement:** `ACCEPT` (you agreed after the reviewer's `HOLD`) → will be fixed; `REJECT` with the reviewer's `WITHDRAW` → dropped and logged; `PARTIAL` with `AGREE` → fixed with the adjusted minimal fix; `OWNER` → `OQ-n`. A finding the reviewer still holds after your **second** `REJECT` becomes `STALEMATE` → `OQ-n`, never fixed. Any finding still disputed at the round cap or when the budget runs out → `OQ-n`, never fixed.
 5. If no settled `BLOCKER`/`MAJOR` remains, skip the fix loop **before** any snapshot or edit and report the rulings: go to Step 8b (end reason `done`, or `stalemate` when only stalemates remain).
 
@@ -155,7 +155,7 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
 4. **Verify:**
    - `cross-model`: sync only the owned worktree to the pinned head (`git reset --hard` and `git clean -fd` in that worktree), then apply the saved `fix-cumulative-<k>.diff` there with `git apply --binary`. For a working-tree target, read it in place. Use the phase 3 attempt command with the cycle diff and open IDs for a warm verification, or the cumulative diff and open IDs for a cold verification. Use the printed attempt tag, which is independent of cycle `k`. See Step 6 for failures.
    - `standalone`: re-read the cycle diff and the touched callers yourself, and say in the summary that verification was a same-model re-read plus checks.
-5. **Mark** each open finding `ADDRESSED` or `NOT_ADDRESSED` (disk-verify reviewer claims); add any new verified `BLOCKER`/`MAJOR` regression as a new open finding. A new `OQ-n` or unconfirmed critical item goes to the final report and is never fixed.
+5. **Mark** each open finding `ADDRESSED` or `NOT_ADDRESSED` (disk-verify reviewer claims); add any new verified `BLOCKER`/`MAJOR` regression as a new open finding with a new `F-n`. Before fixing it, decide with `finding-decisions.md` and record it in both modes: `rule <ledger> p3-r<n> F-n --ruling ACCEPT|PARTIAL --severity <severity> --decision MUST --why "<reason>" --family <family>` (`REJECT` when disk verification refutes it). A new `OQ-n` or unconfirmed critical item goes to the final report and is never fixed.
 6. **Decide:**
    ```bash
    python3 <discuss_log_path> cycle <ledger> <k> --open-before <n> --open-after <open findings> \
@@ -184,8 +184,10 @@ For cycle `k = 1, 2, ...`, with `open_before` = open settled `BLOCKER`/`MAJOR` f
    ```bash
    python3 <discuss_log_path> end <ledger> --reason done|cap|budget|error|stalemate|zero-progress
    python3 <discuss_log_path> stats <ledger>
+   python3 <discuss_log_path> check-records <ledger>
    python3 <discuss_log_path> redact <ledger>
    ```
+   Complete what `check-records` names when the evidence exists, otherwise report it.
 3. Clean up the owned worktree and temporary ref (Step 3.4).
 4. Present a **compact final summary**: initial verdict; stop reason (`approve`, `needs decision`, `refused: <why>`, `nothing to fix`, `clean`, `zero progress`, `cap`, `budget`, `error`); per-cycle progress (open before → after); checks before/after or `declined`; remaining `NOT_ADDRESSED` findings and regressions; debate rulings; lowered findings with both severities; each `WORTH` finding with its outcome and the `SKIP` count; every `OQ-n` with its recommended default; unconfirmed items; uncovered files; token totals against `budget`; ledger path; any cleanup leftover. State plainly that all edits are uncommitted and nothing was pushed.
 

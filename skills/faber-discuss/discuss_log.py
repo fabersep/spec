@@ -78,6 +78,7 @@ VALID_RULINGS = ("ACCEPT", "PARTIAL")
 # The problem families of ../faber-pr-review/review-questions.md.
 FAMILIES = ("environment", "growth-cost", "interruption", "concurrency", "data-privacy", "permission-target",
             "version", "definition", "logic", "value")
+AGREEING = ("reviewer", "owner")
 OWNER_COMMENTS = "owner-comments.jsonl"
 LOOP_SKILLS = ("faber-new-feature", "faber-discuss", "faber-pr-review", "faber-pr-review-and-fix")
 PHASES = ("both", "discuss", "spec", "review-fix")
@@ -220,7 +221,8 @@ def _round_key(tag: str) -> tuple[int, int]:
 def _jsonl(path: Path) -> list[dict]:
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    # Only a newline ends a row: splitlines() would also cut at U+2028 and similar inside a text.
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
 
 
 def _append(path: Path, row: dict) -> None:
@@ -236,8 +238,10 @@ def skill_version() -> dict:
     """The package version plus a fingerprint of the loop skills, so records of a trial copy with an
     unchanged version number can be told apart. Works without Git, in every installed form."""
     root = Path(__file__).resolve().parents[2]
+    # The tree for per-skill tools holds no manifest on purpose; the store beside it does.
+    manifest = root.parent / "spec" if root.name == "spec-skills" else root
     try:
-        version = json.loads((root / "plugin.json").read_text(encoding="utf-8")).get("version", "unknown")
+        version = json.loads((manifest / "plugin.json").read_text(encoding="utf-8")).get("version", "unknown")
     except (OSError, ValueError):
         version = "unknown"
     digest = hashlib.sha256()
@@ -290,6 +294,9 @@ def decision_problem(row: dict, saved_before_families: bool = False) -> str:
         return "the decision needs a one-sentence reason"
     if (decision == "MUST") != (severity != "MINOR"):
         return f"{severity} cannot be {decision}: BLOCKER and MAJOR are MUST, MINOR is WORTH or SKIP"
+    for field in ("lower_agreed_by", "skip_agreed_by"):
+        if row.get(field) and row[field] not in AGREEING and not saved_before_families:
+            return f"{field} must be reviewer or owner"
     protected = row.get("security") or row.get("original_severity") == "BLOCKER"
     if is_lowered(row) and protected and not row.get("lower_agreed_by"):
         return "a BLOCKER or security finding is lowered only when the reviewer or the owner agreed"
@@ -306,22 +313,37 @@ def family_problem(row: dict) -> str:
     return f"a problem family is required: {', '.join(FAMILIES)}"
 
 
+def _present_severity(rounds: list[dict], ruled: list[dict], fid: str, verified: str | None = None) -> str | None:
+    """The severity a finding has now: its last ruling that states one, else its verified severity, raised by
+    any later round that lists the finding as open with a higher severity. Without either, every round counts."""
+    row = latest_rulings([row for row in ruled if row.get("severity")]).get(fid)
+    base = row["severity"] if row else verified
+    # Phase 1 of a review holds raw suggestions; the verified record already replaced them.
+    since = _round_key(row["round"]) if row else (1, sys.maxsize) if verified else (0, 0)
+    later = [finding["severity"] for entry in rounds if _round_key(entry["tag"]) > since
+             for finding in entry.get("findings", []) if finding["id"] == fid and finding.get("status") == "OPEN"]
+    return min([base, *later] if base else later, key=SEVERITIES.index, default=None)
+
+
 def _original_finding(ledger: Path, fid: str) -> dict:
-    """Severity a finding was first reported with, whether it is known to be a security finding, and the
-    problem family already recorded for it."""
-    ruled = [row["family"] for row in _jsonl(ledger / "rulings.jsonl") if row["id"] == fid and row.get("family")]
-    family = ruled[-1] if ruled else None
+    """Severity a finding was first reported with, the severity it has now, whether it is known to be a
+    security finding, and the problem family already recorded for it."""
+    ruled = [row for row in _jsonl(ledger / "rulings.jsonl") if row["id"] == fid]
+    family = next((row["family"] for row in reversed(ruled) if row.get("family")), None)
+    rounds = sorted(_jsonl(ledger / "rounds.jsonl"), key=lambda r: _round_key(r["tag"]))
+    present = _present_severity(rounds, ruled, fid)
     record = ledger / "verified.json"
     if record.exists():
         for cand in json.loads(record.read_text())["candidates"]:
             if cand["id"] == fid:
                 return {"severity": cand.get("original_severity", cand["severity"]),
+                        "present": _present_severity(rounds, ruled, fid, cand["severity"]),
                         "security": cand["axis"] == "security", "family": family or cand.get("family")}
-    for row in sorted(_jsonl(ledger / "rounds.jsonl"), key=lambda r: _round_key(r["tag"])):
+    for row in rounds:
         for finding in row.get("findings", []):
             if finding["id"] == fid:
-                return {"severity": finding["severity"], "security": False, "family": family}
-    return {"severity": None, "security": False, "family": family}
+                return {"severity": finding["severity"], "present": present, "security": False, "family": family}
+    return {"severity": None, "present": present, "security": False, "family": family}
 
 
 def _decision_row(args: argparse.Namespace, ledger: Path) -> dict:
@@ -337,7 +359,10 @@ def _decision_row(args: argparse.Namespace, ledger: Path) -> dict:
         "skip_agreed_by": args.skip_agreed_by or by_owner,
         "family": args.family or original["family"],
     }
-    problem = decision_problem(row) or family_problem(row)
+    # A finding raised after its first report is lowered from the raised severity, not from the first one.
+    known = [severity for severity in (original["severity"], original["present"]) if severity in SEVERITIES]
+    highest = min(known, key=SEVERITIES.index, default=None)
+    problem = decision_problem({**row, "original_severity": highest}) or family_problem(row)
     if problem:
         raise ValueError(f"{args.id}: {problem}")
     return row
@@ -378,15 +403,31 @@ def owner_comments(ledger: Path) -> dict[str, dict]:
     return comments
 
 
+def _tracked_by_git(path: Path) -> bool:
+    """Whether Git could offer this file for a commit; an unclear answer from Git counts as yes."""
+    try:
+        done = subprocess.run(["git", "-C", str(path.parent), "check-ignore", "-q", path.name], check=False,
+                              capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+    except FileNotFoundError:
+        return False
+    return done.returncode != 0 and "not a git repository" not in done.stderr
+
+
 def cmd_comment(args: argparse.Namespace) -> int:
     ledger = Path(args.ledger)
-    text = redact_text(sys.stdin.read() if args.text == "-" else args.text)[0].strip()
-    if not text:
+    text = redact_text(sys.stdin.read() if args.text == "-" else args.text)[0]
+    if not text.strip():
         print("Not recorded. The owner's words are empty.", file=sys.stderr)
         return 2
+    if _tracked_by_git(ledger / OWNER_COMMENTS):
+        print("Not recorded. This ledger is inside a repository and Git does not clearly ignore it, so the "
+              "owner's words could be committed. Ignore the ledger folder, or use a ledger outside the repository.", file=sys.stderr)
+        return 2
+    family = args.family or next(
+        (known for fid in args.about if (known := _original_finding(ledger, fid)["family"])), None)
     with ledger_lock(ledger):
         cid = f"C-{len(owner_comments(ledger)) + 1}"
-        row = {"id": cid, "at": time.time(), "text": text, "about": args.about, "family": args.family,
+        row = {"id": cid, "at": time.time(), "text": text, "about": args.about, "family": family,
                "skill": skill_version()}
         _append(ledger / OWNER_COMMENTS, row)
     print(f"{cid} recorded; when you have acted on it, run: comment-result {ledger} {cid} --changed \"<what changed>\"")
@@ -426,18 +467,28 @@ def record_gaps(ledger: Path) -> list[str]:
     """Records this run should have by now and does not. It cannot see a comment nobody saved."""
     gaps = [f"{cid}: owner comment without a result" for cid, row in owner_comments(ledger).items()
             if not row.get("changed")]
-    last = latest_rulings(_jsonl(ledger / "rulings.jsonl"))
+    rulings = _jsonl(ledger / "rulings.jsonl")
+    last = latest_rulings(rulings)
     for fid, row in last.items():
         if row["ruling"] in VALID_RULINGS:
             gaps += _undecided(f"{fid} ({row['round']})", row)
+    if (ledger / "run.json").exists():
+        ended = json.loads((ledger / "run.json").read_text()).get("ended_at", 0)
+        if ended <= max((row.get("at", 0) for row in _jsonl(ledger / CONTINUATIONS)), default=0):
+            gaps.append("run.json: the run was not ended (discuss_log.py end)")
     if ledger_kind(ledger) == "discuss":
-        rounds = _jsonl(ledger / "rounds.jsonl")
-        raised = {finding["id"] for row in rounds for finding in row.get("findings", [])}
+        rounds = sorted(_jsonl(ledger / "rounds.jsonl"), key=lambda r: _round_key(r["tag"]))
         if not rounds:
             gaps.append("rounds.jsonl: no reviewer round")
-        gaps += [f"{fid}: no ruling" for fid in sorted(raised - set(last), key=lambda i: int(i[2:]))]
-        if "ended_at" not in json.loads((ledger / "run.json").read_text()):
-            gaps.append("run.json: the run was not ended (discuss_log.py end)")
+        raised: dict[str, str] = {}
+        for row in rounds:
+            for finding in row.get("findings", []):
+                if finding["id"] not in raised or finding.get("status") == "OPEN":
+                    raised[finding["id"]] = row["tag"]
+        for fid, tag in sorted(raised.items(), key=lambda item: int(item[0][2:])):
+            # Any later row answers the reviewer; an owner ruling stays the valid one (latest_rulings).
+            if not any(row["id"] == fid and _round_key(row["round"]) >= _round_key(tag) for row in rulings):
+                gaps.append(f"{fid}: no ruling on {tag}")
         return gaps
     record = ledger / "verified.json"
     if not record.exists():
@@ -446,9 +497,22 @@ def record_gaps(ledger: Path) -> list[str]:
         for cand in json.loads(record.read_text())["candidates"]:
             if cand["disposition"] in ("actionable", "minor") and cand["id"] not in last:
                 gaps += _undecided(cand["id"], cand)
+        known = {cand["id"] for cand in json.loads(record.read_text())["candidates"]} | set(last)
+        gaps += [f"{fid}: regression without a ruling" for fid in _regressions(ledger) if fid not in known]
     if not (ledger / "result.json").exists():
         gaps.append("result.json: no handoff (review_result.py write)")
     return gaps
+
+
+def _regressions(ledger: Path) -> list[str]:
+    """Finding IDs that verification rounds or the final handoff name (the caller drops the reviewed ones)."""
+    ids = {finding["id"] for row in _jsonl(ledger / "rounds.jsonl") if row["tag"].startswith("p3-")
+           for finding in row.get("findings", [])}
+    result = ledger / "result.json"
+    if result.exists():
+        listed = (json.loads(result.read_text()).get("post_fix") or {}).get("regressions")
+        ids |= set(re.findall(r"\bF-\d+\b", json.dumps(listed)))
+    return sorted(ids, key=lambda fid: int(fid[2:]))
 
 
 def cmd_check_records(args: argparse.Namespace) -> int:
