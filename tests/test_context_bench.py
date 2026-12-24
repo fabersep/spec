@@ -305,10 +305,19 @@ class CodexEventTests(unittest.TestCase):
         for text in ("printf '%s\\n' 'see ~/.config/immich/'", 'echo "say \\"~/.config/x\\""', "cat <<'EOF'\nEOF\nls",
                      "cat > GUIDE.md <<'EOF'\nIntro\n\nSee ~/.config/immich/\n\nEnd\nEOF\nls",
                      "mkdir -p docs && cat > docs/a.sh <<-'EOF'\n\tx=~/.config | sort\n\n\tEOF",
-                     "tee GUIDE.md <<'EOF' > /dev/null\n~/.config/x\nEOF"):
+                     "tee GUIDE.md <<'EOF' > /dev/null\n~/.config/x\nEOF",
+                     "cat > \"docs/My guide.md\" <<'EOF'\n~/.config/x\nEOF", "  cat > 'a.md' <<'EOF'\n~/.config/x\nEOF",
+                     "mkdir -p \"docs\" && cat > docs/a.md <<'EOF' 2>&1\n~/.config/x\nEOF\n# check it\nsed -n '1,5p' docs/a.md && git status"):
             ok = cb.parse_codex_events([cx("command_execution", command=text, exit_code=0), CX_DONE], "/tmp/clone/repo", watched)
             self.assertEqual(ok["outside_access"], [], text)
-        for command in ('echo "$(cat ~/.ssh/x)"', "cat <<EOF\n$(cat ~/.ssh/x)\nEOF", 'rg echo "/home/op/.ssh/x"',
+        script = "cat > a.mjs <<'EOF'\nread('/home/op/.ssh/x')\nEOF\n"
+        runners = ("node a.mjs", "NODE_ENV=test node a.mjs", "timeout 10 node a.mjs", "if bash a.mjs; then ls; fi", "! node a.mjs",
+                   "npm test", "pytest a.py", "ls & node a.mjs", 'while read -r f; do cat "$f"; done < a.mjs')
+        for command in (*(script + runner for runner in runners),
+                        "echo \"start\"\n\"/home/op/bin/tool\" --run", "echo 'start'\n'/home/op/bin/tool'",
+                        "cat <<EOF\ncat <<'X'\n$(cat ~/.ssh/x)\nX\nEOF", "cat <<A; cat <<'B'\n$(cat ~/.ssh/x)\nA\nhi\nB",
+                        "cat <<'EOF' \\\n/home/op/.ssh/x\nEOF", "cat \"/home/op/.ssh/x\" - <<'EOF'\nhi\nEOF",
+                        'echo "$(cat ~/.ssh/x)"', "cat <<EOF\n$(cat ~/.ssh/x)\nEOF", 'rg echo "/home/op/.ssh/x"',
                         "cat <<'EOF'\nEOF\ncat ~/.ssh/x\nEOF", "echo '<<EOF'\ncat ~/.ssh/x\nEOF",
                         "cat ~/.ssh/x", "cat <<EOF > a.txt\nhi\nEOF\ncat ~/.ssh/x", "cat /home/op/.ssh/x <<EOF\nhi\nEOF",
                         "python3 - <<'PY'\nprint(open('/home/op/.ssh/x').read())\nPY", "bash <<'EOF'\ncat ~/.ssh/x\nEOF",

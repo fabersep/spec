@@ -322,18 +322,19 @@ def command_kind(command: str) -> str:
     return "read" if "read" in kinds else "other"
 
 
+_LITERAL = r"""(?:'[^']*'|"(?:[^"\\$`]|\\[^$`])*")"""
+_NAME = r"""(?:'[^']*'|"[^"\\$`]*")"""  # a quoted file name
 # A heredoc that `cat` or `tee` writes out. Only a quoted or backslashed delimiter makes the body plain text.
 TEXT_HEREDOC_RE = re.compile(
-    r"^(?:[^'\"#]*(?:&&|;)\s*)?(?:cat|tee)\b[^'\"#|;&<()`$]*"
-    r"<<(?P<dash>-?)[ \t]*(?:'(?P<single>\w+)'|\"(?P<double>\w+)\"|\\(?P<escaped>\w+))(?P<tail>[^<]*)$")
-_LITERAL = r"""(?:'[^']*'|"(?:[^"\\$`]|\\[^$`])*")"""
-PRINT_LITERAL_RE = re.compile(r"(^|[;&|(\n]\s*)(echo|printf)((?:\s+-\w+)*)(?:\s+" + _LITERAL + r")+")
-# Signs that the written text may be used by the same command: a pipe, a substitution, or a program that runs code.
-TEXT_USED_RE = re.compile(
-    r"(?<!\|)\|(?!\|)|\$\(|`|[<>]\("
-    r"|(?:^|[;&|({\n]|\b(?:do|then|else|env|exec|sudo|command|time)\s)\s*"
-    r"(?:\S*/)?(?:sh|bash|zsh|dash|eval|source|\.|xargs|python[\d.]*|node|deno|bun|npx|tsx|ruby|perl|php)(?=\s|$)"
-    r"|(?:^|[;&|({\n])\s*\./")
+    r"^(?:(?:[^'\"#<\\]|" + _NAME + r")*(?:&&|;))?\s*(?:cat|tee)\b(?:[^'\"#|;&<()`$\\]|" + _NAME + r")*"
+    r"<<(?P<dash>-?)[ \t]*(?:'(?P<single>\w+)'|\"(?P<double>\w+)\"|\\(?P<escaped>\w+))(?P<tail>[^<]*)(?<!\\)$")
+PRINT_LITERAL_RE = re.compile(r"(^|[;&|(\n]\s*)(echo|printf)((?:[ \t]+-\w+)*)(?:[ \t]+" + _LITERAL + r")+")
+# Written text counts as unused only when nothing but these commands runs beside it, with no pipe or substitution.
+SUBSTITUTION_OR_PIPE_RE = re.compile(r"(?<!\|)\|(?!\|)|\$\(|`|[<>]\(")
+COMMAND_SPLIT_RE = re.compile(r"&&|\|\||[;\n]|(?<![<>])&(?!>)")
+HARMLESS_COMMAND_RE = re.compile(
+    r"\s*(?:$|#|(?:cat|tee|echo|printf|mkdir|cd|ls|pwd|touch|chmod|cp|mv|rm|wc|head|tail|grep|rg|test|true|set"
+    r"|sed -n|git (?:add|status|diff))(?=\s|$))")
 
 
 def _without_heredoc_text(command: str) -> str:
@@ -359,10 +360,12 @@ def _without_heredoc_text(command: str) -> str:
 def without_text_literals(command: str) -> str:
     """Drop text that a command only writes: heredoc bodies of `cat` and `tee`, and echo/printf string literals.
 
-    The command is returned unchanged when the same command may use that text, so a real read stays visible.
+    The command is returned unchanged when anything in it may use that text, so a real read stays visible.
     A script that is written here and run by a later command is not detected."""
     stripped = PRINT_LITERAL_RE.sub(lambda m: m.group(1) + m.group(2) + m.group(3), _without_heredoc_text(command))
-    return command if TEXT_USED_RE.search(stripped) else stripped
+    unused = (not SUBSTITUTION_OR_PIPE_RE.search(stripped)
+              and all(HARMLESS_COMMAND_RE.match(part) for part in COMMAND_SPLIT_RE.split(stripped)))
+    return stripped if unused else command
 
 
 def outside_paths(params: dict, repo_root: str, watched: list[str]) -> list[str]:
