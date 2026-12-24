@@ -175,8 +175,11 @@ last_updated: 2026-12-24
 | `AC-157` | `FR-05` | Finding Decisions | A reduced solution is sent back to the reviewer | `Pending` |
 | `AC-158` | `FR-04` | Round Time Limit | A round without a limit option may take 30 minutes | `Pending` (partial: `test_faber_discuss.py`: `test_ac_158_*`) |
 | `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Pending` (partial: `test_fix_state.py`: `test_ac_159_*`) |
-| `AC-187` | `FR-04` | Antigravity Tool Limits | An `agy` round denies MCP tools and URL access, and a denied call does not end the round | `Verified` (command: `test_ac187_*`; continuing after a denial: live run, agy 1.6.4, 2026-12-24) |
+| `AC-187` | `FR-04` | Antigravity Tool Limits | A denied MCP call does not end an `agy` round | `Pending` (partial: `test_faber_discuss.py`: `test_ac187_*`) |
 | `AC-188` | `FR-04` | Empty Reply Reason | A successful status without text exits `4` and prints the reason the CLI gave | `Verified` (`test_ac188_*`) |
+| `AC-189` | `FR-04` | Antigravity Tool Limits | An `agy` reviewer cannot open a URL | `Pending` (partial: `test_faber_discuss.py`: `test_ac187_*`) |
+| `AC-190` | `FR-04` | Antigravity Tool Limits | Every reviewer prompt forbids the tools that have no permission rule | `Pending` |
+| `AC-191` | `FR-04` | Empty Reply Reason | A secret in the reason of an empty reply is masked | `Pending` |
 
 ---
 
@@ -1014,3 +1017,18 @@ last_updated: 2026-12-24
 - **GIVEN:** A reviewer CLI that reports success, returns no text and writes a reason to its error output.
 - **WHEN:** The round ends.
 - **THEN:** The runner exits `4` and prints that reason.
+
+#### Scenario AC-189: Antigravity reviewer has no URL access
+- **GIVEN:** A review round with `agy`.
+- **WHEN:** The reviewer tries to open a web page by its URL.
+- **THEN:** The call is denied.
+
+#### Scenario AC-190: Every reviewer prompt states the tool limits
+- **GIVEN:** A design discussion, a pull request review or a review-and-fix run with an external reviewer.
+- **WHEN:** The skill starts a reviewer conversation, including a restart without history.
+- **THEN:** The prompt forbids MCP tools and resources, URL access, web search, subagents, workflows and schedules, even when a rule or hook asks for them.
+
+#### Scenario AC-191: Empty reply reason hides secrets
+- **GIVEN:** A reviewer CLI that reports success, returns no text and writes a reason that contains a known secret pattern.
+- **WHEN:** The round ends.
+- **THEN:** The printed reason shows the secret masked.
