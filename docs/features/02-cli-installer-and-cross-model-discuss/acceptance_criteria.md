@@ -175,6 +175,11 @@ last_updated: 2026-12-24
 | `AC-157` | `FR-05` | Finding Decisions | A reduced solution is sent back to the reviewer | `Pending` |
 | `AC-158` | `FR-04` | Round Time Limit | A round without a limit option may take 30 minutes | `Pending` (partial: `test_faber_discuss.py`: `test_ac_158_*`) |
 | `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Pending` (partial: `test_fix_state.py`: `test_ac_159_*`) |
+| `AC-187` | `FR-04` | Antigravity Tool Limits | A denied MCP call does not end an `agy` round | `Verified` (`test_faber_discuss.py`: `test_ac187_*`; live round through the runner, 2026-12-24) |
+| `AC-188` | `FR-04` | Empty Reply Reason | A successful status without text exits `4` and prints the reason the CLI gave | `Verified` (`test_ac188_*`) |
+| `AC-189` | `FR-04` | Antigravity Tool Limits | An `agy` reviewer cannot open a URL | `Pending` (partial: `test_faber_discuss.py`: `test_ac187_*`) |
+| `AC-190` | `FR-04` | Antigravity Tool Limits | Every reviewer prompt forbids the tools that have no permission rule | `Pending` (partial: `test_faber_discuss.py`: `test_ac190_*`) |
+| `AC-191` | `FR-04` | Empty Reply Reason | A secret in the reason of an empty reply is masked | `Verified` (`test_faber_discuss.py`: `test_ac191_*`) |
 | `AC-192` | `FR-04` | Reviewed Folder Is Data | Hooks and MCP servers of the reviewed folder do not run in a reviewer round | `Pending` (partial: `test_faber_discuss.py`: `test_ac192_*`) |
 | `AC-193` | `FR-04` | Reviewed Folder Is Data | The reviewer still reads the files of the reviewed folder | `Pending` (partial: `test_faber_discuss.py`: `test_ac193_*`) |
 | `AC-194` | `FR-04` | Reviewed Folder Is Data | An `agy` conversation from an older version is not resumed | `Verified` (`test_faber_discuss.py`: `test_ac194_*`) |
@@ -1006,6 +1011,30 @@ last_updated: 2026-12-24
 - **WHEN:** The round uses its full time limit.
 - **THEN:** The round ends with its own timeout result; the fix loop does not stop it earlier.
 
+#### Scenario AC-187: Antigravity reviewer has no MCP tools
+- **GIVEN:** A user whose Antigravity setup has MCP servers, and a review round with `agy`.
+- **WHEN:** The reviewer calls an MCP tool.
+- **THEN:** The call is denied, and the reviewer can still read files and finish the round with a verdict.
+
+#### Scenario AC-188: Empty reply shows its reason
+- **GIVEN:** A reviewer CLI that reports success, returns no text and writes a reason to its error output.
+- **WHEN:** The round ends.
+- **THEN:** The runner exits `4` and prints that reason.
+
+#### Scenario AC-189: Antigravity reviewer has no URL access
+- **GIVEN:** A review round with `agy`.
+- **WHEN:** The reviewer tries to open a web page by its URL.
+- **THEN:** The call is denied.
+
+#### Scenario AC-190: Every reviewer prompt states the tool limits
+- **GIVEN:** A design discussion, a pull request review or a review-and-fix run with an external reviewer.
+- **WHEN:** The skill starts a reviewer conversation, including a restart without history.
+- **THEN:** The prompt forbids MCP tools and resources, URL access, web search, subagents, workflows and schedules, even when a rule or hook asks for them.
+
+#### Scenario AC-191: Empty reply reason hides secrets
+- **GIVEN:** A reviewer CLI that reports success, returns no text and writes a reason that contains a known secret pattern.
+- **WHEN:** The round ends.
+- **THEN:** The printed reason shows the secret masked.
 #### Scenario AC-192: Reviewed folder cannot start commands
 - **GIVEN:** A reviewed folder that the user trusts and that holds hooks and MCP servers for the reviewer CLI.
 - **WHEN:** A reviewer round runs with `agy`, `claude` or `codex`.
