@@ -2,6 +2,13 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.15.1](https://github.com/fabersep/spec/compare/v0.15.0...v0.15.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* do not load hooks, settings or MCP servers of the reviewed folder ([#111](https://github.com/fabersep/spec/issues/111)) ([d6042c9](https://github.com/fabersep/spec/commit/d6042c98df07bfc98721951426962ebb77197ca6))
+
 ## [0.15.0](https://github.com/fabersep/spec/compare/v0.14.0...v0.15.0) (2026-12-23)
 
 
