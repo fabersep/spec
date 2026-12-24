@@ -42,7 +42,15 @@ from usage_ledger import (  # noqa: E402
     saved_limits,
 )
 
-AGY_PERMISSIONS = {"permissions": {"allow": ["read_file(*)"], "deny": ["write_file(*)", "edit_file(*)", "command(*)"]}}
+# agy loads the user's MCP servers and has no flag to skip them. An action in neither list runs unasked or ends the
+# turn with an empty reply, depending on the agy version; a denied one returns a tool error and the turn goes on.
+# agy has no working permission action for web search or starting subagents (subagents inherit these rules).
+AGY_PERMISSIONS = {
+    "permissions": {
+        "allow": ["read_file(*)"],
+        "deny": ["write_file(*)", "edit_file(*)", "command(*)", "mcp(*)", "read_url(*)", "execute_url(*)"],
+    }
+}
 CLAUDE_SESSION_DIR = "claude-session"
 SIGN_IN_TIMEOUT = 10
 ROUND_TIMEOUT = 1800  # Default limit of one reviewer round, in seconds; large reviews need more than 10 minutes.
@@ -593,6 +601,9 @@ def _report(
     verdict = extract_verdicts(text, verdicts)
     findings = re.findall(r"\bF-\d+\b", text)
     print(f"verdict: {verdict[-1] if verdict else 'none'}  finding ids: {len(set(findings))}")
+    if not text.strip():
+        reason = redact_text(stderr.strip())[0][-600:] or "the reviewer CLI gave no reason"
+        print(f"EMPTY REPLY: {reason}")
     return 0 if verdict or findings else 4
 
 

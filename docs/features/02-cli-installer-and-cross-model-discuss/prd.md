@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -86,6 +86,8 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 
 ### FR-04: Model-Agnostic Cross-Model Review (`faber-discuss`)
 - `faber-discuss` must support the `agy`, `claude` and `codex` CLIs as read-only reviewers, enforcing strict read-only permissions: no file writes, and no shell execution for `agy` and `claude`. Codex reads files only through its shell tool, so it keeps the shell inside a read-only sandbox (it can read and search, never write; see `OQ-02`).
+- **`agy` tool limits:** `agy` loads the user's own MCP servers, so the runner denies MCP tools and URL access explicitly. A denied call returns an error to the reviewer, which continues with file reading. `agy` has no permission rule for web search or for starting subagents; the round prompt forbids both, and a subagent inherits the denied tools.
+- **Empty reply:** when the reviewer CLI reports success without any text, the runner exits `4` and prints the reason the CLI gave.
 - Every round must record normalized token usage, verdict, and findings in a structured run ledger and support a `--test` guard restricted to the cheapest test models.
 - **Round time limit:** one reviewer round may take 30 minutes by default in every skill that uses the shared runner; `--timeout <seconds>` changes it for a direct runner call. A caller that also limits the runner waits longer than the runner's own limit. When the host stops foreground commands sooner, the skill runs the round in the background and waits for it.
 - **Codex reviewer (`v0.7.0`):** `discuss_round.py` must also accept `--cli codex` and run OpenAI Codex as a read-only reviewer, so every skill that calls it (`faber-discuss`, `faber-pr-review` and `faber-pr-review-and-fix` in `cross-model` mode) can use Codex.

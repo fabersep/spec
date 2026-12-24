@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -175,6 +175,8 @@ last_updated: 2026-12-23
 | `AC-157` | `FR-05` | Finding Decisions | A reduced solution is sent back to the reviewer | `Pending` |
 | `AC-158` | `FR-04` | Round Time Limit | A round without a limit option may take 30 minutes | `Pending` (partial: `test_faber_discuss.py`: `test_ac_158_*`) |
 | `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Pending` (partial: `test_fix_state.py`: `test_ac_159_*`) |
+| `AC-187` | `FR-04` | Antigravity Tool Limits | An `agy` round denies MCP tools and URL access, and a denied call does not end the round | `Verified` (command: `test_ac187_*`; continuing after a denial: live run, agy 1.6.4, 2026-12-24) |
+| `AC-188` | `FR-04` | Empty Reply Reason | A successful status without text exits `4` and prints the reason the CLI gave | `Verified` (`test_ac188_*`) |
 
 ---
 
@@ -1002,3 +1004,13 @@ last_updated: 2026-12-23
 - **GIVEN:** A `faber-pr-review-and-fix` run that starts a reviewer round.
 - **WHEN:** The round uses its full time limit.
 - **THEN:** The round ends with its own timeout result; the fix loop does not stop it earlier.
+
+#### Scenario AC-187: Antigravity reviewer has no MCP tools
+- **GIVEN:** A user whose Antigravity setup has MCP servers, and a review round with `agy`.
+- **WHEN:** The reviewer calls an MCP tool.
+- **THEN:** The call is denied, and the reviewer can still read files and finish the round with a verdict.
+
+#### Scenario AC-188: Empty reply shows its reason
+- **GIVEN:** A reviewer CLI that reports success, returns no text and writes a reason to its error output.
+- **WHEN:** The round ends.
+- **THEN:** The runner exits `4` and prints that reason.

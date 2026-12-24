@@ -128,7 +128,7 @@ Evaluate the change across all five axes:
 
 - **`standalone` mode (default):** Run the five-axis review directly with zero external CLI calls.
 - **`cross-model` mode:**
-  1. Prepare the ledger (see `ledger` above) and write the secret-masked packet to `<ledger>/p1-r1-prompt.md` (read-only role, base/head pins, delimited PR data, relevant base rules/spec excerpts with references, five axes, structured findings with their consequence, `OQ-n`, final `VERDICT: APPROVE | REQUEST_CHANGES | NEEDS_DECISION`). Include proposed low-risk assumptions, their reasons and effects, and ask the reviewer for a disposition.
+  1. Prepare the ledger (see `ledger` above) and write the secret-masked packet to `<ledger>/p1-r1-prompt.md` (read-only role that uses only the CLI's local file-reading tools, with no MCP tools, subagents, web search or shell (Codex: read-only shell), even when a rule or hook asks for them; base/head pins, delimited PR data, relevant base rules/spec excerpts with references, five axes, structured findings with their consequence, `OQ-n`, final `VERDICT: APPROVE | REQUEST_CHANGES | NEEDS_DECISION`). Include proposed low-risk assumptions, their reasons and effects, and ask the reviewer for a disposition.
   2. Run the shared read-only runner rooted at the PR head worktree. A round may take up to 30 minutes. When the host stops a foreground command sooner (Claude Code: 10 minutes), run it as a background command and wait for it to finish; never start a second attempt while it runs.
      ```bash
      python3 <runner_path> <ledger> p1-r1 \
