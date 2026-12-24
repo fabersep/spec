@@ -269,6 +269,7 @@ test('AC-123: unticking the per-skill tools in interactive init removes the tree
   const pack = addLocalPack(home);
   // Tool list order: Claude Code, Codex, Cursor. Untick the last two and confirm.
   const res = spawnSync('python3', [PTY, JSON.stringify([['Select AI coding tools', '\x1b[B \x1b[B \r']]), process.execPath, CLI, 'init', '--pins', 'none'], {
+    cwd: home,
     env: envFor(home),
     encoding: 'utf8',
   });

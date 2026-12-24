@@ -41,6 +41,7 @@ const hasPty = process.platform !== 'win32' && spawnSync('python3', ['-c', 'impo
 
 function runPty(home, args, steps) {
   const res = spawnSync('python3', [PTY, JSON.stringify(steps), process.execPath, CLI, ...args], {
+    cwd: home, // outside any repository, so no scaffold screen appears
     env: envFor(home),
     encoding: 'utf8',
   });
