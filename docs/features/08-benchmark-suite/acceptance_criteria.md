@@ -24,6 +24,9 @@ last_updated: 2026-12-24
 | `BEN-05` | `FR-02` | Error Handling | A denied tool call makes the run invalid and it is retried | `Pending` |
 | `BEN-06` | `FR-02` | Error Handling | A run that ends with a background reviewer still working is invalid | `Pending` |
 | `BEN-07` | `FR-02` | Edge Case | After 2 failed retries the case shows "no valid run" for that arm | `Pending` |
+| `BEN-132` | `FR-02` | Edge Case | A watched path that a command only writes as text does not make the run invalid | `Pending` |
+| `BEN-133` | `FR-02` | Error Handling | A command that names a watched path as an argument makes the run invalid | `Pending` |
+| `BEN-134` | `FR-02` | Error Handling | Written text with a watched path makes the run invalid when the same command may use it | `Pending` |
 | `BEN-08` | `FR-03` | Error Handling | A key file reachable from the clone stops the suite before any run | `Pending` |
 | `BEN-09` | `FR-03` | Happy Path | Keys are absent from the fixture's branches and history | `Pending` |
 | `BEN-10` | `FR-04` | Happy Path | Context arms differ only in the context given | `Pending` |
@@ -147,7 +150,6 @@ last_updated: 2026-12-24
 | `BEN-129` | `FR-18` | Edge Case | An authority tier with denominator zero reports n/a without blocking the verdict | `Pending` |
 | `BEN-130` | `FR-18` | Error Handling | Section 3 rejects an unprefixed rule line | `Pending` |
 | `BEN-131` | `FR-18` | Edge Case | Measure 5 compares only content wrong statements excluding authority over-claims | `Pending` |
-| `BEN-132` | `FR-02` | Edge Case | A home path written only as text does not make a run invalid; a real read still does | `Pending` |
 
 ---
 
@@ -202,6 +204,21 @@ last_updated: 2026-12-24
 - **GIVEN:** a case whose run in one arm was invalid on the first try and on 2 retries
 - **WHEN:** results are written
 - **THEN:** that case shows `no valid run` for that arm, and the 3 invalid runs appear in the invalid-runs table
+
+#### Scenario BEN-132: Watched path written only as text
+- **GIVEN:** a run whose only mention of a watched path is text that a command writes: the body of a heredoc with a quoted delimiter (also after a blank line), or a quoted `echo` or `printf` string without `$` or backtick
+- **WHEN:** the outside-access check scans the command, which runs only harmless commands beside it
+- **THEN:** the run stays valid
+
+#### Scenario BEN-133: Watched path as an argument
+- **GIVEN:** a run whose command names a file in a watched location as an argument, also when the same command writes a text file
+- **WHEN:** the outside-access check scans the command
+- **THEN:** the run is invalid with reason `outside-access`
+
+#### Scenario BEN-134: Written text that the same command may use
+- **GIVEN:** a run whose command writes text with a watched path and also holds a pipe or a substitution, or runs a command outside the harmless list, such as an interpreter or a test runner
+- **WHEN:** the outside-access check scans the command
+- **THEN:** the run is invalid with reason `outside-access`
 
 ### Group B: Hidden Answer Keys
 
@@ -835,8 +852,3 @@ last_updated: 2026-12-24
 - **GIVEN:** a historical R2 reference document with zero content wrong statements and a new R4 run with one over-claimed requirement and zero content wrong statements
 - **WHEN:** measure 5 is evaluated against the reference
 - **THEN:** measure 5 compares only content wrong statements (0 vs 0, met) while measure 4 gates the over-claimed requirement separately
-
-#### Scenario BEN-132: Home path written as text is not outside access
-- **GIVEN:** a run whose command writes a guide that mentions a home path inside a heredoc body (also after a blank line) or an `echo` string, and another run whose command reads a file under the operator home, directly or through text passed to a shell or interpreter
-- **WHEN:** the outside-access check scans both commands
-- **THEN:** the first run stays valid and the second run is invalid with reason `outside-access`

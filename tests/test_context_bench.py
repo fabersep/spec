@@ -292,7 +292,7 @@ class CodexEventTests(unittest.TestCase):
             self.assertEqual(cb.protected_paths_in("cat src/a.ts && rg x /usr/include", os.path.realpath(repo), [str(home)]), [])
 
     def test_home_paths_written_as_text_are_not_access(self):
-        """BEN-132: a guide or script that only mentions a home path is valid; a real read is not."""
+        """BEN-132: a guide or script that only mentions a home path is valid."""
         watched = ["/home/op", "~/"]
         guide = "cat > GUIDE.md <<'EOF'\nConfig lives in ~/.config/immich/ and /home/op/.ssh/x\nEOF\n"
         written = cb.parse_codex_events([cx("command_execution", command=f"/bin/zsh -lc {shlex.quote(guide)}", exit_code=0), CX_DONE],
@@ -310,23 +310,35 @@ class CodexEventTests(unittest.TestCase):
                      "mkdir -p \"docs\" && cat > docs/a.md <<'EOF' 2>&1\n~/.config/x\nEOF\n# check it\nsed -n '1,5p' docs/a.md && git status"):
             ok = cb.parse_codex_events([cx("command_execution", command=text, exit_code=0), CX_DONE], "/tmp/clone/repo", watched)
             self.assertEqual(ok["outside_access"], [], text)
+
+    def assert_outside_access(self, commands):
+        for command in commands:
+            real = cb.parse_codex_events([cx("command_execution", command=command, exit_code=0), CX_DONE], "/tmp/clone/repo", ["/home/op", "~/"])
+            self.assertEqual(cb.classify(real, "", False), ("invalid", "outside-access"), command)
+
+    def test_watched_path_as_an_argument_is_access(self):
+        """BEN-133: a watched path in an argument position counts, also beside a text write."""
+        self.assert_outside_access((
+            "cat ~/.ssh/x", 'rg echo "/home/op/.ssh/x"', "cat /home/op/.ssh/x <<EOF\nhi\nEOF",
+            "cat \"/home/op/.ssh/x\" - <<'EOF'\nhi\nEOF", "cat <<'EOF' \\\n/home/op/.ssh/x\nEOF",
+            "cat <<EOF > a.txt\nhi\nEOF\ncat ~/.ssh/x", "cat > a.md <<'EOF'\nhi\n\nEOF\ncat ~/.ssh/x",
+            "cat <<'EOF'\nEOF\ncat ~/.ssh/x\nEOF", "echo '<<EOF'\ncat ~/.ssh/x\nEOF",
+            "echo \"start\"\n\"/home/op/bin/tool\" --run", "echo 'start'\n'/home/op/bin/tool'"))
+
+    def test_written_text_the_same_command_may_use_is_access(self):
+        """BEN-134: a pipe, a substitution or a command outside the harmless list keeps the text in the scan."""
         script = "cat > a.mjs <<'EOF'\nread('/home/op/.ssh/x')\nEOF\n"
         runners = ("node a.mjs", "NODE_ENV=test node a.mjs", "timeout 10 node a.mjs", "if bash a.mjs; then ls; fi", "! node a.mjs",
                    "npm test", "pytest a.py", "ls & node a.mjs", 'while read -r f; do cat "$f"; done < a.mjs')
-        for command in (*(script + runner for runner in runners),
-                        "echo \"start\"\n\"/home/op/bin/tool\" --run", "echo 'start'\n'/home/op/bin/tool'",
-                        "cat <<EOF\ncat <<'X'\n$(cat ~/.ssh/x)\nX\nEOF", "cat <<A; cat <<'B'\n$(cat ~/.ssh/x)\nA\nhi\nB",
-                        "cat <<'EOF' \\\n/home/op/.ssh/x\nEOF", "cat \"/home/op/.ssh/x\" - <<'EOF'\nhi\nEOF",
-                        'echo "$(cat ~/.ssh/x)"', "cat <<EOF\n$(cat ~/.ssh/x)\nEOF", 'rg echo "/home/op/.ssh/x"',
-                        "cat <<'EOF'\nEOF\ncat ~/.ssh/x\nEOF", "echo '<<EOF'\ncat ~/.ssh/x\nEOF",
-                        "cat ~/.ssh/x", "cat <<EOF > a.txt\nhi\nEOF\ncat ~/.ssh/x", "cat /home/op/.ssh/x <<EOF\nhi\nEOF",
-                        "python3 - <<'PY'\nprint(open('/home/op/.ssh/x').read())\nPY", "bash <<'EOF'\ncat ~/.ssh/x\nEOF",
-                        "echo 'cat ~/.ssh/x' | sh", "cat <<'EOF' | sh\ncat ~/.ssh/x\nEOF", "cat $(echo '/home/op/.ssh/x')",
-                        "{ echo '/home/op/.ssh/x'; } | xargs cat", "cat > a.py <<'EOF'\nopen('/home/op/.ssh/x')\nEOF\npython3 a.py",
-                        "cat > a.sh <<'EOF'\ncat ~/.ssh/x\nEOF\nchmod +x a.sh && ./a.sh",
-                        "cat > a.md <<'EOF'\nhi\n\nEOF\ncat ~/.ssh/x", "cat > a.md <<'EOF'\n~/.ssh/x"):
-            real = cb.parse_codex_events([cx("command_execution", command=command, exit_code=0), CX_DONE], "/tmp/clone/repo", watched)
-            self.assertEqual(cb.classify(real, "", False), ("invalid", "outside-access"), command)
+        self.assert_outside_access((
+            *(script + runner for runner in runners),
+            "cat > a.py <<'EOF'\nopen('/home/op/.ssh/x')\nEOF\npython3 a.py",
+            "cat > a.sh <<'EOF'\ncat ~/.ssh/x\nEOF\nchmod +x a.sh && ./a.sh",
+            "python3 - <<'PY'\nprint(open('/home/op/.ssh/x').read())\nPY", "bash <<'EOF'\ncat ~/.ssh/x\nEOF",
+            "echo 'cat ~/.ssh/x' | sh", "cat <<'EOF' | sh\ncat ~/.ssh/x\nEOF", "{ echo '/home/op/.ssh/x'; } | xargs cat",
+            "cat $(echo '/home/op/.ssh/x')", 'echo "$(cat ~/.ssh/x)"', "cat <<EOF\n$(cat ~/.ssh/x)\nEOF",
+            "cat <<EOF\ncat <<'X'\n$(cat ~/.ssh/x)\nX\nEOF", "cat <<A; cat <<'B'\n$(cat ~/.ssh/x)\nA\nhi\nB",
+            "cat > a.md <<'EOF'\n~/.ssh/x"))
 
     def test_codex_home_has_only_the_sign_in(self):
         with tempfile.TemporaryDirectory() as tmp:
