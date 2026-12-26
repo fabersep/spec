@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-21
+last_updated: 2026-12-26
 ---
 
 # FaberSEP Spec — Architecture Guide
@@ -45,7 +45,7 @@ flowchart TD
 | `skills/faber-*/` | Procedural instructions for each workflow command (including `faber-standards/resolve.mjs` zero-dep deterministic resolver) | `rules/`, `standards/`, `templates/`, optional Atlas MCP; `resolve.mjs` uses Node built-ins; `faber-discuss` and `faber-pr-review` (`cross-model`) share Python 3 stdlib `../faber-discuss/discuss_round.py` + `agy`/`claude` CLI | All skills prefixed with `faber-`; 3-step lookup (`../../`, symlink-resolved `../../`, `~/.faber/spec/`); no non-`faber-*` shared skill dir |
 | `tests/` | Automated Node + Python test suites | `node:test`, Python `unittest` | Zero external test framework dependencies; not in the npm package |
 | `bench/` | Benchmark harnesses and published results (feature 08) | Python 3, the agent CLIs under test | Development only; not in the npm package (`package.json` `files`) |
-| `experimental/` | Skills under trial | None | Not in the npm package and not installed by `init` |
+| `experimental/` | Skills and templates under trial | None | Not in the npm package and not installed by `init` |
 | `.github/workflows/` | CI (`test.yml`) and release (`release.yml`) | GitHub Actions, release-please, npm Trusted Publishing | See Cross-Cutting Concerns |
 | `docs/` | Living specs for `fabersep/spec` itself, user guide and skill pages, recorded test runs (`docs/testing/`) | Follows `templates/` and `rules/` | Dogfooding reference; not in the npm package |
 
