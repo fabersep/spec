@@ -17,7 +17,7 @@ Every step and every move below has exactly one owner.
 
 | Owner | Meaning |
 | :--- | :--- |
-| `code` | The software does it or refuses it. Nobody has to remember it. |
+| `code` | The software does it or refuses it on its own. Nobody has to remember it. |
 | `prompt` | A text shown to the agent asks for it. Nothing forces it. Delete this row if no agent uses the product. |
 | `agent` | The agent chooses, within the user's request. Delete this row if no agent uses the product. |
 | `person` | A person decides or acts. Name the role when there is more than one, for example `person (admin)`. |
@@ -28,7 +28,7 @@ Every step and every move below has exactly one owner.
 
 ## 2. States
 
-> [One subsection for each thing that has a status. Delete this section if nothing has one.]
+> [One subsection for each thing whose state a user or an agent notices or acts on. Leave out states that exist only inside the code. Delete this section if nothing remains.]
 
 ### 2.1 <Thing, for example Order>
 
@@ -43,7 +43,7 @@ stateDiagram-v2
 
 | State | Meaning | Enters when | Leaves when | Who moves it |
 | :--- | :--- | :--- | :--- | :--- |
-| `<state>` | [What is true while it is in this state] | [Event] | [Event, or "Final"] | [Owner of the move into this state] |
+| `<state>` | [What is true while it is in this state] | [Event] | [Event, or "Final"] | [Who must act for it to enter this state] |
 
 **Moves that must not happen**
 
@@ -55,7 +55,7 @@ stateDiagram-v2
 
 ## 3. Flows
 
-> [The flows people use most come first and setup comes last. One subsection per flow, usually three to nine flows.]
+> [The flows people use most come first, then finding and repairing problems, and setup last. One subsection per flow, at most nine flows with about ten steps each.]
 
 ### F-01: <Name, as a user would say it>
 
@@ -63,7 +63,7 @@ stateDiagram-v2
 
 | Step | Owner |
 | :--- | :--- |
-| [One action or decision in plain words] | [One owner] |
+| [One action or decision, as one short sentence a newcomer understands] | [One owner] |
 
 **If a step is forgotten or fails:** [What the user sees and how the flow recovers.]
 
@@ -75,13 +75,13 @@ stateDiagram-v2
 
 | Text | When the agent sees it | Rules it carries |
 | :--- | :--- | :--- |
-| [Name of the text and the file it comes from] | [Moment] | [Steps or moves from sections 2 and 3, or "No rules"] |
+| [Name of the text, and the file the user can open to see it, or the source file when it is generated] | [Moment] | [Steps or moves from sections 2 and 3, or "No rules"] |
 
 ---
 
 ## 5. Gaps
 
-> [Only steps, moves or rules that nobody owns. Bugs, outdated documents and missing features belong in the issue tracker.]
+> [Only steps, moves or rules that nobody owns. A rule that section 4 lists has an owner. Bugs, outdated documents and missing features belong in the issue tracker.]
 
 | ID | What nobody owns | Effect today |
 | :--- | :--- | :--- |

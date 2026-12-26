@@ -64,11 +64,14 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
 ### FR-01: Flow Map Template
 - The template has standard FaberSEP frontmatter (`id: project.flows`, `type: flows`) and five sections in this order:
   1. **Who Decides:** the closed set of owners: `code`, `prompt`, `agent`, `person`, `external` and `GAP-XX`.
-  2. **States:** for each thing that has a status, a table with the meaning of each state, when it is entered, when it is left and who moves it. A small Mermaid diagram is optional. A second table lists moves that must not happen, with who stops each one and what happens on an attempt.
+  2. **States:** for each thing whose state a user or an agent notices or acts on, a table with the meaning of each state, when it is entered, when it is left and who moves it. A small Mermaid diagram is optional. A second table lists moves that must not happen, with who stops each one and what happens on an attempt.
   3. **Flows:** one subsection per flow (`F-XX`) with its start, its visible result, links to its feature specs, a table of steps with one owner each, and what happens when a step is forgotten or fails.
   4. **What the Agent Sees:** each text that reaches the agent, when it does, and the rules it carries.
   5. **Gaps:** each step, move or rule that nobody owns, and its effect today.
 - Sections 2 and 4 are left out when they do not apply.
+- The owner is the one who must act for a step or move to happen.
+- A step is one action in one short sentence that a newcomer understands. States and steps that exist only inside the code stay in the architecture guide.
+- A map has at most nine flows with about ten steps each. Finding and repairing a problem counts as a flow when users have a way to do it.
 - Only `code` counts as refusing a move. A move that a text merely asks the agent to avoid is shown as one that nothing stops.
 - The state table is the source of truth when it and the diagram disagree.
 - A repository's own `docs/templates/flows.md` replaces the shipped template.
@@ -79,8 +82,9 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
   - `docs/flows.md`: **how the product behaves** and **who decides**.
   - `docs/architecture.md`: **how the code runs it**, naming the flow instead of retelling it.
   - `docs/features/<NN>-<slug>/`: the requirements and scenarios of **one feature**.
-- The map states intended behavior. Where the code differs, the step is a gap and the map describes today's effect.
-- When a map is written, the skill lists the passages in the Master PRD and the architecture guide that it now covers, with a shorter replacement for each. It edits those documents only when the user agrees or already asked for it.
+- The map states intended behavior. An intended step that does not exist is a gap, with today's effect. A step that exists but works wrongly keeps its owner, and the bug goes into the report.
+- A rule carried by any text that reaches the agent has the owner `prompt` and is not a gap.
+- When a map is written, the skill lists the passages in the Master PRD and the architecture guide that it now covers, with a shorter replacement for each. It edits those documents only when the user agrees or already asked for it, and then only deletes passages or replaces them with links. A fact that no other document holds stays where it is. An edited `verified` document moves to `in_review`.
 - The map holds no acceptance scenario counts, file paths or line numbers, except the names of the texts an agent sees.
 
 ### FR-03: `faber-init-flows` Skill
@@ -149,7 +153,9 @@ flowchart TD
 | **Checkout is behind the default branch** | Stop before writing and say so, unless the user chose the revision. |
 | **Product is not used by agents** | Leave out "What the Agent Sees" and the `prompt` and `agent` owners. |
 | **A rule is in a PRD but no text shows it to the agent** | Its owner is `GAP-XX`, with a row in Gaps. |
-| **Code and spec disagree** | Write the intended step as a gap and describe today's effect. |
+| **An intended step does not exist in the code** | Write it as a gap and describe today's effect. |
+| **A step exists but works wrongly** | Write the intended step with its owner and list the bug in the report. |
+| **Only some tools show a rule to the agent** | The owner is `prompt`, and the flow says where the rule is missing. |
 | **No document states the intent** | Write what the code does and list the step in the report for confirmation. |
 | **Master PRD or architecture guide is missing** | Continue from code, README and tests, and name the missing document in the report. |
 | **A map already exists** | Change only the affected parts and keep IDs and text people wrote. |
