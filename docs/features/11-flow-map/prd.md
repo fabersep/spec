@@ -8,96 +8,118 @@ last_updated: 2026-12-26
 
 # Flow Map (`docs/flows.md`) and `faber-init-flows` — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, user goals, functional requirements (`FR-01`–`FR-07`), boundaries, and edge cases for adding an optional repository flow and state map (`docs/flows.md`), its template, a dedicated lean synthesis skill (`faber-init-flows`), conditional cross-skill hooks, and companion pins (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`FLW-` prefix). Builds on `01-antigravity-spec-plugin`, `02-cli-installer-and-cross-model-discuss`, and `06-pins`.
+> **Purpose:** Defines an optional flow map for a repository (`docs/flows.md`), its template, the `faber-init-flows` skill that writes it, and the changes to existing skills and pins that keep it current (**WHAT** and **WHY**). Verification scenarios live in [acceptance_criteria.md](acceptance_criteria.md) (`FLW-` prefix). Builds on `01-antigravity-spec-plugin`, `02-cli-installer-and-cross-model-discuss` and `06-pins`.
 
 ---
 
 ## 1. Capability Scope Matrix
 
-| Capability | Target Release | Priority | Primary User / Caller | Status |
+Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
+
+| Capability | Stage | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Flow map template (`templates/flows.md`)** | Next release | `P0 (Must Have)` | Developer and agent documenting end-to-end flows and entity lifecycles | `Planned` |
-| **Dedicated synthesis skill (`faber-init-flows`)** | Next release | `P0 (Must Have)` | Developer and agent auditing or authoring `docs/flows.md` | `Planned` |
-| **Conditional cross-skill hooks (`master-prd`, `new-feature`, `discuss`, `pr-review`)** | Next release | `P0 (Must Have)` | Agent maintaining flow alignment during feature authoring and review | `Planned` |
-| **Companion template pin (`template-flows`) and `context`/`docs` pin updates** | Next release | `P0 (Must Have)` | Any agent editing or reading `docs/flows.md` | `Planned` |
+| **Flow map template** (`FR-01`, `FR-02`) | 1 (trial) | `P0 (Must Have)` | Developer and agent describing how a product behaves | `In Progress` |
+| **`faber-init-flows` skill** (`FR-03`) | 1 (trial) | `P0 (Must Have)` | Developer and agent writing or refreshing the map | `In Progress` |
+| **Checks in existing skills** (`FR-04`) | 2 (release) | `P0 (Must Have)` | Agent writing or reviewing a feature | `Planned` |
+| **Pins and documentation rules** (`FR-05`) | 2 (release) | `P0 (Must Have)` | Any agent reading or editing the map | `Planned` |
+| **Packaging and documentation** (`FR-06`, `FR-07`) | 2 (release) | `P0 (Must Have)` | Developer installing the package | `Planned` |
 
 ### Checked Concerns
 
 | Concern | Mark | Evidence or Reason |
 | :--- | :--- | :--- |
-| Repository files written automatically by `init` | `N/A` | Excluded by design (`NG-02`): `docs/flows.md` is created only when a developer runs `faber-init-flows` or writes the file by hand. |
+| Repository files written automatically by `init` | `N/A` | Excluded by design (`NG-02`): the map is created only when a developer runs `faber-init-flows` or writes the file by hand. |
 
 ---
 
 ## 2. Problem Statement & Value
 
 ### 2.1 Problem
-- Projects with stateful entities (such as tasks, orders, subscriptions, or sessions) or agent-governed workflows often specify each feature correctly in isolation while missing the whole process from start to end.
-- `docs/master-prd.md` §4 holds only short narrative journeys, `docs/architecture.md` §6 traces code execution rather than user or agent decisions, and feature PRDs describe one feature at a time. No document states what each entity status means, which transitions are allowed or forbidden, who enforces each transition, or what runtime text an agent actually sees.
-- Without a single flow and state map, test and acceptance-criteria effort clusters unevenly (for example, heavy setup coverage with thin lifecycle and handoff coverage), illegal state jumps go unnoticed, and decisions fall to agents by accident and vary across sessions.
+- Features are often correct one by one while the whole process, from start to end, was never looked at.
+- No current document says what a status means, when something enters or leaves it, who moves it, or what happens when a step is forgotten. The Master PRD holds short journeys, the architecture guide follows the code, and a feature PRD covers one feature.
+- Decisions that nobody assigned fall to the agent by accident and differ between sessions.
+- The same flow is described in several documents, at different depths, and the copies drift apart.
 
 ### 2.2 Expected Outcome
-- Stateful and agent-governed repositories have one compact, 1–2 page `docs/flows.md` showing end-to-end flows with spec/AC coverage balance, entity state transition tables and forbidden transitions, agent-visible enforcement surfaces, and explicit unowned gaps (`GAP-XX`).
-- Simple stateless libraries incur zero extra documentation or maintenance overhead because `docs/flows.md` is strictly opt-in.
-- Missing enforcement rules, unowned handoffs, and "ghost rules" (rules written in a PRD that no code enforces and no runtime prompt shows to the agent) surface before features are implemented.
-- Existing authoring and review skills keep `docs/flows.md` current automatically whenever the file exists in a repository.
+- One short document shows how the product behaves: the main flows, the meaning of each state, one owner for each step, and the steps nobody owns.
+- Missing rules are found before a feature is built.
+- A flow is described in one place. Other documents link to it and keep only what they alone say.
+- A product without states, longer flows or shared decisions gets no extra document.
 
 ---
 
 ## 3. Explicit Non-Goals
 
-- **NG-01 (Not Mandatory for Stateless Projects):** Repositories with no stateful domain entities, no multi-step cross-feature workflows, and no agent/human decision boundaries are not required to create `docs/flows.md`.
-- **NG-02 (No Automatic Scaffolding in `init`):** `faber-spec init` does not add a `--scaffold-flows` flag and does not create `docs/flows.md` inside target repositories.
-- **NG-03 (No External Diagram Toolchains or Dependencies):** No BPMN XML, D2, Structurizr, LikeC4, or statechart runtime libraries are added. `docs/flows.md` uses plain Markdown tables and optional inline Mermaid only, keeping zero runtime dependencies.
-- **NG-04 (No Mechanical Linter CLI in v1):** A standalone CLI validator script for `docs/flows.md` is deferred; v1 validates structure through template discipline, skill self-checks, and package tests.
-- **NG-05 (No Duplication Across Constitution Docs):** `docs/flows.md` does not repeat module/code internals from `docs/architecture.md`, product vision/KPIs from `docs/master-prd.md`, or detailed `FR-XX`/`AC-XX` specifications from `docs/features/`.
+- **NG-01 (Not for every project):** A repository with nothing that has a status, no flow across features or actors, and no decisions shared between an agent and a person needs no map.
+- **NG-02 (No scaffolding by `init`):** `faber-spec init` neither creates `docs/flows.md` nor gets a flag for it.
+- **NG-03 (No diagram toolchain):** The map is plain Markdown with optional Mermaid. No other notation, library or build step.
+- **NG-04 (No separate checker command):** Structure is checked by the skill and by package tests.
+- **NG-05 (Not a bug list or a code guide):** Bugs, outdated documents, file paths and line numbers stay out of the map.
+- **NG-06 (No promise of less text overall):** The map removes repeated flow descriptions. It does not shorten feature specs or the architecture concern catalog.
 
 ---
 
 ## 4. Functional Requirements
 
-### FR-01: Flow Map Template (`templates/flows.md`)
-- The package ships `templates/flows.md` with standard FaberSEP frontmatter (`id: project.flows`, `type: flows`, `status`, `last_updated`) and four concise sections targeting 1–2 pages:
-  1. **End-to-End Flows & Coverage:** One compact table listing `Flow ID` (`FL-XX`), flow name, user/system trigger, numbered main steps, visible outcome, and linked feature specs with acceptance-criteria counts.
-  2. **Entity State Lifecycles:** One subsection per stateful domain entity containing an optional compact Mermaid `stateDiagram-v2` overview, a canonical state-transition table (`From`, `Trigger / Action`, `To`, `Guard / Precondition`, `Owner`, `If Skipped / Fails`), and an explicit **Forbidden transitions** list.
-  3. **Agent-Visible Enforcement Surfaces** *(optional — omitted when a project is not used by agents)*: One table mapping each `prompt`-owned rule to its surface ID (`§3.X`), rule covered, surface kind (pin, server instructions, tool description, hook, or entry file), optional target engine/platform, exact repository path, and verification mark (`Yes` or `Missing (GAP-XX)`).
-  4. **Unowned Steps & Flow Gaps:** One table listing every `GAP-XX` where a flow step, transition, or forbidden jump has no verified owner or runtime surface, along with its impact.
-- The `Owner` column uses one closed vocabulary: `code` (software enforces or blocks), `prompt` (runtime text shown to the agent, citing a surface ID in §3), `agent` (deliberate bounded agent discretion), `human` (user or owner action/approval), or `GAP-XX` (unowned).
-- A repository-local `docs/templates/flows.md` overrides the shipped template, matching the template lookup rule of the other FaberSEP templates.
+### FR-01: Flow Map Template
+- The template has standard FaberSEP frontmatter (`id: project.flows`, `type: flows`) and five sections in this order:
+  1. **Who Decides:** the closed set of owners: `code`, `prompt`, `agent`, `person`, `external` and `GAP-XX`.
+  2. **States:** for each thing that has a status, a table with the meaning of each state, when it is entered, when it is left and who moves it. A small Mermaid diagram is optional. A second table lists moves that must not happen, with who stops each one and what happens on an attempt.
+  3. **Flows:** one subsection per flow (`F-XX`) with its start, its visible result, links to its feature specs, a table of steps with one owner each, and what happens when a step is forgotten or fails.
+  4. **What the Agent Sees:** each text that reaches the agent, when it does, and the rules it carries.
+  5. **Gaps:** each step, move or rule that nobody owns, and its effect today.
+- Sections 2 and 4 are left out when they do not apply.
+- Only `code` counts as refusing a move. A move that a text merely asks the agent to avoid is shown as one that nothing stops.
+- The state table is the source of truth when it and the diagram disagree.
+- A repository's own `docs/templates/flows.md` replaces the shipped template.
 
-### FR-02: Conditional Applicability & Single-Owner Boundary
-- `docs/flows.md` is opt-in and applies only when a repository has at least one of: stateful domain entities, multi-step workflows spanning multiple features or actors, or explicit agent/human decision boundaries.
-- Responsibilities across repository documentation stay strictly partitioned (one owner per fact):
-  - `docs/master-prd.md` owns **what and why** (vision, personas, concise journey summaries linking to `docs/flows.md`, capabilities, non-goals, KPIs).
-  - `docs/flows.md` owns **who decides what and in what order** (end-to-end flows, entity transition rules, forbidden transitions, enforcement surfaces, flow-to-AC coverage balance).
-  - `docs/architecture.md` owns **how the code executes it** (components, modules, code pipelines, storage, rules for new code).
-  - `docs/features/<NN>-<slug>/` owns **one feature's** `FR-XX` requirements and `AC-XX` verification scenarios.
+### FR-02: One Place for Each Fact
+- Each document owns one kind of fact:
+  - `docs/master-prd.md`: **what** the product is for and **why**, with journeys in a few lines that link to the map.
+  - `docs/flows.md`: **how the product behaves** and **who decides**.
+  - `docs/architecture.md`: **how the code runs it**, naming the flow instead of retelling it.
+  - `docs/features/<NN>-<slug>/`: the requirements and scenarios of **one feature**.
+- The map states intended behavior. Where the code differs, the step is a gap and the map describes today's effect.
+- When a map is written, the skill lists the passages in the Master PRD and the architecture guide that it now covers, with a shorter replacement for each. It edits those documents only when the user agrees or already asked for it.
+- The map holds no acceptance scenario counts, file paths or line numbers, except the names of the texts an agent sees.
 
-### FR-03: Dedicated Synthesis Skill (`faber-init-flows`)
-- The package ships a standalone synthesis skill at `skills/faber-init-flows/SKILL.md` kept concise (`<= 80` lines per the skill design methodology) and installed alongside the other `faber-*` skills by `faber-spec init`.
-- **Applicability gate (Step 0):** Before gathering deep evidence or writing files, the skill checks whether the project has stateful entities, multi-step cross-feature flows, or agent/human decision boundaries. For a stateless library or utility where none apply, it recommends skipping `docs/flows.md` and stops without creating a file unless the owner insists.
-- **Brownfield synthesis:** Inspects `docs/master-prd.md`, `docs/features/*/acceptance_criteria.md` (for flow-to-AC counts), state definitions and transition guards in source code, and agent-facing prompt/hook/pin surfaces; writes `docs/flows.md` grounded strictly in verified evidence and marks unowned transitions or missing runtime surfaces as `GAP-XX`.
-- **Greenfield authoring:** Follows the talk-first gate and presents a short outline of flows, stateful entities, and decision boundaries for explicit owner confirmation before writing `docs/flows.md`.
-- **Refresh mode:** When `docs/flows.md` already exists, preserves existing `FL-XX` and `GAP-XX` IDs, human-written notes, and unaffected sections; updates only changed flows, transitions, surfaces, or coverage counts; applies the `rules/documentation-rules.md` §4 status rule (moving `verified` or `stale` to `in_review` on substantive changes, never back to `draft`).
+### FR-03: `faber-init-flows` Skill
+- The skill stays within 80 lines.
+- **Is a map useful:** the skill recommends no map and writes nothing when none of the conditions in `NG-01` is met, unless the user insists.
+- **Current code:** it compares the checkout with the remote default branch and stops before writing when commits are missing, unless the user chose that revision.
+- **Existing code:** it follows each flow from the user's action to the visible result. It assigns `code` only to a check or action it has read, and `prompt` only to a text that reaches the agent at runtime.
+- **No code yet:** it writes only after the flows were talked through and the user confirmed a short outline.
+- **Refresh:** it changes only what is affected, keeps IDs and text people wrote, and moves `verified` or `stale` to `in_review` when the meaning changes.
+- **Walk-through:** after writing, it goes through each flow once without a problem and once interrupted, and corrects unclear steps.
+- **Report:** outside the map, it gives the revision used, evidence for each `code` and `prompt` owner, steps to confirm, gaps, acceptance scenarios per flow, replaceable passages with word counts, and findings that do not belong in the map.
 
-### FR-04: Conditional Cross-Skill Hooks
-- Existing skills inspect or update `docs/flows.md` **only when `docs/flows.md` already exists** in the repository (zero extra prompts or steps when absent):
-  - `faber-init-master-prd`: keeps §4 concise and links to `docs/flows.md` when present rather than duplicating state tables or enforcement matrices.
-  - `faber-new-feature`: during the Step 3 gap check, checks `docs/flows.md` when present for affected flows, state transitions, or ownership changes; in Step 4, updates `docs/flows.md` in the same change when the new or updated feature alters a flow, transition, forbidden jump, or enforcement owner.
-  - `faber-discuss`: during spec review, checks that proposed requirements and scenarios do not contradict `docs/flows.md` transitions, forbidden transitions, or enforcement owners, and do not leave new lifecycle steps unowned.
-  - `faber-pr-review`: checks that code and spec changes do not violate documented transitions, forbidden jumps, or runtime prompt surfaces in `docs/flows.md`, and flags flow-map drift when code changes alter documented behavior without updating `docs/flows.md`.
+### FR-04: Checks in Existing Skills
+- These apply only when `docs/flows.md` exists. Otherwise the skills behave as before and do not mention it.
+  - `faber-init-master-prd`: keeps journeys short and links to the map.
+  - `faber-init-arch`: names the flow from the map and describes only the components that run it.
+  - `faber-new-feature`: checks which flows, states and owners a feature changes, and updates the map in the same change.
+  - `faber-discuss`: raises a finding when a spec contradicts the map or adds a step without an owner.
+  - `faber-pr-review`: raises a finding when a change contradicts the map or changes a flow without updating it.
 
-### FR-05: Companion Pins and Governance Rules
-- The package ships `templates/flows.pin.md` declaring `pin-id: template-flows` with `pin-default: on`, matching the pattern of the four existing document template pins: triggers when writing or restructuring `docs/flows.md` and points to `~/.faber/spec/templates/flows.md` (with `docs/templates/flows.md` override).
-- `rules/project-context.md` widens the `context` pin rule to include `docs/flows.md` (when present) alongside `docs/master-prd.md` and `docs/architecture.md`, and documents `docs/flows.md` as part of the project constitution when present.
-- `rules/documentation-rules.md` adds `docs/flows.md` to the `docs` pin condition, canonical layout (§3), and status lifecycle refresh rule (§4).
+### FR-05: Pins and Documentation Rules
+- A default-on `template-flows` pin points to the template when an agent writes or restructures `docs/flows.md`, like the pins of the other document templates.
+- The `context` pin and `rules/project-context.md` name `docs/flows.md` as part of the project's constitution when it exists.
+- `rules/documentation-rules.md` adds the map to the `docs` pin condition, the layout, the separation of concerns and the status lifecycle.
 
-### FR-06: Documentation and Package Integration
-- The skill is registered in package metadata (`plugin.json` and installer skill list) and documented in `docs/skills/faber-init-flows.md`, `docs/skills/README.md`, `README.md`, and `docs/guide.md`.
-- `faber-spec uninstall` never deletes `docs/flows.md` inside user repositories (consistent with all other `docs/` files).
+### FR-06: Packaging and Documentation
+- The skill and the template move from `experimental/` into the package. The skill is installed with the others and listed in the skill guide, the README and the user guide.
+- `faber-spec uninstall` leaves `docs/flows.md` in user repositories untouched.
 
 ### FR-07: Contracts Updated With This Change
-- The implementation change updates `docs/features/06-pins/` (adding `template-flows` to the default-on pin list and updating the measured default-on pins token estimate and its reference-version test) and `docs/master-prd.md` (updating the skill count, capability overview, and default-on pin token estimate) so no specification contradicts another.
+- The same change updates `06-pins` (default-on list and measured token estimate) and `docs/master-prd.md` (skill count, capability overview and token estimate).
+
+### FR-08: Trial Before Release
+- Until the trial passes, the skill and the template live under `experimental/`, which is not in the npm package and is not installed.
+- The trial has two parts, each run once and repeated only after a fix:
+  1. **Output check:** the skill runs on two different kinds of project, one used by agents and one not. A reviewer checks the map against the current code.
+  2. **Reader check:** a low-cost model answers the same questions about the first project twice, once with the old documents and once with the map and the shortened documents.
+- The trial passes when no owner or gap in the maps is wrong after fixes, and the reader check gives at least as many correct answers from less text read.
+- If the output check passes and the reader check does not, the owner decides whether to release the map without the claim that it reduces reading.
 
 ---
 
@@ -105,14 +127,16 @@ last_updated: 2026-12-26
 
 ```mermaid
 flowchart TD
-    A["Developer runs faber-init-flows"] --> B{"Stateful entities, multi-step flows, or agent/human decisions?"}
-    B -->|No| C["Recommend skipping docs/flows.md and stop"]
-    B -->|Yes| D{"Existing repository code/docs?"}
-    D -->|Greenfield| E["Confirm short flow & entity outline with owner"]
-    D -->|Brownfield| F["Inspect specs, AC counts, code guards & prompt surfaces"]
-    E --> G["Write or refresh docs/flows.md with closed Owner set & GAP-XX rows"]
-    F --> G
-    G --> H["Future faber-new-feature / faber-discuss / faber-pr-review runs check & keep docs/flows.md in sync"]
+    A["User runs faber-init-flows"] --> B{"Is a map useful?"}
+    B -->|No| C["Recommend no map and stop"]
+    B -->|Yes| D{"Is there code?"}
+    D -->|No| E["Confirm a short outline"]
+    D -->|Yes| F{"Is the checkout current?"}
+    F -->|No| G["Stop and tell the user"]
+    F -->|Yes| H["Follow flows and states through the code"]
+    E --> I["Write the map and walk through it"]
+    H --> I
+    I --> J["Report evidence, gaps and replaceable passages"]
 ```
 
 ---
@@ -121,14 +145,15 @@ flowchart TD
 
 | Condition | Expected System Response |
 | :--- | :--- |
-| **Stateless library or single-purpose utility** | Step 0 applicability gate advises skipping `docs/flows.md` and creates no file unless explicitly requested. |
-| **Project is not used by AI agents (e.g., standard mobile/web app)** | §3 (`Agent-Visible Enforcement Surfaces`) is cleanly omitted; `Owner` column still distinguishes `code`, `human`, and `GAP-XX`. |
-| **A transition is marked `prompt` but no file in the repo actually shows that rule to the agent** | Recorded as `Missing (GAP-XX)` in §3 and logged in §4 (`Unowned Steps & Flow Gaps`) rather than silently marked verified. |
-| **`docs/master-prd.md` or `docs/architecture.md` is absent** | Brownfield `faber-init-flows` synthesizes from source code, tests, and prompt/config files, recording missing product context as `GAP-XX`. |
-| **`docs/flows.md` already exists with human notes** | Refresh mode preserves `FL-XX` / `GAP-XX` IDs, human notes, and untouched sections; moves `verified`/`stale` to `in_review` on substantive changes. |
-| **Repository provides `docs/templates/flows.md`** | Local template overrides `~/.faber/spec/templates/flows.md` in both `faber-init-flows` and the `template-flows` pin. |
-| **`docs/flows.md` does not exist in the repository** | `faber-init-master-prd`, `faber-new-feature`, `faber-discuss`, and `faber-pr-review` skip flow-map checks silently with zero extra prompts. |
-| **Mermaid diagram and transition table disagree** | The Markdown transition table is the canonical source of truth; the skill self-check reconciles the diagram to match the table before finishing. |
+| **Nothing that needs a map** | Recommend no map and create no file, unless the user insists. |
+| **Checkout is behind the default branch** | Stop before writing and say so, unless the user chose the revision. |
+| **Product is not used by agents** | Leave out "What the Agent Sees" and the `prompt` and `agent` owners. |
+| **A rule is in a PRD but no text shows it to the agent** | Its owner is `GAP-XX`, with a row in Gaps. |
+| **Code and spec disagree** | Write the intended step as a gap and describe today's effect. |
+| **No document states the intent** | Write what the code does and list the step in the report for confirmation. |
+| **Master PRD or architecture guide is missing** | Continue from code, README and tests, and name the missing document in the report. |
+| **A map already exists** | Change only the affected parts and keep IDs and text people wrote. |
+| **No template can be read** | Stop before writing and report the paths checked. |
 
 ---
 
@@ -136,10 +161,11 @@ flowchart TD
 
 | Decision | Rejected option(s) | Reason | Link |
 | :--- | :--- | :--- | :--- |
-| Separate optional file (`docs/flows.md`) | Expanding `docs/master-prd.md` §4 with state and ownership tables | Keeps `docs/master-prd.md` focused on vision and lets agents load flow/state matrices only when needed, with zero cost to stateless repos. | private |
-| Dedicated lean skill (`faber-init-flows`) | Adding a flow-map step inside `faber-init-master-prd` | Flow mapping audits code guards, AC distribution, and runtime prompt surfaces independently; folding it in would bloat `faber-init-master-prd` and force touching the Master PRD to refresh flows. | private |
-| Hybrid format: optional small Mermaid diagram + canonical Markdown tables | Pure Mermaid, YAML state machines, or BPMN 2.0 XML | Markdown tables give the highest parsing accuracy across both frontier and small models for guards and ownership, while compact Mermaid gives humans 5-second visual orientation with zero build tools. | private |
-| Conditional opt-in applicability | Mandatory `docs/flows.md` for every repository | Avoids maintenance overhead and stale boilerplate on simple stateless libraries. | private |
+| Separate optional file (`docs/flows.md`) | A longer journeys section in the Master PRD | The Master PRD stays about purpose, and projects that need no map pay nothing. | private |
+| Dedicated skill | A step inside `faber-init-master-prd` | Refreshing the flows must not mean touching the Master PRD. | private |
+| Steps as rows with one owner each | One wide table with all steps of a flow in one cell | A step without an owner is hidden when steps share a cell, and finding it is the purpose of the map. | private |
+| Evidence and scenario counts in the report | A column in the map | They go out of date with the next change, and they fill the map with code details. | private |
+| Trial under `experimental/` first | Releasing template, skill, checks and pins together | The format is unproven, and changing it later would mean changing every skill that reads it. | private |
 
 ---
 
@@ -147,7 +173,8 @@ flowchart TD
 
 | ID | Question / Dependency | Impact | Status |
 | :--- | :--- | :--- | :--- |
-| **DEP-01** | `06-pins` default-on pin list and measured token-size test must be updated in the same implementation pull request when `template-flows` and `context`/`docs` pin updates land (`FR-07`). | Packaging / CI | `Tracked` |
+| **DEP-01** | `06-pins` default-on list and token-size test change in the same pull request as the pins (`FR-07`). | Packaging / CI | `Tracked` |
+| **DEP-02** | Stage 2 waits for the trial result (`FR-08`). | Release | `Open` |
 
 ---
 

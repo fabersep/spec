@@ -8,7 +8,7 @@ last_updated: 2026-12-26
 
 # Flow Map (`docs/flows.md`) and `faber-init-flows` — Acceptance Criteria (BDD)
 
-> **Purpose:** Defines the testable behavioral contract for `templates/flows.md`, `faber-init-flows`, conditional cross-skill hooks, and companion pins using atomic **GIVEN / WHEN / THEN** scenarios. Serves as the shared verification truth for developers, reviewers, and coding agents. Discussions and approvals of these scenarios are recorded in the PRD's **Review & Approval Record** ([prd.md](prd.md)), not here.
+> **Purpose:** Defines the testable behavioral contract for the flow map template, `faber-init-flows`, the checks in existing skills and the pins, using atomic **GIVEN / WHEN / THEN** scenarios. Discussions and approvals of these scenarios are recorded in the PRD's **Review & Approval Record** ([prd.md](prd.md)), not here.
 
 ---
 
@@ -18,149 +18,213 @@ last_updated: 2026-12-26
 
 | Scenario ID | Requirement | Group | Summary | Status | Evidence |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `FLW-01` | `FR-01` | Packaging | `templates/flows.md` ships with standard frontmatter, all four sections in order, and closed `Owner` vocabulary | `Pending` | `—` |
-| `FLW-02` | `FR-01` | Boundary | Repository-local `docs/templates/flows.md` takes precedence over the shipped template | `Pending` | `—` |
-| `FLW-03` | `FR-02` | Happy Path | `docs/flows.md` defines flows, states, and enforcement owners without duplicating architecture internals or feature PRDs | `Pending` | `—` |
-| `FLW-04` | `FR-03` | Packaging | `faber-init-flows` is installed alongside the other skills by `faber-spec init` with zero files written into the active repository | `Pending` | `—` |
-| `FLW-21` | `FR-03` | Packaging | `skills/faber-init-flows/SKILL.md` stays within the 80-line synthesis skill budget | `Pending` | `—` |
-| `FLW-05` | `FR-03` | Boundary | `faber-init-flows` advises skipping `docs/flows.md` and writes no file on a stateless library | `Pending` | `—` |
-| `FLW-06` | `FR-03` | Happy Path | Brownfield `faber-init-flows` synthesizes `docs/flows.md` with verified AC coverage counts, transition guards, and runtime surfaces | `Pending` | `—` |
-| `FLW-07` | `FR-03` | Error Handling | Brownfield `faber-init-flows` marks a `prompt`-owned rule with no runtime file surface as `Missing (GAP-XX)` in §3 and §4 | `Pending` | `—` |
-| `FLW-08` | `FR-03` | Boundary | Greenfield `faber-init-flows` stops after presenting a short outline and writes `docs/flows.md` only after explicit owner confirmation | `Pending` | `—` |
-| `FLW-09` | `FR-03` | Boundary | Refreshing an existing `docs/flows.md` preserves `FL-XX`/`GAP-XX` IDs and human notes while moving `verified` to `in_review` on substantive changes | `Pending` | `—` |
-| `FLW-10` | `FR-03` | Boundary | Non-agent projects omit §3 (`Agent-Visible Enforcement Surfaces`) cleanly without leaving broken placeholders | `Pending` | `—` |
-| `FLW-11` | `FR-04` | Happy Path | When `docs/flows.md` exists, `faber-init-master-prd` keeps §4 concise and links to `docs/flows.md` | `Pending` | `—` |
-| `FLW-12` | `FR-04` | Happy Path | When `docs/flows.md` exists, `faber-new-feature` checks affected flows in Step 3 and updates `docs/flows.md` when a feature changes a flow or transition | `Pending` | `—` |
-| `FLW-13` | `FR-04` | Happy Path | When `docs/flows.md` exists, `faber-discuss` flags spec proposals that contradict documented transitions or leave new lifecycle steps unowned | `Pending` | `—` |
-| `FLW-14` | `FR-04` | Happy Path | When `docs/flows.md` exists, `faber-pr-review` flags code changes that violate a forbidden transition or alter flow behavior without updating `docs/flows.md` | `Pending` | `—` |
-| `FLW-15` | `FR-04` | Boundary | When `docs/flows.md` is absent, existing skills skip flow-map steps silently with zero extra prompts | `Pending` | `—` |
-| `FLW-16` | `FR-05` | Packaging | `templates/flows.pin.md` declares default-on `template-flows` pin pointing to `~/.faber/spec/templates/flows.md` with repo-local override | `Pending` | `—` |
-| `FLW-17` | `FR-05` | Packaging | `rules/project-context.md` (`context` pin) includes `docs/flows.md` when present | `Pending` | `—` |
-| `FLW-22` | `FR-05` | Packaging | `rules/documentation-rules.md` (`docs` pin, §3 layout, and §4 lifecycle) includes `docs/flows.md` | `Pending` | `—` |
-| `FLW-18` | `FR-06` | Packaging | Skill guide, skills index, README, user guide, and package metadata list `faber-init-flows` consistently | `Pending` | `—` |
-| `FLW-19` | `FR-06` | Boundary | `faber-spec uninstall` leaves `docs/flows.md` untouched inside user repositories | `Pending` | `—` |
-| `FLW-20` | `FR-07` | Packaging | Default-on pins token-size test and `docs/master-prd.md` reflect the updated default-on pin block and skill count | `Pending` | `—` |
+| `FLW-01` | `FR-01` | Packaging | The template has the five sections in order | `Pending` | `—` |
+| `FLW-02` | `FR-01` | Boundary | A repository's own template is used | `Pending` | `—` |
+| `FLW-03` | `FR-01` | Happy Path | Every step and move has one owner | `Pending` | `—` |
+| `FLW-04` | `FR-01` | Happy Path | Each state has a meaning and a way in and out | `Pending` | `—` |
+| `FLW-05` | `FR-01` | Boundary | A rule that is only a text does not count as a refusal | `Pending` | `—` |
+| `FLW-06` | `FR-01` | Boundary | A product without agents gets no agent section | `Pending` | `—` |
+| `FLW-07` | `FR-02` | Boundary | The map holds no code details | `Pending` | `—` |
+| `FLW-08` | `FR-02` | Error Handling | A difference between spec and code becomes a gap | `Pending` | `—` |
+| `FLW-09` | `FR-02` | Happy Path | Repeated passages are listed and not edited | `Pending` | `—` |
+| `FLW-10` | `FR-03` | Packaging | The skill stays within its size | `Pending` | `—` |
+| `FLW-11` | `FR-03` | Boundary | No map for a project that needs none | `Pending` | `—` |
+| `FLW-12` | `FR-03` | Error Handling | An outdated checkout stops the run | `Pending` | `—` |
+| `FLW-13` | `FR-03` | Error Handling | A rule that never reaches the agent becomes a gap | `Pending` | `—` |
+| `FLW-14` | `FR-03` | Boundary | Without code, the outline is confirmed first | `Pending` | `—` |
+| `FLW-15` | `FR-03` | Boundary | A refresh keeps IDs and human text | `Pending` | `—` |
+| `FLW-16` | `FR-03` | Boundary | A refresh that changes the meaning needs review again | `Pending` | `—` |
+| `FLW-17` | `FR-03` | Happy Path | Every enforced step has evidence in the report | `Pending` | `—` |
+| `FLW-18` | `FR-04` | Happy Path | The Master PRD links to the map | `Pending` | `—` |
+| `FLW-19` | `FR-04` | Happy Path | The architecture guide names flows from the map | `Pending` | `—` |
+| `FLW-20` | `FR-04` | Happy Path | A new feature updates the map | `Pending` | `—` |
+| `FLW-21` | `FR-04` | Happy Path | A spec that contradicts the map gets a finding | `Pending` | `—` |
+| `FLW-22` | `FR-04` | Happy Path | A code change that contradicts the map gets a finding | `Pending` | `—` |
+| `FLW-23` | `FR-04` | Boundary | Nothing changes without a map | `Pending` | `—` |
+| `FLW-24` | `FR-05` | Packaging | The template pin is on by default | `Pending` | `—` |
+| `FLW-25` | `FR-05` | Packaging | The context pin names the map | `Pending` | `—` |
+| `FLW-26` | `FR-05` | Packaging | The documentation rules include the map | `Pending` | `—` |
+| `FLW-27` | `FR-06` | Packaging | `init` installs the skill | `Pending` | `—` |
+| `FLW-28` | `FR-06` | Packaging | The user documentation lists the skill | `Pending` | `—` |
+| `FLW-29` | `FR-06` | Boundary | `uninstall` keeps the map | `Pending` | `—` |
+| `FLW-30` | `FR-07` | Packaging | Stated numbers match the package | `Pending` | `—` |
+| `FLW-31` | `FR-08` | Boundary | The trial version is not shipped | `Pending` | `—` |
+| `FLW-32` | `FR-08` | Happy Path | The maps are correct | `Pending` | `—` |
+| `FLW-33` | `FR-08` | Happy Path | The map helps a reader | `Pending` | `—` |
 
 ---
 
 ## 2. Detailed BDD Scenarios
 
-### Group A: Template & Packaging
+### Group A: Template
 
-#### Scenario FLW-01: Shipped `templates/flows.md` structure and closed vocabulary
-- **GIVEN:** An installed `@fabersep/spec` package
-- **WHEN:** `templates/flows.md` is inspected
-- **THEN:** It contains FaberSEP frontmatter (`id: project.flows`, `type: flows`, `status`, `last_updated`), the four sections in order (End-to-End Flows & Coverage, Entity State Lifecycles with optional Mermaid and Forbidden transitions, optional Agent-Visible Enforcement Surfaces, Unowned Steps & Flow Gaps), and explicitly defines the closed `Owner` set (`code`, `prompt`, `agent`, `human`, `GAP-XX`).
+#### Scenario FLW-01: The template has the five sections in order
+- **GIVEN:** The flow map template
+- **WHEN:** It is inspected
+- **THEN:** It has the frontmatter of `FR-01` and the sections Who Decides, States, Flows, What the Agent Sees and Gaps, in that order.
 
-#### Scenario FLW-02: Repository-local template override
-- **GIVEN:** A repository containing its own `docs/templates/flows.md`
-- **WHEN:** An agent runs `faber-init-flows` or follows the `template-flows` pin to write `docs/flows.md`
-- **THEN:** The repository's `docs/templates/flows.md` is followed instead of `~/.faber/spec/templates/flows.md`.
+#### Scenario FLW-02: A repository's own template is used
+- **GIVEN:** A repository with its own `docs/templates/flows.md`
+- **WHEN:** `faber-init-flows` writes a new map
+- **THEN:** The map follows the repository's template.
 
-#### Scenario FLW-04: `faber-init-flows` installation via `faber-spec init`
-- **GIVEN:** A clean throwaway home folder (`FABER_USER_HOME`) inside a Git repository
-- **WHEN:** `faber-spec init --yes` runs
-- **THEN:** `faber-init-flows` is installed alongside the other `faber-*` skills and zero files are created in the active repository.
+### Group B: Writing a map
 
-#### Scenario FLW-21: `faber-init-flows` line budget
-- **GIVEN:** The shipped `skills/faber-init-flows/SKILL.md`
-- **WHEN:** Its line count is measured
-- **THEN:** The file is at most 80 lines long.
+#### Scenario FLW-03: Every step and move has one owner
+- **GIVEN:** A repository whose flows include steps done by code, by a person and by nobody
+- **WHEN:** `faber-init-flows` writes the map
+- **THEN:** Every step and every move has exactly one owner from the closed set.
 
-#### Scenario FLW-16: Companion `template-flows` pin declaration
-- **GIVEN:** An installed `@fabersep/spec` package with default pins enabled
-- **WHEN:** The default-on pin block is rendered
-- **THEN:** It includes `template-flows` triggering when writing or restructuring `docs/flows.md`, pointing to `~/.faber/spec/templates/flows.md` with `docs/templates/flows.md` as the repository override.
+#### Scenario FLW-04: Each state has a meaning and a way in and out
+- **GIVEN:** A repository in which something has a status
+- **WHEN:** `faber-init-flows` writes the map
+- **THEN:** Every state has a meaning, an entry condition, an exit condition or "Final", and an owner.
 
-#### Scenario FLW-17: `context` pin includes `docs/flows.md`
-- **GIVEN:** The shipped `rules/project-context.md`
-- **WHEN:** Its `context` pin metadata and constitution guidance are inspected
-- **THEN:** `docs/flows.md` (when present) is named alongside `docs/master-prd.md` and `docs/architecture.md`.
+#### Scenario FLW-05: A rule that is only a text does not count as a refusal
+- **GIVEN:** A move that an instruction tells the agent to avoid and that the code accepts
+- **WHEN:** `faber-init-flows` writes the map
+- **THEN:** The move is shown as one that nothing stops.
 
-#### Scenario FLW-22: `docs` governance rules include `docs/flows.md`
-- **GIVEN:** The shipped `rules/documentation-rules.md`
-- **WHEN:** Its `docs` pin condition, canonical layout (§3), and status lifecycle refresh rules (§4) are inspected
-- **THEN:** All three include `docs/flows.md`.
+#### Scenario FLW-06: A product without agents gets no agent section
+- **GIVEN:** A product with states that no agent uses
+- **WHEN:** `faber-init-flows` writes the map
+- **THEN:** The map has no "What the Agent Sees" section and no `prompt` or `agent` owner.
 
-#### Scenario FLW-18: Documentation and metadata alignment
-- **GIVEN:** The completed implementation of `11-flow-map`
-- **WHEN:** `docs/skills/faber-init-flows.md`, `docs/skills/README.md`, `README.md`, `docs/guide.md`, and `plugin.json` are inspected
-- **THEN:** Every file lists `faber-init-flows` consistently with the shipped skill name and purpose.
+#### Scenario FLW-07: The map holds no code details
+- **GIVEN:** An existing repository with code and feature specs
+- **WHEN:** `faber-init-flows` writes the map
+- **THEN:** The map has no line numbers, function names or scenario counts, and names files only in "What the Agent Sees".
 
-#### Scenario FLW-20: Pin token-budget and Master PRD contract sync
-- **GIVEN:** The updated default-on pins block including `template-flows` and the widened `context`/`docs` pin text
-- **WHEN:** The package test suite runs
-- **THEN:** The default-on pin token measurement test passes and matches the token estimate and skill count documented in `docs/master-prd.md` and `06-pins`.
+#### Scenario FLW-08: A difference between spec and code becomes a gap
+- **GIVEN:** A feature spec that requires a step the code does not perform
+- **WHEN:** `faber-init-flows` writes the map
+- **THEN:** The step has a `GAP-XX` owner and a row in Gaps with today's effect.
 
----
+#### Scenario FLW-09: Repeated passages are listed and not edited
+- **GIVEN:** A Master PRD that describes a flow the new map covers, and a user who has not asked for other documents to change
+- **WHEN:** `faber-init-flows` finishes
+- **THEN:** The report lists the passage with a shorter replacement, and the Master PRD is unchanged.
 
-### Group B: `faber-init-flows` Synthesis, Greenfield & Refresh
+#### Scenario FLW-10: The skill stays within its size
+- **GIVEN:** The `faber-init-flows` skill file
+- **WHEN:** Its lines are counted
+- **THEN:** It has at most 80 lines.
 
-#### Scenario FLW-03: Clean single-owner separation
-- **GIVEN:** A stateful repository with `docs/master-prd.md`, `docs/architecture.md`, and feature specs under `docs/features/`
-- **WHEN:** `faber-init-flows` creates `docs/flows.md`
-- **THEN:** `docs/flows.md` records end-to-end flows, entity state transitions, forbidden transitions, and enforcement owners without copying module internals from `docs/architecture.md` or full `FR-XX`/`AC-XX` text from `docs/features/`.
+#### Scenario FLW-11: No map for a project that needs none
+- **GIVEN:** A small library without states, longer flows or shared decisions
+- **WHEN:** A developer runs `faber-init-flows`
+- **THEN:** The skill recommends no map and creates no file.
 
-#### Scenario FLW-05: Stateless library applicability gate
-- **GIVEN:** A small stateless utility library with no entity lifecycles, no multi-step cross-feature workflows, and no agent/human decision boundaries
-- **WHEN:** A developer invokes `faber-init-flows`
-- **THEN:** The skill advises skipping `docs/flows.md` and creates no file on disk.
+#### Scenario FLW-12: An outdated checkout stops the run
+- **GIVEN:** A checkout that is missing commits of the remote default branch
+- **WHEN:** A developer runs `faber-init-flows` without choosing a revision
+- **THEN:** The skill reports that the checkout is behind and creates no file.
 
-#### Scenario FLW-06: Brownfield synthesis grounded in evidence
-- **GIVEN:** An existing stateful repository with source code guards, feature acceptance criteria files, and agent-facing prompt/hook files
-- **WHEN:** `faber-init-flows` runs in brownfield mode
-- **THEN:** `docs/flows.md` lists verified flow-to-AC counts in §1, cites real code guards or verified §3 surface IDs in §2, and maps each `prompt`-owned rule to an existing repository path in §3.
+#### Scenario FLW-13: A rule that never reaches the agent becomes a gap
+- **GIVEN:** A PRD with a rule for agents that neither the code enforces nor any runtime text shows
+- **WHEN:** `faber-init-flows` writes the map
+- **THEN:** The rule has a `GAP-XX` owner and a row in Gaps.
 
-#### Scenario FLW-07: Detection of unverified "ghost rules"
-- **GIVEN:** A repository whose PRD states a workflow rule for agents, where neither source code enforces the rule nor any runtime prompt/pin/hook file shows it to agents
-- **WHEN:** `faber-init-flows` synthesizes `docs/flows.md`
-- **THEN:** The rule is marked `Missing (GAP-XX)` in §3 and recorded as an unowned gap row in §4 rather than marked verified.
+#### Scenario FLW-14: Without code, the outline is confirmed first
+- **GIVEN:** A repository without code, and flows that were talked through in chat
+- **WHEN:** A developer runs `faber-init-flows`
+- **THEN:** The skill shows a short outline and creates no file before an explicit yes.
 
-#### Scenario FLW-08: Greenfield outline confirmation gate
-- **GIVEN:** A greenfield repository with no source code yet
-- **WHEN:** A developer asks `faber-init-flows` to create `docs/flows.md`
-- **THEN:** The skill stops before creating any file, presents a concise outline of flows, stateful entities, and decision boundaries, and writes `docs/flows.md` only after explicit owner confirmation.
+#### Scenario FLW-15: A refresh keeps IDs and human text
+- **GIVEN:** A map with IDs and a note a person wrote, and one changed flow in the code
+- **WHEN:** `faber-init-flows` refreshes the map
+- **THEN:** Only the parts about the changed flow differ, and the IDs and the note are unchanged.
 
-#### Scenario FLW-09: Safe refresh preserving IDs and human content
-- **GIVEN:** A repository with an existing `verified` `docs/flows.md` containing custom notes and `FL-01`..`FL-03`, after a new state transition is added in code
-- **WHEN:** `faber-init-flows` refreshes `docs/flows.md`
-- **THEN:** Existing `FL-XX` / `GAP-XX` IDs and custom notes stay intact, only the affected transition and coverage rows are updated, `last_updated` is updated, and `status` moves from `verified` to `in_review`.
+#### Scenario FLW-16: A refresh that changes the meaning needs review again
+- **GIVEN:** A `verified` map and one changed flow in the code
+- **WHEN:** `faber-init-flows` refreshes the map
+- **THEN:** The status is `in_review`.
 
-#### Scenario FLW-10: Non-agent project omits §3 cleanly
-- **GIVEN:** A stateful application that is not operated by coding agents
-- **WHEN:** `faber-init-flows` generates `docs/flows.md`
-- **THEN:** §3 (`Agent-Visible Enforcement Surfaces`) is omitted cleanly with no leftover template placeholders, while §1, §2, and §4 remain complete.
+#### Scenario FLW-17: Every enforced step has evidence in the report
+- **GIVEN:** An existing repository with steps owned by `code`
+- **WHEN:** `faber-init-flows` finishes
+- **THEN:** The report names a file and line that proves each `code` and `prompt` owner.
 
----
+### Group C: Existing skills
 
-### Group C: Conditional Cross-Skill Hooks & Uninstall Safety
+#### Scenario FLW-18: The Master PRD links to the map
+- **GIVEN:** A repository with a map
+- **WHEN:** `faber-init-master-prd` writes a new Master PRD
+- **THEN:** The journeys section links to the map and has no state table.
 
-#### Scenario FLW-11: Master PRD links to `docs/flows.md` without duplication
-- **GIVEN:** A repository that contains `docs/flows.md`
-- **WHEN:** `faber-init-master-prd` creates or refreshes `docs/master-prd.md`
-- **THEN:** Section 4 keeps concise journey summaries and links to `docs/flows.md` instead of repeating state transition tables.
+#### Scenario FLW-19: The architecture guide names flows from the map
+- **GIVEN:** A repository with a map
+- **WHEN:** `faber-init-arch` writes a new architecture guide
+- **THEN:** Its flow section refers to flows by their ID and describes the components that run them.
 
-#### Scenario FLW-12: `faber-new-feature` checks and updates `docs/flows.md`
-- **GIVEN:** A repository containing `docs/flows.md`
-- **WHEN:** `faber-new-feature` specifies a feature that introduces a new entity state transition
-- **THEN:** The Step 3 gap check identifies the flow impact and Step 4 updates `docs/flows.md` in the same change.
+#### Scenario FLW-20: A new feature updates the map
+- **GIVEN:** A repository with a map, and an agreed feature that adds a state
+- **WHEN:** `faber-new-feature` writes the spec
+- **THEN:** The same change adds the state to the map.
 
-#### Scenario FLW-13: `faber-discuss` checks spec alignment against `docs/flows.md`
-- **GIVEN:** A repository containing `docs/flows.md` and a draft feature spec that contradicts a documented forbidden transition or leaves a new transition unowned
-- **WHEN:** `faber-discuss` (`phase=spec`) reviews the feature spec
-- **THEN:** The review raises a finding citing the conflicting transition or unowned step in `docs/flows.md`.
+#### Scenario FLW-21: A spec that contradicts the map gets a finding
+- **GIVEN:** A map, and a draft spec that allows a move the map says must not happen
+- **WHEN:** `faber-discuss` reviews the spec
+- **THEN:** A finding names the move and the map.
 
-#### Scenario FLW-14: `faber-pr-review` flags transition violations and flow drift
-- **GIVEN:** A repository containing `docs/flows.md` and a pull request whose code allows a documented forbidden transition without updating `docs/flows.md`
+#### Scenario FLW-22: A code change that contradicts the map gets a finding
+- **GIVEN:** A map, and a pull request that allows a move the map says must not happen
 - **WHEN:** `faber-pr-review` reviews the pull request
-- **THEN:** The review reports an evidence-verified finding referencing the violated rule in `docs/flows.md`.
+- **THEN:** A finding names the move and the map.
 
-#### Scenario FLW-15: Zero overhead when `docs/flows.md` is absent
+#### Scenario FLW-23: Nothing changes without a map
 - **GIVEN:** A repository without `docs/flows.md`
-- **WHEN:** `faber-init-master-prd`, `faber-new-feature`, `faber-discuss`, or `faber-pr-review` runs
-- **THEN:** The skill completes its normal flow without prompting to create `docs/flows.md` or raising missing-flow-map errors.
+- **WHEN:** One of the skills in `FR-04` runs
+- **THEN:** Its output does not mention a flow map.
 
-#### Scenario FLW-19: `uninstall` preserves repository flow maps
-- **GIVEN:** A user repository containing `docs/flows.md` and an installed `@fabersep/spec` environment in a throwaway home folder
+### Group D: Pins, packaging and trial
+
+#### Scenario FLW-24: The template pin is on by default
+- **GIVEN:** The package with its default pins
+- **WHEN:** The default-on pins block is rendered
+- **THEN:** It includes `template-flows` with the path of the template and of the repository's own version.
+
+#### Scenario FLW-25: The context pin names the map
+- **GIVEN:** The package with its default pins
+- **WHEN:** The default-on pins block is rendered
+- **THEN:** The `context` pin names `docs/flows.md`.
+
+#### Scenario FLW-26: The documentation rules include the map
+- **GIVEN:** The shipped documentation rules
+- **WHEN:** They are inspected
+- **THEN:** The `docs` pin condition, the layout, the separation of concerns and the status lifecycle each name `docs/flows.md`.
+
+#### Scenario FLW-27: `init` installs the skill
+- **GIVEN:** A clean home folder
+- **WHEN:** `faber-spec init --yes` runs
+- **THEN:** `faber-init-flows` is installed with the other skills.
+
+#### Scenario FLW-28: The user documentation lists the skill
+- **GIVEN:** The released package's documentation
+- **WHEN:** The skill guide, README and user guide are inspected
+- **THEN:** Each lists `faber-init-flows`.
+
+#### Scenario FLW-29: `uninstall` keeps the map
+- **GIVEN:** A user repository with `docs/flows.md` and an installed package
 - **WHEN:** `faber-spec uninstall --yes` runs
-- **THEN:** `docs/flows.md` in the user repository remains untouched.
+- **THEN:** `docs/flows.md` is unchanged.
+
+#### Scenario FLW-30: Stated numbers match the package
+- **GIVEN:** The changed default-on pins and skill list
+- **WHEN:** The package tests run
+- **THEN:** The token estimate and skill count in `docs/master-prd.md` and `06-pins` match the package.
+
+#### Scenario FLW-31: The trial version is not shipped
+- **GIVEN:** The skill and template under `experimental/`
+- **WHEN:** The npm package is built
+- **THEN:** It contains neither of them.
+
+#### Scenario FLW-32: The maps are correct
+- **GIVEN:** Maps written by the skill for a project used by agents and for one that is not
+- **WHEN:** A reviewer checks their owners and gaps against the current code
+- **THEN:** None is wrong.
+
+#### Scenario FLW-33: The map helps a reader
+- **GIVEN:** One project's old documents, its map with the shortened documents, and one set of questions
+- **WHEN:** A low-cost model answers the questions once with each set
+- **THEN:** With the map it gives at least as many correct answers and reads less text.
