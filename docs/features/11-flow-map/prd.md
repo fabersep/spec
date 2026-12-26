@@ -70,8 +70,9 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
   5. **Gaps:** each step, move or rule that nobody owns, and its effect today.
 - Sections 2 and 4 are left out when they do not apply.
 - The owner is the one who must act for a step or move to happen.
-- A step is one action in one short sentence that a newcomer understands. States and steps that exist only inside the code stay in the architecture guide.
-- A map has at most nine flows with about ten steps each. Finding and repairing a problem counts as a flow when users have a way to do it.
+- In a flow, work passes between at least two owners. A command that only prints its result is not a flow. Finding and repairing a problem is one flow when users have a way to do both.
+- A new step starts only when the owner changes, or when a person or agent sees or decides something. It is one short sentence that a newcomer understands. States and steps inside the code stay in the architecture guide.
+- A map has at most nine flows and 2,000 words. A longer map loses internal steps, states and small flows, not the clarity of its sentences.
 - Only `code` counts as refusing a move. A move that a text merely asks the agent to avoid is shown as one that nothing stops.
 - The state table is the source of truth when it and the diagram disagree.
 - A repository's own `docs/templates/flows.md` replaces the shipped template.
@@ -82,9 +83,9 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
   - `docs/flows.md`: **how the product behaves** and **who decides**.
   - `docs/architecture.md`: **how the code runs it**, naming the flow instead of retelling it.
   - `docs/features/<NN>-<slug>/`: the requirements and scenarios of **one feature**.
-- The map states intended behavior. An intended step that does not exist is a gap, with today's effect. A step that exists but works wrongly keeps its owner, and the bug goes into the report.
+- The map states intended behavior. An intended step that does not exist is a gap, with today's effect. When no document states the intent, the step goes into the report for confirmation, and it is a gap only if the flow cannot reach its result without it. A step that exists but works wrongly keeps its owner, and the bug goes into the report.
 - A rule carried by any text that reaches the agent has the owner `prompt` and is not a gap.
-- When a map is written, the skill lists the passages in the Master PRD and the architecture guide that it now covers, with a shorter replacement for each. It edits those documents only when the user agrees or already asked for it, and then only deletes passages or replaces them with links. A fact that no other document holds stays where it is. An edited `verified` document moves to `in_review`.
+- When a map is written, the skill lists the passages in the Master PRD and the architecture guide that it now covers, with a shorter replacement for each. It edits those documents only when the user agrees or already asked for it, and then only shortens, deletes or links passages. Each Master PRD journey keeps one or two sentences on what the user does and gets. A fact that no other document holds stays where it is. An edited `verified` document moves to `in_review`.
 - The map holds no acceptance scenario counts, file paths or line numbers, except the names of the texts an agent sees.
 
 ### FR-03: `faber-init-flows` Skill
@@ -169,7 +170,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | Separate optional file (`docs/flows.md`) | A longer journeys section in the Master PRD | The Master PRD stays about purpose, and projects that need no map pay nothing. | private |
 | Dedicated skill | A step inside `faber-init-master-prd` | Refreshing the flows must not mean touching the Master PRD. | private |
-| Steps as rows with one owner each | One wide table with all steps of a flow in one cell | A step without an owner is hidden when steps share a cell, and finding it is the purpose of the map. | private |
+| A row for each change of owner | All steps of a flow in one cell, or a row for each action of the code | A step without an owner is hidden in a shared cell, and lost among many rows of code actions. | private |
 | Evidence and scenario counts in the report | A column in the map | They go out of date with the next change, and they fill the map with code details. | private |
 | Trial under `experimental/` first | Releasing template, skill, checks and pins together | The format is unproven, and changing it later would mean changing every skill that reads it. | private |
 

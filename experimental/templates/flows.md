@@ -28,7 +28,7 @@ Every step and every move below has exactly one owner.
 
 ## 2. States
 
-> [One subsection for each thing whose state a user or an agent notices or acts on. Leave out states that exist only inside the code. Delete this section if nothing remains.]
+> [One subsection for each thing whose state a user or an agent notices or acts on. Leave out temporary files, logs, caches and other states inside the code. Delete this section if nothing remains.]
 
 ### 2.1 <Thing, for example Order>
 
@@ -55,7 +55,7 @@ stateDiagram-v2
 
 ## 3. Flows
 
-> [The flows people use most come first, then finding and repairing problems, and setup last. One subsection per flow, at most nine flows with about ten steps each.]
+> [The flows people use most come first, then finding and repairing problems, and setup last. One subsection per flow, at most nine flows, usually three to six steps each. Start a new row only when the owner changes, or when a person or agent sees or decides something.]
 
 ### F-01: <Name, as a user would say it>
 
@@ -65,7 +65,7 @@ stateDiagram-v2
 | :--- | :--- |
 | [One action or decision, as one short sentence a newcomer understands] | [One owner] |
 
-**If a step is forgotten or fails:** [What the user sees and how the flow recovers.]
+**If a step is forgotten or fails:** [At most two sentences: what the user notices and how the flow recovers.]
 
 ---
 
@@ -75,7 +75,7 @@ stateDiagram-v2
 
 | Text | When the agent sees it | Rules it carries |
 | :--- | :--- | :--- |
-| [Name of the text, and the file the user can open to see it, or the source file when it is generated] | [Moment] | [Steps or moves from sections 2 and 3, or "No rules"] |
+| [Name of the text, and the file the user can open to see it, or the source file when it is generated] | [Moment] | [The flow and the rule in a few words, or "No rules"] |
 
 ---
 
