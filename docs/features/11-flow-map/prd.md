@@ -68,10 +68,11 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
   3. **Flows:** one subsection per flow (`F-XX`) with its start, its visible result, links to its feature specs, a table of steps with one owner each, and what happens when a step is forgotten or fails.
   4. **What the Agent Sees:** each text that reaches the agent, when it does, and the rules it carries.
   5. **Gaps:** each step, move or rule that nobody owns, and its effect today.
-- Sections 2 and 4 are left out when they do not apply.
+- Sections 2 and 4 are left out when they do not apply, and the remaining sections are numbered without a hole.
 - The owner is the one who must act for a step or move to happen.
 - In a flow, work passes between at least two owners. A command that only prints its result is not a flow. Finding and repairing a problem is one flow when users have a way to do both.
 - A new step starts only when the owner changes, or when a person or agent sees or decides something. It is one short sentence that a newcomer understands. States and steps inside the code stay in the architecture guide.
+- The thing the product is about always has its states and its flow in the map.
 - A map has at most nine flows and 2,000 words. A longer map loses internal steps, states and small flows, not the clarity of its sentences.
 - Only `code` counts as refusing a move. A move that a text merely asks the agent to avoid is shown as one that nothing stops.
 - The state table is the source of truth when it and the diagram disagree.
@@ -96,7 +97,7 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
 - **No code yet:** it writes only after the flows were talked through and the user confirmed a short outline.
 - **Refresh:** it changes only what is affected, keeps IDs and text people wrote, and moves `verified` or `stale` to `in_review` when the meaning changes.
 - **Walk-through:** after writing, it goes through each flow once without a problem and once interrupted, and corrects unclear steps.
-- **Report:** outside the map, it gives the revision used, evidence for each `code` and `prompt` owner, steps to confirm, gaps, acceptance scenarios per flow, replaceable passages with word counts, and findings that do not belong in the map.
+- **Report:** outside the map, it first gives anything that can lose data or money or expose users. Then it gives the revision used, evidence for each `code` and `prompt` owner, steps to confirm, gaps, acceptance scenarios per flow, replaceable passages with word counts, and findings that do not belong in the map.
 
 ### FR-04: Checks in Existing Skills
 - These apply only when `docs/flows.md` exists. Otherwise the skills behave as before and do not mention it.
@@ -160,6 +161,8 @@ flowchart TD
 | **No document states the intent** | Write what the code does and list the step in the report for confirmation. |
 | **Master PRD or architecture guide is missing** | Continue from code, README and tests, and name the missing document in the report. |
 | **A map already exists** | Change only the affected parts and keep IDs and text people wrote. |
+| **The product spans several repositories** | Check and name the revision of each one that was read. |
+| **The Master PRD is not in `docs/`** | Write the map next to it. |
 | **No template can be read** | Stop before writing and report the paths checked. |
 
 ---
