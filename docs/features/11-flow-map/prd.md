@@ -93,11 +93,11 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
 - The skill stays within 80 lines.
 - **Is a map useful:** the skill recommends no map and writes nothing when none of the conditions in `NG-01` is met, unless the user insists.
 - **Current code:** it compares the checkout with the remote default branch and stops before writing when commits are missing, unless the user chose that revision.
-- **Existing code:** it follows each flow from the user's action to the visible result. It assigns `code` only to a check or action it has read, and `prompt` only to a text that reaches the agent at runtime.
+- **Existing code:** it follows each flow from the user's action to the visible result. It assigns `code` only to a check or action it has read, and `prompt` only to a text that reaches the agent at runtime. A move counts as refused by `code` only when every way to try it is refused.
 - **No code yet:** it writes only after the flows were talked through and the user confirmed a short outline.
 - **Refresh:** it changes only what is affected, keeps IDs and text people wrote, and moves `verified` or `stale` to `in_review` when the meaning changes.
 - **Walk-through:** after writing, it goes through each flow once without a problem and once interrupted, and corrects unclear steps.
-- **Report:** outside the map, it first gives anything that can lose data or money or expose users. Then it gives the revision used, evidence for each `code` and `prompt` owner, steps to confirm, gaps, acceptance scenarios per flow, replaceable passages with word counts, and findings that do not belong in the map.
+- **Report:** outside the map, it first gives anything that can lose data or money or expose users. Then it gives the revision used, evidence for each `code` and `prompt` owner and for each statement on a forgotten or failed step, steps to confirm, gaps, acceptance scenarios per flow, replaceable passages with word counts, and findings that do not belong in the map.
 
 ### FR-04: Checks in Existing Skills
 - These apply only when `docs/flows.md` exists. Otherwise the skills behave as before and do not mention it.
