@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-21
+last_updated: 2026-12-26
 ---
 
 # FaberSEP Spec — Architecture Guide

@@ -22,7 +22,7 @@ Every step and every move below has exactly one owner.
 | `agent` | The agent chooses, within the user's request. Delete this row if no agent uses the product. |
 | `person` | A person decides or acts. Name the role when there is more than one, for example `person (admin)`. |
 | `external` | A system outside this product does it, for example a payment provider. Delete this row if there is none. |
-| `GAP-XX` | Nobody owns it yet, or it works differently today. Explained in section 5. |
+| `GAP-XX` | Nobody owns it yet, or it works differently today. Explained in Gaps. |
 
 ---
 
@@ -81,7 +81,7 @@ stateDiagram-v2
 
 ## 5. Gaps
 
-> [Only steps, moves or rules that nobody owns or that work differently today. A rule that section 4 lists has an owner. Other bugs, outdated documents and missing features belong in the issue tracker.]
+> [Only steps, moves or rules that nobody owns or that work differently today. A rule owned by `prompt` is not a gap. Other bugs, outdated documents and missing features belong in the issue tracker.]
 
 | ID | What nobody owns | Effect today |
 | :--- | :--- | :--- |

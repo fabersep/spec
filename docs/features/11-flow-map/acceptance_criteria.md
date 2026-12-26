@@ -100,7 +100,7 @@ last_updated: 2026-12-26
 #### Scenario FLW-07: The map holds no code details
 - **GIVEN:** An existing repository with code and feature specs
 - **WHEN:** `faber-init-flows` writes the map
-- **THEN:** The map has no line numbers, function names or scenario counts, and names files only in "What the Agent Sees".
+- **THEN:** The map has no line numbers, function names or scenario counts, and names files only in "What the Agent Sees" and in links to documents.
 
 #### Scenario FLW-08: A missing intended step becomes a gap
 - **GIVEN:** A feature spec that requires a step the code does not perform
@@ -220,7 +220,7 @@ last_updated: 2026-12-26
 - **THEN:** A finding names the move and the map.
 
 #### Scenario FLW-31: Nothing changes without a map
-- **GIVEN:** A repository without `docs/flows.md`
+- **GIVEN:** A repository without a flow map in `docs/` or next to its Master PRD
 - **WHEN:** One of the skills in `FR-04` runs
 - **THEN:** Its output does not mention a flow map.
 

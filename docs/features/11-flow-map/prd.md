@@ -85,21 +85,21 @@ Delivery has two stages. The trial of stage 1 is closed (`FR-08`), and stage 2 i
   - `docs/architecture.md`: **how the code runs it**.
   - `docs/features/<NN>-<slug>/`: the requirements and scenarios of **one feature**.
 - The map states intended behavior. An intended step that does not exist is a gap, with today's effect. When no document states the intent, the step goes into the report for confirmation, and it is a gap only if the flow cannot reach its result without it. A step that exists but works wrongly is also a gap, with what really happens today, and the bug goes into the report.
-- A rule carried by any text that reaches the agent has the owner `prompt` and is not a gap.
-- The map holds no acceptance scenario counts, file paths or line numbers, except the names of the texts an agent sees.
+- A rule carried by any text that reaches the agent has the owner `prompt` and is not a gap, unless code refuses it in only some ways or does it wrongly.
+- The map holds no acceptance scenario counts, file paths or line numbers, except links to documents and the names of the texts an agent sees.
 
 ### FR-03: `faber-init-flows` Skill
 - The skill stays within 80 lines.
 - **Is a map useful:** the skill recommends no map and writes nothing when none of the conditions in `NG-01` is met, unless the user insists.
-- **Current code:** it compares the checkout with the remote default branch and stops before writing when commits are missing, unless the user chose that revision.
+- **Current code:** it compares the checkout with the remote default branch and stops before writing when commits are missing, unless the user chose that revision. Without a remote it continues and reports "local only".
 - **Existing code:** it follows each flow from the user's action to the visible result. It assigns `code` only to a check or action it has read, and `prompt` only to a text that reaches the agent at runtime. A move counts as refused by `code` only when every way to try it is refused.
-- **No code yet:** it writes only after the flows were talked through and the user confirmed a short outline.
+- **No code yet:** it writes only after the flows were talked through and the user confirmed a short outline. The owners are then the planned ones and need no proof from code.
 - **Refresh:** it changes only what is affected, keeps IDs and text people wrote, and moves `verified` or `stale` to `in_review` when the meaning changes.
 - **Walk-through:** after writing, it goes through each flow once without a problem and once interrupted, and corrects unclear steps.
 - **Report:** outside the map, it first gives anything that can lose data or money or expose users. Then it gives the revision used, gaps, bugs and other findings that do not belong in the map, steps to confirm, evidence for each `code` and `prompt` owner and for each statement on a forgotten or failed step, and acceptance scenarios per flow.
 
 ### FR-04: Checks in Existing Skills
-- These apply only when `docs/flows.md` exists. Otherwise the skills behave as before and do not mention it.
+- These apply only when the flow map exists: `docs/flows.md`, or `flows.md` next to a Master PRD in another folder. Otherwise the skills behave as before and do not mention it.
   - `faber-init-master-prd`: links its journeys to the map.
   - `faber-init-arch`: names the flow from the map when it describes the components that run it.
   - `faber-new-feature`: checks which flows, states and owners a feature changes, and updates the map in the same change.
@@ -116,7 +116,7 @@ Delivery has two stages. The trial of stage 1 is closed (`FR-08`), and stage 2 i
 - `faber-spec uninstall` leaves `docs/flows.md` in user repositories untouched.
 
 ### FR-07: Contracts Updated With This Change
-- The same change updates `06-pins` (default-on list and measured token estimate) and `docs/master-prd.md` (skill count, capability overview and token estimate).
+- The same change updates `06-pins` (default-on list, measured token estimate, and the `context` pin reworded so that it names the map within the 500-character limit) and `docs/master-prd.md` (skill count, capability overview and token estimate).
 
 ### FR-08: Trial and First Released Map
 - Until stage 2 is built, the skill and the template live under `experimental/`, which is not in the npm package and is not installed.
@@ -196,3 +196,5 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-26 | waiver | whole spec; `FLW-01`..`FLW-40` | Claude Opus 5.6 | none | Owner waived the cross-model discussion after four trial maps and a reader check, and set finding real problems as the main goal | private |
 | 2026-12-26 | approval | whole spec; `FLW-01`..`FLW-40` | Claude Opus 5.6 | none | Approved by the owner | private |
+| 2026-12-26 | waiver | `FR-02` (rules in agent texts, links to documents), `FR-03` (no remote, no code yet), `FR-04` (map in another folder), `FR-07` (`context` pin); `FLW-07`, `FLW-31` | Claude Opus 5.6 | none | Owner asked to fix all findings of the pull request review without another discussion round | private |
+| 2026-12-26 | approval | items of the preceding waiver row | Claude Opus 5.6 | none | Approved by the owner | private |
