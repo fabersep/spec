@@ -2,7 +2,7 @@
 id: feature.flow-map.prd
 type: prd
 feature: flow-map
-status: draft
+status: in_review
 last_updated: 2026-12-26
 ---
 
@@ -14,7 +14,7 @@ last_updated: 2026-12-26
 
 ## 1. Capability Scope Matrix
 
-Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
+Delivery has two stages. The trial of stage 1 is closed (`FR-08`), and stage 2 is approved.
 
 | Capability | Stage | Priority | Primary User / Caller | Status |
 | :--- | :--- | :--- | :--- | :--- |
@@ -38,12 +38,12 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
 - Features are often correct one by one while the whole process, from start to end, was never looked at.
 - No current document says what a status means, when something enters or leaves it, who moves it, or what happens when a step is forgotten. The Master PRD holds short journeys, the architecture guide follows the code, and a feature PRD covers one feature.
 - Decisions that nobody assigned fall to the agent by accident and differ between sessions.
-- The same flow is described in several documents, at different depths, and the copies drift apart.
+- Steps without an owner, rules that nothing enforces and promises the code does not keep are found late, in daily use.
 
 ### 2.2 Expected Outcome
-- One short document shows how the product behaves: the main flows, the meaning of each state, one owner for each step, and the steps nobody owns.
+- **Main goal:** writing the map finds real problems: steps nobody owns, rules that nothing enforces, and behavior that differs from what the product promises.
 - Missing rules are found before a feature is built.
-- A flow is described in one place. Other documents link to it and keep only what they alone say.
+- One short document shows how the product behaves: the main flows, the meaning of each state, one owner for each step, and the steps nobody owns.
 - A product without states, longer flows or shared decisions gets no extra document.
 
 ---
@@ -55,7 +55,7 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
 - **NG-03 (No diagram toolchain):** The map is plain Markdown with optional Mermaid. No other notation, library or build step.
 - **NG-04 (No separate checker command):** Structure is checked by the skill and by package tests.
 - **NG-05 (Not a bug list or a code guide):** Bugs that do not change a mapped step, outdated documents, file paths and line numbers stay out of the map.
-- **NG-06 (No promise of less text overall):** The map removes repeated flow descriptions. It does not shorten feature specs or the architecture concern catalog.
+- **NG-06 (Not a way to shorten other documents):** The map does not replace the Master PRD, the architecture guide or the feature specs, and the skill does not edit them.
 
 ---
 
@@ -78,15 +78,14 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
 - The state table is the source of truth when it and the diagram disagree.
 - A repository's own `docs/templates/flows.md` replaces the shipped template.
 
-### FR-02: One Place for Each Fact
-- Each document owns one kind of fact:
-  - `docs/master-prd.md`: **what** the product is for and **why**, with journeys in a few lines that link to the map.
+### FR-02: What Belongs in the Map
+- Each document answers its own question:
+  - `docs/master-prd.md`: **what** the product is for and **why**.
   - `docs/flows.md`: **how the product behaves** and **who decides**.
-  - `docs/architecture.md`: **how the code runs it**, naming the flow instead of retelling it.
+  - `docs/architecture.md`: **how the code runs it**.
   - `docs/features/<NN>-<slug>/`: the requirements and scenarios of **one feature**.
 - The map states intended behavior. An intended step that does not exist is a gap, with today's effect. When no document states the intent, the step goes into the report for confirmation, and it is a gap only if the flow cannot reach its result without it. A step that exists but works wrongly is also a gap, with what really happens today, and the bug goes into the report.
 - A rule carried by any text that reaches the agent has the owner `prompt` and is not a gap.
-- When a map is written, the skill lists the passages in the Master PRD and the architecture guide that it now covers, with a shorter replacement for each. It edits those documents only when the user agrees or already asked for it, and then only shortens, deletes or links passages. Each Master PRD journey keeps one or two sentences on what the user does and gets. A fact that no other document holds stays where it is. An edited `verified` document moves to `in_review`.
 - The map holds no acceptance scenario counts, file paths or line numbers, except the names of the texts an agent sees.
 
 ### FR-03: `faber-init-flows` Skill
@@ -97,12 +96,12 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
 - **No code yet:** it writes only after the flows were talked through and the user confirmed a short outline.
 - **Refresh:** it changes only what is affected, keeps IDs and text people wrote, and moves `verified` or `stale` to `in_review` when the meaning changes.
 - **Walk-through:** after writing, it goes through each flow once without a problem and once interrupted, and corrects unclear steps.
-- **Report:** outside the map, it first gives anything that can lose data or money or expose users. Then it gives the revision used, evidence for each `code` and `prompt` owner and for each statement on a forgotten or failed step, steps to confirm, gaps, acceptance scenarios per flow, replaceable passages with word counts, and findings that do not belong in the map.
+- **Report:** outside the map, it first gives anything that can lose data or money or expose users. Then it gives the revision used, gaps, bugs and other findings that do not belong in the map, steps to confirm, evidence for each `code` and `prompt` owner and for each statement on a forgotten or failed step, and acceptance scenarios per flow.
 
 ### FR-04: Checks in Existing Skills
 - These apply only when `docs/flows.md` exists. Otherwise the skills behave as before and do not mention it.
-  - `faber-init-master-prd`: keeps journeys short and links to the map.
-  - `faber-init-arch`: names the flow from the map and describes only the components that run it.
+  - `faber-init-master-prd`: links its journeys to the map.
+  - `faber-init-arch`: names the flow from the map when it describes the components that run it.
   - `faber-new-feature`: checks which flows, states and owners a feature changes, and updates the map in the same change.
   - `faber-discuss`: raises a finding when a spec contradicts the map or adds a step without an owner.
   - `faber-pr-review`: raises a finding when a change contradicts the map or changes a flow without updating it.
@@ -119,13 +118,13 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
 ### FR-07: Contracts Updated With This Change
 - The same change updates `06-pins` (default-on list and measured token estimate) and `docs/master-prd.md` (skill count, capability overview and token estimate).
 
-### FR-08: Trial Before Release
-- Until the trial passes, the skill and the template live under `experimental/`, which is not in the npm package and is not installed.
-- The trial has two parts, each run once and repeated only after a fix:
-  1. **Output check:** the skill runs on two different kinds of project, one used by agents and one not. A reviewer checks the map against the current code.
-  2. **Reader check:** a low-cost model answers the same questions about the first project twice, once with the old documents and once with the map and the shortened documents.
-- The trial passes when no owner or gap in the maps is wrong after fixes, and the reader check gives at least as many correct answers from less text read.
-- If the output check passes and the reader check does not, the owner decides whether to release the map without the claim that it reduces reading.
+### FR-08: Trial and First Released Map
+- Until stage 2 is built, the skill and the template live under `experimental/`, which is not in the npm package and is not installed.
+- The owner closed the trial on 2026-12-26 after four maps of two kinds of project, one used by agents and one not, and one reader check:
+  - Every map showed real gaps or defects in the mapped product.
+  - Some statements in the maps were wrong, the last map included. The skill was corrected after each run. The last corrections were not tried in a run.
+  - A low-cost model answered 9 of 10 questions correctly with and without a map. Its one wrong answer with the map came from a rule that is now corrected.
+- A reviewer checks the owners and gaps of the first map that the released skill writes against the current code. Wrong ones lead to a correction of the skill.
 
 ---
 
@@ -142,7 +141,7 @@ flowchart TD
     F -->|Yes| H["Follow flows and states through the code"]
     E --> I["Write the map and walk through it"]
     H --> I
-    I --> J["Report evidence, gaps and replaceable passages"]
+    I --> J["Report gaps, bugs and evidence"]
 ```
 
 ---
@@ -175,6 +174,7 @@ flowchart TD
 | Dedicated skill | A step inside `faber-init-master-prd` | Refreshing the flows must not mean touching the Master PRD. | private |
 | A row for each change of owner | All steps of a flow in one cell, or a row for each action of the code | A step without an owner is hidden in a shared cell, and lost among many rows of code actions. | private |
 | Evidence and scenario counts in the report | A column in the map | They go out of date with the next change, and they fill the map with code details. | private |
+| Finding real problems is the main goal | Shortening the other documents | Every trial map found real problems. None made the documents shorter overall. | private |
 | Trial under `experimental/` first | Releasing template, skill, checks and pins together | The format is unproven, and changing it later would mean changing every skill that reads it. | private |
 
 ---
@@ -184,7 +184,7 @@ flowchart TD
 | ID | Question / Dependency | Impact | Status |
 | :--- | :--- | :--- | :--- |
 | **DEP-01** | `06-pins` default-on list and token-size test change in the same pull request as the pins (`FR-07`). | Packaging / CI | `Tracked` |
-| **DEP-02** | Stage 2 waits for the trial result (`FR-08`). | Release | `Open` |
+| **DEP-02** | Stage 2 waits for the trial result (`FR-08`). | Release | `Resolved` (trial closed 2026-12-26) |
 
 ---
 
@@ -194,3 +194,5 @@ flowchart TD
 
 | Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-12-26 | waiver | whole spec; `FLW-01`..`FLW-40` | Claude Opus 5.6 | none | Owner waived the cross-model discussion after four trial maps and a reader check, and set finding real problems as the main goal | private |
+| 2026-12-26 | approval | whole spec; `FLW-01`..`FLW-40` | Claude Opus 5.6 | none | Approved by the owner | private |

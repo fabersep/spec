@@ -5,7 +5,7 @@ description: Create or refresh docs/flows.md, the project's flow map (main flows
 
 # faber-init-flows — Flow Map
 
-Write or refresh `docs/flows.md` so that a new developer or agent understands how the product behaves from one short document, and sees which steps nobody owns.
+Follow the product's main flows through the code to find real problems: steps nobody owns, rules nothing enforces, and behavior that differs from what the product promises. Write the result as `docs/flows.md`, one short document that a new developer or agent understands.
 
 ## Step 1: Load the template and check the starting point
 
@@ -62,18 +62,13 @@ Read the saved file as someone new to the project, without looking at the code. 
 - [ ] No two rows next to each other have the owner `code`.
 - [ ] The diagram agrees with the table, and the file has at most 2,000 words.
 
-## Step 5: Keep each fact in one place
+## Step 5: Report
 
-Find passages in the Master PRD (journeys) and the architecture guide (flows) that the map now covers. Look where the project keeps its documents, `docs/` or another folder, and in Markdown files at the root. List each one with its heading and the shorter text or link that would replace it. Keep what only that document says: the reason for a journey, or the components that run a flow. Edit those documents only when the user agrees or already asked for it. Then only shorten, delete or link; do not rewrite diagrams or add detail. Each Master PRD journey keeps one or two sentences that say what the user does and gets, followed by one link. An architecture section that must stay whole gets one line that links to the map. Before deleting, check that each fact in the passage is in the map or in another document you can name, and otherwise keep it. An edited `verified` document moves to `in_review`.
-
-## Step 6: Report
-
-Do not commit unless asked. Keep the report outside the map. If you found something that can lose data or money or expose users, put it first, above everything else:
+Change no other document. Do not commit unless asked. Keep the report outside the map. If you found something that can lose data or money or expose users, put it first, above everything else:
 
 1. The revision used, and the number of flows, steps and words.
-2. **Evidence:** for each `code` and `prompt` step or move, and for each sentence under "If a step is forgotten or fails", the file and line that proves it. Correct or delete what you cannot prove.
-3. Steps to confirm, where no document states the intent.
-4. Gaps, most harmful first.
-5. **Test balance:** acceptance scenarios per flow, counted from the feature specs. Name flows with few or none.
-6. Passages the map can replace, with word counts before and after.
-7. Bugs, outdated documents and other findings that do not belong in the map, and anything you could not check.
+2. Gaps, most harmful first.
+3. Bugs, outdated or contradicting documents and other findings that do not belong in the map, and anything you could not check.
+4. Steps to confirm, where no document states the intent.
+5. **Evidence:** for each `code` and `prompt` step or move, and for each sentence under "If a step is forgotten or fails", the file and line that proves it. Correct or delete what you cannot prove.
+6. **Test balance:** acceptance scenarios per flow, counted from the feature specs. Name flows with few or none.
