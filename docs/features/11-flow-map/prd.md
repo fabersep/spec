@@ -54,7 +54,7 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
 - **NG-02 (No scaffolding by `init`):** `faber-spec init` neither creates `docs/flows.md` nor gets a flag for it.
 - **NG-03 (No diagram toolchain):** The map is plain Markdown with optional Mermaid. No other notation, library or build step.
 - **NG-04 (No separate checker command):** Structure is checked by the skill and by package tests.
-- **NG-05 (Not a bug list or a code guide):** Bugs, outdated documents, file paths and line numbers stay out of the map.
+- **NG-05 (Not a bug list or a code guide):** Bugs that do not change a mapped step, outdated documents, file paths and line numbers stay out of the map.
 - **NG-06 (No promise of less text overall):** The map removes repeated flow descriptions. It does not shorten feature specs or the architecture concern catalog.
 
 ---
@@ -84,7 +84,7 @@ Delivery has two stages. Stage 2 starts only after the trial in `FR-08` passes.
   - `docs/flows.md`: **how the product behaves** and **who decides**.
   - `docs/architecture.md`: **how the code runs it**, naming the flow instead of retelling it.
   - `docs/features/<NN>-<slug>/`: the requirements and scenarios of **one feature**.
-- The map states intended behavior. An intended step that does not exist is a gap, with today's effect. When no document states the intent, the step goes into the report for confirmation, and it is a gap only if the flow cannot reach its result without it. A step that exists but works wrongly keeps its owner, and the bug goes into the report.
+- The map states intended behavior. An intended step that does not exist is a gap, with today's effect. When no document states the intent, the step goes into the report for confirmation, and it is a gap only if the flow cannot reach its result without it. A step that exists but works wrongly is also a gap, with what really happens today, and the bug goes into the report.
 - A rule carried by any text that reaches the agent has the owner `prompt` and is not a gap.
 - When a map is written, the skill lists the passages in the Master PRD and the architecture guide that it now covers, with a shorter replacement for each. It edits those documents only when the user agrees or already asked for it, and then only shortens, deletes or links passages. Each Master PRD journey keeps one or two sentences on what the user does and gets. A fact that no other document holds stays where it is. An edited `verified` document moves to `in_review`.
 - The map holds no acceptance scenario counts, file paths or line numbers, except the names of the texts an agent sees.
@@ -156,7 +156,7 @@ flowchart TD
 | **Product is not used by agents** | Leave out "What the Agent Sees" and the `prompt` and `agent` owners. |
 | **A rule is in a PRD but no text shows it to the agent** | Its owner is `GAP-XX`, with a row in Gaps. |
 | **An intended step does not exist in the code** | Write it as a gap and describe today's effect. |
-| **A step exists but works wrongly** | Write the intended step with its owner and list the bug in the report. |
+| **A step exists but works wrongly** | Write the intended step as a gap, describe what really happens today, and list the bug in the report. |
 | **Only some tools show a rule to the agent** | The owner is `prompt`, and the flow says where the rule is missing. |
 | **No document states the intent** | Write what the code does and list the step in the report for confirmation. |
 | **Master PRD or architecture guide is missing** | Continue from code, README and tests, and name the missing document in the report. |

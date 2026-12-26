@@ -29,7 +29,7 @@ If FaberSEP Atlas MCP is connected, use it to find entry points and callers. Oth
 
 **Intent and code disagree:** the map states intended behavior.
 - The intended step does not exist: its owner is `GAP-XX`, with today's effect in Gaps.
-- The step exists but works wrongly: write the intended step with its owner and list the bug in the report. Never adopt the wrong behavior silently.
+- The step exists but works wrongly: write the intended step, make its owner `GAP-XX` with what really happens today in Gaps, and list the bug in the report. A reader must never take the intention for today's behavior.
 - No document states the intent: write what the code does and list the step in the report for the user to confirm. It is a gap only when the flow cannot reach its result without it.
 
 ## Step 3: Write `docs/flows.md`
@@ -42,7 +42,7 @@ When the project keeps its Master PRD in another folder, write the map there.
 - **One owner per row:** the one who must act for it to happen. When a person runs a command that changes a state, the person moves it.
 - **Order by use.** Put daily flows first and setup last. The thing the product is about, such as the invoice in an invoice app, always has its states and its flow in the map. When space is short, drop background jobs, setup and rare variants before it, and name what you dropped in the report.
 - **Moves that must not happen:** only `code` refuses a move. With any other owner, write "Nothing stops it".
-- **Gaps:** only steps, moves or rules that nobody owns. Put bugs, outdated documents and missing features in the report.
+- **Gaps:** only steps, moves or rules that nobody owns or that work differently today. Put other bugs, outdated documents and missing features in the report.
 - **"If a step is forgotten or fails":** at most two sentences, about what the user notices and how the flow recovers.
 - **"What the Agent Sees":** name the flow and the rule in a few words. Do not repeat the text itself.
 - **Length:** at most nine flows, usually three to six steps each, and at most 2,000 words in the file (`wc -w`). When it is longer, remove internal steps, states and small flows. Do not squeeze sentences into keywords.

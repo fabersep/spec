@@ -137,7 +137,7 @@ last_updated: 2026-12-26
 #### Scenario FLW-14: Wrong behavior is reported and not adopted
 - **GIVEN:** A feature spec that requires a step the code performs differently
 - **WHEN:** `faber-init-flows` finishes
-- **THEN:** The map shows the intended step with its owner, and the report lists the bug.
+- **THEN:** The map shows the intended step as a gap with what really happens today, and the report lists the bug.
 
 #### Scenario FLW-15: A rule the agent can see is not a gap
 - **GIVEN:** A rule that only a tool description shows to the agent
