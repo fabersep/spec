@@ -3,12 +3,12 @@ id: feature.pr-review.prd
 type: prd
 feature: pr-review
 status: in_review
-last_updated: 2026-12-24
+last_updated: 2026-12-28
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
 
-> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-10`), boundaries, and edge cases for the `faber-pr-review` skill in `@fabersep/spec`. Verification scenarios live in `acceptance_criteria.md`.
+> **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-11`), boundaries, and edge cases for the `faber-pr-review` skill in `@fabersep/spec`. Verification scenarios live in `acceptance_criteria.md`.
 
 ---
 
@@ -26,6 +26,7 @@ last_updated: 2026-12-24
 | **Multi-Agent Installer & Documentation Integration** | `v0.3.0` | `P0 (Must Have)` | Developer running `npx @fabersep/spec init` | `Implemented` |
 | **Decision per Finding (`MUST` / `WORTH` / `SKIP`)** | Next release | `P1 (Should Have)` | Developer deciding which findings deserve the work | `Implemented` |
 | **Shared Review Questions (value, scale, problem families)** | Next release | `P1 (Should Have)` | Developer who wants common problems found before code | `Implemented` |
+| **Simpler Approaches & Decision Summary** | Next release | `P1 (Should Have)` | Owner who decides on a pull request outside their own expertise | `Implemented` |
 
 ---
 
@@ -111,7 +112,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 
 ### FR-04: Evidence Verification, Confidence Rubric, Verdict Rules & Secret Redaction
 - For explicit working-tree reviews, apply the secret scan and external consent gate to the entire capture, including new paths and link text. Also scan the current contents of changed tracked or staged binary files without placing their bodies in the packet. Binary scans and new files share the 16 MiB capture budget; exceeding it stops the capture before any reviewer call. Treat unreadable, unsupported or unstable input as incomplete and stop before fixes. Line-ending conversion warnings alone do not make a capture incomplete. If a tracked text diff, new path, or new text entry cannot be decoded as UTF-8, identify the affected input and explain how to review again. Identify skipped or truncated sources as uncovered and withhold approval.
-- Every candidate finding uses a strict structured format: sequential ID (`F-1`, `F-2`, ...), severity (`BLOCKER` | `MAJOR` | `MINOR`), axis category (`spec` | `correctness` | `security` | `architecture` | `tests`), confidence score (`0–100`), anchor (`file:line`), concrete **Evidence**, the **Consequence** of leaving it as it is (`FR-09`), and minimal **Proposed Fix**. Raw candidate findings are capped at `20` per pass.
+- Every candidate finding uses a strict structured format: sequential ID (`F-1`, `F-2`, ...), severity (`BLOCKER` | `MAJOR` | `MINOR`), axis category (`spec` | `correctness` | `security` | `architecture` | `tests`), confidence score (`0–100`), anchor (`file:line`), concrete **Evidence**, the **Consequence** of leaving it as it is (`FR-09`), and minimal **Proposed Fix**. There is no limit on the number of findings: when they do not fit one reply, the reviewer names what is left, and the budget and pass limits decide how far the review goes (`FR-05`, `FR-06`). The files of findings that could not be reported or checked count as uncovered, so the review cannot end as `APPROVE`.
 - **Disk Verification (Anti-Hallucination):** Before presenting or acting on findings, the active agent verifies every candidate finding against the actual files at the pinned PR head (temporary worktree for remote PRs, pinned `HEAD` content for local branches, or working tree only when `working-tree` target was chosen) and any confirmed check outputs. Findings based on misread code or nonexistent symbols are dropped and recorded as rejected in the ledger.
 - **Confidence Rubric & Threshold:** The active agent assigns the final confidence score after disk verification using an explicit rubric:
   - `90–100`: Reproduced failure or exact quoted code proof on disk.
@@ -191,11 +192,22 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
 
 ### FR-10: Shared Review Questions
 - **One shared file:** a question file of about one page ships with the skills and is used while a feature is talked through (`faber-new-feature`), in a discussion (`faber-discuss`), in a review and before a fix is accepted. It loads only when one of these skills runs.
-- **Value questions:** whether the work is needed and what happens without it; how much is enough; benefits, drawbacks and side effects; how much other work it creates; whether it adds a recurring cost or upkeep. They are asked for a feature. For a fix, the fourth decision question (`FR-09`) covers them.
+- **Value questions:** four questions, asked for a feature; for a fix, the fourth decision question (`FR-09`) covers them.
+  1. *Need:* when did this last get in the way, what should be possible afterwards, and what happens if we do nothing?
+  2. *Missing:* these are the goals, people and cases found so far; something important is probably missing, what is it? "Nothing" is a good answer, and the agent invents no gap.
+  3. *Limits:* what must be true for this to work, how do we know, and which limit is only our own choice?
+  4. *Options:* what are the options, including nothing, less or removing something, with the good and bad sides of each and how likely they are? The bad sides include the other work an option creates and any recurring cost or upkeep.
+- **Map before the question:** the agent first shows a short map of what it found and answers what it can look up itself. The owner is asked only about goals, priorities, acceptable harm and facts that only they know, and nothing the conversation has already answered.
 - **Expected scale first:** growth questions use the stated scale (today and in about a year) at ten times its size. A growth problem that appears only far beyond that is at most `MINOR`. An unknown scale is a marked assumption.
 - **Problem families:** real environment, growth and cost, interruption, concurrent use, data and privacy, permission and target, external service and version, definition and evidence, plus plain logic mistakes and value. Extra questions exist for mobile, web, API and service, command-line and AI tools. Only the families that apply are asked, and a family without a problem is not reported.
 - **Review use:** the reviewer checks whether the answers in the spec hold in the code and what the spec missed. Every decided finding carries one family. The five review axes, the verdict rules and the confidence rubric do not change.
 - **Coding rules stay the detail:** a family points to rule IDs of feature 04 instead of repeating the rules.
+
+### FR-11: Simpler Approaches & Decision Summary
+- **A simpler way is a finding:** when a clearly simpler way reaches the same result, it is reported like every other finding, with its evidence, what goes on costing or going wrong if nothing changes, and what changing now would cost. There is no limit on their number, and the normal rules for severity, decision, verdict and fixes apply (`FR-04`, `FR-06`, `FR-09`). A matter of taste without a consequence is not a finding.
+- **Larger redesigns:** when the simpler way needs more than a surgical fix, the finding keeps its severity and its effect on the verdict, but it is held by an owner question that shows both ways and their costs. Until the owner answers that question, it is left out of every automatic fix, the closing question and the `WORTH` batch, so "fix all" does not include it. After a yes it is work of its own. An option that the spec, or a decision record already in the review's context, rejected is handled by feature 02 `FR-10`; the review does not search old ledgers for this.
+- **Decision summary:** owner questions use the shared summary form (feature 02 `FR-08`) in both report formats and in the review-and-fix loop (feature 05 `FR-01`, `FR-03`). In `standalone` mode the summary says that no second model looked at the decision.
+- **Decision record:** the questions as shown and the owner's answers are kept in the review ledger by the rules of feature 02 `FR-09`. The closing question about which findings to fix (`FR-09`) is recorded the same way, with the finding IDs of each choice.
 
 ---
 
@@ -277,6 +289,7 @@ flowchart TD
 | Three decision words with a one-sentence reason (`FR-09`) | A necessity percentage per finding | A second percentage looks exact without being so and is easily confused with the confidence score | `private` |
 | The decision follows the final severity, and an unneeded `MAJOR` is lowered with evidence (`FR-09`) | A decision independent of severity, such as a skipped `MAJOR` | A skipped `MAJOR` would contradict a verdict that still asks for changes | `private` |
 | A severity is lowered only with the agreement of the reviewer or the owner (`FR-09`) | The author lowers a `MAJOR` alone when the evidence is quoted | The author judges its own work; in earlier runs many `MAJOR` findings were lowered without anyone else seeing it | private |
+| A simpler way is a normal finding (`FR-11`) | One note without effect on the verdict | What is found is best settled at once; a vague note only moves the work to a later round | private |
 
 ---
 
@@ -304,3 +317,7 @@ flowchart TD
 | 2026-12-23 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
 | 2026-12-24 | discussion | §1 (review questions row), `FR-09` (fourth question, lowering, held findings), `FR-10`, §8 (lowering row); `AC-79`, `AC-94`–`AC-101` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
 | 2026-12-24 | approval | items of the preceding 2026-12-24 discussion row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-28 | discussion | §1 (approach note row), `FR-11`, §8 (approach row); `AC-102`–`AC-110` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
+| 2026-12-28 | discussion | §1 (approach note row), `FR-10` (value questions, map before the question), `FR-11`, §8 (approach row); `AC-102`–`AC-111` without the retired IDs | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
+| 2026-12-28 | discussion | §1 (simpler approaches row), `FR-04` (no limit on findings, leftover findings), `FR-11`, §8 (simpler way row); `AC-102`, `AC-105`, `AC-112`, `AC-113` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
+| 2026-12-28 | approval | items of the preceding 2026-12-28 discussion rows | owner | none | Approved by the owner for implementation | private |

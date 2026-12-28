@@ -120,7 +120,7 @@ Evaluate the change across all five axes. Read [review-questions.md](review-ques
   3. Direct broken caller `file:line` outside the diff,
   4. Linked spec line (e.g., an uncovered `AC-XX` line in `acceptance_criteria.md`).
 - Pre-existing issues on untouched lines of modified files go **only** under **Existing Debt** and never block the PR or trigger fixes.
-- Structured candidate format (cap **20** raw candidate findings per pass):
+- Structured candidate format. A clearly simpler way to the same result is a finding too ([finding-decisions.md](finding-decisions.md)). There is no limit on the number of findings. When they do not fit one reply, the reviewer names what is left; list the files of findings that could not be reported or checked in `uncovered_files`, so the review cannot end as `APPROVE`.
   - `F-n [BLOCKER|MAJOR|MINOR] [spec|correctness|security|architecture|tests] (confidence: 0-100)`
   - **Family** (one problem family), Anchor (`file:line`), **Evidence** (exact code quote or check output), **Consequence** (what concretely goes wrong if nothing changes), **Proposed Fix** (minimal).
 
@@ -154,7 +154,7 @@ Evaluate the change across all five axes. Read [review-questions.md](review-ques
 3. **Threshold Filtering (default `80`), then decisions.** **Decide on every verified finding** (`MUST` / `WORTH` / `SKIP`, then the smallest sufficient fix): read and apply [finding-decisions.md](finding-decisions.md) next to this file (fallback: `~/.faber/spec/skills/faber-pr-review/finding-decisions.md`). In `cross-model` mode, send all lower severities you propose together in at most one short follow-up round (`p1-r2`, same conversation when it is resumable, within `budget`); `faber-pr-review-and-fix` skips this round and uses its own debate; what stays contested goes to the owner in one `OQ-n`.
    - Verified non-security `MINOR`/`MAJOR` findings below threshold are excluded from the primary actionable list.
    - Any `BLOCKER` or `security` finding below threshold is **never** dropped — place it in **Unconfirmed (Manual Check)**.
-4. **Owner decisions (`OQ-n`) and assumptions:** Use explicit owner decisions already in scope. Ask about unresolved material financial, destructive data or retention, access or security, consequential external settings, or substantial unrequested behavior/scope choices, and when explicitly asked to seek input. Record the effect and recommended option. Pause dependent decisions and fixes while completing independent review work.
+4. **Owner decisions (`OQ-n`) and assumptions:** Use explicit owner decisions already in scope. Ask about unresolved material financial, destructive data or retention, access or security, consequential external settings, or substantial unrequested behavior/scope choices, and when explicitly asked to seek input. Record the effect and recommended option, and present and save each one with [decision-summary.md](decision-summary.md) (fallback: `~/.faber/spec/skills/faber-pr-review/decision-summary.md`); in `standalone` mode say that no second model looked at it. Its section 4 also says how to question a rule of the spec. Pause dependent decisions and fixes while completing independent review work.
    - For a low-risk reversible choice within scope, select one concrete option. Prefer the best-supported existing convention. If options have the same effect and equal support, use the first documented option and explain that tie-break. Report each selected option, rationale and effect in both the user report and the ledger, with the reviewer disposition or “independent review unavailable” on that assumption. Defaults cannot close technical findings, authorize patches or change external state.
 5. **Strict Verdict Precedence** (`REQUEST_CHANGES` > `NEEDS_DECISION` > `APPROVE` — pick first match):
    1. `REQUEST_CHANGES`: At least one verified `BLOCKER` or `MAJOR` finding >= threshold.
@@ -231,7 +231,7 @@ Evaluate the change across all five axes. Read [review-questions.md](review-ques
    - **Initial PR Verdict** (and **Post-Fix Working-Tree Status** when `action=fix`)
    - **Actionable Findings** (`BLOCKER`, `MAJOR`, `MINOR` >= threshold, each with original and final severity, decision and reason)
    - **Unconfirmed (Manual Check)** (low-confidence `BLOCKER`/`security`, if any)
-   - **Owner Questions (`OQ-n`)** (numbered, plain language, recommended default)
+   - **Owner Questions (`OQ-n`)** (numbered, in the shared decision summary form)
    - **Assumptions** (choice, rationale, effect, reviewer disposition)
    - **Missing-Discussion Note** (advisory, if any)
    - **Existing Debt** (untouched lines, non-blocking)
@@ -239,7 +239,7 @@ Evaluate the change across all five axes. Read [review-questions.md](review-ques
    - **Checks Status** (ran with counts, or `checks skipped` with exact reason)
    - **Ledger Path** (report reviewer, author and main-context usage separately where available; use `unknown` for missing measurements)
 6. **Remote PR Comment Export:** Never post a comment unless the user explicitly asks. When asked, display the full secret-redacted Markdown comment preview first and post (`gh` / `glab` / `az`) **only** after explicit user confirmation.
-7. **Closing question (`action=review`):** end the report with one question that offers two choices: fix only the `MUST` findings, or the `MUST` and `WORTH` findings. Say which one you recommend and why in one sentence. Edit nothing before the answer. The answer continues this review under item 1, so check the target again first. Then run Step 6 as `action=fix` for the chosen findings, with all its preconditions and limits; when pass 2 needs a temporary worktree, create it again at the pinned head. Repeat items 2 to 5: list applied `WORTH` findings as `applied` in `post_fix.worth`, and state their pass 2 result in the report.
+7. **Closing question (`action=review`):** end the report with one question that offers two choices: fix only the `MUST` findings, or the `MUST` and `WORTH` findings. Say which one you recommend and why in one sentence. Leave out held findings. Save the question with the finding IDs of each choice, and the answer, as a decision (`decision-summary.md` section 3). Edit nothing before the answer. The answer continues this review under item 1, so check the target again first. Then run Step 6 as `action=fix` for the chosen findings, with all its preconditions and limits; when pass 2 needs a temporary worktree, create it again at the pinned head. Repeat items 2 to 5: list applied `WORTH` findings as `applied` in `post_fix.worth`, and state their pass 2 result in the report.
 
 ## Definition of Done
 

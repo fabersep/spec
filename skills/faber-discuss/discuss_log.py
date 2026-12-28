@@ -16,13 +16,20 @@
                        ACCEPT and PARTIAL need a decision, its reason and the problem family; the final
                        severity defaults to the original one, and the family to the one already recorded.
                        Exit 2 when the decision breaks the rule, nothing is recorded
-  discuss_log.py comment <ledger> --text TEXT|- [--about ID ...] [--family NAME]
+  discuss_log.py comment <ledger> --text TEXT|- [--about ID ...] [--family NAME] [--answers D-n ...]
                        save the owner's own words before acting on them; - reads them from standard input.
                        Prints the comment ID (C-n)
   discuss_log.py comment-result <ledger> C-n --changed TEXT
                        record what the comment changed, or why nothing changed
+  discuss_log.py decision <ledger> --text TEXT|- --feature NAME [--project NAME] [--about ID ...]
+                       [--settled] [--replaces D-n]
+                       save a decision before it is shown; prints its ID (D-n) and the masked text to show
+  discuss_log.py decision-close <ledger> D-n --why TEXT
+  discuss_log.py decision-outcome <ledger> D-n --problem TEXT [--evidence TEXT] --missed-at STEP ...
+                       a problem that appeared later and the step that let it through
   discuss_log.py check-records <ledger>
-                       name every record the run should have and does not; exit 0 complete, 1 incomplete
+                       name every record the run should have and does not; exit 0 complete, 1 incomplete.
+                       Decisions that wait for the owner are listed and are not a gap
   discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate|zero-progress [--author-tokens N]
                        [--author-context N] [--plan-5h PCT]
   discuss_log.py outcome <ledger> F-n --was right|wrong [--note TEXT]
@@ -42,7 +49,7 @@
                        mask known secret patterns in every text file of the ledger
   discuss_log.py stats <ledger>
 
-Files in the ledger: run.json, rounds.jsonl, rulings.jsonl, owner-comments.jsonl, outcomes.jsonl,
+Files in the ledger: run.json, rounds.jsonl, rulings.jsonl, owner-comments.jsonl, owner-decisions.jsonl, outcomes.jsonl,
 cycles.jsonl, stats.md, transcript.md, usage.jsonl, continuations.jsonl, and per-round p<phase>-r<n>-prompt.md / -reply.json /
 -reply.md / -attempt. Every helper validates and tightens the ledger before it reads or writes it; ledger and
 helper errors exit 3 with a recovery step."""
@@ -80,6 +87,9 @@ FAMILIES = ("environment", "growth-cost", "interruption", "concurrency", "data-p
             "version", "definition", "logic", "value")
 AGREEING = ("reviewer", "owner")
 OWNER_COMMENTS = "owner-comments.jsonl"
+OWNER_DECISIONS = "owner-decisions.jsonl"
+# The step that let a later problem through (../faber-pr-review/decision-summary.md).
+MISSED_AT = ("models-missed", "summary-left-out", "shown-accepted", "not-knowable", "implementation-departed", "unknown")
 LOOP_SKILLS = ("faber-new-feature", "faber-discuss", "faber-pr-review", "faber-pr-review-and-fix")
 PHASES = ("both", "discuss", "spec", "review-fix")
 END_REASONS = ("done", "cap", "budget", "error", "stalemate", "zero-progress")
@@ -403,32 +413,65 @@ def owner_comments(ledger: Path) -> dict[str, dict]:
     return comments
 
 
+def owner_decisions(ledger: Path) -> dict[str, dict]:
+    """Every decision text by ID; an answer, a closing or a newer text ends its wait. Outcomes are collected in order."""
+    decisions: dict[str, dict] = {}
+    for row in _jsonl(ledger / OWNER_DECISIONS):
+        if "text" in row:
+            decisions[row["id"]] = {**row, "outcomes": []}
+            if row.get("replaces") in decisions:
+                decisions[row["replaces"]]["replaced_by"] = row["id"]
+        elif "closed" in row:
+            decisions[row["id"]]["closed"] = row["closed"]
+        else:
+            decisions[row["id"]]["outcomes"].append(row)
+    for cid, comment in owner_comments(ledger).items():
+        for did in comment.get("answers", []):
+            if did in decisions:
+                decisions[did].setdefault("answered_by", []).append(cid)
+    return decisions
+
+
+def waiting_decisions(ledger: Path) -> list[str]:
+    ended = ("answered_by", "closed", "replaced_by")
+    return [did for did, row in owner_decisions(ledger).items()
+            if not row["settled"] and not any(row.get(key) for key in ended)]
+
+
 def _tracked_by_git(path: Path) -> bool:
-    """Whether Git could offer this file for a commit; an unclear answer from Git counts as yes."""
+    """Whether Git could offer this file for a commit; an unclear answer, or no Git to ask, counts as yes."""
     try:
         done = subprocess.run(["git", "-C", str(path.parent), "check-ignore", "-q", path.name], check=False,
                               capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
     except FileNotFoundError:
-        return False
+        return any((parent / ".git").exists() for parent in path.resolve().parents)
     return done.returncode != 0 and "not a git repository" not in done.stderr
+
+
+def _private_text(args: argparse.Namespace, record: str, what: str) -> str | None:
+    """The masked text for an owner-only record, or None (with the reason printed) when it must not be saved."""
+    text = redact_text(sys.stdin.read() if args.text == "-" else args.text)[0]
+    if not text.strip():
+        print(f"Not recorded. {what} empty.", file=sys.stderr)
+        return None
+    if _tracked_by_git(Path(args.ledger) / record):
+        print("Not recorded. This ledger is inside a repository and Git does not clearly ignore it, so the "
+              "owner's words could be committed. Ignore the ledger folder, or use a ledger outside the repository.", file=sys.stderr)
+        return None
+    return text
 
 
 def cmd_comment(args: argparse.Namespace) -> int:
     ledger = Path(args.ledger)
-    text = redact_text(sys.stdin.read() if args.text == "-" else args.text)[0]
-    if not text.strip():
-        print("Not recorded. The owner's words are empty.", file=sys.stderr)
-        return 2
-    if _tracked_by_git(ledger / OWNER_COMMENTS):
-        print("Not recorded. This ledger is inside a repository and Git does not clearly ignore it, so the "
-              "owner's words could be committed. Ignore the ledger folder, or use a ledger outside the repository.", file=sys.stderr)
+    text = _private_text(args, OWNER_COMMENTS, "The owner's words are")
+    if text is None:
         return 2
     family = args.family or next(
         (known for fid in args.about if (known := _original_finding(ledger, fid)["family"])), None)
     with ledger_lock(ledger):
         cid = f"C-{len(owner_comments(ledger)) + 1}"
         row = {"id": cid, "at": time.time(), "text": text, "about": args.about, "family": family,
-               "skill": skill_version()}
+               **({"answers": args.answers} if args.answers else {}), "skill": skill_version()}
         _append(ledger / OWNER_COMMENTS, row)
     print(f"{cid} recorded; when you have acted on it, run: comment-result {ledger} {cid} --changed \"<what changed>\"")
     return 0
@@ -445,6 +488,58 @@ def cmd_comment_result(args: argparse.Namespace) -> int:
             return 2
         _append(ledger / OWNER_COMMENTS, {"id": args.id, "changed_at": time.time(), "changed": changed})
     print(f"{args.id}: result recorded")
+    return 0
+
+
+def cmd_decision(args: argparse.Namespace) -> int:
+    """Save one decision before it is shown, and print the text to show."""
+    ledger = Path(args.ledger)
+    text = _private_text(args, OWNER_DECISIONS, "The decision text is")
+    if text is None:
+        return 2
+    with ledger_lock(ledger):
+        known = owner_decisions(ledger)
+        if args.replaces and args.replaces not in known:
+            print(f"Not recorded. {args.replaces} is not a recorded decision ({', '.join(known) or 'none yet'}).", file=sys.stderr)
+            return 2
+        did = f"D-{len(known) + 1}"
+        _append(ledger / OWNER_DECISIONS, {
+            "id": did, "at": time.time(), "text": text, "settled": args.settled, "replaces": args.replaces,
+            "project": args.project or ledger.resolve().parent.name, "feature": args.feature, "about": args.about,
+            "skill": skill_version()})
+    print(f"{did} recorded; show this text unchanged:\n{text}")
+    return 0
+
+
+def _known_decision(ledger: Path, did: str) -> bool:
+    known = owner_decisions(ledger)
+    if did not in known:
+        print(f"Not recorded. {did} is not a recorded decision ({', '.join(known) or 'none yet'}).", file=sys.stderr)
+    return did in known
+
+
+def cmd_decision_close(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    with ledger_lock(ledger):
+        if not _known_decision(ledger, args.id):
+            return 2
+        _append(ledger / OWNER_DECISIONS, {"id": args.id, "at": time.time(), "closed": redact_text(args.why)[0]})
+    print(f"{args.id}: closed without an answer")
+    return 0
+
+
+def cmd_decision_outcome(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    if not args.evidence.strip() and args.missed_at != ["unknown"]:
+        print("Not recorded. Without --evidence the step is unknown (--missed-at unknown).", file=sys.stderr)
+        return 2
+    with ledger_lock(ledger):
+        if not _known_decision(ledger, args.id):
+            return 2
+        _append(ledger / OWNER_DECISIONS, {
+            "id": args.id, "at": time.time(), "problem": redact_text(args.problem)[0],
+            "evidence": redact_text(args.evidence)[0], "missed_at": args.missed_at})
+    print(f"{args.id}: outcome recorded ({', '.join(args.missed_at)})")
     return 0
 
 
@@ -467,6 +562,9 @@ def record_gaps(ledger: Path) -> list[str]:
     """Records this run should have by now and does not. It cannot see a comment nobody saved."""
     gaps = [f"{cid}: owner comment without a result" for cid, row in owner_comments(ledger).items()
             if not row.get("changed")]
+    decisions = owner_decisions(ledger)
+    gaps += [f"{cid}: answers the unknown decision {did}" for cid, row in owner_comments(ledger).items()
+             for did in row.get("answers", []) if did not in decisions]
     rulings = _jsonl(ledger / "rulings.jsonl")
     last = latest_rulings(rulings)
     for fid, row in last.items():
@@ -518,6 +616,8 @@ def _regressions(ledger: Path) -> list[str]:
 def cmd_check_records(args: argparse.Namespace) -> int:
     gaps = record_gaps(Path(args.ledger))
     print("\n".join([f"{len(gaps)} missing record(s):", *(f"- {gap}" for gap in gaps)]) if gaps else "records complete")
+    if waiting := waiting_decisions(Path(args.ledger)):
+        print(f"waiting for the owner: {', '.join(waiting)}")
     return 1 if gaps else 0
 
 
@@ -827,6 +927,8 @@ def stats(ledger: Path) -> str:
         f"- Rulings set by the owner: {by_owner}",
         f"- Owner comments: {len(comments)}, without a result: "
         f"{', '.join(cid for cid, row in comments.items() if not row.get('changed')) or 'none'}",
+        *([f"- Decisions shown or settled: {len(shown_decisions)}, waiting for the owner: "
+           f"{', '.join(waiting_decisions(ledger)) or 'none'}"] if (shown_decisions := owner_decisions(ledger)) else []),
         f"- Later outcomes: right {sum(1 for v in outcomes.values() if v == 'right')}, "
         f"wrong {sum(1 for v in outcomes.values() if v == 'wrong')}",
         f"- Owner questions raised: {len(owner_qs)}",
@@ -902,6 +1004,7 @@ def main() -> int:
     com.add_argument("--text", required=True, help="the owner's own words, unchanged; - reads standard input")
     com.add_argument("--about", action="append", default=[], help="related F-n, OQ-n, FR-n or AC-n (repeatable)")
     com.add_argument("--family", choices=FAMILIES)
+    com.add_argument("--answers", action="append", default=[], help="decision D-n this answers (repeatable; name each)")
     com.set_defaults(func=cmd_comment)
 
     res = sub.add_parser("comment-result")
@@ -909,6 +1012,30 @@ def main() -> int:
     res.add_argument("id")
     res.add_argument("--changed", required=True, help="what the comment changed, or why nothing changed")
     res.set_defaults(func=cmd_comment_result)
+
+    dec = sub.add_parser("decision", help="save a decision text before it is shown to the owner")
+    dec.add_argument("ledger")
+    dec.add_argument("--text", required=True, help="the text as it will be shown; - reads standard input")
+    dec.add_argument("--feature", required=True, help="feature folder or topic")
+    dec.add_argument("--project", default="", help="default: the ledger's project folder")
+    dec.add_argument("--about", action="append", default=[], help="related FR-n, F-n or OQ-n (repeatable)")
+    dec.add_argument("--settled", action="store_true", help="settled by the models; needs no answer")
+    dec.add_argument("--replaces", default="", help="the earlier D-n whose text changed")
+    dec.set_defaults(func=cmd_decision)
+
+    dcl = sub.add_parser("decision-close", help="end the wait for a decision that no longer applies")
+    dcl.add_argument("ledger")
+    dcl.add_argument("id")
+    dcl.add_argument("--why", required=True)
+    dcl.set_defaults(func=cmd_decision_close)
+
+    dout = sub.add_parser("decision-outcome", help="a problem that appeared after a decision")
+    dout.add_argument("ledger")
+    dout.add_argument("id")
+    dout.add_argument("--problem", required=True)
+    dout.add_argument("--evidence", default="")
+    dout.add_argument("--missed-at", action="append", required=True, choices=MISSED_AT, help="repeatable")
+    dout.set_defaults(func=cmd_decision_outcome)
 
     gap = sub.add_parser("check-records")
     gap.add_argument("ledger")

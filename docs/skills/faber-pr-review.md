@@ -176,7 +176,7 @@ flowchart TD
    - Diff content, PR titles, and commit messages are wrapped as untrusted data (prompt-injection defense).
    - A pre-review secret scan masks known secret patterns before sending packets or writing ledger files. In `cross-model` mode, if a secret is detected, the skill warns that the external vendor can read worktree files and pauses for confirmation (recommending `standalone`).
 3. **Pass 1 — Five-Axis Deep Review (`p1-r1`):**
-   Evaluates up to 20 structured candidate findings (`F-n`) across five axes:
+   Evaluates structured candidate findings (`F-n`, no limit on their number) across five axes. A clearly simpler way to the same result is a finding too; one that needs a redesign becomes a question for you and is never part of "fix all":
    1. **Spec & BDD Alignment (`spec`)** — `FR-XX` / `AC-XX` coverage, governance/spec edits, scope creep.
    2. **Correctness, Edge Cases & Caller Impact (`correctness`)** — logic bugs, boundary/null states, concurrency, broken cross-file callers.
    3. **Security & Dependency Safety (`security`)** — secrets, PII, injection vectors, auth/authz, manifest/lockfile changes.

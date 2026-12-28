@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-24
+last_updated: 2026-12-28
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
@@ -114,6 +114,8 @@ last_updated: 2026-12-24
 | `AC-96` | `FR-05` | Review Questions | A late comment has a result at the end | `Pending` |
 | `AC-97` | `FR-05` | Review Questions | A regression without a decision is named | `Verified` (`test_pr_review_handoff.py`: `test_AC97_*`) |
 | `AC-98` | `FR-05` | Review Questions | The first review does not run the completeness check | `Pending` |
+| `AC-99` | `FR-09` | Decision Record | A late answer does not restart an interrupted offer | `Pending` |
+| `AC-100` | `FR-03` | Decision Summary | A stopped run asks in the shared form | `Pending` |
 
 ---
 
@@ -644,3 +646,13 @@ last_updated: 2026-12-24
 - **GIVEN:** A review-and-fix run that has just finished its first review.
 - **WHEN:** It goes on to the debate or the fixes.
 - **THEN:** No completeness check has run and the run is still open.
+
+#### Scenario AC-99: A late answer does not restart an interrupted offer
+- **GIVEN:** A run that was interrupted while the `WORTH` question was open.
+- **WHEN:** The owner answers "all of them" in a later session.
+- **THEN:** The answer is recorded and no file is edited.
+
+#### Scenario AC-100: A stopped run asks in the shared form
+- **GIVEN:** A review that ends as `NEEDS_DECISION` with one owner question.
+- **WHEN:** The report is shown.
+- **THEN:** The question states its effect and the recommendation in plain words.

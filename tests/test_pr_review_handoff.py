@@ -1124,6 +1124,16 @@ class TestFindingDecisions(RecordFixture):
         with self.assertRaisesRegex(review_result.Invalid, "holds must list actionable"):
             self.record([self.MUST], [dict(OQ1, holds=["F-9"])])
 
+    def test_feature03_AC112_a_question_can_hold_a_minor_redesign(self) -> None:
+        self.record([dict(self.MINOR, decision="WORTH")], [dict(OQ1, holds=["F-1"])])
+        data = self.write()
+        self.assertEqual(data["verdict"], "NEEDS_DECISION")
+        self.assertIn("Not fixed until answered: F-1", review_result.shared_block(data))
+
+    def test_feature03_AC113_leftover_findings_prevent_an_approval(self) -> None:
+        self.record([dict(self.MINOR, decision="WORTH")], uncovered=["src/large.py"])
+        self.assertEqual(self.write()["verdict"], "NEEDS_DECISION")
+
     def test_decision_fields_cannot_be_changed_or_invented(self) -> None:
         self.record(self.mixed())
         with self.assertRaisesRegex(review_result.Invalid, "skip_count does not match"):

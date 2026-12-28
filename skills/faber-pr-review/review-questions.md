@@ -6,11 +6,12 @@ Shared by `faber-new-feature`, `faber-discuss`, `faber-pr-review` and `faber-pr-
 
 Ask them for every feature. For a fix, question 4 of [finding-decisions.md](finding-decisions.md) covers them:
 
-1. Is it really needed? What happens if we do not do it?
-2. How much is enough: all of it, or a part?
-3. What are the benefits, the drawbacks and the side effects?
-4. How much other work does this one unit of work create (code, tests, documents, support, later changes)?
-5. Does it add a recurring cost or upkeep: per call, per day, per release?
+1. **Need:** When did this last get in the way, what should be possible afterwards, and what happens if we do nothing?
+2. **Missing:** These are the goals, people and cases found so far. Something important is probably missing: what is it? "Nothing" is a good answer; never invent a gap.
+3. **Limits:** What must be true for this to work, how do we know, and which limit is only our own choice?
+4. **Options:** What are the options, including nothing, less, or removing something? What are the good and bad sides of each, and how likely are they? The bad sides include the other work it creates (code, tests, documents, support) and any recurring cost or upkeep (per call, per day, per release).
+
+Show a short map before you ask what is missing: someone new to a subject cannot answer an open question about it. Look up what you can and answer it yourself. Ask the owner only about goals, priorities, acceptable harm and facts only they know, and nothing the conversation already answered.
 
 ## 2. Expected scale
 

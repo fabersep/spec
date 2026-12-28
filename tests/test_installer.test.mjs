@@ -508,3 +508,18 @@ test('02 FR-05, 03 FR-09, 05 FR-09: the shared decision rule ships with the skil
   assert.ok(discuss.includes('**Consequence** (what concretely goes wrong if nothing changes)'));
   assert.match(read('faber-pr-review-and-fix/SKILL.md'), /Without an explicit yes edit nothing/);
 });
+
+test('02 FR-07–FR-10, 03 FR-11: the shared decision summary ships with the skills and matches the recorded steps', () => {
+  const read = (file) => fs.readFileSync(path.join(PACKAGE_ROOT, 'skills', file), 'utf8');
+  const summary = read('faber-pr-review/decision-summary.md');
+  const steps = [...read('faber-discuss/discuss_log.py').match(/^MISSED_AT = \(([\s\S]*?)\)/m)[1].matchAll(/"([a-z-]+)"/g)];
+  assert.equal(steps.length, 6);
+  for (const [, step] of steps) assert.ok(summary.includes(`\`${step}\``), step);
+  for (const skill of ['faber-new-feature', 'faber-discuss', 'faber-pr-review', 'faber-pr-review-and-fix']) {
+    assert.ok(read(`${skill}/SKILL.md`).includes('~/.faber/spec/skills/faber-pr-review/decision-summary.md'), skill);
+  }
+  const discuss = read('faber-discuss/SKILL.md');
+  assert.match(discuss, /asks for `## Options` before any finding/);
+  assert.doesNotMatch(discuss, /at most 12 per round/);
+  assert.doesNotMatch(read('faber-pr-review/SKILL.md'), /cap \*\*20\*\*/);
+});

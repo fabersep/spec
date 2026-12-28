@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-24
+last_updated: 2026-12-28
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -135,6 +135,15 @@ last_updated: 2026-12-24
 | `AC-99` | `FR-10` | Review Questions | Growth uses the expected scale | `Pending` |
 | `AC-100` | `FR-09` | Review Questions | A partial answer releases one finding | `Pending` |
 | `AC-101` | `FR-09` | Review Questions | The author is not a valid agreement | `Verified` (`test_pr_review_handoff.py`: `test_feature03_AC101_*`) |
+| `AC-102` | `FR-11` | Simpler Approaches & Decision Summary | Every simpler way is reported as a finding | `Pending` |
+| `AC-105` | `FR-11` | Simpler Approaches & Decision Summary | A rejected option is not proposed again | `Pending` |
+| `AC-107` | `FR-11` | Simpler Approaches & Decision Summary | A review by one model says so | `Pending` |
+| `AC-108` | `FR-11` | Simpler Approaches & Decision Summary | The chosen fixes can be traced | `Pending` |
+| `AC-111` | `FR-10` | Review Questions | The owner sees a map before being asked what is missing | `Pending` |
+| `AC-112` | `FR-11` | Simpler Approaches & Decision Summary | Fix all does not include a redesign | `Pending` (partial: `test_pr_review_handoff.py`: `test_feature03_AC112_*`) |
+| `AC-113` | `FR-04` | Simpler Approaches & Decision Summary | Findings left over prevent an approval | `Verified` (`test_pr_review_handoff.py`: `test_feature03_AC113_*`) |
+
+> **Retired before the first release:** `AC-103`, `AC-104`, `AC-106`, `AC-109`, `AC-110`. These scenarios repeated a requirement or tested a rule that was dropped during review. Their IDs are not used again.
 
 ---
 
@@ -766,3 +775,40 @@ last_updated: 2026-12-24
 - **GIVEN:** A `MAJOR` recorded as `MINOR` with the author named as the one who agreed.
 - **WHEN:** The review is recorded.
 - **THEN:** The record is refused.
+
+### Simpler approaches and decision summary (`FR-11`)
+
+#### Scenario AC-102: Every simpler way is reported as a finding
+- **GIVEN:** A pull request with 25 places where a clearly simpler way reaches the same result with a real saving.
+- **WHEN:** The review is completed within its budget.
+- **THEN:** All 25 are findings with evidence, consequence, severity and decision.
+
+#### Scenario AC-105: A rejected option is not proposed again
+- **GIVEN:** A simpler way that the spec lists as rejected.
+- **WHEN:** The pull request is reviewed.
+- **THEN:** The report does not propose it as a fix.
+
+#### Scenario AC-107: A review by one model says so
+- **GIVEN:** A `standalone` review with one owner question.
+- **WHEN:** The report is shown.
+- **THEN:** The summary says that no second model looked at it.
+
+#### Scenario AC-108: The chosen fixes can be traced
+- **GIVEN:** A closing question that the owner answers with "all of them".
+- **WHEN:** The review ledger is read later.
+- **THEN:** It shows the choices offered and the finding IDs of the chosen one.
+
+#### Scenario AC-111: The owner sees a map before being asked what is missing
+- **GIVEN:** A feature on a subject the owner does not know.
+- **WHEN:** The agent asks what is missing.
+- **THEN:** The question comes with a short list of the goals, people and cases found so far.
+
+#### Scenario AC-112: Fix all does not include a redesign
+- **GIVEN:** A review with surgical findings and one simpler way that needs a redesign.
+- **WHEN:** The owner answers "fix all" to the closing question.
+- **THEN:** The surgical findings are fixed, and the redesign is untouched and still an open question.
+
+#### Scenario AC-113: Findings left over prevent an approval
+- **GIVEN:** A review that reported only minor findings and names further ones it could not report within its limits.
+- **WHEN:** The verdict is set.
+- **THEN:** It is `NEEDS_DECISION`, and the files of the findings left are listed as uncovered.

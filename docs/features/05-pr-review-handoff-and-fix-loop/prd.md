@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.prd
 type: prd
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-24
+last_updated: 2026-12-28
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Product Requirements Document (PRD)
@@ -58,7 +58,7 @@ last_updated: 2026-12-24
   1. Final verdict (`APPROVE` | `REQUEST_CHANGES` | `NEEDS_DECISION`),
   2. Verified actionable `BLOCKER` and `MAJOR` findings (ID, severity, axis, confidence, anchor, evidence, minimal proposed fix),
   3. Unconfirmed `BLOCKER`/`security` items (if any),
-  4. Numbered owner questions (`OQ-n`, if any),
+  4. Numbered owner questions (`OQ-n`, if any), in the shared summary form (feature 02 `FR-08`),
   5. Uncovered/truncated source files warning (if any),
   6. Ledger path (and token/model summary in `cross-model` mode),
   7. Post-fix working-tree status, reported separately from the PR verdict (when `action=fix`),
@@ -180,6 +180,7 @@ last_updated: 2026-12-24
 - **Check:** the author re-reads the batch diff and re-runs the confirmed checks once. No reviewer call and no further fix cycle starts for the batch.
 - **Undo:** if a check that passed before the batch fails after it, or the re-read finds a new defect, the whole batch is undone and earlier fixes and user edits stay. If the batch cannot be undone cleanly, the skill stops, keeps the files as they are and names them.
 - **Interruption:** an interrupted offer or batch is not resumed. An explicit continuation starts no batch edit, check or undo; it compares the files with the snapshot from before the batch, names those that changed, leaves them as they are and ends the run. The user decides what to keep. This replaces the `FR-05` continuation rules for this step only.
+- **Decision record:** the owner questions and the `WORTH` question as shown, and the answers, are kept by the rules of feature 02 `FR-09`. The recorded question of an interrupted offer is closed when the run is continued, and an answer that comes later is recorded but starts no edit.
 - **Report:** the summary lists each `WORTH` finding as applied, undone, declined or not offered, and says that the reviewer did not check the batch. When checks were declined or none exist, it says the batch was not tested. The initial verdict does not change.
 
 ---
@@ -277,3 +278,7 @@ flowchart TD
 | 2026-12-22 | approval | items of the preceding 2026-12-22 discussion and waiver rows | owner | none | Approved by the owner for implementation | private |
 | 2026-12-24 | discussion | `FR-02` (decisions in the verified record), `FR-04` (severity disputes), `FR-05` (later findings and comments); `AC-91`–`AC-98` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
 | 2026-12-24 | approval | items of the preceding 2026-12-24 discussion row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-28 | discussion | `FR-01` (items 4 and 11), `FR-03` (`NEEDS_DECISION`), `FR-09` (decision record); `AC-99`, `AC-100` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
+| 2026-12-28 | discussion | `FR-01` (items 4 and 11), `FR-03` (`NEEDS_DECISION`), `FR-09` (decision record); `AC-99`, `AC-100` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
+| 2026-12-28 | discussion | `FR-01` (item 11 removed), `FR-03` (`NEEDS_DECISION`) | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
+| 2026-12-28 | approval | items of the preceding 2026-12-28 discussion rows | owner | none | Approved by the owner for implementation | private |

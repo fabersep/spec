@@ -43,7 +43,7 @@ Use these docs (when present) as your primary context. Do not scan the repositor
 - **Scaled gap check first:** Even when the skill is invoked at the end of an earlier discussion, check internally (do not list the checklist to the user) the dimensions that fit this feature's scale — scope/boundaries, interaction with existing features or data, state lifecycle, access/security, failure/concurrency/idempotency, and observability/limits. Skip dimensions that do not apply to the feature's size or archetype. If a high-impact gap remains, ask only those few focused questions first and wait for answers. After the owner answers, present the outline in your next turn (no second write request is needed; ask again only if an answer opens a new high-impact gap). If the owner declines to answer, list the gap under **Open questions**. Place minor, reversible defaults under **Assumptions** in the outline below; never carry money/billing, data deletion or retention, access/permission changes, or anything that adds or drops a capability beyond what was discussed as **Assumptions** — ask about them or list them under **Open questions**.
 - Present a concise outline (around 10 lines) covering:
   - **FR titles:** numbered functional requirements
-  - **Non-goals:** what is explicitly out of scope
+  - **Non-goals:** what is explicitly out of scope; name each non-goal and rule that you added and the owner did not state (section 4 of `../faber-pr-review/decision-summary.md` (fallback: `~/.faber/spec/skills/faber-pr-review/decision-summary.md`))
   - **Flow:** the primary user or execution flow
   - **Expected scale:** today and in about a year, when the feature stores, lists, calls or repeats something
   - **Assumptions:** any defaults carried from the conversation

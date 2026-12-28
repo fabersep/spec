@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-24
+last_updated: 2026-12-28
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -216,6 +216,7 @@ last_updated: 2026-12-24
 | `AC-199` | `FR-06` | Verification Guidance | Distinct test levels and gates have separate command rows | `Pending` |
 | `AC-200` | `FR-04` | Review Questions | A feature is tested for value and size | `Pending` |
 | `AC-201` | `FR-04` | Review Questions | The confirmed scale reaches the PRD | `Pending` |
+| `AC-202` | `FR-04` | Review Questions | The outline names the agent's own limits | `Pending` |
 
 ---
 
@@ -1245,3 +1246,8 @@ last_updated: 2026-12-24
 - **GIVEN:** A feature that stores a growing list.
 - **WHEN:** The spec is written after the outline was confirmed.
 - **THEN:** Its expected-scale section has the amounts from the outline for today and in about a year, with a guess marked as an assumption.
+
+#### Scenario AC-202: The outline names the agent's own limits
+- **GIVEN:** A non-goal that the agent added and the owner never mentioned.
+- **WHEN:** The outline is shown.
+- **THEN:** It names that non-goal as the agent's choice.

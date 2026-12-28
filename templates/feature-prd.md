@@ -44,6 +44,8 @@ State the amounts the design must handle, today and in about a year (records, us
 
 ## 3. Explicit Non-Goals
 
+> End a non-goal the owner stated with `(owner)`. An unmarked one was chosen by the author and can be questioned with evidence; until it is changed, it is followed.
+
 - **NG-01:** [What this feature deliberately does NOT include]
 - **NG-02:** [Deferred capability or out-of-scope edge case]
 

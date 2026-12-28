@@ -1045,6 +1045,100 @@ class TestOwnerCommentsAndRecords(unittest.TestCase):
         self.assertNotEqual(seen[0]["fingerprint"], seen[1]["fingerprint"])
 
 
+class TestDecisionRecord(unittest.TestCase):
+    """Feature 02 FR-09: the decision text as shown, its answer, and what happened later."""
+
+    setUp = TestOwnerCommentsAndRecords.setUp
+    log = TestOwnerCommentsAndRecords.log
+    complete = TestOwnerCommentsAndRecords.complete
+
+    def show(self, text: str = "Onaylıyor musun?", *extra: str) -> tuple[int, str]:
+        return self.log("decision", "--text", "-", "--feature", "07-python-pack", *extra, stdin=text)
+
+    def test_ac_209_ac_210_question_is_saved_before_it_is_shown_and_found_from_the_answer(self) -> None:
+        text = "Bağımlılık dosyaları okunmuyor.\u2028Önerim: evet, eminim."
+        code, out = self.show(text, "--about", "FR-02")
+        self.assertEqual(code, 0, out)
+        self.assertIn(text, out)
+        self.assertEqual(discuss_log.waiting_decisions(self.ledger), ["D-1"])
+        self.log("comment", "--text", "evet", "--answers", "D-1")
+        saved = discuss_log.owner_decisions(self.ledger)["D-1"]
+        self.assertEqual((saved["text"], saved["about"], saved["feature"], saved["answered_by"]),
+                         (text, ["FR-02"], "07-python-pack", ["C-1"]))
+        self.assertEqual((self.ledger / "owner-decisions.jsonl").stat().st_mode & 0o077, 0)
+        self.assertEqual(self.show("  ")[0], 2)
+
+    def test_ac_213_ac_214_a_later_problem_is_added_to_its_decision(self) -> None:
+        self.show()
+        before = (self.ledger / "owner-decisions.jsonl").read_text()
+        outcome = ("decision-outcome", "D-1", "--problem", "wrong links")
+        self.assertEqual(self.log(*outcome, "--missed-at", "models-missed")[0], 2)
+        self.assertEqual(self.log(*outcome, "--missed-at", "unknown")[0], 0)
+        self.assertEqual(self.log(*outcome, "--evidence", "commit abc", "--missed-at", "models-missed",
+                                  "--missed-at", "implementation-departed")[0], 0)
+        rows = discuss_log.owner_decisions(self.ledger)["D-1"]["outcomes"]
+        self.assertEqual([row["missed_at"] for row in rows], [["unknown"], ["models-missed", "implementation-departed"]])
+        self.assertTrue((self.ledger / "owner-decisions.jsonl").read_text().startswith(before))
+
+    def test_ac_215_waiting_decision_is_listed_and_is_not_a_gap(self) -> None:
+        self.complete()
+        self.show()
+        self.show("Settled by the models.", "--settled")
+        self.assertEqual(self.log("check-records"), (0, "records complete\nwaiting for the owner: D-1\n"))
+
+    def test_an_answer_to_an_unknown_decision_is_named(self) -> None:
+        self.complete()
+        self.log("comment", "--text", "evet", "--answers", "D-9")
+        self.log("comment-result", "C-1", "--changed", "x")
+        code, out = self.log("check-records")
+        self.assertEqual(code, 1)
+        self.assertIn("C-1: answers the unknown decision D-9", out)
+
+    def test_ac_218_older_ledger_without_decisions_stays_usable(self) -> None:
+        self.log("comment", "--text", "evet")
+        self.log("continue", "--note", "again")
+        self.assertEqual(discuss_log.owner_decisions(self.ledger), {})
+        self.assertNotIn("Decisions shown", discuss_log.stats(self.ledger))
+
+    def test_ac_227_a_changed_text_needs_a_new_answer(self) -> None:
+        self.show("first")
+        self.log("comment", "--text", "evet", "--answers", "D-1")
+        self.assertIn("D-2 recorded", self.show("second", "--replaces", "D-1")[1])
+        self.assertEqual(discuss_log.waiting_decisions(self.ledger), ["D-2"])
+        first = discuss_log.owner_decisions(self.ledger)["D-1"]
+        self.assertEqual((first["text"], first["answered_by"], first["replaced_by"]), ("first", ["C-1"], "D-2"))
+        self.assertEqual(self.show("third", "--replaces", "D-7")[0], 2)
+
+    def test_a_decision_that_no_longer_applies_stops_waiting(self) -> None:
+        self.show()
+        self.assertEqual(self.log("decision-close", "D-3", "--why", "x")[0], 2)
+        self.assertEqual(self.log("decision-close", "D-1", "--why", "The feature was dropped.")[0], 0)
+        self.assertEqual(discuss_log.waiting_decisions(self.ledger), [])
+
+    def test_ac_235_secret_is_masked_in_the_shown_and_the_saved_text(self) -> None:
+        token = "ghp_" + "a1" * 18
+        out = self.show(f"use {token} here")[1]
+        self.assertNotIn(token, out + (self.ledger / "owner-decisions.jsonl").read_text())
+        self.assertIn("[REDACTED:github-token]", out)
+
+    def test_ac_237_finding_statistics_do_not_change(self) -> None:
+        self.log("outcome", "F-1", "--was", "wrong")
+        self.show()
+        self.log("decision-outcome", "D-1", "--problem", "p", "--missed-at", "unknown")
+        self.assertIn("Later outcomes: right 0, wrong 1", discuss_log.stats(self.ledger))
+
+    def test_ac_239_private_records_are_refused_in_a_repository_when_git_is_missing(self) -> None:
+        (self.root / ".git").mkdir()
+        with mock.patch.object(discuss_log.subprocess, "run", side_effect=FileNotFoundError):
+            self.assertEqual(self.show()[0], 2)
+            self.assertEqual(self.log("comment", "--text", "one")[0], 2)
+        self.assertFalse((self.ledger / "owner-decisions.jsonl").exists())
+
+    def test_a_ledger_outside_a_repository_works_without_git(self) -> None:
+        with mock.patch.object(discuss_log.subprocess, "run", side_effect=FileNotFoundError):
+            self.assertEqual(self.show()[0], 0)
+
+
 class TestCodexReviewer(unittest.TestCase):
     EVENTS = "\n".join(
         json.dumps(e)

@@ -392,9 +392,9 @@ def validate_record(rec: dict, new: bool = False) -> list[str]:
         if not isinstance(question, dict) or any(k not in question for k in QUESTION_KEYS):
             errors.append(f"owner_questions[{i}] needs {', '.join(QUESTION_KEYS)}")
         elif not isinstance(held := question.get("holds", []), list) or any(
-            dispositions.get(fid) != "actionable" for fid in held
+            dispositions.get(fid) not in ("actionable", "minor") for fid in held
         ):
-            errors.append(f"owner_questions[{i}].holds must list actionable finding IDs")
+            errors.append(f"owner_questions[{i}].holds must list actionable or minor finding IDs")
     for path in rec["uncovered_files"]:
         if not isinstance(path, str) or path.startswith("/"):
             errors.append(f"uncovered_files: {path!r} must be a repository-relative path")

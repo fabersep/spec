@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-24
+last_updated: 2026-12-28
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -210,6 +210,44 @@ last_updated: 2026-12-24
 | `AC-192` | `FR-04` | Reviewed Folder Is Data | Hooks and MCP servers of the reviewed folder do not run in a reviewer round | `Pending` (partial: `test_faber_discuss.py`: `test_ac192_*`) |
 | `AC-193` | `FR-04` | Reviewed Folder Is Data | The reviewer still reads the files of the reviewed folder | `Pending` (partial: `test_faber_discuss.py`: `test_ac193_*`) |
 | `AC-194` | `FR-04` | Reviewed Folder Is Data | An `agy` conversation from an older version is not resumed | `Verified` (`test_faber_discuss.py`: `test_ac194_*`) |
+| `AC-195` | `FR-07` | Alternatives | Reviewer gives its own options first | `Pending` |
+| `AC-196` | `FR-07` | Alternatives | The author's options are held back | `Pending` |
+| `AC-198` | `FR-07` | Alternatives | No alternative is invented | `Pending` |
+| `AC-199` | `FR-07` | Alternatives | More than three decisions are compared | `Pending` |
+| `AC-201` | `FR-07` | Alternatives | A finished spec is also checked | `Pending` |
+| `AC-202` | `FR-08` | Decision Summary | A decision is understandable without the technique | `Pending` |
+| `AC-203` | `FR-08` | Decision Summary | The owner's decisions come first | `Pending` |
+| `AC-204` | `FR-08` | Decision Summary | Silence is not agreement | `Pending` |
+| `AC-205` | `FR-08` | Decision Summary | Disagreement comes first | `Pending` |
+| `AC-206` | `FR-08` | Decision Summary | A weak basis is announced | `Pending` |
+| `AC-209` | `FR-09` | Decision Record | The question is kept with the answer | `Verified` (`test_faber_discuss.py`: `test_ac_209_ac_210_*`) |
+| `AC-210` | `FR-09` | Decision Record | The summary is saved before it is shown | `Verified` (`test_faber_discuss.py`: `test_ac_209_ac_210_*`) |
+| `AC-213` | `FR-09` | Decision Record | A later problem is added to its decision | `Verified` (`test_faber_discuss.py`: `test_ac_213_ac_214_*`) |
+| `AC-214` | `FR-09` | Decision Record | An unproven cause stays unknown | `Verified` (`test_faber_discuss.py`: `test_ac_213_ac_214_*`) |
+| `AC-215` | `FR-09` | Decision Record | An open decision is listed as waiting | `Verified` (`test_faber_discuss.py`: `test_ac_215_*`) |
+| `AC-218` | `FR-09` | Decision Record | An older ledger can continue | `Verified` (`test_faber_discuss.py`: `test_ac_218_*`) |
+| `AC-219` | `FR-07` | Alternatives | No extra round without a new alternative | `Pending` |
+| `AC-220` | `FR-07` | Alternatives | A strong new alternative gets one more round | `Pending` |
+| `AC-222` | `FR-07` | Alternatives | Options seen before are not called independent | `Pending` |
+| `AC-223` | `FR-08` | Decision Summary | A small visible change is not asked | `Pending` |
+| `AC-227` | `FR-09` | Decision Record | An answer does not cover a changed text | `Verified` (`test_faber_discuss.py`: `test_ac_227_*`) |
+| `AC-230` | `FR-09` | Decision Record | Yes to all does not approve the spec | `Pending` |
+| `AC-231` | `FR-09` | Decision Record | A stopped run shows its open question again | `Pending` |
+| `AC-233` | `FR-09` | Decision Record | Work waits when the record fails | `Pending` |
+| `AC-235` | `FR-09` | Decision Record | A secret is masked before it is shown | `Verified` (`test_faber_discuss.py`: `test_ac_235_*`) |
+| `AC-237` | `FR-09` | Decision Record | Finding statistics stay the same | `Verified` (`test_faber_discuss.py`: `test_ac_237_*`) |
+| `AC-238` | `FR-09` | Decision Record | An answer to an unseen text is not applied | `Pending` |
+| `AC-239` | `FR-09` | Decision Record | A private record is refused when Git cannot be checked | `Verified` (`test_faber_discuss.py`: `test_ac_239_*`) |
+| `AC-241` | `FR-08` | Decision Summary | The bad result is said plainly | `Pending` |
+| `AC-242` | `FR-08` | Decision Summary | Priorities come before the recommendation | `Pending` |
+| `AC-244` | `FR-10` | Questionable Rules | The agent's own limits are shown | `Pending` |
+| `AC-245` | `FR-10` | Questionable Rules | A limit the agent chose does not close a finding | `Pending` |
+| `AC-246` | `FR-10` | Questionable Rules | A mistaken statement of the owner is raised | `Pending` |
+| `AC-247` | `FR-10` | Questionable Rules | A rule in doubt is still followed | `Pending` |
+| `AC-248` | `FR-10` | Questionable Rules | An approved rule is not changed by its author | `Pending` |
+| `AC-249` | `FR-10` | Questionable Rules | A rejected option waits for the owner | `Pending` |
+
+> **Retired before the first release:** `AC-197`, `AC-200`, `AC-207`, `AC-208`, `AC-211`, `AC-212`, `AC-216`, `AC-217`, `AC-221`, `AC-224`–`AC-226`, `AC-228`, `AC-229`, `AC-232`, `AC-234`, `AC-236`, `AC-240`, `AC-243`. These scenarios repeated a requirement and were removed during review. Their IDs are not used again.
 
 ---
 
@@ -1212,3 +1250,187 @@ last_updated: 2026-12-24
 - **GIVEN:** A ledger whose `agy` conversation was started by a version that opened the reviewed folder directly.
 - **WHEN:** The next round asks to resume that conversation.
 - **THEN:** The runner exits `8` without starting the reviewer and asks for a new conversation.
+
+---
+
+### Group K: Alternatives, Decision Summary & Decision Record (`FR-07`–`FR-09`)
+
+#### Scenario AC-195: Reviewer gives its own options first
+- **GIVEN:** A design discussion with one decision that is costly to reverse.
+- **WHEN:** The reviewer answers the first round.
+- **THEN:** Its options for that decision come before its findings.
+
+#### Scenario AC-196: The author's options are held back
+- **GIVEN:** An author who recorded two alternatives before the first round.
+- **WHEN:** The first prompt is written.
+- **THEN:** It says that the author has options but does not contain them.
+
+#### Scenario AC-198: No alternative is invented
+- **GIVEN:** A listed decision with only one workable option.
+- **WHEN:** The options are compared.
+- **THEN:** The record says that there is no real alternative and why.
+
+#### Scenario AC-199: More than three decisions are compared
+- **GIVEN:** A discussion with ten decisions that are costly to reverse and enough budget.
+- **WHEN:** The discussion ends.
+- **THEN:** Each of the ten has a recorded comparison.
+
+#### Scenario AC-201: A finished spec is also checked
+- **GIVEN:** An existing spec that had no design discussion.
+- **WHEN:** It is reviewed directly.
+- **THEN:** The reviewer gives options for its main decisions.
+
+#### Scenario AC-202: A decision is understandable without the technique
+- **GIVEN:** A decision about a file format the owner does not know.
+- **WHEN:** The summary is shown.
+- **THEN:** It explains the term and states the effect on the owner or user.
+
+#### Scenario AC-203: The owner's decisions come first
+- **GIVEN:** Thirty decisions, of which two need the owner's answer.
+- **WHEN:** The summary is shown.
+- **THEN:** The two are explained in full before the other twenty-eight are listed or counted.
+
+#### Scenario AC-204: Silence is not agreement
+- **GIVEN:** A decision the reviewer did not mention.
+- **WHEN:** The summary is shown.
+- **THEN:** The view of that model is "no view given".
+
+#### Scenario AC-205: Disagreement comes first
+- **GIVEN:** Three owner decisions, one of which the models disagree on.
+- **WHEN:** The summary is shown.
+- **THEN:** The disputed decision is the first one.
+
+#### Scenario AC-206: A weak basis is announced
+- **GIVEN:** A decision that is hard to reverse and rests on model views only.
+- **WHEN:** The summary is shown.
+- **THEN:** It warns the owner that nothing was tested or looked up.
+
+#### Scenario AC-209: The question is kept with the answer
+- **GIVEN:** A summary with one decision that the owner answers with "yes".
+- **WHEN:** The ledger is read later.
+- **THEN:** The decision text as shown is found through the ID in the answer.
+
+#### Scenario AC-210: The summary is saved before it is shown
+- **GIVEN:** A run that stops right after the summary was shown.
+- **WHEN:** The ledger is opened.
+- **THEN:** It holds the decisions that were shown.
+
+#### Scenario AC-213: A later problem is added to its decision
+- **GIVEN:** A problem with evidence that a recorded decision caused it.
+- **WHEN:** The agent finishes the investigation.
+- **THEN:** The decision has an outcome with the evidence and the step that let the problem through.
+
+#### Scenario AC-214: An unproven cause stays unknown
+- **GIVEN:** A problem without evidence of which step let it through.
+- **WHEN:** The outcome is recorded.
+- **THEN:** The step is unknown.
+
+#### Scenario AC-215: An open decision is listed as waiting
+- **GIVEN:** A decision that was shown and not answered yet, and no other gap.
+- **WHEN:** The completeness check runs.
+- **THEN:** It lists the decision as waiting and reports no missing record.
+
+#### Scenario AC-218: An older ledger can continue
+- **GIVEN:** A ledger with owner comments and no decision file.
+- **WHEN:** The discussion is continued.
+- **THEN:** It continues without an error about the missing file.
+
+#### Scenario AC-219: No extra round without a new alternative
+- **GIVEN:** A first round that ends the discussion, and an author without a further alternative.
+- **WHEN:** The options are compared.
+- **THEN:** The discussion ends without another round.
+
+#### Scenario AC-220: A strong new alternative gets one more round
+- **GIVEN:** A first round that ends the discussion, enough budget, and an author alternative that the reviewer has not seen and that could change the recommendation.
+- **WHEN:** The options are compared.
+- **THEN:** One more round shows it to the reviewer.
+
+#### Scenario AC-222: Options seen before are not called independent
+- **GIVEN:** A spec that lists the author's rejected options.
+- **WHEN:** The reviewer has read it and gives its options.
+- **THEN:** The record says that they were not independent.
+
+#### Scenario AC-223: A small visible change is not asked
+- **GIVEN:** A reversible wording choice that a user can see.
+- **WHEN:** The summary is shown.
+- **THEN:** It is listed as settled, with its visible effect, and asks nothing.
+
+#### Scenario AC-227: An answer does not cover a changed text
+- **GIVEN:** A decision answered with "yes" whose text then changed.
+- **WHEN:** The changed decision is saved.
+- **THEN:** It is waiting for an answer, and the original text with its answer is still there.
+
+#### Scenario AC-230: Yes to all does not approve the spec
+- **GIVEN:** A summary without a question about approving the spec.
+- **WHEN:** The owner answers "yes to all".
+- **THEN:** No approval is recorded for the spec.
+
+#### Scenario AC-231: A stopped run shows its open question again
+- **GIVEN:** A run that stopped after a decision was saved and before it was answered.
+- **WHEN:** The run is continued and the decision still applies.
+- **THEN:** The question is shown again.
+
+#### Scenario AC-233: Work waits when the record fails
+- **GIVEN:** A decision that cannot be saved.
+- **WHEN:** The owner answers it.
+- **THEN:** Work that depends on it starts only after the owner agrees to go on without the record.
+
+#### Scenario AC-235: A secret is masked before it is shown
+- **GIVEN:** A decision whose text contains a known secret pattern.
+- **WHEN:** The summary is shown.
+- **THEN:** The shown text and the saved text both have it masked.
+
+#### Scenario AC-237: Finding statistics stay the same
+- **GIVEN:** A ledger with outcomes of findings.
+- **WHEN:** An outcome is added to a decision.
+- **THEN:** The statistics count the same outcomes of findings as before.
+
+#### Scenario AC-238: An answer to an unseen text is not applied
+- **GIVEN:** A shown proposal, and a changed one that was saved before the run stopped.
+- **WHEN:** The owner returns with "yes to all".
+- **THEN:** The changed proposal is shown and asked before the agent acts on it.
+
+#### Scenario AC-239: A private record is refused when Git cannot be checked
+- **GIVEN:** A ledger inside a repository folder, and no Git command available.
+- **WHEN:** A decision or an owner comment is saved.
+- **THEN:** The save is refused with the reason.
+
+#### Scenario AC-241: The bad result is said plainly
+- **GIVEN:** A decision that makes some results wrong for the user.
+- **WHEN:** The summary is shown.
+- **THEN:** It says that the user will see wrong results and how likely that is.
+
+#### Scenario AC-242: Priorities come before the recommendation
+- **GIVEN:** A decision that is hard to reverse, and an unknown priority of the owner that could change the recommendation.
+- **WHEN:** The agent brings it to the owner.
+- **THEN:** It asks for the priority before it shows the recommendation.
+
+#### Scenario AC-244: The agent's own limits are shown
+- **GIVEN:** A spec with a non-goal that the agent added and that limits what a user gets.
+- **WHEN:** The summary is shown.
+- **THEN:** It names the non-goal as chosen by the agent.
+
+#### Scenario AC-245: A limit the agent chose does not close a finding
+- **GIVEN:** A finding with a newly found harm, and a limit chosen by the agent that forbids the fix.
+- **WHEN:** The author rules on the finding.
+- **THEN:** The limit is compared again as a decision.
+
+#### Scenario AC-246: A mistaken statement of the owner is raised
+- **GIVEN:** An owner statement that the code contradicts.
+- **WHEN:** The agent works on the spec.
+- **THEN:** It names the contradiction with the evidence and asks.
+
+#### Scenario AC-247: A rule in doubt is still followed
+- **GIVEN:** A rule stated by the owner that the agent thinks is wrong.
+- **WHEN:** The owner has not answered yet.
+- **THEN:** The agent does not act against the rule.
+
+#### Scenario AC-248: An approved rule is not changed by its author
+- **GIVEN:** An approved spec with a rule that the agent chose itself and now thinks is wrong.
+- **WHEN:** The agent works on the feature.
+- **THEN:** It raises the point and leaves the rule unchanged until the change is approved.
+
+#### Scenario AC-249: A rejected option waits for the owner
+- **GIVEN:** A rejected option in the PRD and new evidence for it.
+- **WHEN:** The agent finds the evidence.
+- **THEN:** It reports the record and the evidence without proposing the option again.
