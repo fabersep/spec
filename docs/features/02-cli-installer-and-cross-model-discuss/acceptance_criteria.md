@@ -246,7 +246,7 @@ last_updated: 2026-12-29
 | `AC-247` | `FR-10` | Questionable Rules | A rule in doubt is still followed | `Pending` |
 | `AC-248` | `FR-10` | Questionable Rules | An approved rule is not changed by its author | `Pending` |
 | `AC-249` | `FR-10` | Questionable Rules | A rejected option waits for the owner | `Pending` |
-| `AC-250` | `FR-05` | Finding Decisions | A blocker returns to `CRITICAL` when the author gives in | `Pending` |
+| `AC-250` | `FR-05` | Finding Decisions | A blocker returns to `CRITICAL` when the author gives in | `Verified` (`test_faber_discuss.py`: `test_ac_250_*`) |
 
 > **Retired before the first release:** `AC-197`, `AC-200`, `AC-207`, `AC-208`, `AC-211`, `AC-212`, `AC-216`, `AC-217`, `AC-221`, `AC-224`–`AC-226`, `AC-228`, `AC-229`, `AC-232`, `AC-234`, `AC-236`, `AC-240`, `AC-243`. These scenarios repeated a requirement and were removed during review. Their IDs are not used again.
 

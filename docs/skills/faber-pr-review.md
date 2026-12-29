@@ -118,14 +118,15 @@ Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 | :--- | :--- | :--- | :--- |
 | `target` | Current local branch vs merge-base with default branch | PR `#N` or URL, local branch, commit range (`base..head`), or `working-tree` | Pins exact `base` and `head` SHAs. Local branches always inspect committed `HEAD` (excluding dirty edits) unless `working-tree` is explicitly requested. |
 | `engine_mode` | `standalone` | `standalone`, `cross-model` | `standalone`: active agent only, zero external CLI calls. `cross-model`: invokes read-only external CLI via `discuss_round.py`. |
-| `action` | `review` | `review`, `fix` | `review`: read-only; the report ends by asking whether to fix the `MUST` findings or the `MUST` and `WORTH` findings, and edits nothing before your answer. `fix`: patches only disk-verified technical `BLOCKER`/`MAJOR` findings in the working tree (refuses closed/merged PRs or lagging `HEAD`). |
+| `action` | `review` | `review`, `fix` | `review`: read-only; the report ends by asking whether to fix the required findings (`CRITICAL` and `MUST`) or the required and the `WORTH` findings, and edits nothing before your answer. `fix`: patches only disk-verified technical `BLOCKER`/`MAJOR` findings in the working tree (refuses closed/merged PRs or lagging `HEAD`). |
 | `verify` | `on` (when `action=fix` edits files) | `on`, `off` | `on`: runs 1 short verification pass on the pure fix diff (hard cap: 2 passes total). `off`: stops after applying fixes and running confirmed checks. |
-| `output` | `full` | `full`, `compact` | `full`: the nine-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, the Missing-Discussion Note (if any), uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode, plus one line per `WORTH` finding, the `SKIP` count and every lowered finding. Other `MINOR` details, `Existing Debt`, and prose stay in `summary.md`. |
+| `output` | `full` | `full`, `compact` | `full`: the nine-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, the Missing-Discussion Note (if any), uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode, plus one line per `WORTH` finding, the `SKIP` count every lowered finding, what was run and left untried, and whether there was a second look. Other `MINOR` details, `Existing Debt`, and prose stay in `summary.md`. |
+| `second_look` | `on` | `on`, `off` | `on`: after the first list your agent looks once more, only for what the list lacks. In `cross-model` mode this is one more reviewer round within the budget. |
 | `confidence` | `80` | Integer `0–100` | Minimum post-verification confidence score for the primary actionable list. Low-confidence `BLOCKER` or `security` findings are **never** dropped — they move to **Unconfirmed (Manual Check)**. |
 | `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy`, `codex` | Used only when `engine_mode=cross-model` (`codex` when named or when a `gpt-6-*` model is chosen). |
 | `model` | `opus` (`claude`), `gemini-4-neon-medium` (`agy`) or `gpt-6-sol` (`codex`) | Any model accepted by the chosen CLI | Used only when `engine_mode=cross-model`. With `--test`, only `haiku` / `gemini-4-hydrogen-low` / `gpt-6-luna` are allowed. |
 | `budget` | `300000` | Positive integer (uncached tokens) | Used only when `engine_mode=cross-model`. Tracks uncached token usage against the cap. |
-| `ledger` | `~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/` | Any filesystem path | Out-of-repo (`0700` permissions) by default, respecting `FABER_USER_HOME`. In-repo path is used only when explicitly requested. The ledger is prepared owner-only before the first record; an unrelated non-empty folder is refused unchanged. |
+| `ledger` | `~/.faber/reviews/<owner-repository>/YYYY-MM-DD-<target>-<unique>/` | Any filesystem path | Out-of-repo (`0700` permissions) by default, respecting `FABER_USER_HOME`. In-repo path is used only when explicitly requested. The ledger is prepared owner-only before the first record; an unrelated non-empty folder, or the folder of another review, is refused unchanged unless you ask to continue that review. |
 | `worktree` | none | Path of an existing worktree at the pinned head | For callers such as `faber-pr-review-and-fix`: review there and leave its cleanup to the caller. |
 
 ---
@@ -153,8 +154,10 @@ flowchart TD
     I -->|CLI / quota / timeout| J{"Accept standalone<br/>fallback?"}
     J -->|Yes| H
     J -->|No| M["6. Cleanup worktree/ref,<br/>write 0700 ledger & report"]
-    H --> K["4. Disk Verification, Confidence Rubric,<br/>Secret Redaction & Verdict"]
-    I --> K
+    H --> Q["4. Disk verification and probes in a throwaway copy<br/>(asks first unless the change is trusted)"]
+    I --> Q
+    Q --> R["One second look for what the list lacks"]
+    R --> K["Confidence Rubric, Secret Redaction<br/>& Verdict"]
     K --> L{"action?"}
     L -->|review default| M
     L -->|fix| N["5a. Preconditions + non-destructive snapshot<br/>+ surgical patch for BLOCKER/MAJOR only"]
@@ -184,8 +187,10 @@ flowchart TD
    5. **Test Quality & Regression Risk (`tests`)** — real observable assertions vs tautological mocks, recent commit history on touched files.
 4. **Disk Verification, Confidence Rubric & Strict Verdict:**
    - Every candidate finding is verified against real files at the pinned review root. Hallucinated paths or misread symbols are dropped and logged in `rejected.md`.
-   - **Confidence rubric:** `90–100` (reproduced failure or exact quoted code proof), `80–89` (strong static proof across files/callers), `< 80` (speculative/incomplete).
-   - **Scoped anchoring:** Actionable findings must anchor to an added/modified PR line, a deleted base line, a broken caller outside the diff, or an uncovered linked spec line. Pre-existing issues on untouched lines go only under **Existing Debt** and never block the PR.
+   - **Your agent runs the change** in a throwaway copy with an empty home folder and without your tokens, and tries its suspicions there. See [Running the change](#running-the-change).
+   - **Second look:** after the first list it looks once more, only for what is missing.
+   - **Confidence rubric:** `90–100` (reproduced failure or exact proof; a finding that was only read gets at most `89`), `80–89` (strong static proof across files/callers), `< 80` (speculative/incomplete).
+   - **Scoped anchoring:** Actionable findings must anchor to an added/modified PR line, a deleted base line, a broken caller outside the diff, or an uncovered linked spec line. Pre-existing issues on untouched lines go only under **Existing Debt** and never block the PR. The record helper checks that every quote is at its line and that no added line is called existing debt.
    - **Owner decisions and assumptions:** Reuse explicit owner decisions. Route unresolved consequential choices to numbered `OQ-n` with their effects and recommended options. Report supported low-risk defaults, their reasons and effects, and whether the other model checked them.
    - **Strict Verdict Precedence** (first match wins):
      1. `REQUEST_CHANGES` — ≥ 1 verified `BLOCKER` or `MAJOR` ≥ `confidence`.
@@ -202,16 +207,29 @@ flowchart TD
 
 ---
 
+## Running the change
+
+Reading alone misses defects and sometimes reports false ones, so your agent builds the change and tries it.
+
+- **Without a question** only when GitHub confirms all of this: the branch is in the same repository, the author and everyone who pushed to it is a person with write permission, and the list of pushes is complete and ends at the reviewed commit. A new or upgraded dependency, a missing lockfile or a needed install script still leads to a question.
+- **With a question** in every other case: forks, bots, other Git hosts, local branches and `working-tree`. You see the exact commands. You can also agree in your request, for example *"review my branch, you may run it"*.
+- **What it can reach:** the command gets an empty home folder and no tokens, and it is stopped with everything it started after 10 minutes (30 minutes per review). This is **not a sandbox**: the code still runs with your rights and could read your files or use the network.
+- A yes never covers your own working tree. Checks there are asked for separately.
+
+---
+
 ## Outputs & Ledger Location
 
 By default, every run (both `standalone` and `cross-model`) writes a `0700`-permission ledger outside your repository and outside `~/.faber/spec/`. It is prepared before the first record (`discuss_log.py prepare --kind pr-review`), which also leaves a small `.faber-ledger.json` marker; the same privacy rules and limits as `faber-discuss` records apply:
 
 ```text
-~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>/
+~/.faber/reviews/<owner-repository>/YYYY-MM-DD-<target>-<unique>/
 ├── summary.md          # Secret-redacted final report (always full detail)
 ├── verified.json       # Verified set saved before any report: target pins and every candidate's disposition (0600)
 ├── result.json         # Secret-redacted machine-readable handoff derived from verified.json (schema version 1, 0600)
 ├── result.superseded-<time>.json  # An earlier handoff set aside when a new review records its verified set
+├── probes.jsonl        # What was run: command, time, result
+├── probes/             # Masked output of each command
 ├── rejected.md         # Candidate findings dropped during disk verification
 ├── p1-r1-prompt.md     # (cross-model) Secret-masked pass 1 review packet
 ├── p1-r1-reply.md      # (cross-model) Secret-redacted reviewer reply
@@ -219,20 +237,21 @@ By default, every run (both `standalone` and `cross-model`) writes a `0700`-perm
 └── p2-r1-reply.md      # (cross-model + fix + verify) Pass 2 verification reply
 ```
 
-### Is it worth fixing? (`MUST` / `WORTH` / `SKIP`)
+### Is it worth fixing? (`CRITICAL` / `MUST` / `WORTH` / `SKIP`)
 
 The confidence score says how well a finding is proven, not whether it matters. So your agent also decides on every verified finding, with a one-sentence reason:
 
 | Decision | Meaning |
 | :--- | :--- |
-| `MUST` | Leaving it keeps a real defect, risk or spec violation. Every final `BLOCKER` and `MAJOR`. |
+| `CRITICAL` | Fix it first: in ordinary use a security or privacy hole, a crash of a core function, or an answer that silently says all is well. Every final `BLOCKER`. |
+| `MUST` | Leaving it keeps a real defect, risk or spec violation. Every final `MAJOR`. |
 | `WORTH` | Not required, but small, safe and useful. A `MINOR`. |
 | `SKIP` | True, but not worth the work or out of scope. A `MINOR`. |
 
 - A `MAJOR` that is not really needed is lowered to `MINOR` only with evidence from the code or spec **and** the agreement of the reviewer or you. The report shows both severities. Without a second reviewer, contested severities reach you as one question.
 - Each finding also gets a problem family (for example `growth-cost` or `environment`) from the shared [review questions](../../skills/faber-pr-review/review-questions.md), and each fix is checked for its own value and running cost before it is accepted.
 - Your agent cannot lower a `BLOCKER` or a security finding alone. The disagreement becomes an owner question, and the finding is not fixed until you answer.
-- For `MUST` and `WORTH` your agent takes the smallest fix that removes the problem and says what it left out of a larger proposal.
+- For `CRITICAL`, `MUST` and `WORTH` your agent takes the smallest fix that removes the problem and says what it left out of a larger proposal.
 
 ### `result.json` handoff
 

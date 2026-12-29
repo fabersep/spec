@@ -2,7 +2,7 @@
 id: project.master_prd
 type: master_prd
 status: draft
-last_updated: 2026-12-19
+last_updated: 2026-12-29
 ---
 
 # FaberSEP Spec — Master Product Requirements Document (PRD)
@@ -75,7 +75,7 @@ flowchart LR
 
 ### Journey 4: Spec-Aware Deep Pull Request Review (`faber-pr-review`)
 1. **Trigger:** Developer invokes `faber-pr-review` on an open PR number/URL, local branch, or explicit working tree.
-2. **Review & Verification:** Active agent collects base-commit governance rules and linked feature specs, isolates remote PRs in a temporary worktree, evaluates five review axes (`standalone` by default or read-only `cross-model`), verifies every finding on disk with a confidence rubric, and redacts any secrets.
+2. **Review & Verification:** Active agent collects base-commit governance rules and linked feature specs, isolates remote PRs in a temporary worktree, evaluates five review axes (`standalone` by default or read-only `cross-model`), tries its suspicions in a throwaway copy, looks once more for what it missed, verifies every finding on disk with a confidence rubric, and redacts any secrets.
 3. **Outcome:** Developer receives a strict verdict (`REQUEST_CHANGES` / `NEEDS_DECISION` / `APPROVE`), verified actionable findings, numbered `OQ-n` owner questions, an out-of-repo ledger under `~/.faber/reviews/`, and optional surgical fixes (`action=fix`) with at most one short verification pass.
 
 ---

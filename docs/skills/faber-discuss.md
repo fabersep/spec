@@ -130,7 +130,7 @@ flowchart TD
 
 ### Key Mechanics
 
-- **Worth doing, not only true:** every valid finding gets a decision (`MUST`, `WORTH` or `SKIP`) with a one-sentence reason, and the smallest fix that solves it. The ruling helper refuses a valid ruling without one. The end report shows the table, including every finding whose severity was lowered. The rule is described in [`faber-pr-review`](faber-pr-review.md#is-it-worth-fixing-must--worth--skip).
+- **Worth doing, not only true:** every valid finding gets a decision (`CRITICAL`, `MUST`, `WORTH` or `SKIP`) with a one-sentence reason, and the smallest fix that solves it. The ruling helper refuses a valid ruling without one. The end report shows the table, including every finding whose severity was lowered. The rule is described in [`faber-pr-review`](faber-pr-review.md#is-it-worth-fixing-must--worth--skip).
 - **Shared questions:** the reviewer gets the value questions, the expected scale and the problem families that apply, from the shared [review questions](../../skills/faber-pr-review/review-questions.md).
 - **Alternatives:** for each main decision the reviewer gives its own options before it sees the author's, and the two lists are compared.
 - **Decision summary and record:** you get each decision in a short plain form ([decision summary](../../skills/faber-pr-review/decision-summary.md)): the result, the effect on you, rejected options, each model's view, the basis and how sure the author is. The text you saw and your answer are kept together in the private ledger (`owner-decisions.jsonl`), so a later problem can be traced to the step that let it through.

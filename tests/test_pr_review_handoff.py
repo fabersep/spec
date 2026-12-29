@@ -30,6 +30,13 @@ TOKEN = "ghp_" + "Z" * 36
 
 def setUpModule() -> None:
     isolate_home(unittest.addModuleCleanup)
+    # The findings of this module point into no real repository; test_review_records.py checks the quotes.
+    unquoted = mock.patch.object(review_result, "_source_errors", return_value=[])
+    unquoted.start()
+    unittest.addModuleCleanup(unquoted.stop)
+
+
+LOOKED = {"execution": {"ran": [], "untried": [], "reason": "Fixture."}, "second_look": {"status": "off", "reason": "Fixture."}}
 
 
 def draft(**overrides) -> dict:
@@ -74,9 +81,10 @@ def draft(**overrides) -> dict:
 
 def decided(cand: dict) -> dict:
     """The candidate with a default decision when it needs one and the test does not set it."""
+    cand = {"proof": "exact", "quote": "fixture quote", **cand}
     if cand["disposition"] not in review_result.DECIDED:
         return cand
-    decision = "WORTH" if cand["severity"] == "MINOR" else "MUST"
+    decision = {"MINOR": "WORTH", "MAJOR": "MUST"}.get(cand["severity"], "CRITICAL")
     return {"original_severity": cand["severity"], "decision": decision, "decision_reason": "Fixture reason.",
             "family": "logic", **cand}
 
@@ -107,6 +115,7 @@ def record_for(data: dict, threshold: int = 80, extra: list | None = None) -> di
         "candidates": [decided(c) for c in candidates + (extra or [])],
         "owner_questions": data["owner_questions"],
         "uncovered_files": data["uncovered_files"],
+        **LOOKED,
     }
 
 
@@ -575,7 +584,7 @@ class TestHandoffFile(unittest.TestCase):
         result = self.ledger / "result.json"
         data = json.loads(result.read_text())
         self.assertEqual(data["schema_version"], 1)
-        self.assertEqual(set(review_result.FIELDS) | {"verified_record_sha256", "decisions", "skip_count"}, set(data))
+        self.assertEqual(set(review_result.FIELDS) | {"verified_record_sha256", "decisions", "skip_count", *review_result.RUN_FIELDS}, set(data))
         self.assertEqual(stat.S_IMODE(os.stat(self.ledger).st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(os.stat(result).st_mode), 0o600)
         self.assertFalse(path.exists(), "the unmasked draft must not stay in the ledger")
@@ -717,6 +726,7 @@ class RecordFixture(unittest.TestCase):
             "candidates": [decided(c) for c in candidates],
             "owner_questions": list(questions),
             "uncovered_files": list(uncovered),
+            **LOOKED,
         }
         review_result.record(self.ledger, rec, [])
 
@@ -955,7 +965,7 @@ class TestVerifiedRecord(RecordFixture):
                          disposition="actionable")
         rec = {"record_version": 1, "target": "#42", "base_sha": "a" * 40, "head_sha": "b" * 40,
                "diff_fingerprint": None, "confidence_threshold": 80, "candidates": [decided(candidate)],
-               "owner_questions": [], "uncovered_files": []}
+               "owner_questions": [], "uncovered_files": [], **LOOKED}
         self.ledger.mkdir(parents=True)
         path = self.ledger / "verified.draft.json"
         path.write_text(json.dumps(rec))
@@ -1025,7 +1035,7 @@ class TestFindingDecisions(RecordFixture):
                 self.record([cand])
         bare = {"record_version": 1, "target": "#42", "base_sha": "a" * 40, "head_sha": "b" * 40,
                 "diff_fingerprint": None, "confidence_threshold": 80, "owner_questions": [], "uncovered_files": [],
-                "candidates": [dict(F1, disposition="actionable")]}
+                "candidates": [dict(F1, disposition="actionable")], **LOOKED}
         with self.assertRaisesRegex(review_result.Invalid, "F-1.*are missing"):
             review_result.record(self.ledger, bare, [])
         self.assertFalse((self.ledger / review_result.RECORD_NAME).exists())
@@ -1117,7 +1127,7 @@ class TestFindingDecisions(RecordFixture):
         self.assertIn("F-9: regression without a ruling", discuss_log.record_gaps(self.ledger))
 
     def test_feature03_AC86_a_question_names_the_findings_it_holds(self) -> None:
-        self.record([dict(self.MUST, severity="BLOCKER", original_severity="BLOCKER")], [dict(OQ1, holds=["F-1"])])
+        self.record([dict(self.MUST, severity="BLOCKER", original_severity="BLOCKER", decision="CRITICAL")], [dict(OQ1, holds=["F-1"])])
         data = self.write()
         self.assertEqual(data["verdict"], "REQUEST_CHANGES")
         self.assertIn("Not fixed until answered: F-1", review_result.shared_block(data))

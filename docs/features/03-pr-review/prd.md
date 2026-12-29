@@ -27,9 +27,9 @@ last_updated: 2026-12-29
 | **Decision per Finding (`CRITICAL` / `MUST` / `WORTH` / `SKIP`)** | Next release | `P1 (Should Have)` | Developer deciding which findings deserve the work | `Implemented` |
 | **Shared Review Questions (value, scale, problem families)** | Next release | `P1 (Should Have)` | Developer who wants common problems found before code | `Implemented` |
 | **Simpler Approaches & Decision Summary** | Next release | `P1 (Should Have)` | Owner who decides on a pull request outside their own expertise | `Implemented` |
-| **Running the Reviewed Code (probes in a throwaway copy)** | Next release | `P0 (Must Have)` | Developer who wants findings that were tried, not only read | `Planned` |
-| **Second Look for What the List Lacks** | Next release | `P0 (Must Have)` | Developer who wants fewer missed defects | `Planned` |
-| **Critical Level, Checked Records & One Ledger per Run** | Next release | `P0 (Must Have)` | Developer who sorts findings by urgency and compares reviews | `Planned` |
+| **Running the Reviewed Code (probes in a throwaway copy)** | Next release | `P0 (Must Have)` | Developer who wants findings that were tried, not only read | `Implemented` |
+| **Second Look for What the List Lacks** | Next release | `P0 (Must Have)` | Developer who wants fewer missed defects | `Implemented` |
+| **Critical Level, Checked Records & One Ledger per Run** | Next release | `P0 (Must Have)` | Developer who sorts findings by urgency and compares reviews | `Implemented` |
 
 ---
 

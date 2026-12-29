@@ -16,7 +16,7 @@ DISCUSS = Path(__file__).resolve().parent.parent / "faber-discuss"
 sys.path.insert(0, str(DISCUSS))
 from discuss_log import redact_text  # noqa: E402
 from discuss_round import RUNNER_TIMEOUT  # noqa: E402
-from ledger_safety import LedgerError, secure_existing, write_record  # noqa: E402
+from ledger_safety import LedgerError, require_owner, secure_existing, write_record  # noqa: E402
 
 
 CHECKPOINT = "fix-checkpoint.json"
@@ -292,6 +292,8 @@ def launch(args, ledger):
                "--model", options["model"], "--cwd", args.review_root, "--add-dir", str(ledger), "--caller", "fix"]
     if args.conversation:
         command.extend(["--conversation", args.conversation])
+    if args.run:
+        command.extend(["--run", args.run])
     if args.phase in (1, 3):
         command.extend(["--verdicts", "APPROVE,REQUEST_CHANGES,NEEDS_DECISION"])
     if options.get("test"):
@@ -320,10 +322,13 @@ def main():
     attempt.add_argument("estimate", type=int)
     attempt.add_argument("review_root")
     attempt.add_argument("--conversation", default="")
+    for command in commands.choices.values():
+        command.add_argument("--run", help="the run ID of this run; needed after a continuation")
     args = parser.parse_args()
     ledger = Path(args.ledger).resolve()
     try:
         secure_existing(ledger)
+        require_owner(ledger, args.run)
         if args.command == "attempt":
             return launch(args, ledger)
         if args.command == "usage":

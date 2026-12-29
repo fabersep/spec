@@ -142,52 +142,52 @@ last_updated: 2026-12-29
 | `AC-111` | `FR-10` | Review Questions | The owner sees a map before being asked what is missing | `Pending` |
 | `AC-112` | `FR-11` | Simpler Approaches & Decision Summary | Fix all does not include a redesign | `Pending` (partial: `test_pr_review_handoff.py`: `test_feature03_AC112_*`) |
 | `AC-113` | `FR-04` | Simpler Approaches & Decision Summary | Findings left over prevent an approval | `Verified` (`test_pr_review_handoff.py`: `test_feature03_AC113_*`) |
-| `AC-114` | `FR-12` | Running the Reviewed Code | A trusted change runs without a question | `Pending` |
-| `AC-115` | `FR-12` | Running the Reviewed Code | An author without write access leads to a question | `Pending` |
-| `AC-116` | `FR-12` | Running the Reviewed Code | An unknown permission leads to a question | `Pending` |
-| `AC-117` | `FR-12` | Running the Reviewed Code | A bot's change leads to a question | `Pending` |
+| `AC-114` | `FR-12` | Running the Reviewed Code | A trusted change runs without a question | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC114_*`) |
+| `AC-115` | `FR-12` | Running the Reviewed Code | An author without write access leads to a question | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC115_*`) |
+| `AC-116` | `FR-12` | Running the Reviewed Code | An unknown permission leads to a question | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC116_*`) |
+| `AC-117` | `FR-12` | Running the Reviewed Code | A bot's change leads to a question | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC117_*`) |
 | `AC-118` | `FR-12` | Running the Reviewed Code | A new dependency leads to a question | `Pending` |
-| `AC-119` | `FR-12` | Running the Reviewed Code | The environment of a probe has no secrets | `Pending` |
-| `AC-120` | `FR-12` | Running the Reviewed Code | The user's checkout stays as it was | `Pending` |
+| `AC-119` | `FR-12` | Running the Reviewed Code | The environment of a probe has no secrets | `Verified` (`test_review_probe.py`: `test_feature03_AC119_*`) |
+| `AC-120` | `FR-12` | Running the Reviewed Code | The user's checkout stays as it was | `Verified` (`test_review_probe.py`: `test_feature03_AC120_*`) |
 | `AC-121` | `FR-12` | Running the Reviewed Code | A refuted suspicion is not reported as a defect | `Pending` |
-| `AC-122` | `FR-12` | Running the Reviewed Code | A declined run is reported | `Pending` |
-| `AC-123` | `FR-12` | Running the Reviewed Code | The report names what was tried | `Pending` |
-| `AC-124` | `FR-13` | Second Look | The second look finds a missed defect | `Pending` |
+| `AC-122` | `FR-12` | Running the Reviewed Code | A declined run is reported | `Pending` (partial: `test_review_records.py`: `test_feature03_AC122_*`) |
+| `AC-123` | `FR-12` | Running the Reviewed Code | The report names what was tried | `Pending` (partial: `test_review_records.py`: `test_feature03_AC122_*`) |
+| `AC-124` | `FR-13` | Second Look | The second look finds a missed defect | `Pending` (partial: `test_review_records.py`: `test_feature03_AC124_*`) |
 | `AC-125` | `FR-13` | Second Look | There is no third look | `Pending` |
 | `AC-126` | `FR-13` | Second Look | The second look can be switched off | `Pending` |
-| `AC-127` | `FR-13` | Second Look | A missing second look is reported | `Pending` |
-| `AC-128` | `FR-09` | Critical Level | A blocker is `CRITICAL` | `Pending` |
-| `AC-129` | `FR-09` | Critical Level | An older record stays readable | `Pending` |
+| `AC-127` | `FR-13` | Second Look | A missing second look is reported | `Pending` (partial: `test_review_records.py`: `test_feature03_AC122_*`) |
+| `AC-128` | `FR-09` | Critical Level | A blocker is `CRITICAL` | `Verified` (`test_review_records.py`: `test_feature03_AC128_*`) |
+| `AC-129` | `FR-09` | Critical Level | An older record stays readable | `Verified` (`test_review_records.py`: `test_feature03_AC129_*`) |
 | `AC-130` | `FR-04` | Critical Level | A silent wrong answer is a blocker | `Pending` |
-| `AC-131` | `FR-04` | Checked Records | New code is not existing debt | `Pending` |
-| `AC-132` | `FR-04` | Checked Records | A quote at the wrong line is refused | `Pending` |
-| `AC-133` | `FR-04` | Checked Records | Reading alone does not give full confidence | `Pending` |
-| `AC-134` | `FR-04` | Checked Records | An assumption is not settled | `Pending` |
-| `AC-135` | `FR-07` | Checked Records | The helper shows a valid example | `Pending` |
-| `AC-136` | `FR-07` | Run Ledger | Two reviews of one target do not share a folder | `Pending` |
-| `AC-137` | `FR-07` | Run Ledger | Another review's folder is not reused | `Pending` |
-| `AC-138` | `FR-07` | Run Ledger | An explicit continuation is accepted | `Pending` |
-| `AC-139` | `FR-07` | Run Ledger | Different agents use the same repository name | `Pending` |
-| `AC-140` | `FR-10` | Checked Records | The hard cases ship with the questions | `Pending` |
-| `AC-141` | `FR-12` | Running the Reviewed Code | A bot's push leads to a question | `Pending` |
-| `AC-142` | `FR-12` | Running the Reviewed Code | A local branch leads to a question | `Pending` |
+| `AC-131` | `FR-04` | Checked Records | New code is not existing debt | `Verified` (`test_review_records.py`: `test_feature03_AC131_*`) |
+| `AC-132` | `FR-04` | Checked Records | A quote at the wrong line is refused | `Verified` (`test_review_records.py`: `test_feature03_AC132_*`) |
+| `AC-133` | `FR-04` | Checked Records | Reading alone does not give full confidence | `Verified` (`test_review_records.py`: `test_feature03_AC133_*`) |
+| `AC-134` | `FR-04` | Checked Records | An assumption is not settled | `Verified` (`test_review_records.py`: `test_feature03_AC134_*`) |
+| `AC-135` | `FR-07` | Checked Records | The helper shows a valid example | `Verified` (`test_review_records.py`: `test_feature03_AC135_*`) |
+| `AC-136` | `FR-07` | Run Ledger | Two reviews of one target do not share a folder | `Verified` (`test_review_records.py`: `test_feature03_AC136_*`) |
+| `AC-137` | `FR-07` | Run Ledger | Another review's folder is not reused | `Verified` (`test_review_records.py`: `test_feature03_AC137_AC138_*`) |
+| `AC-138` | `FR-07` | Run Ledger | An explicit continuation is accepted | `Verified` (`test_review_records.py`: `test_feature03_AC137_AC138_*`) |
+| `AC-139` | `FR-07` | Run Ledger | Different agents use the same repository name | `Verified` (`test_review_records.py`: `test_feature03_AC139_*`) |
+| `AC-140` | `FR-10` | Checked Records | The hard cases ship with the questions | `Verified` (`test_review_records.py`: `test_feature03_AC140_*`) |
+| `AC-141` | `FR-12` | Running the Reviewed Code | A bot's push leads to a question | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC141_AC156_*`) |
+| `AC-142` | `FR-12` | Running the Reviewed Code | A local branch leads to a question | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC142_*`) |
 | `AC-143` | `FR-12` | Running the Reviewed Code | A new build command needs a new question | `Pending` |
 | `AC-144` | `FR-12` | Running the Reviewed Code | An agreement does not cover the working tree | `Pending` |
 | `AC-145` | `FR-12` | Running the Reviewed Code | A runnable change is tried without a suspicion | `Pending` |
 | `AC-146` | `FR-12` | Running the Reviewed Code | A missing lockfile leads to a question | `Pending` |
-| `AC-147` | `FR-12` | Running the Reviewed Code | The throwaway copy is removed | `Pending` |
-| `AC-148` | `FR-12` | Running the Reviewed Code | A probe that hangs is stopped | `Pending` |
-| `AC-149` | `FR-13` | Second Look | A record without the second look's state is refused | `Pending` |
-| `AC-150` | `FR-13` | Second Look | An empty first list gets a second look | `Pending` |
+| `AC-147` | `FR-12` | Running the Reviewed Code | The throwaway copy is removed | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC147_*`) |
+| `AC-148` | `FR-12` | Running the Reviewed Code | A probe that hangs is stopped | `Verified` (`test_review_probe.py`: `test_feature03_AC148_*`) |
+| `AC-149` | `FR-13` | Second Look | A record without the second look's state is refused | `Verified` (`test_review_records.py`: `test_feature03_AC149_*`) |
+| `AC-150` | `FR-13` | Second Look | An empty first list gets a second look | `Verified` (`test_review_records.py`: `test_feature03_AC150_*`) |
 | `AC-151` | `FR-13` | Second Look | A continuation does not repeat the second look | `Pending` |
-| `AC-152` | `FR-04` | Checked Records | A deleted line is checked on the base side | `Pending` |
-| `AC-153` | `FR-04` | Checked Records | A quote with a secret can be checked | `Pending` |
-| `AC-154` | `FR-07` | Run Ledger | Two simultaneous starts do not share a folder | `Pending` |
-| `AC-155` | `FR-12` | Running the Reviewed Code | An incomplete push list leads to a question | `Pending` |
-| `AC-156` | `FR-12` | Running the Reviewed Code | An earlier bot push is found | `Pending` |
+| `AC-152` | `FR-04` | Checked Records | A deleted line is checked on the base side | `Verified` (`test_review_records.py`: `test_feature03_AC152_*`) |
+| `AC-153` | `FR-04` | Checked Records | A quote with a secret can be checked | `Verified` (`test_review_records.py`: `test_feature03_AC153_*`) |
+| `AC-154` | `FR-07` | Run Ledger | Two simultaneous starts do not share a folder | `Verified` (`test_review_records.py`: `test_feature03_AC154_*`) |
+| `AC-155` | `FR-12` | Running the Reviewed Code | An incomplete push list leads to a question | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC155_*`) |
+| `AC-156` | `FR-12` | Running the Reviewed Code | An earlier bot push is found | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC141_AC156_*`) |
 | `AC-157` | `FR-12` | Running the Reviewed Code | A later no keeps the earlier results | `Pending` |
 | `AC-158` | `FR-12` | Running the Reviewed Code | Build output gives no permission | `Pending` |
-| `AC-159` | `FR-07` | Run Ledger | A continuation takes over the folder | `Pending` |
+| `AC-159` | `FR-07` | Run Ledger | A continuation takes over the folder | `Verified` (`test_review_records.py`: `test_feature03_AC159_*`) |
 
 > **Retired before the first release:** `AC-103`, `AC-104`, `AC-106`, `AC-109`, `AC-110`. These scenarios repeated a requirement or tested a rule that was dropped during review. Their IDs are not used again.
 

@@ -197,7 +197,7 @@ class FixStateTests(unittest.TestCase):
         with mock.patch.object(fix_state.subprocess, "run", return_value=mock.Mock(returncode=0)) as run, \
                 mock.patch.object(fix_state, "resume", return_value={**self.draft, "stage": "review"}), \
                 contextlib.redirect_stdout(io.StringIO()):
-            args = argparse.Namespace(target_head=self.head, phase=1, prompt=str(self.prompt), estimate=30,
+            args = argparse.Namespace(run=None, target_head=self.head, phase=1, prompt=str(self.prompt), estimate=30,
                                       review_root=str(self.repo), conversation="")
             self.assertEqual(fix_state.launch(args, self.ledger), 0)
         self.assertGreater(run.call_args.kwargs["timeout"],

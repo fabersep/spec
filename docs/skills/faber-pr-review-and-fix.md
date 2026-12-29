@@ -52,7 +52,8 @@ Before fixing a commit target, the skill requires Git to confirm the reviewed co
 | `confidence` | `80` | `0–100` | As in `faber-pr-review`. |
 | `cli` / `model` | Opposite vendor; `opus` / `gemini-4-neon-medium` | As in `faber-pr-review` | `cross-model` only. |
 | `budget` | `500000` | Uncached tokens | **One** budget for review, debate, and verification together. |
-| `ledger` | `~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>-fix/` | Any path | One `0700` ledger for the whole run. |
+| `second_look` | `on` | `on`, `off` | As in `faber-pr-review`. |
+| `ledger` | `~/.faber/reviews/<owner-repository>/YYYY-MM-DD-<target>-fix-<unique>/` | Any path | One `0700` ledger for the whole run. |
 
 ---
 
@@ -82,6 +83,8 @@ flowchart TD
 
 - **Strict progress.** A cycle counts as progress only when the number of open `BLOCKER`/`MAJOR` findings (regressions and newly failing checks included) goes down. Fixing one and breaking one is zero progress, and the loop stops.
 - **Budget rule.** Every reviewer attempt uses the original shared allowance. The ledger reports measured usage and reserves the saved estimate for an interrupted attempt with unknown usage. The next estimate must fit the remaining allowance before launch.
+- **Running the change.** During the review the change runs in a throwaway copy as in [`faber-pr-review`](faber-pr-review.md#running-the-change). That never covers your working tree.
+- **One owner.** When another run continues the review, the earlier one stops: it can no longer write to the ledger and edits nothing.
 - **Checks.** Asked once per run with the exact command; asked again only after a fix edits test, build, or CI configuration. Declining is fine: fixing continues and the summary says `declined`.
 - **Reviewer trouble.** Quota or sign-in errors stop cross-model work with the exact error and offer a `standalone` continuation or a clean exit. A timeout or malformed reply gets one retry. If the reviewer opens a new conversation, the skill reports the old and new IDs and re-sends the round there. Each retry has its own attempt tag and preserves the previous artifacts.
 
@@ -96,7 +99,7 @@ After an approval or a clean fix loop, the skill asks one question that lists th
 ## Outputs & Ledger
 
 ```text
-~/.faber/reviews/<repo-slug>/YYYY-MM-DD-<target-slug>-fix/
+~/.faber/reviews/<owner-repository>/YYYY-MM-DD-<target>-fix-<unique>/
 ├── verified.json       # Verified set the handoff is derived from
 ├── result.json         # Handoff file; after a fix phase, action=fix with post_fix
 ├── summary.md          # Secret-masked final report

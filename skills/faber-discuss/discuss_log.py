@@ -5,13 +5,20 @@
                        --reviewer-cli CLI --reviewer-model R [--budget N] [--rounds N]
                        [--phase both|discuss|spec|review-fix] [--repo PATH ...]
                        the first write of a run: creates the owner-only ledger and run.json
-  discuss_log.py prepare <ledger> --kind pr-review [--target T --base SHA --head SHA]
-                       create or accept an owner-only pull request review ledger before its first write
+  discuss_log.py new-ledger --repo CHECKOUT --target T [--fix]
+                       print an unused review ledger path: ~/.faber/reviews/<repository>/<date>-<target>-<unique>
+  discuss_log.py prepare <ledger> --kind pr-review [--continue | --run ID] [--target T --base SHA --head SHA]
+                       create an owner-only review ledger before its first write and print its run ID; the
+                       folder of another review is refused. --continue takes over the named review
+  discuss_log.py take-over <ledger>
+                       continue a review-and-fix run: prints the new run ID, the earlier run loses the ledger
+  discuss_log.py owns <ledger> --run ID
+                       exit 0 while this run owns the review, 3 after another run continued it
   discuss_log.py protect <ledger>
                        remove group and other access from the ledger without following links
   discuss_log.py rule <ledger> <round-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|SETTLED|STALEMATE
                        [--reason wrong-claim|out-of-scope|already-covered|owner-decides|valid] [--note TEXT]
-                       [--decision MUST|WORTH|SKIP --why TEXT] [--severity BLOCKER|MAJOR|MINOR] [--security]
+                       [--decision CRITICAL|MUST|WORTH|SKIP --why TEXT] [--severity BLOCKER|MAJOR|MINOR] [--security]
                        [--lower-agreed-by reviewer|owner] [--skip-agreed-by reviewer|owner] [--family NAME]
                        ACCEPT and PARTIAL need a decision, its reason and the problem family; the final
                        severity defaults to the original one, and the family to the one already recorded.
@@ -22,8 +29,10 @@
   discuss_log.py comment-result <ledger> C-n --changed TEXT
                        record what the comment changed, or why nothing changed
   discuss_log.py decision <ledger> --text TEXT|- --feature NAME [--project NAME] [--about ID ...]
-                       [--settled] [--replaces D-n]
-                       save a decision before it is shown; prints its ID (D-n) and the masked text to show
+                       [--settled [--answer C-n] | --assumption] [--replaces D-n]
+                       save a decision before it is shown; prints its ID (D-n) and the masked text to show.
+                       In a review ledger --settled needs the owner's recorded answer; a choice of the agent
+                       is an --assumption
   discuss_log.py decision-close <ledger> D-n --why TEXT
   discuss_log.py decision-outcome <ledger> D-n --problem TEXT [--evidence TEXT] --missed-at STEP ...
                        a problem that appeared later and the step that let it through
@@ -52,7 +61,8 @@
 Files in the ledger: run.json, rounds.jsonl, rulings.jsonl, owner-comments.jsonl, owner-decisions.jsonl, outcomes.jsonl,
 cycles.jsonl, stats.md, transcript.md, usage.jsonl, continuations.jsonl, and per-round p<phase>-r<n>-prompt.md / -reply.json /
 -reply.md / -attempt. Every helper validates and tightens the ledger before it reads or writes it; ledger and
-helper errors exit 3 with a recovery step."""
+helper errors exit 3 with a recovery step. Every command takes --run ID; once a review was continued by another
+run, commands without the ID of that run are refused."""
 
 from __future__ import annotations
 
@@ -70,8 +80,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ledger_safety import (  # noqa: E402
-    NOFOLLOW, LedgerError, append_record, ledger_kind, ledger_lock, prepare, secure_existing, write_record,
+    NOFOLLOW, LedgerError, append_record, ledger_kind, ledger_lock, prepare, require_owner, secure_existing,
+    take_over, write_record,
 )
+from review_ledger import new_ledger_path  # noqa: E402
 from usage_ledger import (  # noqa: E402
     CONTINUATIONS, USAGE_RECORDS, AccountingError, attempt_usage, check_launch, markers, phase_cap, read_jsonl,
     phase_attempts, recorded_tags, report_lines, row_state, saved_limits,
@@ -80,7 +92,8 @@ from usage_ledger import (  # noqa: E402
 RULINGS = ("ACCEPT", "REJECT", "PARTIAL", "OWNER", "SETTLED", "STALEMATE")
 REASONS = ("valid", "wrong-claim", "out-of-scope", "already-covered", "owner-decides")
 SEVERITIES = ("BLOCKER", "MAJOR", "MINOR")
-DECISIONS = ("MUST", "WORTH", "SKIP")
+DECISIONS = ("CRITICAL", "MUST", "WORTH", "SKIP")
+ALLOWED_DECISIONS = {"BLOCKER": ("CRITICAL",), "MAJOR": ("MUST",), "MINOR": ("WORTH", "SKIP")}
 VALID_RULINGS = ("ACCEPT", "PARTIAL")
 # The problem families of ../faber-pr-review/review-questions.md.
 FAMILIES = ("environment", "growth-cost", "interruption", "concurrency", "data-privacy", "permission-target",
@@ -264,7 +277,7 @@ def skill_version() -> dict:
 
 def cmd_init(args: argparse.Namespace) -> int:
     ledger = Path(args.ledger)
-    prepare(ledger, "review-fix" if args.phase == "review-fix" else "discuss", new_run=True)
+    owned = prepare(ledger, "review-fix" if args.phase == "review-fix" else "discuss", new_run=True)
     run = {
         "topic": args.topic,
         "scenario": args.scenario,
@@ -283,6 +296,8 @@ def cmd_init(args: argparse.Namespace) -> int:
         run["author"]["plan_5h_start"] = args.plan_5h
     write_record(ledger / "run.json", json.dumps(run, indent=2, ensure_ascii=False).encode("utf-8"), exclusive=True)
     print(f"run.json written: {ledger / 'run.json'}")
+    if owned:
+        print(f"run ID: {owned}")
     return 0
 
 
@@ -291,10 +306,11 @@ def is_lowered(row: dict) -> bool:
     return original in SEVERITIES and SEVERITIES.index(row["severity"]) > SEVERITIES.index(original)
 
 
-def decision_problem(row: dict, saved_before_families: bool = False) -> str:
+def decision_problem(row: dict, saved_before_families: bool = False, saved_before_critical: bool = False) -> str:
     """Why a finding decision breaks the shared rule (feature 03 FR-09), or an empty string.
 
-    A record saved before problem families existed could lower a MAJOR alone; it stays readable."""
+    A record saved before problem families existed could lower a MAJOR alone, and one saved before CRITICAL
+    existed decided a BLOCKER as MUST; both stay readable."""
     severity, decision = row.get("severity"), row.get("decision")
     if severity not in SEVERITIES:
         return f"final severity must be one of {', '.join(SEVERITIES)}"
@@ -302,8 +318,9 @@ def decision_problem(row: dict, saved_before_families: bool = False) -> str:
         return f"a decision is required: {', '.join(DECISIONS)}"
     if not str(row.get("decision_reason") or "").strip():
         return "the decision needs a one-sentence reason"
-    if (decision == "MUST") != (severity != "MINOR"):
-        return f"{severity} cannot be {decision}: BLOCKER and MAJOR are MUST, MINOR is WORTH or SKIP"
+    older_blocker = saved_before_critical and (severity, decision) == ("BLOCKER", "MUST")
+    if decision not in ALLOWED_DECISIONS[severity] and not older_blocker:
+        return f"{severity} cannot be {decision}: BLOCKER is CRITICAL, MAJOR is MUST, MINOR is WORTH or SKIP"
     for field in ("lower_agreed_by", "skip_agreed_by"):
         if row.get(field) and row[field] not in AGREEING and not saved_before_families:
             return f"{field} must be reviewer or owner"
@@ -435,7 +452,7 @@ def owner_decisions(ledger: Path) -> dict[str, dict]:
 def waiting_decisions(ledger: Path) -> list[str]:
     ended = ("answered_by", "closed", "replaced_by")
     return [did for did, row in owner_decisions(ledger).items()
-            if not row["settled"] and not any(row.get(key) for key in ended)]
+            if not row["settled"] and not row.get("assumption") and not any(row.get(key) for key in ended)]
 
 
 def _tracked_by_git(path: Path) -> bool:
@@ -497,6 +514,12 @@ def cmd_decision(args: argparse.Namespace) -> int:
     text = _private_text(args, OWNER_DECISIONS, "The decision text is")
     if text is None:
         return 2
+    if args.settled and ledger_kind(ledger) in ("pr-review", "review-fix"):
+        answer = owner_comments(ledger).get(args.answer or "")
+        if answer is None:
+            print("Not recorded. Only an answer of the owner settles a decision: save it with comment and pass "
+                  "--answer C-n, or use --assumption for a choice of your own.", file=sys.stderr)
+            return 2
     with ledger_lock(ledger):
         known = owner_decisions(ledger)
         if args.replaces and args.replaces not in known:
@@ -504,7 +527,7 @@ def cmd_decision(args: argparse.Namespace) -> int:
             return 2
         did = f"D-{len(known) + 1}"
         _append(ledger / OWNER_DECISIONS, {
-            "id": did, "at": time.time(), "text": text, "settled": args.settled, "replaces": args.replaces,
+            "id": did, "at": time.time(), "text": text, "settled": args.settled, "answer": args.answer, "assumption": args.assumption, "replaces": args.replaces,
             "project": args.project or ledger.resolve().parent.name, "feature": args.feature, "about": args.about,
             "skill": skill_version()})
     print(f"{did} recorded; show this text unchanged:\n{text}")
@@ -746,8 +769,26 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     if legacy and not (args.base and args.head):
         print("ERROR: --target needs --base and --head", file=sys.stderr)
         return 2
-    prepare(Path(args.ledger), args.kind, new_run=False, legacy=legacy)
-    print(f"ledger ready: {args.ledger}")
+    owned = prepare(Path(args.ledger), args.kind, new_run=False, legacy=legacy, continuing=args.continuing, run=args.run)
+    print(f"ledger ready: {args.ledger}\nrun ID: {owned}")
+    return 0
+
+
+def cmd_new_ledger(args: argparse.Namespace) -> int:
+    print(new_ledger_path(Path(args.repo), args.target, fix=args.fix))
+    return 0
+
+
+def cmd_take_over(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    if ledger_kind(ledger) != "review-fix":
+        raise LedgerError(f"{ledger} is not a review-and-fix ledger; continue a review with prepare --continue")
+    print(f"run ID: {take_over(ledger)}")
+    return 0
+
+
+def cmd_owns(args: argparse.Namespace) -> int:
+    print(f"this run owns {args.ledger}")  # main() already refused a run that does not.
     return 0
 
 
@@ -812,7 +853,7 @@ def cmd_outcome(args: argparse.Namespace) -> int:
 
 
 def decision_lines(rounds: list[dict], last: dict[str, dict]) -> list[str]:
-    """Decision counts, and a table of the MUST, WORTH and lowered findings (latest decision of each)."""
+    """Decision counts, and a table of the CRITICAL, MUST, WORTH and lowered findings (latest decision of each)."""
     valid = [row for row in last.values() if row["ruling"] in VALID_RULINGS]
     if not valid:
         return []
@@ -1019,7 +1060,11 @@ def main() -> int:
     dec.add_argument("--feature", required=True, help="feature folder or topic")
     dec.add_argument("--project", default="", help="default: the ledger's project folder")
     dec.add_argument("--about", action="append", default=[], help="related FR-n, F-n or OQ-n (repeatable)")
-    dec.add_argument("--settled", action="store_true", help="settled by the models; needs no answer")
+    kind = dec.add_mutually_exclusive_group()
+    kind.add_argument("--settled", action="store_true",
+                      help="needs no answer: settled in a discussion, or by the owner's --answer in a review")
+    kind.add_argument("--assumption", action="store_true", help="a choice of the agent that needs no answer")
+    dec.add_argument("--answer", default="", help="the recorded owner comment (C-n) that settled it")
     dec.add_argument("--replaces", default="", help="the earlier D-n whose text changed")
     dec.set_defaults(func=cmd_decision)
 
@@ -1087,7 +1132,23 @@ def main() -> int:
     prep.add_argument("--target", help="continuing a review started before ledger markers: its target")
     prep.add_argument("--base", help="the pinned base commit of that review")
     prep.add_argument("--head", help="the pinned head commit of that review")
+    prep.add_argument("--continue", dest="continuing", action="store_true",
+                      help="the user explicitly continues the review in this ledger")
     prep.set_defaults(func=cmd_prepare)
+
+    fresh = sub.add_parser("new-ledger")
+    fresh.add_argument("--repo", required=True, help="the user's checkout")
+    fresh.add_argument("--target", required=True, help="PR number or URL, branch, or working-tree")
+    fresh.add_argument("--fix", action="store_true", help="for a review-and-fix run")
+    fresh.set_defaults(func=cmd_new_ledger)
+
+    taken = sub.add_parser("take-over")
+    taken.add_argument("ledger")
+    taken.set_defaults(func=cmd_take_over)
+
+    owns = sub.add_parser("owns")
+    owns.add_argument("ledger")
+    owns.set_defaults(func=cmd_owns)
 
     prot = sub.add_parser("protect")
     prot.add_argument("ledger")
@@ -1123,10 +1184,16 @@ def main() -> int:
     stat.add_argument("ledger")
     stat.set_defaults(func=cmd_stats)
 
+    for name, command in sub.choices.items():
+        if name not in ("init", "new-ledger"):
+            command.add_argument("--run", help="the run ID printed when the review ledger was prepared")
+
     args = parser.parse_args()
     try:
-        if args.command not in ("init", "prepare"):
+        if args.command not in ("init", "prepare", "new-ledger"):
             secure_existing(Path(args.ledger))
+            if args.command != "take-over":
+                require_owner(Path(args.ledger), args.run)
         return args.func(args)
     except LedgerError as error:
         print(f"ERROR: {error}", file=sys.stderr)

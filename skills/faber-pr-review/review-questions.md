@@ -34,7 +34,18 @@ Give each finding and each owner comment the one family that fits best. The rule
 | `logic` | Plain mistakes that fit no other family: a wrong condition, value or call. | `CODE-01` |
 | `value` | The value questions above: not needed, too much, or too expensive for what it gives. | |
 
-## 4. Extra questions by platform
+## 4. Hard cases that reviews often miss
+
+Try each one that the change can meet:
+
+- **Deleted input:** a removed file, record or function, not only a changed or new one.
+- **Root below the repository top:** the project folder lies below the top level of its Git repository.
+- **Fallback that reports success:** a read or lookup fails and the answer still says "nothing found" or "all is well".
+- **Silent limit:** a cap or cut-off drops results without saying so.
+- **Built-in names as keys:** input such as `constructor` or `__proto__` used as a key of a plain object or map.
+- **Interrupted write:** the run stops between two writes; what does the next run believe?
+
+## 5. Extra questions by platform
 
 - **Mobile:** no connection, an old app version still installed, the app stopped in the background, a sync that ends halfway.
 - **Web:** two open tabs, a slow network, the back button, a double click.
@@ -42,7 +53,7 @@ Give each finding and each owner comment the one family that fits best. The rule
 - **CLI and tooling:** a folder inside another repository, a missing command, a default branch that is not `main`, a workspace with several packages.
 - **AI tool or agent:** tokens per call and per session, the price of a failed call that runs again, a change that breaks the prompt cache, text from outside read as an instruction, a step the model skips.
 
-## 5. Where they are used
+## 6. Where they are used
 
 | Step | Use | Result |
 | :--- | :--- | :--- |

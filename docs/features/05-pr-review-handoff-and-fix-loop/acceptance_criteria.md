@@ -116,10 +116,10 @@ last_updated: 2026-12-29
 | `AC-98` | `FR-05` | Review Questions | The first review does not run the completeness check | `Pending` |
 | `AC-99` | `FR-09` | Decision Record | A late answer does not restart an interrupted offer | `Pending` |
 | `AC-100` | `FR-03` | Decision Summary | A stopped run asks in the shared form | `Pending` |
-| `AC-101` | `FR-01` | Compact Output | The compact report says what was run | `Pending` |
+| `AC-101` | `FR-01` | Compact Output | The compact report says what was run | `Pending` (partial: `test_review_records.py`: `test_feature03_AC122_*`) |
 | `AC-102` | `FR-03` | Fast-Path Exit | An approval comes after the second look | `Pending` |
 | `AC-103` | `FR-05` | Safety Gates | Trust does not cover the user's working tree | `Pending` |
-| `AC-104` | `FR-07` | Run Ownership | An earlier run edits nothing after a takeover | `Pending` |
+| `AC-104` | `FR-07` | Run Ownership | An earlier run edits nothing after a takeover | `Pending` (partial: `test_review_records.py`: `test_feature03_AC159_*`) |
 
 ---
 

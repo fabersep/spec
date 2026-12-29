@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """The faber-pr-review handoff file: write and read <ledger>/result.json (schema version 1).
 
-  review_result.py record <ledger> <verified.draft.json> [--root PATH ...]
+  review_result.py example --root CHECKOUT --base SHA --head SHA
+      Print a complete valid verified record and handoff draft for that change, to copy the format from.
+  review_result.py record <ledger> <verified.draft.json> [--root PATH ...] [--run ID]
       Save the verified set right after disk verification, before any report is written:
       the pinned target and every candidate finding with its disposition, the owner questions
       and the uncovered files. Every actionable and minor finding needs its original severity,
-      decision (MUST, WORTH or SKIP), one-sentence reason and problem family. Writes <ledger>/verified.json (0600). An earlier result.json in
+      decision (CRITICAL, MUST, WORTH or SKIP), one-sentence reason and problem family; every reported
+      finding needs its proof and a quote that is found at its anchor in the reviewed version (a --root
+      must be a checkout that has the commits). Existing debt on a line the change adds is refused. The
+      record also states what was run and whether there was a second look. Writes <ledger>/verified.json (0600). An earlier result.json in
       the ledger is kept as result.superseded-<time>.json, so it cannot stand in for this run.
       Exit 0 saved, 1 invalid record.
-  review_result.py write <ledger> <draft.json> [--root PATH ...] [--local-checkout PATH]
+  review_result.py write <ledger> <draft.json> [--root PATH ...] [--local-checkout PATH] [--run ID]
       Derive the findings, counts, owner questions, uncovered files and verdict from
       <ledger>/verified.json; any of these the draft supplies must match it (a missing or extra
       finding ID is named). Rewrite absolute anchors under each --root (the temporary review
@@ -102,11 +107,20 @@ ENUMS = {
 OPTIONAL_FIELDS: dict[str, tuple] = {"verified_record_sha256": (str,)}
 # Kept apart from actionable_findings: version 1 readers compare those entries key by key.
 DECISION_FIELDS: dict[str, tuple] = {"decisions": (list,), "skip_count": (int,)}
+# What the review ran and whether it looked twice; shown in both report formats.
+RUN_FIELDS: dict[str, tuple] = {"execution": (dict,), "second_look": (dict,)}
 DECISION_KEYS = ("original_severity", "decision", "decision_reason")
 DECIDED = ("actionable", "minor")
 WORTH_MARKS = ("applied", "undone", "declined", "not-offered")
 FINDING_KEYS = ("id", "severity", "axis", "confidence", "anchor", "evidence", "proposed_fix")
 RECORD_VERSION = 1
+# The rules a record was written under. 2: CRITICAL, proof, checked quotes and debt, execution, second look.
+RECORD_RULES = 2
+PROOFS = ("executed", "exact", "read")
+READ_LIMIT = 89
+REPORTED = ("actionable", "minor", "unconfirmed", "debt")
+SIDES = ("head", "base")
+SECOND_LOOK = ("done", "off", "not-possible")
 POST_FIX_MARKS = ("ADDRESSED", "NOT_ADDRESSED")
 # How strongly a disposition is reported; a duplicate may only point to one reported at least as strongly.
 REPORT_RANK = {"actionable": 3, "unconfirmed": 2, "minor": 1, "debt": 1, "below-threshold": 1}
@@ -142,7 +156,7 @@ def validate(data: dict) -> list[str]:
             errors.append(f"missing field: {field}")
         elif not _is_type(data[field], types):
             errors.append(f"{field}: wrong type {type(data[field]).__name__}")
-    for field, types in (OPTIONAL_FIELDS | DECISION_FIELDS).items():
+    for field, types in (OPTIONAL_FIELDS | DECISION_FIELDS | RUN_FIELDS).items():
         if field in data and not _is_type(data[field], types):
             errors.append(f"{field}: wrong type {type(data[field]).__name__}")
     if errors:
@@ -285,7 +299,49 @@ def _anchor_error(where: str, anchor) -> str | None:
     return None
 
 
-def _decision_error(cand: dict, required: bool) -> str:
+def _proof_error(cand: dict) -> str:
+    """Why the proof of a candidate breaks the current rules (feature 03 FR-04), or an empty string."""
+    if cand["disposition"] in ("rejected", "duplicate"):
+        return ""
+    proof = cand.get("proof")
+    if proof not in PROOFS:
+        return f"proof must be one of {', '.join(PROOFS)}"
+    if proof == "read" and cand["confidence"] > READ_LIMIT:
+        return f"confidence {cand['confidence']} needs a run or an exact proof; a finding only read gets at most {READ_LIMIT}"
+    if proof == "executed" and not str(cand.get("probe") or "").strip():
+        return "proof executed needs probe: the command and what it showed"
+    if cand["disposition"] in REPORTED and len(re.sub(r"\s", "", str(cand.get("quote") or ""))) < 3:
+        return "quote is missing: the text at the anchor line"
+    if cand.get("side", "head") not in SIDES:
+        return "side must be head, or base for a deleted line"
+    if cand.get("look", 1) not in (1, 2):
+        return "look must be 1 or 2"
+    return ""
+
+
+def _texts(value) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) and item.strip() for item in value)
+
+
+def _run_errors(rec: dict) -> list[str]:
+    """What is missing about the execution and the second look of a review."""
+    errors = []
+    execution = rec.get("execution")
+    if not isinstance(execution, dict) or not _texts(execution.get("ran")) or not _texts(execution.get("untried")):
+        errors.append("execution must hold the lists ran (command and result) and untried (entry points, failure cases)")
+    elif not execution["ran"] and not str(execution.get("reason") or "").strip():
+        errors.append("execution.reason must say why nothing was run")
+    look = rec.get("second_look")
+    if not isinstance(look, dict) or look.get("status") not in SECOND_LOOK:
+        errors.append(f"second_look.status is missing: one of {', '.join(SECOND_LOOK)}")
+    elif look["status"] == "done" and not (_texts(look.get("examined")) and look["examined"]):
+        errors.append("second_look.examined must name what the second look examined")
+    elif look["status"] != "done" and not str(look.get("reason") or "").strip():
+        errors.append("second_look.reason must say why there was no second look")
+    return errors
+
+
+def _decision_error(cand: dict, required: bool, before_critical: bool = False) -> str:
     present = any(key in cand for key in DECISION_KEYS)
     if cand["disposition"] not in DECIDED:
         return "only a verified finding at or above the threshold takes a decision" if present else ""
@@ -295,7 +351,7 @@ def _decision_error(cand: dict, required: bool) -> str:
         return "original_severity, decision and decision_reason are missing"
     if cand.get("original_severity") not in (*SEVERITIES, "MINOR"):
         return "original_severity must be BLOCKER, MAJOR or MINOR"
-    problem = _helpers.decision_problem({**cand, "security": cand["axis"] == "security"}, not required)
+    problem = _helpers.decision_problem({**cand, "security": cand["axis"] == "security"}, not required, before_critical)
     return problem or (_helpers.family_problem(cand) if required or "family" in cand else "")
 
 
@@ -306,6 +362,7 @@ def validate_record(rec: dict, new: bool = False) -> list[str]:
     them. A saved record that names its skill version was written under the current rules."""
     if not isinstance(rec, dict):
         return ["verified record must be a JSON object"]
+    current = new or ("skill" in rec and rec.get("rules") == RECORD_RULES)
     new = new or "skill" in rec
     errors: list[str] = []
     if rec.get("record_version") != RECORD_VERSION:
@@ -331,6 +388,8 @@ def validate_record(rec: dict, new: bool = False) -> list[str]:
     for field in ("candidates", "owner_questions", "uncovered_files"):
         if not isinstance(rec.get(field), list):
             errors.append(f"{field} must be a list")
+    if current and not errors:
+        errors += _run_errors(rec)
     if errors:
         return errors
     ids = [c.get("id") for c in rec["candidates"] if isinstance(c, dict)]
@@ -360,7 +419,9 @@ def validate_record(rec: dict, new: bool = False) -> list[str]:
             continue
         if (problem := _anchor_error(where, cand["anchor"])) and disp != "rejected":
             errors.append(problem)
-        if problem := _decision_error(cand, new):
+        if problem := _decision_error(cand, new, not current):
+            errors.append(f"{where}: {problem}")
+        if current and (problem := _proof_error(cand)):
             errors.append(f"{where}: {problem}")
         if disp in ("rejected", "debt"):
             continue
@@ -417,12 +478,13 @@ def derive(rec: dict) -> dict:
     out["verdict"] = expected_verdict(
         out["actionable_findings"], out["owner_questions"], out["unconfirmed_critical"], out["uncovered_files"]
     )
+    out.update({field: rec[field] for field in RUN_FIELDS if field in rec})
     decided = [c for c in rec["candidates"] if c["disposition"] in DECIDED and "decision" in c]
     if decided:
         # A WORTH finding carries its full detail, because no other handoff field lists it.
         out["decisions"] = [
-            {k: c[k] for k in (("id", "severity", *DECISION_KEYS) if c["decision"] != "WORTH"
-                               else (*FINDING_KEYS, *DECISION_KEYS))}
+            {k: c[k] for k in (*(("id", "severity") if c["decision"] != "WORTH" else FINDING_KEYS),
+                               *DECISION_KEYS, *(("proof",) if "proof" in c else ()))}
             for c in decided
         ]
         out["skip_count"] = sum(c["decision"] == "SKIP" for c in decided)
@@ -461,7 +523,7 @@ def _mismatches(data: dict, rec: dict) -> list[str]:
             errors.append(f"{field} {data[field]!r} does not match the verified record ({want[field]!r})")
     errors += [
         f"{field} does not match the verified record"
-        for field in DECISION_FIELDS
+        for field in (*DECISION_FIELDS, *RUN_FIELDS)
         if field in data and data[field] != want.get(field)
     ]
     return errors
@@ -502,14 +564,151 @@ def _private_ledger(ledger: Path) -> None:
     os.chmod(ledger, 0o700)
 
 
-def record(ledger: Path, draft: dict, roots: list[str]) -> Path:
+def _quote_lines(text: str, quote: str) -> list[tuple[int, int]]:
+    """Every line range of text that holds the quote; spacing inside a line does not matter."""
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    wanted = [" ".join(line.split()) for line in quote.strip("\n").splitlines()]
+    return [
+        (start + 1, start + len(wanted))
+        for start in range(len(lines) - len(wanted) + 1)
+        if all(part in lines[start + offset] for offset, part in enumerate(wanted))
+    ]
+
+
+def _added_lines(diff: str) -> dict[str, set[int]]:
+    """The added or modified head lines of each file in a zero-context diff."""
+    added: dict[str, set[int]] = {}
+    path, left = "", 0
+    for line in diff.split("\n"):
+        if left:  # A body line; it may look like a header.
+            left -= not line.startswith("\\")
+        elif line.startswith("+++ "):
+            path = line[4:].rstrip("\t").strip('"').removeprefix("b/")
+        elif hunk := re.match(r"@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line):
+            old, count = int(hunk[1] or 1), int(hunk[3] or 1)
+            added.setdefault(path, set()).update(range(int(hunk[2]), int(hunk[2]) + count))
+            left = old + count
+    return added
+
+
+class _Source:
+    """The reviewed version of the files, read from Git, or from the checkout for a working-tree review."""
+
+    def __init__(self, rec: dict, roots: list[str]) -> None:
+        self.base, self.head = rec["base_sha"], rec["head_sha"]
+        self.root = next((root for root in map(Path, roots) if self._has_commits(root)), None)
+        if self.root is None:
+            raise Invalid("no --root is a checkout that has the reviewed commits, so the quotes cannot be checked")
+        self._added: dict[str, set[int]] | None = None
+
+    def _has_commits(self, root: Path) -> bool:
+        try:
+            for sha in filter(None, (self.base, self.head)):
+                _checkout_git(root, "cat-file", "-e", f"{sha}^{{commit}}")
+            # Without a head the files are read from disk, so only the user's checkout at the base will do.
+            return bool(self.head) or _local_head(root) == self.base
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    def text(self, side: str, path: str) -> str | None:
+        try:
+            sha = self.base if side == "base" else self.head
+            if sha:
+                raw = _checkout_git(self.root, "show", f"{sha}:{path}")
+            else:
+                raw = _new_file(self.root.resolve(), path, 16 * 1024 * 1024)[1]
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+        return raw.decode("utf-8", errors="replace")
+
+    def adds(self, path: str, lines: range) -> bool:
+        if self._added is None:
+            versions = [self.base, self.head] if self.head else [self.base]
+            self._added = _added_lines(_checkout_git(
+                self.root, "-c", "core.quotepath=false", "diff", "-U0", "-M", "--no-color", "--no-ext-diff",
+                "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", *versions, "--",
+            ).decode("utf-8", errors="replace"))
+            if not self.head:
+                for name in _checkout_git(self.root, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0"):
+                    self._added[os.fsdecode(name)] = set(range(1, 1_000_000))
+        return not self._added.get(path, set()).isdisjoint(lines)
+
+
+def _source_errors(rec: dict, roots: list[str]) -> list[str]:
+    """Findings whose quote is not at the anchor, and existing debt on lines the change adds."""
+    reported = [c for c in rec["candidates"] if c["disposition"] in REPORTED]
+    if not reported:
+        return []
+    source, errors = _Source(rec, roots), []
+    for cand in reported:
+        anchor, side = ANCHOR.match(str(cand["anchor"])), cand.get("side", "head")
+        path, span = (anchor["path"], anchor["line"]) if anchor else (str(cand["anchor"]), None)
+        text = source.text(side, path)
+        if text is None:
+            errors.append(f"{cand['id']}: {path} cannot be read on the {side} side of the reviewed change")
+            continue
+        found = _quote_lines(text, str(cand["quote"]))
+        first, last = (int(part) for part in ((span or "1").split("-") * 2)[:2])
+        if not found:
+            errors.append(f"{cand['id']}: the quote is not in {path} on the {side} side")
+        elif span and not any(start <= last and end >= first for start, end in found):
+            where = ", ".join(str(start) for start, _ in found[:5])
+            errors.append(f"{cand['id']}: the quote is at line {where} of {path}, not at {span}")
+        if cand["disposition"] == "debt" and side == "head":
+            if not span:
+                errors.append(f"{cand['id']}: existing debt needs the line in its anchor")
+            elif source.adds(path, range(first, last + 1)):
+                errors.append(f"{cand['id']}: {path}:{span} is added or changed by this change, so it is not existing debt")
+    return errors
+
+
+def example(root: str, base: str, head: str) -> dict:
+    """A valid record and handoff draft for this change, around its first quotable added line."""
+    pins = {"target": "#1", "base_sha": base, "head_sha": head}
+    source = _Source(pins, [root])
+    source.adds("", range(0))
+    candidates = []
+    for path, numbers in sorted((source._added or {}).items()):
+        lines = (source.text("head", path) or "").splitlines()
+        quotable = [n for n in sorted(numbers) if n <= len(lines) and len(re.sub(r"\s", "", lines[n - 1])) >= 3]
+        if not quotable:
+            continue
+        candidates.append({
+            "id": "F-1", "severity": "MINOR", "original_severity": "MINOR", "axis": "correctness", "confidence": 92,
+            "anchor": f"{path}:{quotable[0]}", "side": "head", "quote": lines[quotable[0] - 1].strip(), "look": 1,
+            "evidence": "EXAMPLE: what is wrong and how it shows", "proof": "executed",
+            "probe": "EXAMPLE: the command that was run -> what it showed",
+            "proposed_fix": "EXAMPLE: the smallest fix", "disposition": "minor", "decision": "WORTH",
+            "decision_reason": "EXAMPLE: the consequence if nothing changes.", "family": "logic",
+        })
+        break
+    return {
+        "verified_record": {
+            "record_version": RECORD_VERSION, **pins, "diff_fingerprint": None, "confidence_threshold": 80,
+            "candidates": candidates, "owner_questions": [], "uncovered_files": [],
+            "execution": {"ran": ["EXAMPLE: command -> result"], "untried": ["EXAMPLE: entry point or failure case"]},
+            "second_look": {"status": "done", "examined": ["EXAMPLE: entry point or failure case"]},
+        },
+        "handoff_draft": {
+            "schema_version": SCHEMA_VERSION, **pins, "pr_state": "open", "action": "review",
+            "engine_mode": "standalone", "reviewer_cli": None, "reviewer_model": None,
+            "reviewer_conversation_id": None, "last_round_timestamp": None, "uncached_tokens": 0,
+            "checks_status": "not-run", "post_fix": None,
+        },
+    }
+
+
+def record(ledger: Path, draft: dict, roots: list[str], run: str | None = None) -> Path:
     """Save the verified set; set aside any earlier result.json so it cannot pass as this run's."""
-    rec = mask(relativize(draft, _roots(roots)))
-    errors = validate_record(rec, new=True)
+    plain = relativize(draft, _roots(roots))
+    rec = mask(plain)
+    # The quotes are looked up before masking, so a quoted secret does not hide its line.
+    errors = validate_record(rec, new=True) or _source_errors(plain, roots)
     if errors:
-        raise Invalid("; ".join(errors))
-    rec["skill"] = _helpers.skill_version()
+        raise Invalid(mask("; ".join(errors)))
+    rec["skill"], rec["rules"] = _helpers.skill_version(), RECORD_RULES
     _private_ledger(ledger)
+    _helpers.require_owner(ledger, run)
     old = ledger / "result.json"
     if old.exists():
         stamp = datetime.now().strftime("%Y%m%dT%H%M%S%f")
@@ -560,16 +759,31 @@ def _decision_lines(data: dict) -> list[str]:
     return [*lines, f"- SKIP: {data['skip_count']}"]
 
 
+def _run_lines(data: dict) -> list[str]:
+    lines = []
+    if execution := data.get("execution"):
+        ran = execution["ran"]
+        lines.append("- Run:" if ran else f"- Run: nothing ({execution['reason']})")
+        lines += [f"  - {' '.join(item.split())}" for item in ran]
+        lines.append(f"- Untried: {'; '.join(execution['untried']) or 'none named'}")
+    if look := data.get("second_look"):
+        detail = "; ".join(look["examined"]) if look["status"] == "done" else look["reason"]
+        lines.append(f"- Second look: {look['status']} ({detail})")
+    return lines
+
+
 def shared_block(data: dict) -> str:
     """The fields every report shares, rendered from the handoff (never from free-form Markdown)."""
     lines = [SUMMARY_START, "## Verified result (generated)", "", f"- Verdict: `{data['verdict']}`"]
     lines.append(f"- Target: `{data['target']}` base `{data['base_sha']}` head `{data['head_sha']}`")
-    reasons = {d["id"]: d["decision_reason"] for d in data.get("decisions", [])}
+    decisions = {d["id"]: d for d in data.get("decisions", [])}
     for f in data["actionable_findings"]:
         lines.append(f"- {f['id']} `{f['severity']}` {f['axis']} ({f['confidence']}) `{f['anchor']}`")
         lines += _finding_detail(f)
-        if f["id"] in reasons:
-            lines.append(f"  - MUST: {' '.join(str(reasons[f['id']]).split())}")
+        if decided := decisions.get(f["id"]):
+            lines.append(f"  - {decided['decision']}: {' '.join(str(decided['decision_reason']).split())}")
+            if "proof" in decided:
+                lines.append(f"  - Proof: {decided['proof']}")
     if not data["actionable_findings"]:
         lines.append("- Actionable findings: none")
     for f in data["unconfirmed_critical"]:
@@ -583,6 +797,7 @@ def shared_block(data: dict) -> str:
         lines.append(f"- Uncovered: `{path}`")
     lines.append(f"- Minor: {data['minor_count']}; existing debt: {data['existing_debt_count']}")
     lines += _decision_lines(data)
+    lines += _run_lines(data)
     if data["post_fix"] is not None:
         marks = data["post_fix"].get("findings") or {}
         status = ", ".join(f"{k} {v}" for k, v in marks.items()) or "none"
@@ -615,7 +830,7 @@ def _checkout_git(checkout: Path, *args: str) -> bytes:
     # Inherited Git overrides can redirect commands away from the supplied checkout.
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     # Suppress Git's line-ending conversion warning without changing normalization.
-    diff_config = ["-c", "core.safecrlf=false"] if args[0] == "diff" else []
+    diff_config = ["-c", "core.safecrlf=false"] if "diff" in args[:3] else []
     result = subprocess.run(
         ["git", "--no-optional-locks", "-C", str(checkout), *diff_config, *args],
         env=env, capture_output=True, check=True, timeout=15,
@@ -793,7 +1008,9 @@ def working_tree_capture(checkout: Path, base: str | None, ledger: Path | None =
     return dict(safe, secrets_detected=binary_redaction_hit or safe != packet, diff_fingerprint="sha256:" + digest.hexdigest())
 
 
-def write(ledger: Path, draft: dict, roots: list[str], local_checkout: Path | None = None) -> Path:
+def write(ledger: Path, draft: dict, roots: list[str], local_checkout: Path | None = None,
+          run: str | None = None) -> Path:
+    _helpers.require_owner(ledger, run)
     rec, digest = load_record(ledger)
     data = mask(relativize(draft, _roots(roots)))
     mismatches = _mismatches(data, rec)
@@ -874,7 +1091,7 @@ def summary(data: dict) -> str:
     if decided is None:
         decisions = "not recorded" if data["actionable_findings"] or data["minor_count"] else "none"
     else:
-        decisions = " ".join(f"{name} {sum(d['decision'] == name for d in decided)}" for name in ("MUST", "WORTH", "SKIP"))
+        decisions = " ".join(f"{name} {sum(d['decision'] == name for d in decided)}" for name in _helpers.DECISIONS)
     return (
         f"verdict {data['verdict']}; actionable {len(data['actionable_findings'])}; "
         f"minor {data['minor_count']}; debt {data['existing_debt_count']}; decisions {decisions}; "
@@ -897,6 +1114,12 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("ledger")
     r.add_argument("draft")
     r.add_argument("--root", action="append", default=[], help="absolute prefix to strip from paths (repeatable)")
+    for command in (w, r):
+        command.add_argument("--run", help="the run ID printed when the ledger was prepared")
+    e = sub.add_parser("example")
+    e.add_argument("--root", required=True, help="a checkout that has the commits")
+    e.add_argument("--base", required=True)
+    e.add_argument("--head", required=True)
     c = sub.add_parser("check")
     c.add_argument("result")
     c.add_argument("--head", help="expected reviewed head SHA (continuation against the same target)")
@@ -912,16 +1135,19 @@ def main(argv: list[str] | None = None) -> int:
             capture = working_tree_capture(args.local_checkout, args.base, args.ledger)
             print(json.dumps(capture) if args.review_input else capture["diff_fingerprint"])
             return 0
+        if args.command == "example":
+            print(json.dumps(mask(example(args.root, args.base, args.head)), indent=2, ensure_ascii=False))
+            return 0
         if args.command == "record":
             draft = Path(args.draft)
-            target = record(Path(args.ledger), json.loads(draft.read_text()), args.root)
+            target = record(Path(args.ledger), json.loads(draft.read_text()), args.root, args.run)
             if draft.resolve().parent == Path(args.ledger).resolve() and draft.resolve() != target.resolve():
                 draft.unlink()
             print(f"verified record saved: {target}")
             return 0
         if args.command == "write":
             draft = Path(args.draft)
-            target = write(Path(args.ledger), json.loads(draft.read_text()), args.root, args.local_checkout)
+            target = write(Path(args.ledger), json.loads(draft.read_text()), args.root, args.local_checkout, args.run)
             if draft.resolve().parent == Path(args.ledger).resolve() and draft.resolve() != target.resolve():
                 draft.unlink()
             print(f"result.json written: {target}")
@@ -931,6 +1157,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         print(summary(read(Path(args.result), args.head, args.local_checkout)))
         return 0
+    except _helpers.LedgerError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     except (Invalid, json.JSONDecodeError) as exc:
         print(f"ERROR: invalid handoff: {exc}", file=sys.stderr)
         return 1

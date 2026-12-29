@@ -14,12 +14,14 @@ import contextlib
 import errno
 import json
 import os
+import secrets
 import stat
 import sys
 from pathlib import Path
 
 LEDGER_MARKER = ".faber-ledger.json"
 LOCK_NAME = ".lock"
+OWNER_NAME = ".owner.json"
 KINDS = ("discuss", "pr-review", "review-fix")
 DISCUSS_PHASES = ("both", "discuss", "spec")
 POSIX = os.name == "posix"
@@ -120,7 +122,11 @@ def _make_private_dirs(ledger: Path) -> None:
         missing.append(current)
         current = current.parent
     for folder in reversed(missing):
-        os.mkdir(folder, 0o700)
+        try:
+            os.mkdir(folder, 0o700)
+        except FileExistsError as error:
+            if folder == missing[0]:
+                raise LedgerError(f"{ledger} was just taken by another run; choose a new ledger path") from error
         if POSIX:
             _check_leaf(folder)
             _confirm_private(folder)
@@ -237,11 +243,48 @@ def _legacy_review_matches(ledger: Path, target: str, base: str, head: str) -> b
     return (result.get("target"), result.get("base_sha"), result.get("head_sha")) == (target, base, head)
 
 
-def prepare(ledger: Path, kind: str, *, new_run: bool, legacy: tuple[str, str, str] | None = None) -> None:
-    """Create or accept an owner-only ledger for `kind` before the flow's first write.
+def _owner(ledger: Path) -> dict | None:
+    return _read_json(ledger / OWNER_NAME)
+
+
+def claim(ledger: Path) -> str:
+    """Make a new run the first owner of a review ledger; of two simultaneous runs only one succeeds."""
+    run = secrets.token_hex(4)
+    owner = json.dumps({"run": run, "taken_over": False}).encode("utf-8") + b"\n"
+    if not publish_record(ledger / OWNER_NAME, owner):
+        raise LedgerError(f"{ledger} was just taken by another run; choose a new ledger path")
+    return run
+
+
+def take_over(ledger: Path) -> str:
+    """Give a review ledger to the run that explicitly continues it; the earlier run loses it."""
+    with ledger_lock(ledger):
+        run = secrets.token_hex(4)
+        write_record(ledger / OWNER_NAME, json.dumps({"run": run, "taken_over": True}).encode("utf-8") + b"\n")
+    return run
+
+
+def require_owner(ledger: Path, run: str | None) -> None:
+    """Refuse a run that no longer owns the review.
+
+    A ledger without an owner record is older or belongs to a discussion. Until a review is taken over
+    there is only one run, so a missing run ID is not ambiguous and is accepted."""
+    owner = _owner(ledger)
+    if owner is None or run == owner.get("run") or (not run and not owner.get("taken_over")):
+        return
+    raise LedgerError(
+        f"{ledger} was continued by another run, or the run ID is wrong; stop here: write nothing to this "
+        "ledger, start no reviewer round and edit no file. The run that continued it passes its own --run ID"
+    )
+
+
+def prepare(ledger: Path, kind: str, *, new_run: bool, legacy: tuple[str, str, str] | None = None,
+            continuing: bool = False, run: str | None = None) -> str | None:
+    """Create or accept an owner-only ledger for `kind` before the flow's first write; return the run ID of a review.
 
     A new run needs a missing path or an empty folder of the current user. An existing ledger needs positive
-    evidence that it belongs to the flow; an unrelated folder is refused before anything changes."""
+    evidence that it belongs to the flow; an unrelated folder is refused before anything changes. The folder of
+    a review is accepted only for the run that owns it, or when that review is explicitly continued."""
     _note_platform()
     if kind not in KINDS:
         raise LedgerError(f"unknown ledger kind {kind}")
@@ -264,8 +307,33 @@ def prepare(ledger: Path, kind: str, *, new_run: bool, legacy: tuple[str, str, s
                 raise LedgerError(
                     f"{ledger} is not a {kind} ledger; choose a new ledger path (nothing was changed)"
                 )
+            if kind == "pr-review" and not (continuing or legacy):
+                owner = _owner(ledger)
+                # A review-and-fix ledger from before run IDs: its own review has not recorded anything yet.
+                unrecorded = found == "review-fix" and owner is None and not {"verified.json", "result.json"} & set(entries)
+                if not unrecorded and (not run or owner is None or owner.get("run") != run):
+                    raise LedgerError(
+                        f"{ledger} already belongs to another review; choose a new ledger path, or pass --continue "
+                        "when the user asked to continue that review (nothing was changed)"
+                    )
+                tighten(ledger)
+                return run or claim(ledger)
+            if kind == "pr-review":
+                tighten(ledger)
+                _mark(ledger, kind)
+                return take_over(ledger)
     tighten(ledger)
-    if kind == "pr-review" and ledger_kind(ledger) is None:
+    if kind == "discuss":
+        return None
+    # The owner record comes first: a folder that two runs prepare at once goes to the one that writes it.
+    owned = claim(ledger)
+    if kind == "pr-review":
+        _mark(ledger, kind)
+    return owned
+
+
+def _mark(ledger: Path, kind: str) -> None:
+    if ledger_kind(ledger) is None:
         with open_record(ledger / LEDGER_MARKER, os.O_WRONLY | os.O_CREAT | os.O_EXCL) as handle:
             handle.write(json.dumps({"kind": kind}).encode("utf-8") + b"\n")
 

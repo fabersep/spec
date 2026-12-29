@@ -726,7 +726,7 @@ class TestDiscussLog(unittest.TestCase):
                 )
                 + "\n"
             )
-            self.assertEqual(rule(ledger, "p1-r1", "F-1", "ACCEPT", "--decision", "MUST", "--why", "Data is lost."), 0)
+            self.assertEqual(rule(ledger, "p1-r1", "F-1", "ACCEPT", "--decision", "CRITICAL", "--why", "Data is lost."), 0)
             discuss_log.cmd_end(
                 mock.Mock(ledger=str(ledger), reason="done", author_tokens=None, author_context=None, plan_5h=None)
             )
@@ -794,14 +794,20 @@ class TestFindingDecisions(unittest.TestCase):
         self.assertEqual(rule(self.ledger, "p2-r1", "F-2", "ACCEPT", *skip, "--by", "owner"), 0)
         self.assertEqual(rule(self.ledger, "p2-r1", "F-3", "ACCEPT", *lower, "--lower-agreed-by", "reviewer"), 0)
 
+    def test_ac_250_a_blocker_returns_to_critical(self) -> None:
+        # The reviewer refused the lower severity, so the author rules again with the original one.
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-3", "ACCEPT", "--decision", "MUST", "--why", "x"), 2)
+        self.assertEqual(rule(self.ledger, "p2-r1", "F-3", "ACCEPT", "--decision", "CRITICAL", "--why", "x"), 0)
+        self.assertEqual((self.rulings()[-1]["severity"], self.rulings()[-1]["decision"]), ("BLOCKER", "CRITICAL"))
+
     def test_ac_150_ac_151_report_table_and_skip_count(self) -> None:
-        rule(self.ledger, "p2-r1", "F-3", "ACCEPT", "--decision", "MUST", "--why", "Loses a | b.")
+        rule(self.ledger, "p2-r1", "F-3", "ACCEPT", "--decision", "CRITICAL", "--why", "Loses a | b.")
         rule(self.ledger, "p2-r1", "F-2", "ACCEPT", "--decision", "SKIP", "--why", "Plain skip.")
         rule(self.ledger, "p2-r1", "F-1", "ACCEPT", "--severity", "MINOR", "--decision", "SKIP", "--why", "Blocked earlier.",
              "--lower-agreed-by", "reviewer")
         report = discuss_log.stats(self.ledger)
-        self.assertIn("MUST 1, WORTH 0, SKIP 2; not recorded 0", report)
-        self.assertIn("| F-3 | BLOCKER | BLOCKER | MUST | Loses a \\| b. |", report)
+        self.assertIn("CRITICAL 1, MUST 0, WORTH 0, SKIP 2; not recorded 0", report)
+        self.assertIn("| F-3 | BLOCKER | BLOCKER | CRITICAL | Loses a \\| b. |", report)
         self.assertIn("| F-1 | MAJOR | MINOR | SKIP | Blocked earlier.", report)
         self.assertNotIn("Plain skip.", report)
 

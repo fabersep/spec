@@ -26,7 +26,7 @@ Leave out a line that adds nothing, except a missing alternative or view. When a
 
 `<log>` is `discuss_log.py` in `../faber-discuss/` (fallback: `~/.faber/spec/skills/faber-discuss/`).
 
-1. Before showing, save each decision with the text on standard input, then show the text it prints, unchanged (secrets are masked): `python3 <log> decision <ledger> --text - --feature <feature> [--about FR-n|F-n|OQ-n] [--settled] [--replaces D-n]`. Use `--settled` for a decision that needs no answer and `--replaces` when the text changed.
+1. Before showing, save each decision with the text on standard input, then show the text it prints, unchanged (secrets are masked): `python3 <log> decision <ledger> --text - --feature <feature> [--about FR-n|F-n|OQ-n] [--settled] [--replaces D-n]`. In a discussion, use `--settled` for a decision that needs no answer. In a review, only the owner settles one: `--settled --answer C-n` names their recorded answer, and a choice of your own is `--assumption`. Use `--replaces` when the text changed.
 2. Save the owner's answer before acting, naming every decision it covers: `python3 <log> comment <ledger> --text - --answers D-n [--answers D-m]`. "Yes to all" covers the questions of the last summary only. When it is unclear what an answer covers, or whether the owner saw the latest text, show that text and ask again; only the work that depends on it waits.
 3. An answer to a decision never approves the spec, a code change or an external action. Ask for those as questions of their own.
 4. On `continue`, `check-records` lists the waiting decisions. Show each one again when it still applies, otherwise end it with `decision-close <ledger> D-n --why "<reason>"`.
