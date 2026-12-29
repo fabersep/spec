@@ -332,3 +332,5 @@ flowchart TD
 | 2026-12-28 | discussion | §1 (alternatives row), `NG-04`–`NG-06`, `FR-07`–`FR-09`, §8; `AC-195`–`AC-240` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
 | 2026-12-28 | discussion | §1 (alternatives row), `NG-04`–`NG-06`, `FR-07`–`FR-10`, §8; `AC-195`–`AC-249` without the retired IDs | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
 | 2026-12-28 | approval | items of the preceding 2026-12-28 discussion rows | owner | none | Approved by the owner for implementation | private |
+| 2026-12-29 | discussion | `FR-05` (`CRITICAL`); `AC-142`, `AC-250` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
+| 2026-12-29 | approval | items of the preceding 2026-12-29 discussion row | owner | none | Approved by the owner for implementation | private |

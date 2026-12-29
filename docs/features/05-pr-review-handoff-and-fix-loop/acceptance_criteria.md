@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
@@ -116,6 +116,10 @@ last_updated: 2026-12-28
 | `AC-98` | `FR-05` | Review Questions | The first review does not run the completeness check | `Pending` |
 | `AC-99` | `FR-09` | Decision Record | A late answer does not restart an interrupted offer | `Pending` |
 | `AC-100` | `FR-03` | Decision Summary | A stopped run asks in the shared form | `Pending` |
+| `AC-101` | `FR-01` | Compact Output | The compact report says what was run | `Pending` |
+| `AC-102` | `FR-03` | Fast-Path Exit | An approval comes after the second look | `Pending` |
+| `AC-103` | `FR-05` | Safety Gates | Trust does not cover the user's working tree | `Pending` |
+| `AC-104` | `FR-07` | Run Ownership | An earlier run edits nothing after a takeover | `Pending` |
 
 ---
 
@@ -656,3 +660,23 @@ last_updated: 2026-12-28
 - **GIVEN:** A review that ends as `NEEDS_DECISION` with one owner question.
 - **WHEN:** The report is shown.
 - **THEN:** The question states its effect and the recommendation in plain words.
+
+#### Scenario AC-101: The compact report says what was run
+- **GIVEN:** A compact review that ran one check and left one entry point untried.
+- **WHEN:** The report is shown.
+- **THEN:** It names both, and says whether there was a second look.
+
+#### Scenario AC-102: An approval comes after the second look
+- **GIVEN:** A run with default options whose first list is empty and whose second look finds a `MAJOR`.
+- **WHEN:** The review pass ends.
+- **THEN:** The run goes on with that finding instead of ending as approved.
+
+#### Scenario AC-103: Trust does not cover the user's working tree
+- **GIVEN:** A trusted change that the review ran without a question.
+- **WHEN:** The fix loop wants to run checks in the user's working tree.
+- **THEN:** The command is shown and does not run before the user agrees.
+
+#### Scenario AC-104: An earlier run edits nothing after a takeover
+- **GIVEN:** A review-and-fix run that another run explicitly continued.
+- **WHEN:** The earlier run is about to apply a fix.
+- **THEN:** It stops, and the user's working tree is unchanged by it.

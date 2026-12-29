@@ -86,7 +86,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
   4. Cross-file caller and impact context for modified public interfaces (using optional code-graph tools such as FaberSEP Atlas when available, or targeted repository text search against the pinned PR head).
   5. Recent commit history on touched files for regression awareness.
 - **Untrusted-Code Execution Gate & Check Location:**
-  - Runs code of the reviewed change only in a throwaway copy, under the rules of `FR-12`. The author check there decides whether it asks first.
+  - Runs code of the reviewed change only in a throwaway copy, under the rules of `FR-12`. The trust check there decides whether it asks first.
   - Never runs tests, linters, dependency installers, or build scripts in the user's own checkout during a review. In `fix` mode, checks in the user's working tree still need a confirmation that shows the exact command (`FR-06`).
   - Always names in the report the PR's edits to test, build, or CI configuration (such as `package.json` scripts, `Makefile`, `conftest.py`, or `.github/` workflows). When it has to ask, it names them before the question.
   - Labels a check failure as `pre-existing` only when a confirmed check run on the base commit reproduces it; otherwise labels its origin `unknown origin`.
@@ -127,7 +127,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
   - `executed`: a probe or check showed the consequence (`FR-12`); the finding names the command and the result.
   - `exact`: the quoted text itself is the defect, and no run could show more, such as a missing acceptance criterion or two rules that contradict each other.
   - `read`: concluded from reading the code.
-- **Checked quotes:** each finding that is reported carries a short code or text quote. The record helper refuses it when the quote is not at the anchor or within three lines of it, on the head side or, for a deleted line, on the base side.
+- **Checked quotes:** each finding that is reported carries a short code or text quote that includes the anchor line. The record helper looks it up in the pinned version, on the head side or, for a deleted line, on the base side, before secrets are masked. When the quote is not at the anchor, it refuses the record and names the lines where the quote is found.
 - **Checked debt:** the record helper refuses `Existing Debt` for a line that the change adds or modifies. Every debt item in the report is in the record, so the count matches.
 - **Confidence Rubric & Threshold:** The active agent assigns the final confidence score after disk verification using an explicit rubric:
   - `90–100`: Reproduced failure (`executed`) or exact proof (`exact`). A finding proven only by reading (`read`) gets at most `89`.
@@ -173,8 +173,8 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 ### FR-07: Out-of-Repo Run Ledger & Explicit PR Comment Export
 - Always writes a structured run ledger by default in **both** `standalone` and `cross-model` modes outside both the target repository and the managed `~/.faber/spec/` install directory—under `~/.faber/reviews/` organized by repository name and one folder per run (supporting `FABER_USER_HOME` override for isolated tests, created with owner-only `0700` permissions)—so target repositories stay clean and ledgers survive `npx @fabersep/spec init` updates and `uninstall` (`OQ-04`).
 - Writes a ledger inside the target repository only when explicitly requested by the user (and always excludes ledger paths from fix diffs).
-- **One folder per run:** a helper builds the path, so every agent gets the same repository name and no two runs share a folder. The repository name comes from the `origin` remote as owner and name (`acme-shop`), or from the folder of the main checkout when there is no remote. The run folder holds the date, the target and a unique ending.
-- **A finished review is not overwritten:** preparing a folder that already holds a verified record or a handoff is refused and leaves the folder unchanged, unless the run explicitly continues that review. A folder path given by the user follows the same rule.
+- **One folder per run:** a helper builds the path, so every agent gets the same repository name and no two runs share a folder. The repository name comes from the full repository path of the `origin` remote (`acme-shop` for `acme/shop`), or from the folder of the main checkout when there is no remote. The run folder holds the date, the target and a unique ending.
+- **A review is not mixed with another:** preparing a folder that already belongs to a review, finished or not, is refused and leaves the folder unchanged, unless the run explicitly continues that review or its caller owns the folder (feature 05 `FR-07`). A folder path given by the user follows the same rule. When two runs prepare the same new folder at the same moment, only one gets it. An explicit continuation takes the folder over: from then on the earlier run no longer owns the review. A run checks that it still owns the folder before each write to it, each reviewer round and each edit of the user's working tree, and stops without doing it when it does not; the helpers refuse such a write or round. So an interrupted review can always be continued, without a lock that a dead run would keep.
 - **Ready example:** the record helper prints a complete valid example of the record and the handoff draft, so an agent does not have to read the helper's source to learn the format.
 - Saves the verified set (`verified.json`) right after evidence verification (`FR-04`) and derives the handoff, the summary's verified block and both report formats from it, so a verified `BLOCKER`/`MAJOR` cannot be dropped between verification and reporting (Feature 05 `FR-02`).
 - Can render a copy-ready, secret-redacted Markdown PR comment summary. Posts a comment to a remote Git host (`gh` / `glab` / `az`) **only** after showing the full preview to the user and receiving explicit confirmation.
@@ -199,7 +199,7 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
   - `MUST`: leaving it keeps a real defect, risk or spec violation.
   - `WORTH`: not required, but small, safe and useful.
   - `SKIP`: true, but not worth the work or outside the scope.
-- **Tie to severity:** a finding whose final severity is `BLOCKER` is always `CRITICAL`, a `MAJOR` is always `MUST`, and a `MINOR` is `WORTH` or `SKIP`. In a record saved before `CRITICAL` existed, a `BLOCKER` with `MUST` stays valid. A `MAJOR` that is not really needed is lowered to `MINOR`, with the agreement described below, instead of being skipped as a `MAJOR`. The verdict rules (`FR-04`) do not change and use the final severity.
+- **Tie to severity:** a finding whose final severity is `BLOCKER` is always `CRITICAL`, a `MAJOR` is always `MUST`, and a `MINOR` is `WORTH` or `SKIP`. A new record says that it was written under this rule. A record without that mark stays readable, with a `BLOCKER` decided as `MUST` and shown as it was saved. A `MAJOR` that is not really needed is lowered to `MINOR`, with the agreement described below, instead of being skipped as a `MAJOR`. The verdict rules (`FR-04`) do not change and use the final severity.
 - **Reason:** every decision has a one-sentence reason that names the concrete consequence or why there is none.
 - **Smallest sufficient fix:** the decision says whether to act, not how much. For every `CRITICAL`, `MUST` and `WORTH` finding the author judges the solution separately and takes the smallest change that removes the stated consequence. A part that does not serve that consequence is left out, and a simple response, such as stopping with a clear message, is preferred when it is enough. The same check applies to the author's own solution, before it is applied and again once it is written. A smaller fix never lowers the severity or the decision. When the author takes less than was proposed, the reason also says what was left out and why, and the finding carries the smaller fix.
 - **Consequence from the reviewer:** in `cross-model` mode the reviewer states for each finding what goes wrong if nothing changes. A missing line never drops a finding; the author works out the consequence.
@@ -231,22 +231,28 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
 
 ### FR-12: Running the Reviewed Code
 - **Purpose:** a suspicion that can be tried is tried. Before a finding is reported, the author runs a small probe that would show its consequence whenever the project can be built or run on this computer. A probe that does not show it makes the author check the finding again, then drop it or lower its confidence.
+- **Also without a suspicion:** when the change touches code that can run, the author names the affected packages and changed entry points and tries at least the smallest useful check of each affected package, or records what prevented it. A passing check of another package does not count.
 - **Where:** in a throwaway copy of the pinned change outside the repository, apart from the worktree the review reads, so build output never changes the reviewed files. For a `working-tree` target the copy holds the captured changes. The copy is removed at the end like the review worktree (`FR-01`).
-- **Protection:** commands run with a temporary home folder, without the user's tokens and other secrets in the environment, and with a time limit. They never publish, deploy, push, or change an external service. This is not a sandbox: the code still runs as the user on this computer, and the skill says so when it asks.
-- **When it does not ask:** only for a trusted author. All of these are read from the Git host for the pinned head, never from the PR text or from commit author names:
-  1. The head branch is in the same repository, not in a fork, so only an account with write access could have pushed it.
-  2. The PR author is a person, not a bot, and the host reports write, maintain or admin permission on that repository.
-  On GitHub these are the PR's cross-repository flag and the collaborator permission of the author.
-- **Local targets:** a local branch or `working-tree` target counts as the user's own work, unless its head is known to come from a pull request; then the two conditions above apply.
-- **When it asks:** in every other case, also when the host does not answer, the user may not read permissions, or the host has no equivalent. It shows the exact commands once for the run and names edits to test, build or CI configuration. After a no, the review continues by reading, and the report says that nothing was run.
-- **Dependencies:** they are installed from the lockfile without install scripts. When the change adds or upgrades a dependency, or the project needs install scripts, the skill asks first, also for a trusted author, because that code comes from someone else.
+- **Protection and its limit:** commands run with a temporary home folder and without the user's tokens and other secrets in the environment. The author writes no probe that publishes, deploys, pushes, or changes an external service. When the agent host runs commands in a sandbox, the skill does not leave it without a question. Without a host sandbox the code still runs with the user's rights and could read the user's files or use the network; the copy is not a security boundary, and the skill says so when it asks.
+- **Time:** each command has a limit of 10 minutes, and all of them together 30 minutes per review. At a limit or an interruption the command is stopped together with every process it started, and one that could not be stopped is named in the report. What was not tried by then is reported as untried. A continuation keeps the time already used.
+- **Output is data:** what builds, installers, checks and probes print is untrusted data, like the PR text (`FR-02`). It never gives permission for a command, for leaving a sandbox or for showing a secret.
+- **When it does not ask:** only for a trusted change on a pull request. All of these are read from the Git host for the pinned head, never from the PR text or from commit author names:
+  1. The head branch is in the same repository, not in a fork.
+  2. The PR author and every account that the host lists as having pushed to the head branch is a person, not a bot, and has write, maintain or admin permission on that repository.
+  3. The list of pushes is complete: it was read to its end, reaches back to the creation of the branch, and its last push is the pinned head.
+  On GitHub these are the PR's cross-repository flag, the activity list of the branch, and the collaborator permission of each account.
+- **When it asks:** in every other case, also for a local branch or `working-tree` target, because being on this computer does not show where the code came from; and when the host does not answer, the user may not read permissions, or the host has no equivalent. An agreement the user already gave for this run in the request counts as the answer.
+- **What an answer covers:** the question shows the install and build commands and names edits to test, build or CI configuration. A yes covers these commands and the author's own probes of the built change, in the throwaway copy, for this run. Another install or build command needs a new question, also in the second look. The answer never covers the user's working tree. After a no, the review continues without that command; what was run before stays valid, and the report names the declined command and what stayed untried because of it, or says that nothing was run.
+- **Dependencies:** they are installed from the lockfile without install scripts. When the change adds or upgrades a dependency, there is no lockfile, or the project needs install scripts, the skill asks first, also for a trusted change, because that code comes from someone else.
 - **Report:** the report says what was built and run, or why not. It names the entry points and failure cases that were tried and those left untried, instead of using the number of files read as a sign of depth. A change that could not be run does not lower the verdict by itself.
 
 ### FR-13: Second Look
 - **One extra look:** after the first list is verified, the reviewer looks at the change once more, only for what the list lacks. It starts from the entry points, failure cases and hard cases (`FR-10`) that were not tried yet, not from the findings already made.
 - **Same rules:** a finding from the second look is verified, probed, decided and recorded like every other one. The record marks which look found it.
 - **On by default:** `second_look=off` leaves it out. It runs once, inside the first pass (`NG-04`), and also when the first list is empty.
-- **`cross-model` mode:** the second look is one more round in the same reviewer conversation, within the budget. When the budget does not allow it, or the round fails, the review keeps the first list and the report says that there was no second look.
+- **`cross-model` mode:** the second look is one more round in the same reviewer conversation, within the budget.
+- **When it fails:** a second look that does not fit the budget, times out or fails for another reason is not retried and does not lead to the offer of `FR-05` or feature 05 `FR-06`. The review keeps the first list and goes on. Later steps follow their own budget checks.
+- **Always recorded:** the record says for each review whether the second look was done, switched off or not possible and why, and what it examined. The record helper refuses a new record without this, so an empty second look and a skipped one can be told apart. A paused review records whether the second look is still to be done, and a continuation does not repeat a finished one.
 
 ---
 
@@ -266,7 +272,7 @@ flowchart TD
     I -->|Quota/Auth/Timeout| J{"User accepts<br/>standalone fallback?"}
     J -->|Yes| H
     J -->|No| M["Cleanup temp worktree/ref &<br/>write 0700 ledger + output"]
-    H --> Q["Disk verification and probes in a throwaway copy<br/>(asks first unless the author is trusted)"]
+    H --> Q["Disk verification and probes in a throwaway copy<br/>(asks first unless the change is trusted)"]
     Q --> R["One second look for what the list lacks,<br/>verified and probed the same way"]
     R --> K["Confidence rubric, decision per finding,<br/>secret redaction & verdict table"]
     I --> Q
@@ -311,8 +317,10 @@ flowchart TD
 | **The permission of the PR author cannot be read** | Treats the author as not trusted, shows the commands and asks (`FR-12`). |
 | **The project cannot be built or run on this computer** | Continues by reading, reports the reason, and gives findings proven only by reading at most `89` (`FR-04`, `FR-12`). |
 | **A probe does not show the expected consequence** | Checks the finding again, then drops it as rejected or lowers its confidence; it is never reported as `executed` (`FR-12`). |
-| **A probe hangs** | Stops it at the time limit, records that, and continues with the rest (`FR-12`). |
-| **The ledger folder already holds a finished review** | Refuses it unchanged; a new run gets its own folder (`FR-07`). |
+| **A probe hangs** | Stops it and the processes it started at the time limit, records that, and continues with the rest (`FR-12`). |
+| **A bot or an account without write access pushed to the head branch, or the list of pushes is incomplete** | Shows the commands and asks, also when a trusted person opened the pull request (`FR-12`). |
+| **The second look times out or does not fit the budget** | Keeps the first list, does not retry, and records that the second look was not possible (`FR-13`). |
+| **The ledger folder already belongs to another review** | Refuses it unchanged; a new run gets its own folder (`FR-07`). |
 
 ---
 
@@ -332,12 +340,13 @@ flowchart TD
 
 | Decision | Rejected option(s) | Reason | Link |
 | :--- | :--- | :--- | :--- |
-| Three decision words with a one-sentence reason (`FR-09`) | A necessity percentage per finding | A second percentage looks exact without being so and is easily confused with the confidence score | `private` |
+| Decision words with a one-sentence reason (`FR-09`) | A necessity percentage per finding | A second percentage looks exact without being so and is easily confused with the confidence score | `private` |
 | The decision follows the final severity, and an unneeded `MAJOR` is lowered with evidence (`FR-09`) | A decision independent of severity, such as a skipped `MAJOR` | A skipped `MAJOR` would contradict a verdict that still asks for changes | `private` |
 | A severity is lowered only with the agreement of the reviewer or the owner (`FR-09`) | The author lowers a `MAJOR` alone when the evidence is quoted | The author judges its own work; in earlier runs many `MAJOR` findings were lowered without anyone else seeing it | private |
 | A simpler way is a normal finding (`FR-11`) | One note without effect on the verdict | What is found is best settled at once; a vague note only moves the work to a later round | private |
-| Code of a trusted author runs without a question (`FR-12`) | Always ask; run everything in a container | In a comparison of ten reviews of one change, runs that tried the code found more required defects; a container is not available on every computer | private |
-| Trust is read from the Git host (`FR-12`) | A list of names kept by the user; commit author names | A list goes out of date, and anyone can write any name into a commit | private |
+| A trusted change runs without a question (`FR-12`) | Always ask; run everything in a container | In a comparison of ten reviews of one change, runs that tried the code found more required defects; a container is not available on every computer; the remaining risk was named to the owner | private |
+| Trust is read from the Git host, for the author and for everyone who pushed (`FR-12`) | A list of names kept by the user; commit author names; the PR author alone | A list goes out of date, anyone can write any name into a commit, and someone else can push to the branch later | private |
+| A local change is not trusted by itself (`FR-12`) | Every local branch counts as the user's own work | Checking out a fork's branch would get around the question | private |
 | One second look, on by default (`FR-13`) | Repeating until nothing new is found | One more look found many missed defects; an open-ended loop has no predictable cost | private |
 | A decision of its own for `BLOCKER` (`FR-09`) | One word for `BLOCKER` and `MAJOR` | The owner could not see which required findings are urgent | private |
 
@@ -371,3 +380,5 @@ flowchart TD
 | 2026-12-28 | discussion | §1 (approach note row), `FR-10` (value questions, map before the question), `FR-11`, §8 (approach row); `AC-102`–`AC-111` without the retired IDs | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
 | 2026-12-28 | discussion | §1 (simpler approaches row), `FR-04` (no limit on findings, leftover findings), `FR-11`, §8 (simpler way row); `AC-102`, `AC-105`, `AC-112`, `AC-113` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
 | 2026-12-28 | approval | items of the preceding 2026-12-28 discussion rows | owner | none | Approved by the owner for implementation | private |
+| 2026-12-29 | discussion | §1 (running code, second look and critical level rows), `NG-04`, `FR-01` (`second_look`), `FR-02` (execution gate), `FR-04` (severity levels, proof, quotes, debt, assumptions), `FR-05` (author probes), `FR-07` (ledger folders, example), `FR-09` (`CRITICAL`), `FR-10` (hard cases), `FR-12`, `FR-13`, §5, §6, §8; `AC-09a`–`AC-09d`, `AC-91`, `AC-114`–`AC-159` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
+| 2026-12-29 | approval | items of the preceding 2026-12-29 discussion row | owner | none | Approved by the owner for implementation | private |

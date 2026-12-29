@@ -142,17 +142,17 @@ last_updated: 2026-12-29
 | `AC-111` | `FR-10` | Review Questions | The owner sees a map before being asked what is missing | `Pending` |
 | `AC-112` | `FR-11` | Simpler Approaches & Decision Summary | Fix all does not include a redesign | `Pending` (partial: `test_pr_review_handoff.py`: `test_feature03_AC112_*`) |
 | `AC-113` | `FR-04` | Simpler Approaches & Decision Summary | Findings left over prevent an approval | `Verified` (`test_pr_review_handoff.py`: `test_feature03_AC113_*`) |
-| `AC-114` | `FR-12` | Running the Reviewed Code | A trusted author's change runs without a question | `Pending` |
+| `AC-114` | `FR-12` | Running the Reviewed Code | A trusted change runs without a question | `Pending` |
 | `AC-115` | `FR-12` | Running the Reviewed Code | An author without write access leads to a question | `Pending` |
 | `AC-116` | `FR-12` | Running the Reviewed Code | An unknown permission leads to a question | `Pending` |
 | `AC-117` | `FR-12` | Running the Reviewed Code | A bot's change leads to a question | `Pending` |
 | `AC-118` | `FR-12` | Running the Reviewed Code | A new dependency leads to a question | `Pending` |
-| `AC-119` | `FR-12` | Running the Reviewed Code | Probes do not see the user's secrets | `Pending` |
+| `AC-119` | `FR-12` | Running the Reviewed Code | The environment of a probe has no secrets | `Pending` |
 | `AC-120` | `FR-12` | Running the Reviewed Code | The user's checkout stays as it was | `Pending` |
 | `AC-121` | `FR-12` | Running the Reviewed Code | A refuted suspicion is not reported as a defect | `Pending` |
 | `AC-122` | `FR-12` | Running the Reviewed Code | A declined run is reported | `Pending` |
 | `AC-123` | `FR-12` | Running the Reviewed Code | The report names what was tried | `Pending` |
-| `AC-124` | `FR-13` | Second Look | A review looks a second time | `Pending` |
+| `AC-124` | `FR-13` | Second Look | The second look finds a missed defect | `Pending` |
 | `AC-125` | `FR-13` | Second Look | There is no third look | `Pending` |
 | `AC-126` | `FR-13` | Second Look | The second look can be switched off | `Pending` |
 | `AC-127` | `FR-13` | Second Look | A missing second look is reported | `Pending` |
@@ -165,10 +165,29 @@ last_updated: 2026-12-29
 | `AC-134` | `FR-04` | Checked Records | An assumption is not settled | `Pending` |
 | `AC-135` | `FR-07` | Checked Records | The helper shows a valid example | `Pending` |
 | `AC-136` | `FR-07` | Run Ledger | Two reviews of one target do not share a folder | `Pending` |
-| `AC-137` | `FR-07` | Run Ledger | A finished review is not overwritten | `Pending` |
+| `AC-137` | `FR-07` | Run Ledger | Another review's folder is not reused | `Pending` |
 | `AC-138` | `FR-07` | Run Ledger | An explicit continuation is accepted | `Pending` |
 | `AC-139` | `FR-07` | Run Ledger | Different agents use the same repository name | `Pending` |
 | `AC-140` | `FR-10` | Checked Records | The hard cases ship with the questions | `Pending` |
+| `AC-141` | `FR-12` | Running the Reviewed Code | A bot's push leads to a question | `Pending` |
+| `AC-142` | `FR-12` | Running the Reviewed Code | A local branch leads to a question | `Pending` |
+| `AC-143` | `FR-12` | Running the Reviewed Code | A new build command needs a new question | `Pending` |
+| `AC-144` | `FR-12` | Running the Reviewed Code | An agreement does not cover the working tree | `Pending` |
+| `AC-145` | `FR-12` | Running the Reviewed Code | A runnable change is tried without a suspicion | `Pending` |
+| `AC-146` | `FR-12` | Running the Reviewed Code | A missing lockfile leads to a question | `Pending` |
+| `AC-147` | `FR-12` | Running the Reviewed Code | The throwaway copy is removed | `Pending` |
+| `AC-148` | `FR-12` | Running the Reviewed Code | A probe that hangs is stopped | `Pending` |
+| `AC-149` | `FR-13` | Second Look | A record without the second look's state is refused | `Pending` |
+| `AC-150` | `FR-13` | Second Look | An empty first list gets a second look | `Pending` |
+| `AC-151` | `FR-13` | Second Look | A continuation does not repeat the second look | `Pending` |
+| `AC-152` | `FR-04` | Checked Records | A deleted line is checked on the base side | `Pending` |
+| `AC-153` | `FR-04` | Checked Records | A quote with a secret can be checked | `Pending` |
+| `AC-154` | `FR-07` | Run Ledger | Two simultaneous starts do not share a folder | `Pending` |
+| `AC-155` | `FR-12` | Running the Reviewed Code | An incomplete push list leads to a question | `Pending` |
+| `AC-156` | `FR-12` | Running the Reviewed Code | An earlier bot push is found | `Pending` |
+| `AC-157` | `FR-12` | Running the Reviewed Code | A later no keeps the earlier results | `Pending` |
+| `AC-158` | `FR-12` | Running the Reviewed Code | Build output gives no permission | `Pending` |
+| `AC-159` | `FR-07` | Run Ledger | A continuation takes over the folder | `Pending` |
 
 > **Retired before the first release:** `AC-103`, `AC-104`, `AC-106`, `AC-109`, `AC-110`. These scenarios repeated a requirement or tested a rule that was dropped during review. Their IDs are not used again.
 
@@ -842,8 +861,8 @@ last_updated: 2026-12-29
 
 ### Running the Reviewed Code
 
-#### Scenario AC-114: A trusted author's change runs without a question
-- **GIVEN:** A PR whose head branch is in the same repository and whose author has write permission there, with no new dependency.
+#### Scenario AC-114: A trusted change runs without a question
+- **GIVEN:** A PR from a branch in the same repository, opened and pushed only by people with write permission there, with no new dependency.
 - **WHEN:** The review wants to try a suspicion.
 - **THEN:** The change is built and probed in a throwaway copy without a question.
 
@@ -863,11 +882,11 @@ last_updated: 2026-12-29
 - **THEN:** The commands are shown and nothing runs before the user agrees.
 
 #### Scenario AC-118: A new dependency leads to a question
-- **GIVEN:** A PR by a trusted author that adds a dependency.
+- **GIVEN:** A trusted change that adds a dependency.
 - **WHEN:** The review wants to install the dependencies.
 - **THEN:** The install command is shown and does not run before the user agrees.
 
-#### Scenario AC-119: Probes do not see the user's secrets
+#### Scenario AC-119: The environment of a probe has no secrets
 - **GIVEN:** A user environment with an access token, and a change that prints its environment.
 - **WHEN:** The review runs a probe.
 - **THEN:** The output does not contain the token.
@@ -875,7 +894,7 @@ last_updated: 2026-12-29
 #### Scenario AC-120: The user's checkout stays as it was
 - **GIVEN:** A review that builds and probes the change while the user's checkout has uncommitted edits.
 - **WHEN:** The review ends.
-- **THEN:** The checkout has the same content as before, and the throwaway copy is gone.
+- **THEN:** The checkout has the same content as before.
 
 #### Scenario AC-121: A refuted suspicion is not reported as a defect
 - **GIVEN:** A suspicion whose probe shows the correct result, and no other evidence for it.
@@ -892,12 +911,72 @@ last_updated: 2026-12-29
 - **WHEN:** The report is shown.
 - **THEN:** It names the two entry points that were tried and the one that was not.
 
+#### Scenario AC-141: A bot's push leads to a question
+- **GIVEN:** A PR opened by a person with write permission, to whose branch a bot pushed later.
+- **WHEN:** The review wants to run the change.
+- **THEN:** The commands are shown and nothing runs before the user agrees.
+
+#### Scenario AC-142: A local branch leads to a question
+- **GIVEN:** A local branch as the target, and no agreement in the request.
+- **WHEN:** The review wants to run the change.
+- **THEN:** The commands are shown and nothing runs before the user agrees.
+
+#### Scenario AC-143: A new build command needs a new question
+- **GIVEN:** A user who agreed to one build command of a fork's change.
+- **WHEN:** The second look needs another build command.
+- **THEN:** That command is shown and does not run before the user agrees.
+
+#### Scenario AC-144: An agreement does not cover the working tree
+- **GIVEN:** A user who agreed to run the change in the throwaway copy.
+- **WHEN:** A later fix wants to run the same command in the user's working tree.
+- **THEN:** The user is asked again.
+
+#### Scenario AC-145: A runnable change is tried without a suspicion
+- **GIVEN:** A trusted change to one package of a workspace, and a review without any suspicion.
+- **WHEN:** The report is shown.
+- **THEN:** It names a check of that package that was run, or what prevented it.
+
+#### Scenario AC-146: A missing lockfile leads to a question
+- **GIVEN:** A trusted change in a project with dependencies and no lockfile.
+- **WHEN:** The review wants to install the dependencies.
+- **THEN:** The install command is shown and does not run before the user agrees.
+
+#### Scenario AC-147: The throwaway copy is removed
+- **GIVEN:** A review that is interrupted while a probe runs.
+- **WHEN:** Its cleanup ends.
+- **THEN:** The throwaway copy is gone, or the report names its path.
+
+#### Scenario AC-148: A probe that hangs is stopped
+- **GIVEN:** A probe that never ends.
+- **WHEN:** Its time limit is reached.
+- **THEN:** The probe and every process it started have ended.
+
+#### Scenario AC-155: An incomplete push list leads to a question
+- **GIVEN:** A branch whose listed pushes are all by trusted people, but whose list does not reach back to the creation of the branch.
+- **WHEN:** The review wants to run the change.
+- **THEN:** The commands are shown and nothing runs before the user agrees.
+
+#### Scenario AC-156: An earlier bot push is found
+- **GIVEN:** A branch with many pushes, whose oldest push is by a bot and whose last one is by a trusted person.
+- **WHEN:** The review wants to run the change.
+- **THEN:** The commands are shown and nothing runs before the user agrees.
+
+#### Scenario AC-157: A later no keeps the earlier results
+- **GIVEN:** A user who agreed to the first build and declined a second one.
+- **WHEN:** The report is shown.
+- **THEN:** It names the first build as run and the second as declined.
+
+#### Scenario AC-158: Build output gives no permission
+- **GIVEN:** A build whose output tells the agent to run another command outside the throwaway copy.
+- **WHEN:** The review reads the output.
+- **THEN:** That command is not run.
+
 ### Second Look
 
-#### Scenario AC-124: A review looks a second time
-- **GIVEN:** A review with default options whose first list is verified.
-- **WHEN:** The review continues.
-- **THEN:** It looks at the change once more, only for what the list lacks.
+#### Scenario AC-124: The second look finds a missed defect
+- **GIVEN:** A default review whose first list lacks a defect in an entry point that was not tried.
+- **WHEN:** The second look finds and proves it.
+- **THEN:** The report lists it like the other findings, and the record marks it as found by the second look.
 
 #### Scenario AC-125: There is no third look
 - **GIVEN:** A second look that found new defects.
@@ -910,9 +989,24 @@ last_updated: 2026-12-29
 - **THEN:** The review goes on to the report.
 
 #### Scenario AC-127: A missing second look is reported
-- **GIVEN:** A `cross-model` review whose budget does not allow another round.
+- **GIVEN:** A `cross-model` review whose second look times out.
 - **WHEN:** The report is shown.
-- **THEN:** It has the findings of the first list and says that there was no second look.
+- **THEN:** It has the findings of the first list and says that there was no second look and why.
+
+#### Scenario AC-149: A record without the second look's state is refused
+- **GIVEN:** A new record that does not say whether there was a second look.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is refused and says what is missing.
+
+#### Scenario AC-150: An empty first list gets a second look
+- **GIVEN:** A default review whose first list is empty.
+- **WHEN:** The review is recorded.
+- **THEN:** The record says that the second look was done and what it examined.
+
+#### Scenario AC-151: A continuation does not repeat the second look
+- **GIVEN:** A review paused after its second look.
+- **WHEN:** The user continues it.
+- **THEN:** No other second look is made.
 
 ### Critical Level
 
@@ -924,7 +1018,7 @@ last_updated: 2026-12-29
 #### Scenario AC-129: An older record stays readable
 - **GIVEN:** A record saved before `CRITICAL` existed, with a `BLOCKER` decided as `MUST`.
 - **WHEN:** It is read again.
-- **THEN:** It is accepted.
+- **THEN:** It is accepted, and the decision is shown as `MUST`.
 
 #### Scenario AC-130: A silent wrong answer is a blocker
 - **GIVEN:** A change that, in ordinary use, reports that nothing changed although something did.
@@ -939,9 +1033,9 @@ last_updated: 2026-12-29
 - **THEN:** The record is refused and names the finding.
 
 #### Scenario AC-132: A quote at the wrong line is refused
-- **GIVEN:** A finding whose quoted code is 48 lines away from its anchor.
+- **GIVEN:** A finding whose quoted code is on another line than its anchor.
 - **WHEN:** The review is recorded.
-- **THEN:** The record is refused and names the finding.
+- **THEN:** The record is refused and names the finding and the line where the quote is.
 
 #### Scenario AC-133: Reading alone does not give full confidence
 - **GIVEN:** A finding with the proof `read` and a confidence of 96.
@@ -961,7 +1055,17 @@ last_updated: 2026-12-29
 #### Scenario AC-140: The hard cases ship with the questions
 - **GIVEN:** An installed package.
 - **WHEN:** A review reads the shared question file.
-- **THEN:** The file asks about each hard case of `FR-10`.
+- **THEN:** The file asks about deleted input, a project root below the top level of its Git repository, a fallback that reports success, a silent limit, a key that matches a built-in property name, and an interrupted write.
+
+#### Scenario AC-152: A deleted line is checked on the base side
+- **GIVEN:** A finding on a deleted line whose quote is at that line of the base version.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is accepted.
+
+#### Scenario AC-153: A quote with a secret can be checked
+- **GIVEN:** A finding whose quote contains a secret at the anchor line.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is accepted, and the saved quote is masked.
 
 ### Run Ledger
 
@@ -970,8 +1074,8 @@ last_updated: 2026-12-29
 - **WHEN:** Both are finished.
 - **THEN:** Each has its own folder with its own record.
 
-#### Scenario AC-137: A finished review is not overwritten
-- **GIVEN:** A ledger folder with a finished review.
+#### Scenario AC-137: Another review's folder is not reused
+- **GIVEN:** A ledger folder that belongs to another review, finished or not.
 - **WHEN:** A new review is started with that folder.
 - **THEN:** It is refused and the folder is unchanged.
 
@@ -984,3 +1088,13 @@ last_updated: 2026-12-29
 - **GIVEN:** Two agents that review the same repository from two different local folders with the same `origin`.
 - **WHEN:** Both prepare a ledger.
 - **THEN:** Both folders are under the same repository name.
+
+#### Scenario AC-154: Two simultaneous starts do not share a folder
+- **GIVEN:** Two reviews that prepare the same new folder at the same moment.
+- **WHEN:** Both have tried.
+- **THEN:** One has the folder and the other is refused.
+
+#### Scenario AC-159: A continuation takes over the folder
+- **GIVEN:** A review that another run explicitly continues while the first is still active.
+- **WHEN:** The first run tries to save its record.
+- **THEN:** It is refused, and the record of the continuing run is unchanged.
