@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -25,10 +25,10 @@ last_updated: 2026-12-28
 | `AC-06` | `FR-01` | Error Handling | Temporary worktree and namespaced ref are cleaned up after a timeout | `Pending` |
 | `AC-07` | `FR-02` | Context Collection | Read governance files and linked specs from base commit, not PR head | `Pending` |
 | `AC-08` | `FR-02` | Context Collection | Apply base-commit rule precedence and report conflicts | `Pending` |
-| `AC-09a` | `FR-02` | Security | Never run local checks automatically on an untrusted PR without showing exact command and asking | `Pending` |
+| `AC-09a` | `FR-02` | Security | Never run code of an untrusted PR without showing the exact command and asking | `Pending` |
 | `AC-09b` | `FR-02` | Security | Flag PR modifications to test, build, or CI config before running checks | `Pending` |
-| `AC-09c` | `FR-02` | Context Collection | Skip local checks with explicit reason when local `HEAD` does not match remote PR head | `Pending` |
-| `AC-09d` | `FR-02` | Context Collection | Skip local checks with explicit reason when working tree is dirty in `review` mode | `Pending` |
+| `AC-09c` | `FR-02` | Context Collection | Skip local checks with explicit reason when local `HEAD` does not match remote PR head | `Deprecated` |
+| `AC-09d` | `FR-02` | Context Collection | Skip local checks with explicit reason when working tree is dirty in `review` mode | `Deprecated` |
 | `AC-10` | `FR-02` | Security | Treat PR text and diff content as data and never execute embedded shell commands | `Pending` |
 | `AC-11` | `FR-02` | Edge Case | Report missing optional context and complete the supported review | `Pending` |
 | `AC-12` | `FR-02` | Edge Case | Truncated diff lists uncovered files and caps verdict at `NEEDS_DECISION` | `Pending` |
@@ -142,6 +142,33 @@ last_updated: 2026-12-28
 | `AC-111` | `FR-10` | Review Questions | The owner sees a map before being asked what is missing | `Pending` |
 | `AC-112` | `FR-11` | Simpler Approaches & Decision Summary | Fix all does not include a redesign | `Pending` (partial: `test_pr_review_handoff.py`: `test_feature03_AC112_*`) |
 | `AC-113` | `FR-04` | Simpler Approaches & Decision Summary | Findings left over prevent an approval | `Verified` (`test_pr_review_handoff.py`: `test_feature03_AC113_*`) |
+| `AC-114` | `FR-12` | Running the Reviewed Code | A trusted author's change runs without a question | `Pending` |
+| `AC-115` | `FR-12` | Running the Reviewed Code | An author without write access leads to a question | `Pending` |
+| `AC-116` | `FR-12` | Running the Reviewed Code | An unknown permission leads to a question | `Pending` |
+| `AC-117` | `FR-12` | Running the Reviewed Code | A bot's change leads to a question | `Pending` |
+| `AC-118` | `FR-12` | Running the Reviewed Code | A new dependency leads to a question | `Pending` |
+| `AC-119` | `FR-12` | Running the Reviewed Code | Probes do not see the user's secrets | `Pending` |
+| `AC-120` | `FR-12` | Running the Reviewed Code | The user's checkout stays as it was | `Pending` |
+| `AC-121` | `FR-12` | Running the Reviewed Code | A refuted suspicion is not reported as a defect | `Pending` |
+| `AC-122` | `FR-12` | Running the Reviewed Code | A declined run is reported | `Pending` |
+| `AC-123` | `FR-12` | Running the Reviewed Code | The report names what was tried | `Pending` |
+| `AC-124` | `FR-13` | Second Look | A review looks a second time | `Pending` |
+| `AC-125` | `FR-13` | Second Look | There is no third look | `Pending` |
+| `AC-126` | `FR-13` | Second Look | The second look can be switched off | `Pending` |
+| `AC-127` | `FR-13` | Second Look | A missing second look is reported | `Pending` |
+| `AC-128` | `FR-09` | Critical Level | A blocker is `CRITICAL` | `Pending` |
+| `AC-129` | `FR-09` | Critical Level | An older record stays readable | `Pending` |
+| `AC-130` | `FR-04` | Critical Level | A silent wrong answer is a blocker | `Pending` |
+| `AC-131` | `FR-04` | Checked Records | New code is not existing debt | `Pending` |
+| `AC-132` | `FR-04` | Checked Records | A quote at the wrong line is refused | `Pending` |
+| `AC-133` | `FR-04` | Checked Records | Reading alone does not give full confidence | `Pending` |
+| `AC-134` | `FR-04` | Checked Records | An assumption is not settled | `Pending` |
+| `AC-135` | `FR-07` | Checked Records | The helper shows a valid example | `Pending` |
+| `AC-136` | `FR-07` | Run Ledger | Two reviews of one target do not share a folder | `Pending` |
+| `AC-137` | `FR-07` | Run Ledger | A finished review is not overwritten | `Pending` |
+| `AC-138` | `FR-07` | Run Ledger | An explicit continuation is accepted | `Pending` |
+| `AC-139` | `FR-07` | Run Ledger | Different agents use the same repository name | `Pending` |
+| `AC-140` | `FR-10` | Checked Records | The hard cases ship with the questions | `Pending` |
 
 > **Retired before the first release:** `AC-103`, `AC-104`, `AC-106`, `AC-109`, `AC-110`. These scenarios repeated a requirement or tested a rule that was dropped during review. Their IDs are not used again.
 
@@ -209,21 +236,21 @@ last_updated: 2026-12-28
 - **THEN:** The repository rule takes precedence and the conflict is documented explicitly in the review report
 
 #### Scenario AC-09a: Confirmation required before running untrusted PR checks
-- **GIVEN:** A PR checked out locally with available test or linter scripts
-- **WHEN:** `faber-pr-review` reaches the local checks step
-- **THEN:** No check or install command executes until the user confirms after seeing the exact command
+- **GIVEN:** A PR from a fork with available test or build scripts
+- **WHEN:** `faber-pr-review` wants to build or run the change
+- **THEN:** No build, check or install command executes until the user confirms after seeing the exact command
 
 #### Scenario AC-09b: Flag test, build, or CI config edits before running checks
-- **GIVEN:** A PR that modifies `package.json` scripts or `.github/` workflows
-- **WHEN:** `faber-pr-review` reaches the local checks step
-- **THEN:** The modified test/build/CI config files are flagged explicitly before asking to run any check command
+- **GIVEN:** A PR from a fork that modifies `package.json` scripts or `.github/` workflows
+- **WHEN:** `faber-pr-review` wants to build or run the change
+- **THEN:** The modified test/build/CI config files are flagged explicitly before asking to run any command
 
-#### Scenario AC-09c: Skip local checks when PR head is not checked out locally
+#### Scenario AC-09c: Skip local checks when PR head is not checked out locally (deprecated: replaced by `AC-114` and `AC-120`)
 - **GIVEN:** A remote PR reviewed in `review` mode while the user's checkout is on `main`
 - **WHEN:** `faber-pr-review` reaches the local checks step
 - **THEN:** Local checks are skipped and the report records `checks skipped` with the commit-mismatch reason
 
-#### Scenario AC-09d: Skip local checks on a dirty working tree in `review` mode
+#### Scenario AC-09d: Skip local checks on a dirty working tree in `review` mode (deprecated: replaced by `AC-114` and `AC-120`)
 - **GIVEN:** A local branch whose `HEAD` matches the review target, but the working tree has uncommitted edits
 - **WHEN:** `faber-pr-review` reaches the local checks step in `review` mode
 - **THEN:** Local checks are skipped and the report records `checks skipped` with the dirty-working-tree reason
@@ -724,7 +751,7 @@ last_updated: 2026-12-28
 #### Scenario AC-91: Review ends with a recommended choice
 - **GIVEN:** A review with one `MUST` and one `WORTH` finding and `action=review`.
 - **WHEN:** The report is shown.
-- **THEN:** It ends with one question that offers fixing the `MUST` findings or the `MUST` and `WORTH` findings, and recommends one with a reason.
+- **THEN:** It ends with one question that offers fixing the required findings (`CRITICAL` and `MUST`) or the required and the `WORTH` findings, and recommends one with a reason.
 
 #### Scenario AC-92: No edit before the answer
 - **GIVEN:** A report that ended with the closing question.
@@ -812,3 +839,148 @@ last_updated: 2026-12-28
 - **GIVEN:** A review that reported only minor findings and names further ones it could not report within its limits.
 - **WHEN:** The verdict is set.
 - **THEN:** It is `NEEDS_DECISION`, and the files of the findings left are listed as uncovered.
+
+### Running the Reviewed Code
+
+#### Scenario AC-114: A trusted author's change runs without a question
+- **GIVEN:** A PR whose head branch is in the same repository and whose author has write permission there, with no new dependency.
+- **WHEN:** The review wants to try a suspicion.
+- **THEN:** The change is built and probed in a throwaway copy without a question.
+
+#### Scenario AC-115: An author without write access leads to a question
+- **GIVEN:** A PR from a branch in the same repository whose author has only read permission.
+- **WHEN:** The review wants to run the change.
+- **THEN:** The commands are shown and nothing runs before the user agrees.
+
+#### Scenario AC-116: An unknown permission leads to a question
+- **GIVEN:** A PR whose host refuses to report the author's permission.
+- **WHEN:** The review wants to run the change.
+- **THEN:** The commands are shown and nothing runs before the user agrees.
+
+#### Scenario AC-117: A bot's change leads to a question
+- **GIVEN:** A PR opened by a bot from a branch in the same repository.
+- **WHEN:** The review wants to run the change.
+- **THEN:** The commands are shown and nothing runs before the user agrees.
+
+#### Scenario AC-118: A new dependency leads to a question
+- **GIVEN:** A PR by a trusted author that adds a dependency.
+- **WHEN:** The review wants to install the dependencies.
+- **THEN:** The install command is shown and does not run before the user agrees.
+
+#### Scenario AC-119: Probes do not see the user's secrets
+- **GIVEN:** A user environment with an access token, and a change that prints its environment.
+- **WHEN:** The review runs a probe.
+- **THEN:** The output does not contain the token.
+
+#### Scenario AC-120: The user's checkout stays as it was
+- **GIVEN:** A review that builds and probes the change while the user's checkout has uncommitted edits.
+- **WHEN:** The review ends.
+- **THEN:** The checkout has the same content as before, and the throwaway copy is gone.
+
+#### Scenario AC-121: A refuted suspicion is not reported as a defect
+- **GIVEN:** A suspicion whose probe shows the correct result, and no other evidence for it.
+- **WHEN:** The report is shown.
+- **THEN:** The suspicion is not among the findings.
+
+#### Scenario AC-122: A declined run is reported
+- **GIVEN:** A PR from a fork, and a user who answers no to running it.
+- **WHEN:** The report is shown.
+- **THEN:** It says that nothing was run and why.
+
+#### Scenario AC-123: The report names what was tried
+- **GIVEN:** A review that probed two entry points and left one untried.
+- **WHEN:** The report is shown.
+- **THEN:** It names the two entry points that were tried and the one that was not.
+
+### Second Look
+
+#### Scenario AC-124: A review looks a second time
+- **GIVEN:** A review with default options whose first list is verified.
+- **WHEN:** The review continues.
+- **THEN:** It looks at the change once more, only for what the list lacks.
+
+#### Scenario AC-125: There is no third look
+- **GIVEN:** A second look that found new defects.
+- **WHEN:** These are verified.
+- **THEN:** The review goes on to the report without another look.
+
+#### Scenario AC-126: The second look can be switched off
+- **GIVEN:** A review started with `second_look=off`.
+- **WHEN:** The first list is verified.
+- **THEN:** The review goes on to the report.
+
+#### Scenario AC-127: A missing second look is reported
+- **GIVEN:** A `cross-model` review whose budget does not allow another round.
+- **WHEN:** The report is shown.
+- **THEN:** It has the findings of the first list and says that there was no second look.
+
+### Critical Level
+
+#### Scenario AC-128: A blocker is `CRITICAL`
+- **GIVEN:** A verified `BLOCKER` recorded with the decision `MUST`.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is refused and names the finding.
+
+#### Scenario AC-129: An older record stays readable
+- **GIVEN:** A record saved before `CRITICAL` existed, with a `BLOCKER` decided as `MUST`.
+- **WHEN:** It is read again.
+- **THEN:** It is accepted.
+
+#### Scenario AC-130: A silent wrong answer is a blocker
+- **GIVEN:** A change that, in ordinary use, reports that nothing changed although something did.
+- **WHEN:** The finding gets its severity.
+- **THEN:** It is a `BLOCKER`.
+
+### Checked Records
+
+#### Scenario AC-131: New code is not existing debt
+- **GIVEN:** A finding recorded as existing debt on a line the change adds.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is refused and names the finding.
+
+#### Scenario AC-132: A quote at the wrong line is refused
+- **GIVEN:** A finding whose quoted code is 48 lines away from its anchor.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is refused and names the finding.
+
+#### Scenario AC-133: Reading alone does not give full confidence
+- **GIVEN:** A finding with the proof `read` and a confidence of 96.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is refused and names the finding.
+
+#### Scenario AC-134: An assumption is not settled
+- **GIVEN:** A choice the agent made itself, without an answer of the owner.
+- **WHEN:** It is saved in the ledger.
+- **THEN:** It is saved as an assumption and not as settled.
+
+#### Scenario AC-135: The helper shows a valid example
+- **GIVEN:** An agent that asks the record helper for an example.
+- **WHEN:** It records that example unchanged.
+- **THEN:** The record is accepted.
+
+#### Scenario AC-140: The hard cases ship with the questions
+- **GIVEN:** An installed package.
+- **WHEN:** A review reads the shared question file.
+- **THEN:** The file asks about each hard case of `FR-10`.
+
+### Run Ledger
+
+#### Scenario AC-136: Two reviews of one target do not share a folder
+- **GIVEN:** Two reviews of the same PR on the same day.
+- **WHEN:** Both are finished.
+- **THEN:** Each has its own folder with its own record.
+
+#### Scenario AC-137: A finished review is not overwritten
+- **GIVEN:** A ledger folder with a finished review.
+- **WHEN:** A new review is started with that folder.
+- **THEN:** It is refused and the folder is unchanged.
+
+#### Scenario AC-138: An explicit continuation is accepted
+- **GIVEN:** A ledger folder with a finished review.
+- **WHEN:** The user explicitly continues that review.
+- **THEN:** The folder is accepted.
+
+#### Scenario AC-139: Different agents use the same repository name
+- **GIVEN:** Two agents that review the same repository from two different local folders with the same `origin`.
+- **WHEN:** Both prepare a ledger.
+- **THEN:** Both folders are under the same repository name.

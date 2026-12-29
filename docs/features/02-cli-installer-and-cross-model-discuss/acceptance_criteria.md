@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -989,7 +989,7 @@ last_updated: 2026-12-28
 #### Scenario AC-142: Valid finding gets a decision
 - **GIVEN:** A discussion round in which the author rules one finding valid.
 - **WHEN:** The ruling is saved.
-- **THEN:** The ledger holds the reviewer's severity, the final severity, one of `MUST`, `WORTH` or `SKIP`, and a one-sentence reason for that finding.
+- **THEN:** The ledger holds the reviewer's severity, the final severity, one of `CRITICAL`, `MUST`, `WORTH` or `SKIP`, and a one-sentence reason for that finding.
 
 #### Scenario AC-143: Rejected finding gets no decision
 - **GIVEN:** A finding the author rejects as a wrong claim.
