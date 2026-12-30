@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -152,10 +152,10 @@ last_updated: 2026-12-29
 | `AC-121` | `FR-12` | Running the Reviewed Code | A refuted suspicion is not reported as a defect | `Pending` |
 | `AC-122` | `FR-12` | Running the Reviewed Code | A declined run is reported | `Pending` (partial: `test_review_records.py`: `test_feature03_AC122_*`) |
 | `AC-123` | `FR-12` | Running the Reviewed Code | The report names what was tried | `Pending` (partial: `test_review_records.py`: `test_feature03_AC122_*`) |
-| `AC-124` | `FR-13` | Second Look | The second look finds a missed defect | `Pending` (partial: `test_review_records.py`: `test_feature03_AC124_*`) |
-| `AC-125` | `FR-13` | Second Look | There is no third look | `Pending` |
-| `AC-126` | `FR-13` | Second Look | The second look can be switched off | `Pending` |
-| `AC-127` | `FR-13` | Second Look | A missing second look is reported | `Pending` (partial: `test_review_records.py`: `test_feature03_AC122_*`) |
+| `AC-124` | `FR-13` | Review Turns | The second turn finds a missed defect | `Pending` |
+| `AC-125` | `FR-13` | Review Turns | There is no fourth turn | `Verified` (`test_review_turns.py`: `test_feature03_AC125_*`) |
+| `AC-126` | `FR-13` | Review Turns | The second turn can be switched off | `Verified` (`test_review_turns.py`: `test_feature03_AC126_*`) |
+| `AC-127` | `FR-13` | Review Turns | The author replaces a second turn that timed out | `Pending` |
 | `AC-128` | `FR-09` | Critical Level | A blocker is `CRITICAL` | `Verified` (`test_review_records.py`: `test_feature03_AC128_*`) |
 | `AC-129` | `FR-09` | Critical Level | An older record stays readable | `Verified` (`test_review_records.py`: `test_feature03_AC129_*`) |
 | `AC-130` | `FR-04` | Critical Level | A silent wrong answer is a blocker | `Pending` |
@@ -177,9 +177,9 @@ last_updated: 2026-12-29
 | `AC-146` | `FR-12` | Running the Reviewed Code | A missing lockfile leads to a question | `Pending` |
 | `AC-147` | `FR-12` | Running the Reviewed Code | The throwaway copy is removed | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC147_*`) |
 | `AC-148` | `FR-12` | Running the Reviewed Code | A probe that hangs is stopped | `Verified` (`test_review_probe.py`: `test_feature03_AC148_*`) |
-| `AC-149` | `FR-13` | Second Look | A record without the second look's state is refused | `Verified` (`test_review_records.py`: `test_feature03_AC149_*`) |
-| `AC-150` | `FR-13` | Second Look | An empty first list gets a second look | `Verified` (`test_review_records.py`: `test_feature03_AC150_*`) |
-| `AC-151` | `FR-13` | Second Look | A continuation does not repeat the second look | `Pending` |
+| `AC-149` | `FR-13` | Review Turns | A record without the state of a turn is refused | `Verified` (`test_review_records.py`: `test_feature03_AC149_*`) |
+| `AC-150` | `FR-13` | Review Turns | An empty first turn is followed by the second | `Verified` (`test_review_turns.py`: `test_feature03_AC150_*`) |
+| `AC-151` | `FR-13` | Review Turns | A continuation does not repeat a finished turn | `Verified` (`test_review_turns.py`: `test_feature03_AC151_AC182_*`) |
 | `AC-152` | `FR-04` | Checked Records | A deleted line is checked on the base side | `Verified` (`test_review_records.py`: `test_feature03_AC152_*`) |
 | `AC-153` | `FR-04` | Checked Records | A quote with a secret can be checked | `Verified` (`test_review_records.py`: `test_feature03_AC153_*`) |
 | `AC-154` | `FR-07` | Run Ledger | Two simultaneous starts do not share a folder | `Verified` (`test_review_records.py`: `test_feature03_AC154_*`) |
@@ -188,6 +188,31 @@ last_updated: 2026-12-29
 | `AC-157` | `FR-12` | Running the Reviewed Code | A later no keeps the earlier results | `Pending` |
 | `AC-158` | `FR-12` | Running the Reviewed Code | Build output gives no permission | `Pending` |
 | `AC-159` | `FR-07` | Run Ledger | A continuation takes over the folder | `Verified` (`test_review_records.py`: `test_feature03_AC159_*`) |
+| `AC-160` | `FR-13` | Review Turns | The first turn is free | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC160_*`) |
+| `AC-161` | `FR-13` | Review Turns | The next question comes only after the list | `Verified` (`test_review_turns.py`: `test_feature03_AC161_*`) |
+| `AC-162` | `FR-13` | Review Turns | All turns share one conversation | `Pending` |
+| `AC-163` | `FR-13` | Review Turns | A project without documents gets no spec check | `Pending` |
+| `AC-164` | `FR-13` | Review Turns | Documents of other features are not read | `Pending` |
+| `AC-165` | `FR-13` | Review Turns | No finding disappears without a word | `Verified` (`test_review_turns.py`: `test_feature03_AC165_AC174_*`) |
+| `AC-166` | `FR-04` | Review Turns | One cause is one finding | `Pending` |
+| `AC-167` | `FR-04` | Review Turns | A document gap without a consequence is minor | `Pending` |
+| `AC-168` | `FR-13` | Review Turns | The report names the turns that the author did | `Verified` (`test_review_turns.py`: `test_feature03_AC168_AC179_*`) |
+| `AC-169` | `FR-13` | Review Turns | A change that breaks a flow is reported | `Pending` |
+| `AC-170` | `FR-13` | Review Turns | A withdrawn finding stays in the record | `Verified` (`test_review_turns.py`: `test_feature03_AC170_*`) |
+| `AC-171` | `FR-04` | Review Turns | An early note is not a severity | `Pending` |
+| `AC-172` | `FR-13` | Review Turns | A wrong spec does not hide a defect | `Pending` |
+| `AC-173` | `FR-12` | Review Turns | The change can be tried in the first turn | `Pending` |
+| `AC-174` | `FR-13` | Review Turns | The record marks the turn that found a defect | `Verified` (`test_review_turns.py`: `test_feature03_AC165_AC174_*`) |
+| `AC-175` | `FR-05` | Review Turns | The external reviewer gets the base documents | `Pending` |
+| `AC-176` | `FR-05` | Review Turns | An empty turn is a valid reply | `Pending` |
+| `AC-177` | `FR-12` | Review Turns | The external reviewer is not told to run the change | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC177_*`) |
+| `AC-178` | `FR-13` | Review Turns | A record that contradicts a saved turn is refused | `Verified` (`test_review_turns.py`: `test_feature03_AC178_*`) |
+| `AC-179` | `FR-13` | Review Turns | Lower ratings by the author alone are shown | `Verified` (`test_review_turns.py`: `test_feature03_AC168_AC179_*`) |
+| `AC-180` | `FR-04` | Review Turns | A constructed case is not a required finding | `Pending` |
+| `AC-181` | `FR-13` | Review Turns | The second turn shows no axes or shared questions | `Verified` (`test_review_turns.py`: `test_feature03_AC181_*`) |
+| `AC-182` | `FR-07` | Review Turns | Findings of a finished turn survive an interruption | `Verified` (`test_review_turns.py`: `test_feature03_AC151_AC182_*`) |
+| `AC-183` | `FR-13` | Review Turns | An empty review without documents ends early | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC183_*`) |
+| `AC-184` | `FR-13` | Review Turns | The spec check reads both documents of the feature | `Pending` |
 
 > **Retired before the first release:** `AC-103`, `AC-104`, `AC-106`, `AC-109`, `AC-110`. These scenarios repeated a requirement or tested a rule that was dropped during review. Their IDs are not used again.
 
@@ -923,7 +948,7 @@ last_updated: 2026-12-29
 
 #### Scenario AC-143: A new build command needs a new question
 - **GIVEN:** A user who agreed to one build command of a fork's change.
-- **WHEN:** The second look needs another build command.
+- **WHEN:** The second turn needs another build command.
 - **THEN:** That command is shown and does not run before the user agrees.
 
 #### Scenario AC-144: An agreement does not cover the working tree
@@ -971,42 +996,167 @@ last_updated: 2026-12-29
 - **WHEN:** The review reads the output.
 - **THEN:** That command is not run.
 
-### Second Look
+### Review Turns
 
-#### Scenario AC-124: The second look finds a missed defect
-- **GIVEN:** A default review whose first list lacks a defect in an entry point that was not tried.
-- **WHEN:** The second look finds and proves it.
-- **THEN:** The report lists it like the other findings, and the record marks it as found by the second look.
+#### Scenario AC-124: The second turn finds a missed defect
+- **GIVEN:** A default review whose first turn missed a defect in a changed entry point.
+- **WHEN:** The second turn finds and proves it.
+- **THEN:** The report lists it like the findings of the first turn.
 
-#### Scenario AC-125: There is no third look
-- **GIVEN:** A second look that found new defects.
-- **WHEN:** These are verified.
-- **THEN:** The review goes on to the report without another look.
+#### Scenario AC-125: There is no fourth turn
+- **GIVEN:** A third turn that found new defects.
+- **WHEN:** They are verified.
+- **THEN:** No further turn looks for new defects.
 
-#### Scenario AC-126: The second look can be switched off
-- **GIVEN:** A review started with `second_look=off`.
-- **WHEN:** The first list is verified.
-- **THEN:** The review goes on to the report.
+#### Scenario AC-126: The second turn can be switched off
+- **GIVEN:** A review started with `second_turn=off`.
+- **WHEN:** The first turn ends.
+- **THEN:** The third turn follows.
 
-#### Scenario AC-127: A missing second look is reported
-- **GIVEN:** A `cross-model` review whose second look times out.
-- **WHEN:** The report is shown.
-- **THEN:** It has the findings of the first list and says that there was no second look and why.
+#### Scenario AC-127: The author replaces a second turn that timed out
+- **GIVEN:** A `cross-model` review whose second turn times out.
+- **WHEN:** The review goes on.
+- **THEN:** The author does the second and the third turn, without another reviewer round.
 
-#### Scenario AC-149: A record without the second look's state is refused
-- **GIVEN:** A new record that does not say whether there was a second look.
+#### Scenario AC-149: A record without the state of a turn is refused
+- **GIVEN:** A new record that does not say whether the second turn was done.
 - **WHEN:** The review is recorded.
 - **THEN:** The record is refused and says what is missing.
 
-#### Scenario AC-150: An empty first list gets a second look
-- **GIVEN:** A default review whose first list is empty.
-- **WHEN:** The review is recorded.
-- **THEN:** The record says that the second look was done and what it examined.
+#### Scenario AC-150: An empty first turn is followed by the second
+- **GIVEN:** A default review whose first turn finds nothing.
+- **WHEN:** The first turn's empty list is saved.
+- **THEN:** The helper hands out the text of the second turn.
 
-#### Scenario AC-151: A continuation does not repeat the second look
-- **GIVEN:** A review paused after its second look.
+#### Scenario AC-151: A continuation does not repeat a finished turn
+- **GIVEN:** A review paused after its second turn.
 - **WHEN:** The user continues it.
-- **THEN:** No other second look is made.
+- **THEN:** It goes on with the third turn.
+
+#### Scenario AC-160: The first turn is free
+- **GIVEN:** An installed package.
+- **WHEN:** An agent reads everything the skill asks it to read before the first turn.
+- **THEN:** It has seen no review axis, no angle, no severity or decision rule and no request to read project documents.
+
+#### Scenario AC-161: The next question comes only after the list
+- **GIVEN:** A review whose first turn has no saved list.
+- **WHEN:** The text of the second turn is requested.
+- **THEN:** The helper refuses and says that the first list is missing.
+
+#### Scenario AC-162: All turns share one conversation
+- **GIVEN:** A `cross-model` review with a reviewer that can be continued.
+- **WHEN:** The three turns are done.
+- **THEN:** All three rounds have the same conversation ID.
+
+#### Scenario AC-163: A project without documents gets no spec check
+- **GIVEN:** A repository without instructions, specs, architecture guide, decision records or flow map, and a first turn that found a defect.
+- **WHEN:** The report is shown.
+- **THEN:** It says that there was nothing to compare the change with.
+
+#### Scenario AC-164: Documents of other features are not read
+- **GIVEN:** A change that implements one of five documented features.
+- **WHEN:** The third turn runs.
+- **THEN:** It opens no document of the other four.
+
+#### Scenario AC-165: No finding disappears without a word
+- **GIVEN:** A saved first list with a finding that the final record does not mention.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is refused and names the finding.
+
+#### Scenario AC-166: One cause is one finding
+- **GIVEN:** Three places with the same defect and the same fix.
+- **WHEN:** The third turn makes the one list.
+- **THEN:** The list has one finding that names the three places.
+
+#### Scenario AC-167: A document gap without a consequence is minor
+- **GIVEN:** An outdated sentence in a document that no project rule covers and that misleads nobody about the behavior.
+- **WHEN:** The finding gets its severity.
+- **THEN:** It is a `MINOR`.
+
+#### Scenario AC-168: The report names the turns that the author did
+- **GIVEN:** A `cross-model` review whose reviewer cannot be continued after the second turn.
+- **WHEN:** The report is shown.
+- **THEN:** It says that the author did the third turn.
+
+#### Scenario AC-169: A change that breaks a flow is reported
+- **GIVEN:** A project with a flow map and a change that removes a step of one flow without updating the map.
+- **WHEN:** The third turn runs.
+- **THEN:** A finding names the flow and the missing step.
+
+#### Scenario AC-170: A withdrawn finding stays in the record
+- **GIVEN:** A finding of the first turn that the second turn showed to be wrong.
+- **WHEN:** The review is recorded.
+- **THEN:** The record lists it as dropped, with the reason.
+
+#### Scenario AC-171: An early note is not a severity
+- **GIVEN:** A finding that the first turn called serious and the third turn rates as `MINOR`.
+- **WHEN:** The review is recorded.
+- **THEN:** It is accepted without an agreement to a lower severity.
+
+#### Scenario AC-172: A wrong spec does not hide a defect
+- **GIVEN:** A base spec that asks for a refusal which keeps users from finishing a main task.
+- **WHEN:** The third turn compares the change with that spec.
+- **THEN:** The report has an owner question that names the effect on the user and the spec line.
+
+#### Scenario AC-173: The change can be tried in the first turn
+- **GIVEN:** A `standalone` review of a change that may run without a question.
+- **WHEN:** The first turn starts.
+- **THEN:** A built throwaway copy is ready.
+
+#### Scenario AC-174: The record marks the turn that found a defect
+- **GIVEN:** A finding of the second turn.
+- **WHEN:** The review is recorded.
+- **THEN:** The record names the second turn as its source.
+
+#### Scenario AC-175: The external reviewer gets the base documents
+- **GIVEN:** A `cross-model` review of a change that relaxes a rule in the repository instructions.
+- **WHEN:** The third turn is sent.
+- **THEN:** The reviewer has a copy of the base version of these instructions.
+
+#### Scenario AC-176: An empty turn is a valid reply
+- **GIVEN:** A `cross-model` review whose first turn finds nothing and says so.
+- **WHEN:** The reply is read.
+- **THEN:** It is accepted without a retry.
+
+#### Scenario AC-177: The external reviewer is not told to run the change
+- **GIVEN:** A `cross-model` review of a change that can run.
+- **WHEN:** The first turn is sent.
+- **THEN:** Its text gives no way to run the change.
+
+#### Scenario AC-178: A record that contradicts a saved turn is refused
+- **GIVEN:** A review with `second_turn=on` and a record that calls the second turn switched off.
+- **WHEN:** The review is recorded.
+- **THEN:** The record is refused and names the turn.
+
+#### Scenario AC-179: Lower ratings by the author alone are shown
+- **GIVEN:** A `cross-model` review whose third turn was done by the author, who rated one finding of the reviewer as `MINOR`.
+- **WHEN:** The report is shown.
+- **THEN:** It lists this finding with the reason for the rating.
+
+#### Scenario AC-180: A constructed case is not a required finding
+- **GIVEN:** A code defect for which the reviewer can name neither a user who meets it in ordinary use nor a broken project rule.
+- **WHEN:** The finding gets its severity.
+- **THEN:** It is a `MINOR`.
+
+#### Scenario AC-181: The second turn shows no axes or shared questions
+- **GIVEN:** A review whose first list is saved.
+- **WHEN:** The text of the second turn is handed out.
+- **THEN:** It holds the six angles and neither the review axes nor the shared question file.
+
+#### Scenario AC-182: Findings of a finished turn survive an interruption
+- **GIVEN:** A review interrupted during its second turn.
+- **WHEN:** The user continues it in a new session.
+- **THEN:** The findings of the first turn are in the one list.
+
+#### Scenario AC-183: An empty review without documents ends early
+- **GIVEN:** A `cross-model` review without project documents whose first two turns found nothing.
+- **WHEN:** The second turn ends.
+- **THEN:** No third reviewer round is sent.
+
+#### Scenario AC-184: The spec check reads both documents of the feature
+- **GIVEN:** A change that implements a documented feature.
+- **WHEN:** The review is recorded.
+- **THEN:** The record names the PRD and the acceptance criteria of that feature as examined.
 
 ### Critical Level
 

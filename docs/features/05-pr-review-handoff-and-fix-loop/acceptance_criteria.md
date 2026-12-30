@@ -3,7 +3,7 @@ id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
 status: in_review
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
@@ -117,9 +117,12 @@ last_updated: 2026-12-29
 | `AC-99` | `FR-09` | Decision Record | A late answer does not restart an interrupted offer | `Pending` |
 | `AC-100` | `FR-03` | Decision Summary | A stopped run asks in the shared form | `Pending` |
 | `AC-101` | `FR-01` | Compact Output | The compact report says what was run | `Pending` (partial: `test_review_records.py`: `test_feature03_AC122_*`) |
-| `AC-102` | `FR-03` | Fast-Path Exit | An approval comes after the second look | `Pending` |
+| `AC-102` | `FR-03` | Fast-Path Exit | An approval comes after the last turn | `Pending` |
 | `AC-103` | `FR-05` | Safety Gates | Trust does not cover the user's working tree | `Pending` |
 | `AC-104` | `FR-07` | Run Ownership | An earlier run edits nothing after a takeover | `Pending` (partial: `test_review_records.py`: `test_feature03_AC159_*`) |
+| `AC-105` | `FR-07` | Budget | A later review turn that does not fit does not end the run | `Pending` |
+| `AC-106` | `FR-01` | Compact Output | The compact report shows lower ratings by the author alone | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC168_AC179_*`) |
+| `AC-107` | `FR-01` | Compact Output | An approval does not hide lower ratings by the author alone | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC168_AC179_*`) |
 
 ---
 
@@ -207,7 +210,7 @@ last_updated: 2026-12-29
 #### Scenario AC-07: Fast-path exit on clean `APPROVE`
 - **GIVEN:** A branch with no verified `BLOCKER`/`MAJOR` or `WORTH` findings, no owner questions, and full diff coverage.
 - **WHEN:** The user runs `faber-pr-review-and-fix`.
-- **THEN:** The skill reports that no actionable issues were found, the working tree is unchanged, and the ledger shows exactly one review round.
+- **THEN:** The skill reports that no actionable issues were found, the working tree is unchanged, and the ledger shows no debate or verification round.
 
 #### Scenario AC-08: Safe stop on `NEEDS_DECISION`
 - **GIVEN:** A review whose verdict is `NEEDS_DECISION` with owner questions `OQ-1` and `OQ-2` and no verified `BLOCKER`/`MAJOR` defect.
@@ -664,10 +667,10 @@ last_updated: 2026-12-29
 #### Scenario AC-101: The compact report says what was run
 - **GIVEN:** A compact review that ran one check and left one entry point untried.
 - **WHEN:** The report is shown.
-- **THEN:** It names both, and says whether there was a second look.
+- **THEN:** It names both, and says which of the three turns were done.
 
-#### Scenario AC-102: An approval comes after the second look
-- **GIVEN:** A run with default options whose first list is empty and whose second look finds a `MAJOR`.
+#### Scenario AC-102: An approval comes after the last turn
+- **GIVEN:** A run with default options whose first two turns find nothing and whose third turn finds a `MAJOR`.
 - **WHEN:** The review pass ends.
 - **THEN:** The run goes on with that finding instead of ending as approved.
 
@@ -680,3 +683,18 @@ last_updated: 2026-12-29
 - **GIVEN:** A review-and-fix run that another run explicitly continued.
 - **WHEN:** The earlier run is about to apply a fix.
 - **THEN:** It stops, and the user's working tree is unchanged by it.
+
+#### Scenario AC-105: A later review turn that does not fit does not end the run
+- **GIVEN:** A run whose second review turn does not fit the budget.
+- **WHEN:** The budget is checked before that turn.
+- **THEN:** The handoff holds a finished review.
+
+#### Scenario AC-106: The compact report shows lower ratings by the author alone
+- **GIVEN:** A compact review whose third turn was done by the author, who rated one finding of the reviewer as `MINOR` and `SKIP`.
+- **WHEN:** The report is shown.
+- **THEN:** It lists this finding with the reason for the rating.
+
+#### Scenario AC-107: An approval does not hide lower ratings by the author alone
+- **GIVEN:** A run whose third turn was done by the author, who rated every finding of the reviewer as `MINOR` and `SKIP`.
+- **WHEN:** The run ends as `APPROVE`.
+- **THEN:** The exit report lists these findings with the reasons.

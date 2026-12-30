@@ -3,7 +3,7 @@ id: feature.pr-review.prd
 type: prd
 feature: pr-review
 status: in_review
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 ---
 
 # Spec-Aware Deep Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
@@ -28,7 +28,7 @@ last_updated: 2026-12-29
 | **Shared Review Questions (value, scale, problem families)** | Next release | `P1 (Should Have)` | Developer who wants common problems found before code | `Implemented` |
 | **Simpler Approaches & Decision Summary** | Next release | `P1 (Should Have)` | Owner who decides on a pull request outside their own expertise | `Implemented` |
 | **Running the Reviewed Code (probes in a throwaway copy)** | Next release | `P0 (Must Have)` | Developer who wants findings that were tried, not only read | `Implemented` |
-| **Second Look for What the List Lacks** | Next release | `P0 (Must Have)` | Developer who wants fewer missed defects | `Implemented` |
+| **Three Review Turns in One Conversation (free, angles, spec check)** | Next release | `P0 (Must Have)` | Developer who wants fewer missed defects | `Implemented` |
 | **Critical Level, Checked Records & One Ledger per Run** | Next release | `P0 (Must Have)` | Developer who sorts findings by urgency and compares reviews | `Implemented` |
 
 ---
@@ -48,7 +48,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 - **NG-01 (No Hosted SaaS Bot or Webhook Server):** `faber-pr-review` runs locally on demand inside the developer's AI coding tool; it does not run a background daemon, webhook listener, or hosted CI bot.
 - **NG-02 (No Automatic Merge, Push, or Release):** The skill never commits, pushes, merges pull requests, or triggers deployments/releases automatically.
 - **NG-03 (No Refactoring Pre-Existing Debt):** Issues in untouched lines of modified files are listed under **Existing Debt** and are never auto-fixed or allowed to block a PR.
-- **NG-04 (No Unbounded Multi-Round Debate Loops):** PR review is bounded to 1 review pass, which includes at most one second look (`FR-13`), plus at most 1 short verification pass after fixes. The hard cap stays 2 passes in total; the second look is part of the first pass and is never repeated.
+- **NG-04 (No Unbounded Multi-Round Debate Loops):** PR review is bounded to 1 review pass of at most three turns (`FR-13`), plus at most 1 short verification pass after fixes. The hard cap stays 2 passes in total; the turns are part of the first pass, and none is repeated.
 - **NG-05 (No Unprompted External Posting):** Review reports are presented locally by default; posting comments to a remote Git host occurs only after explicit user preview and confirmation.
 - **NG-06 (No Parallel Multi-Lens Subagent Fan-Out in v0.3):** Because the four supported agent hosts share no portable subagent primitive, parallel subagent fan-out for extra-large PRs is deferred to a later release (`OQ-03`).
 - **NG-07 (No Necessity Score):** The skill gives no percentage for how necessary a finding is. The confidence score keeps its meaning: how well the finding is proven.
@@ -75,11 +75,11 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
   - `action`: `review` (default, read-only) or `fix`.
   - `verify`: `on` (default when `action=fix` edits files, see `OQ-02`) or `off`; hard cap of 2 passes total (1 review + at most 1 fix verification).
   - `confidence`: minimum confidence score `0–100` for primary actionable findings (default `80`).
-  - `second_look`: `on` (default) or `off` (`FR-13`).
+  - `second_turn`: `on` (default) or `off` (`FR-13`).
   - `cli` / `model` / `budget` (when `cross-model` is active): defaults to the cross-vendor opposite CLI (`claude` or `agy`) and a bounded token budget (default `300000` uncached tokens).
 
 ### FR-02: Deterministic Context Collection, Base-Commit Trust & Untrusted-Check Gate
-- Before deep review reasoning, the active agent gathers a bounded, deterministic context bundle:
+- The active agent gathers a bounded, deterministic context bundle. Items 1, 4 and 5 and the execution gate below come before the first review turn; items 2 and 3 are read in the third turn (`FR-13`), so that the project's documents do not narrow the free turn:
   1. Unified diff, changed file list, and line counts between the pinned base and head commits.
   2. Repository governance and architecture files (`AGENTS.md`, `CLAUDE.md`, `docs/architecture.md` including §3 `Rules for New Code` and `## Coding Standard Exceptions`, `docs/master-prd.md`, accepted ADRs) read strictly from the **base** commit. When base `docs/architecture.md` is a split guide linking to detail documents under `docs/architecture/`, explicitly traverse **only the linked detail documents relevant to the touched components and concerns at the pinned base commit** (for example, following component-scoped links to base `ARC-22` and `ARC-43` rows for an API pagination change) — never reading architecture rules from the PR head. Include applicable Master PRD non-goals and base architecture rows in the review context, and surface PR edits to governance files, specs, `docs/architecture.md`, `docs/architecture/*.md`, or `## Coding Standard Exceptions` as reviewed changes. For an older unprefixed base guide, evaluate documented practices by their base-commit backing evidence without promoting unverified prose to binding rules; for a stale base guide that contradicts base code, configuration, or the published contract, report the staleness or conflict explicitly; when optional architecture context or a linked base detail document is absent, identify the missing path(s) and finish the supported review without inferring rules from the omission.
   3. Linked or matching feature specifications (`docs/features/` feature PRD and BDD) read from the **base** commit (with PR edits to those specs compared explicitly).
@@ -95,7 +95,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 - **Large Diff Handling:** Excludes or summarizes noisy generated bodies, lockfile bodies, and binary diffs from inline dumps while preserving dependency manifest/lockfile deltas for security review, and records any uncovered or truncated files explicitly.
 
 ### FR-03: Five-Axis Spec-Aware Deep Review
-- Evaluates the change across five explicit review axes:
+- Every finding belongs to one of five review axes, and the three turns (`FR-13`) together cover all of them. The axes are not shown before the third turn: the first turn is free, the second one uses its own angles, and the third one checks the spec and architecture axes against the documents and sorts every finding into its axis:
   1. **Spec & BDD Alignment:** Checks whether referenced `FR-XX` requirements and `AC-XX` acceptance criteria are implemented and verified by tests; flags missing coverage, PR edits to governance/specs, and unrequested scope creep.
   2. **Correctness, Edge Cases & Caller Impact:** Checks logic errors, boundary/null/empty states, error handling, state/concurrency hazards, and broken callers outside the diff. When reviewing list or history pagination changes (such as order-history pagination), checks effective source read bounds (including through reused helpers), effective response defaults and maximum caps, cursor continuity (stable deterministic ordering with a unique tie-breaker, no leaked lookahead row, no skipped or duplicated records across page boundaries), and caller compatibility with the base published contract.
   3. **Security & Dependency Safety:** Checks hardcoded secrets/credentials, PII exposure in logs or telemetry, injection vectors (SQL, shell, path traversal, prompt injection), missing authentication or authorization checks, and newly introduced or upgraded dependencies in manifests/lockfiles.
@@ -116,13 +116,16 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 
 ### FR-04: Evidence Verification, Confidence Rubric, Verdict Rules & Secret Redaction
 - For explicit working-tree reviews, apply the secret scan and external consent gate to the entire capture, including new paths and link text. Also scan the current contents of changed tracked or staged binary files without placing their bodies in the packet. Binary scans and new files share the 16 MiB capture budget; exceeding it stops the capture before any reviewer call. Treat unreadable, unsupported or unstable input as incomplete and stop before fixes. Line-ending conversion warnings alone do not make a capture incomplete. If a tracked text diff, new path, or new text entry cannot be decoded as UTF-8, identify the affected input and explain how to review again. Identify skipped or truncated sources as uncovered and withhold approval.
-- Every candidate finding uses a strict structured format: sequential ID (`F-1`, `F-2`, ...), severity (`BLOCKER` | `MAJOR` | `MINOR`), axis category (`spec` | `correctness` | `security` | `architecture` | `tests`), confidence score (`0–100`), anchor (`file:line`), concrete **Evidence**, the **Consequence** of leaving it as it is (`FR-09`), and minimal **Proposed Fix**. There is no limit on the number of findings: when they do not fit one reply, the reviewer names what is left, and the budget and pass limits decide how far the review goes (`FR-05`, `FR-06`). The files of findings that could not be reported or checked count as uncovered, so the review cannot end as `APPROVE`.
+- The lists of the first two turns are simple (`FR-13`). In the one list of the third turn, every candidate finding uses a strict structured format: sequential ID (`F-1`, `F-2`, ...), severity (`BLOCKER` | `MAJOR` | `MINOR`), axis category (`spec` | `correctness` | `security` | `architecture` | `tests`), confidence score (`0–100`), anchor (`file:line`), concrete **Evidence**, the **Consequence** of leaving it as it is (`FR-09`), and minimal **Proposed Fix**. There is no limit on the number of findings: when they do not fit one reply, the reviewer names what is left, and the budget and pass limits decide how far the review goes (`FR-05`, `FR-06`). The files of findings that could not be reported or checked count as uncovered, so the review cannot end as `APPROVE`.
 - **Disk Verification (Anti-Hallucination):** Before presenting or acting on findings, the active agent verifies every candidate finding against the actual files at the pinned PR head (temporary worktree for remote PRs, pinned `HEAD` content for local branches, or working tree only when `working-tree` target was chosen) and any confirmed check outputs. Findings based on misread code or nonexistent symbols are dropped and recorded as rejected in the ledger.
 - **Severity levels:**
   - `BLOCKER`: in ordinary use, a security or privacy hole, a crash of a core function, or an answer that silently says all is well or keeps showing outdated results.
-  - `MAJOR`: another real defect or rule violation that has to be fixed before the merge.
+  - `MAJOR`: another real defect or rule violation that has to be fixed before the merge. The author can say who meets it in ordinary use and what happens to them, or which binding project rule it breaks.
   - `MINOR`: true, but the merge does not depend on it.
   "Ordinary use" means input, setup or timing that a normal user of the project meets, not only a constructed case.
+  - **Documents and tests:** a missing or outdated document, criterion or test is `MAJOR` only when a binding project rule asks for it or when it hides or causes wrong behavior. Otherwise it is `MINOR`.
+  - **When it is set:** the severity is set in the third turn (`FR-13`), for the whole list at once. Words about importance in earlier turns are notes, so a different severity in the third turn is not a lowering under `FR-09`.
+- **One finding per cause:** each finding names one defect. Findings with the same cause and the same fix are one finding that lists every place.
 - **Proof of a finding:** each finding that is reported records how it was proven:
   - `executed`: a probe or check showed the consequence (`FR-12`); the finding names the command and the result.
   - `exact`: the quoted text itself is the defect, and no run could show more, such as a missing acceptance criterion or two rules that contradict each other.
@@ -146,7 +149,9 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 
 ### FR-05: Dual Execution Modes (`standalone` and `cross-model`)
 - **`standalone` mode:** The active coding agent runs deterministic collection, five-axis review, and disk verification locally with zero external CLI dependencies.
-- **`cross-model` mode:** The active agent (`author`) prepares a compact, secret-masked review packet (naming exact base/head commit hashes and targeting the PR head checkout) and invokes an external read-only reviewer CLI (`claude` or `agy`, defaulting to the opposite vendor) with strict read-only permissions (no file writes, no shell execution, no subagents, workflows, schedules, or web search). The reviewer never runs the change; the author probes the reviewer's findings (`FR-12`).
+- **`cross-model` mode:** The active agent (`author`) prepares a compact, secret-masked review packet (naming exact base/head commit hashes and targeting the PR head checkout) and invokes an external read-only reviewer CLI (`claude` or `agy`, defaulting to the opposite vendor) with strict read-only permissions (no file writes, no shell execution, no subagents, workflows, schedules, or web search). The reviewer never runs the change; the author probes the reviewer's findings (`FR-12`). The three turns are three rounds of one reviewer conversation (`FR-13`).
+  - *Base documents:* the reviewer's folder shows the head of the change, and it has no shell to read the base. For the third turn the author therefore puts secret-masked copies of the base documents that this turn needs (`FR-13`), and the change's own edits to such documents, into the ledger folder and names them in the prompt.
+  - *Nothing found:* a turn that finds nothing says so in a fixed closing line. This is a valid reply, not a malformed one.
 - **Vendor Disclosure & Pre-Send Secret Gate:** `cross-model` mode lets the external model vendor read any file in the PR worktree; only the review packet text is masked before sending. If pre-review scanning detects a known secret pattern before an external call, the skill warns the user and asks for confirmation before sending anything to the external vendor (default recommendation: continue in `standalone` mode).
 - **Cross-Model Runner Guarantees:** Reuses the shared cross-model runner shipped with `@fabersep/spec` (without introducing non-`faber-*` skill directories that break per-skill installs). The runner:
   1. Executes the external reviewer rooted at the PR head worktree (with read access to the out-of-repo ledger folder) so reviewer file reads match the PR head even when the user's checkout is on `main`.
@@ -176,6 +181,7 @@ A developer invokes `faber-pr-review` on any open PR or local branch and receive
 - **One folder per run:** a helper builds the path, so every agent gets the same repository name and no two runs share a folder. The repository name comes from the full repository path of the `origin` remote (`acme-shop` for `acme/shop`), or from the folder of the main checkout when there is no remote. The run folder holds the date, the target and a unique ending.
 - **A review is not mixed with another:** preparing a folder that already belongs to a review, finished or not, is refused and leaves the folder unchanged, unless the run explicitly continues that review or its caller owns the folder (feature 05 `FR-07`). A folder path given by the user follows the same rule. When two runs prepare the same new folder at the same moment, only one gets it. An explicit continuation takes the folder over: from then on the earlier run no longer owns the review. A run checks that it still owns the folder before each write to it, each reviewer round and each edit of the user's working tree, and stops without doing it when it does not; the helpers refuse such a write or round. So an interrupted review can always be continued, without a lock that a dead run would keep.
 - **Ready example:** the record helper prints a complete valid example of the record and the handoff draft, so an agent does not have to read the helper's source to learn the format.
+- Saves the list of each review turn before the next turn starts (`FR-13`), so an interrupted review keeps what was found. A helper gives every finding in it a number of its own, which the one list and the record refer to.
 - Saves the verified set (`verified.json`) right after evidence verification (`FR-04`) and derives the handoff, the summary's verified block and both report formats from it, so a verified `BLOCKER`/`MAJOR` cannot be dropped between verification and reporting (Feature 05 `FR-02`).
 - Can render a copy-ready, secret-redacted Markdown PR comment summary. Posts a comment to a remote Git host (`gh` / `glab` / `az`) **only** after showing the full preview to the user and receiving explicit confirmation.
 
@@ -220,7 +226,7 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
 - **Expected scale first:** growth questions use the stated scale (today and in about a year) at ten times its size. A growth problem that appears only far beyond that is at most `MINOR`. An unknown scale is a marked assumption.
 - **Problem families:** real environment, growth and cost, interruption, concurrent use, data and privacy, permission and target, external service and version, definition and evidence, plus plain logic mistakes and value. Extra questions exist for mobile, web, API and service, command-line and AI tools. Only the families that apply are asked, and a family without a problem is not reported.
 - **Hard cases:** the shared file also asks about cases that reviews often miss: deleted input, a project root below the top level of its Git repository, a fallback that reports success, a limit that cuts results without saying so, a key that matches a built-in property name, and state left behind by an interrupted write.
-- **Review use:** the reviewer checks whether the answers in the spec hold in the code and what the spec missed. Every decided finding carries one family. The five review axes, the verdict rules and the confidence rubric do not change.
+- **Review use:** a review does not show this file before or during its first two turns; the six angles of the second turn take its place there (`FR-13`). In the third turn the reviewer checks whether the answers in the spec hold in the code and what the spec missed, and gives every decided finding one family. The five review axes, the verdict rules and the confidence rubric do not change.
 - **Coding rules stay the detail:** a family points to rule IDs of feature 04 instead of repeating the rules.
 
 ### FR-11: Simpler Approaches & Decision Summary
@@ -230,7 +236,7 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
 - **Decision record:** the questions as shown and the owner's answers are kept in the review ledger by the rules of feature 02 `FR-09`. The closing question about which findings to fix (`FR-09`) is recorded the same way, with the finding IDs of each choice.
 
 ### FR-12: Running the Reviewed Code
-- **Purpose:** a suspicion that can be tried is tried. Before a finding is reported, the author runs a small probe that would show its consequence whenever the project can be built or run on this computer. A probe that does not show it makes the author check the finding again, then drop it or lower its confidence.
+- **Purpose:** a suspicion that can be tried is tried. When the change may run, the copy is built before the first review turn. In `standalone` mode every turn uses it; in `cross-model` mode only the author does, for its own checks and for the reviewer's findings, and the reviewer is not told to run anything. Before a finding is reported, the author runs a small probe that would show its consequence whenever the project can be built or run on this computer. A probe that does not show it makes the author check the finding again, then drop it or lower its confidence.
 - **Also without a suspicion:** when the change touches code that can run, the author names the affected packages and changed entry points and tries at least the smallest useful check of each affected package, or records what prevented it. A passing check of another package does not count.
 - **Where:** in a throwaway copy of the pinned change outside the repository, apart from the worktree the review reads, so build output never changes the reviewed files. For a `working-tree` target the copy holds the captured changes. The copy is removed at the end like the review worktree (`FR-01`).
 - **Protection and its limit:** commands run with a temporary home folder and without the user's tokens and other secrets in the environment. The author writes no probe that publishes, deploys, pushes, or changes an external service. When the agent host runs commands in a sandbox, the skill does not leave it without a question. Without a host sandbox the code still runs with the user's rights and could read the user's files or use the network; the copy is not a security boundary, and the skill says so when it asks.
@@ -242,17 +248,33 @@ This is the shared decision rule for `faber-pr-review`, `faber-pr-review-and-fix
   3. The list of pushes is complete: it was read to its end, reaches back to the creation of the branch, and its last push is the pinned head.
   On GitHub these are the PR's cross-repository flag, the activity list of the branch, and the collaborator permission of each account.
 - **When it asks:** in every other case, also for a local branch or `working-tree` target, because being on this computer does not show where the code came from; and when the host does not answer, the user may not read permissions, or the host has no equivalent. An agreement the user already gave for this run in the request counts as the answer.
-- **What an answer covers:** the question shows the install and build commands and names edits to test, build or CI configuration. A yes covers these commands and the author's own probes of the built change, in the throwaway copy, for this run. Another install or build command needs a new question, also in the second look. The answer never covers the user's working tree. After a no, the review continues without that command; what was run before stays valid, and the report names the declined command and what stayed untried because of it, or says that nothing was run.
+- **What an answer covers:** the question shows the install and build commands and names edits to test, build or CI configuration. A yes covers these commands and the author's own probes of the built change, in the throwaway copy, for this run. Another install or build command needs a new question, also in a later turn. The answer never covers the user's working tree. After a no, the review continues without that command; what was run before stays valid, and the report names the declined command and what stayed untried because of it, or says that nothing was run.
 - **Dependencies:** they are installed from the lockfile without install scripts. When the change adds or upgrades a dependency, there is no lockfile, or the project needs install scripts, the skill asks first, also for a trusted change, because that code comes from someone else.
 - **Report:** the report says what was built and run, or why not. It names the entry points and failure cases that were tried and those left untried, instead of using the number of files read as a sign of depth. A change that could not be run does not lower the verdict by itself.
 
-### FR-13: Second Look
-- **One extra look:** after the first list is verified, the reviewer looks at the change once more, only for what the list lacks. It starts from the entry points, failure cases and hard cases (`FR-10`) that were not tried yet, not from the findings already made.
-- **Same rules:** a finding from the second look is verified, probed, decided and recorded like every other one. The record marks which look found it.
-- **On by default:** `second_look=off` leaves it out. It runs once, inside the first pass (`NG-04`), and also when the first list is empty.
-- **`cross-model` mode:** the second look is one more round in the same reviewer conversation, within the budget.
-- **When it fails:** a second look that does not fit the budget, times out or fails for another reason is not retried and does not lead to the offer of `FR-05` or feature 05 `FR-06`. The review keeps the first list and goes on. Later steps follow their own budget checks.
-- **Always recorded:** the record says for each review whether the second look was done, switched off or not possible and why, and what it examined. The record helper refuses a new record without this, so an empty second look and a skipped one can be told apart. A paused review records whether the second look is still to be done, and a continuation does not repeat a finished one.
+### FR-13: Three Review Turns in One Conversation
+The review pass has three turns. Each one asks something else about the same change, and each builds on what the earlier ones read and found.
+- **Turn 1, free:** the reviewer looks for real defects in its own way. It gets only the target, the safety rules, the way to run the change (`FR-12`, `standalone` mode only) and what a finding must contain: place, evidence, consequence, proposed fix, and whether it was run or only read. It gets no axes, questions, project documents, severity, decision or record rules. It may read a project document when it wants to.
+- **Turn 2, six angles:** the reviewer looks again from the angles below. It picks those that fit the change, tries its suspicions with small examples when it can run the change, does not read files again that it already knows, and then goes to changed functions it has not tried. It lists only new findings and says when an earlier one was wrong.
+  1. *Privacy and permission:* which data is newly read, stored or shown, and what can a value from outside reach or do?
+  2. *Ordinary but special input:* other valid spellings, special names and combinations.
+  3. *Honesty of the answer:* results that are cut or dropped without a word, and answers that claim more than their evidence shows.
+  4. *Order and state:* one step after another, an interrupted run, a second run, two runs at the same time.
+  5. *Regression:* what worked on the base and no longer does, or works differently?
+  6. *Growth and tests:* time, memory and cost at ten times the data (`FR-10`), and important behavior that no test would catch.
+- **Turn 3, what the project asked for:** the reviewer compares the change with the project's documents at the base commit (`FR-02`), then makes one list.
+  - *What it reads:* the repository instructions, the non-goals of the Master PRD, the PRD and acceptance criteria of each feature the change implements, the architecture sections about the changed components, the accepted decision records that cover them, and the flow map when there is one (feature 11 `FR-04`). It reads these in full, not only by searching in them. A document that the change adds or edits is read too, as part of the change and not as a rule. Documents of other features are not read.
+  - *What it asks:* which requirement, criterion, non-goal, rule or flow does the code break? Which new behavior has no requirement or criterion? Which document is now wrong? What was not asked for? Does a document itself ask for something that harms users? That last case becomes an owner question with the evidence (`FR-04`).
+  - *No such document:* the comparison is left out and the report says so. The one list is still made. When the earlier turns found nothing either, there is nothing to do: no reviewer round is sent, and the record says why.
+  - *One list:* all findings of the three turns with their final severity (`FR-04`) and the turn that found them. No finding disappears without a word: one that is dropped or joined with another stays in the list and the record with the reason. The report leaves it out, except when the author did this turn in place of the reviewer (below).
+- **After the turns:** the author verifies what is not yet proven, then decides and records (`FR-04`, `FR-09`). The decisions are always the author's.
+- **One question at a time:** the instructions read before the first turn say that there are three turns, but not what the later ones ask. A helper hands out the text of the next turn only when the list of the current one is saved, also when that list is empty.
+- **Same conversation:** all turns run directly after each other in one conversation, without a new session or subagent, so that what was read stays available and cached. In `cross-model` mode this is the reviewer's conversation, within the budget. The budget check before a turn counts the whole conversation again when the pause was longer than the cache is known to last.
+- **Turn 2 is optional:** `second_turn=off` leaves it out. Turn 3 has no switch, because it makes the one list.
+- **When the reviewer stops (`cross-model`):** a failed first turn follows `FR-05` and, in the fix loop, feature 05 `FR-06`. When a later turn times out, does not fit the budget, fails, or cannot continue the same conversation, it is not retried, no new conversation is started and nothing is asked: the author does this turn and the remaining ones itself, starting from the saved lists. The report names the turns that the author did.
+- **Severities without the reviewer:** when the author did the third turn in place of the reviewer, the report says that the severities are the author's own, and lists with the reason every finding of the reviewer that the author rated `MINOR` or dropped.
+- **Always recorded:** the record says for each turn whether it was done and by whom, switched off, or not needed and why, and what it examined. The record helper refuses a new record that lacks this, that contradicts the saved lists or the chosen options, or that leaves out a numbered finding.
+- **Pause and continuation:** a paused review records which turns are still to be done. A continuation does not repeat a finished turn. In a new session it starts from the saved lists, reads again only the files it needs, and says that the cache no longer helps.
 
 ---
 
@@ -264,18 +286,20 @@ flowchart TD
     B --> C{"Remote PR, dirty local, or<br/>cross-model (not working-tree)?"}
     C -->|Yes| D["Create temp worktree pinned to PR/HEAD<br/>(fetch temp ref for remote PR)"]
     C -->|No| E["Inspect clean local HEAD<br/>(or explicit working-tree target)"]
-    D --> F["Deterministic Context Collection<br/>(base rules/specs, diff, callers)"]
+    D --> F["Collect diff, callers and history;<br/>build a throwaway copy<br/>(asks first unless the change is trusted)"]
     E --> F
     F --> G{"Engine Mode?"}
-    G -->|standalone| H["Active agent runs<br/>5-axis review"]
+    G -->|standalone| H["Active agent reviews"]
     G -->|cross-model| I["Secret-masked packet -> Read-only<br/>external CLI rooted at PR head"]
     I -->|Quota/Auth/Timeout| J{"User accepts<br/>standalone fallback?"}
     J -->|Yes| H
     J -->|No| M["Cleanup temp worktree/ref &<br/>write 0700 ledger + output"]
-    H --> Q["Disk verification and probes in a throwaway copy<br/>(asks first unless the change is trusted)"]
-    Q --> R["One second look for what the list lacks,<br/>verified and probed the same way"]
-    R --> K["Confidence rubric, decision per finding,<br/>secret redaction & verdict table"]
-    I --> Q
+    H --> T1["Turn 1: free review"]
+    I --> T1
+    T1 --> T2["Turn 2: six angles, only new findings"]
+    T2 --> T3["Turn 3: compare with the base documents<br/>(if there are any), then one list"]
+    T3 --> Q["Author verifies on disk and probes"]
+    Q --> K["Confidence rubric, decision per finding,<br/>secret redaction & verdict table"]
     K --> L{"Action Mode?"}
     L -->|review default| M
     L -->|fix| N["Check open PR, HEAD==PR head & dirty-tree guard;<br/>snapshot pre-fix state & apply surgical fixes"]
@@ -298,7 +322,7 @@ flowchart TD
 | **Closed or already-merged PR** | Warns clearly that the PR is closed/merged; allows read-only `review` if requested, and refuses `fix` mode. |
 | **Local branch lags remote PR head (`HEAD` != PR head)** | Warns of the commit hash mismatch; read-only `review` uses the fetched PR head worktree and its throwaway copy, while `fix` mode stops and explains how to sync the branch first. |
 | **Local branch has uncommitted working-tree edits during `review`** | Inspects and verifies pinned `HEAD` content only and states in the confirmation line that uncommitted edits are excluded (unless `working-tree` target was explicitly requested). |
-| **No `docs/features/` or `AGENTS.md` in target repository** | Skips missing spec/governance inputs gracefully, notes their absence in the report, and runs the remaining review axes normally. |
+| **No `docs/features/` or `AGENTS.md` in target repository** | Skips missing spec/governance inputs gracefully, notes their absence in the report, and covers the remaining review axes normally. |
 | **Split architecture guide (`docs/architecture/` detail documents) at base commit** | Traverses only the linked detail documents relevant to touched components and concerns strictly at the pinned base commit (`FR-02`); surfaces PR edits to `docs/architecture.md`, `docs/architecture/*.md`, or `## Coding Standard Exceptions` as reviewed changes rather than trusting them as rules. |
 | **Missing base detail document, older unprefixed guide, or stale base guide** | Names missing paths without inventing rules, evaluates older unprefixed notes by base-commit backing evidence, and reports stale base-guide conflicts explicitly (`FR-02`). |
 | **Departure from a base-commit `Scoped default`** | Flags an unexplained departure citing `ARC-XX` and the missing rationale; evaluates an explained departure on its merits, accepting sound defect-free departures and anchoring any finding to concrete defects or routing material direction choices to `OQ-n` (`FR-03`, `FR-04`). |
@@ -319,7 +343,9 @@ flowchart TD
 | **A probe does not show the expected consequence** | Checks the finding again, then drops it as rejected or lowers its confidence; it is never reported as `executed` (`FR-12`). |
 | **A probe hangs** | Stops it and the processes it started at the time limit, records that, and continues with the rest (`FR-12`). |
 | **A bot or an account without write access pushed to the head branch, or the list of pushes is incomplete** | Shows the commands and asks, also when a trusted person opened the pull request (`FR-12`). |
-| **The second look times out or does not fit the budget** | Keeps the first list, does not retry, and records that the second look was not possible (`FR-13`). |
+| **The reviewer stops after the first turn: time, budget, failure or a lost conversation (`cross-model`)** | Keeps the saved lists, does not retry and starts no new conversation; the author does the remaining turns, and the report names them (`FR-13`). |
+| **The project has no documents to compare with** | Turn 3 only makes the one list, or is left out when there are no findings either; the report says that there was nothing to compare (`FR-13`). |
+| **Turn 3 finds that the spec itself asks for the wrong thing** | Reports it as an owner question with the evidence; following the spec does not hide a defect that users meet (`FR-04`, `FR-13`). |
 | **The ledger folder already belongs to another review** | Refuses it unchanged; a new run gets its own folder (`FR-07`). |
 
 ---
@@ -333,6 +359,7 @@ flowchart TD
 | **OQ-03** | Should parallel multi-lens subagents for large PRs be included in `v0.3.0` or deferred? | Deferred to a later release (preserves 4-host portability) | Complexity / cross-host parity | `Decided` |
 | **OQ-04** | Confirm out-of-repo default ledger path (`~/.faber/reviews/` vs inside target repo)? | `~/.faber/reviews/` outside target repo and managed store | Clean `git status` / survives `init` | `Decided` |
 | **OQ-05** | Confirm proposed `Scoped default` departure review policy (missing rationale is always `MINOR` in `architecture`; concrete defects reported once in their own axis at their own severity; material direction/compatibility departures—explained or unexplained—route to `OQ-n` under `FR-04`; explained sound departures accepted with no violation)? | As drafted in `FR-03` Axis 4 (owner, 2026-12-19; implementation waits on §6 gate) | Avoids double-counting defects and prevents silent departures from bypassing owner decisions | `Decided` |
+| **DEP-01** | Two parts of `FR-13` and `FR-04` need a trial: the helper that hands out one question at a time, and the stricter `MAJOR`, meant for an earlier trial list that marked 48 of 74 findings as required. | One small trial of each before the release; when one fails, the text comes back here first. 2026-12-30: the helper worked in both engine modes; with one model on one change the list had 15 findings, 10 of them required. The change with the long list is not repeated yet. | Defects found, length of the required list | `Open` (partly tried) |
 
 ---
 
@@ -347,7 +374,11 @@ flowchart TD
 | A trusted change runs without a question (`FR-12`) | Always ask; run everything in a container | In a comparison of ten reviews of one change, runs that tried the code found more required defects; a container is not available on every computer; the remaining risk was named to the owner | private |
 | Trust is read from the Git host, for the author and for everyone who pushed (`FR-12`) | A list of names kept by the user; commit author names; the PR author alone | A list goes out of date, anyone can write any name into a commit, and someone else can push to the branch later | private |
 | A local change is not trusted by itself (`FR-12`) | Every local branch counts as the user's own work | Checking out a fork's branch would get around the question | private |
-| One second look, on by default (`FR-13`) | Repeating until nothing new is found | One more look found many missed defects; an open-ended loop has no predictable cost | private |
+| Three turns that each ask something else (`FR-13`) | One pass that shows all axes, questions and record rules at the start; one second look without angles; repeating until nothing new is found | In trials with three models on two changes, the later turns found defects that the first one missed. With one model, the full rules shown at the start led to fewer defects than its free review. An open-ended loop has no predictable cost | private |
+| The first turn is free (`FR-13`) | Starting with a walk through the main user flows | Four trials on three changes showed no clear gain over a free start | private |
+| All turns in one conversation (`FR-13`) | A fresh conversation per turn | What was read stays cached; a new conversation pays for the same files again | private |
+| The author finishes when the reviewer stops (`FR-13`) | A new reviewer conversation with a short summary; asking the user each time | A new conversation pays again for everything already read; the report shows where the author judged alone | private |
+| The spec check comes last (`FR-13`) | Reading the project's documents first | An early spec narrows what the reviewer looks for; one trial also showed a defect that the spec itself asked for and that nobody reported | private |
 | A decision of its own for `BLOCKER` (`FR-09`) | One word for `BLOCKER` and `MAJOR` | The owner could not see which required findings are urgent | private |
 
 ---
@@ -382,3 +413,6 @@ flowchart TD
 | 2026-12-28 | approval | items of the preceding 2026-12-28 discussion rows | owner | none | Approved by the owner for implementation | private |
 | 2026-12-29 | discussion | §1 (running code, second look and critical level rows), `NG-04`, `FR-01` (`second_look`), `FR-02` (execution gate), `FR-04` (severity levels, proof, quotes, debt, assumptions), `FR-05` (author probes), `FR-07` (ledger folders, example), `FR-09` (`CRITICAL`), `FR-10` (hard cases), `FR-12`, `FR-13`, §5, §6, §8; `AC-09a`–`AC-09d`, `AC-91`, `AC-114`–`AC-159` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
 | 2026-12-29 | approval | items of the preceding 2026-12-29 discussion row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-30 | discussion | §1 (three turns row), `NG-04`, `FR-01` (`second_turn`), `FR-02` (order of context), `FR-03` (axes), `FR-04` (`MAJOR`, one finding per cause, format), `FR-05` (base documents, empty turn), `FR-07` (turn lists), `FR-10` (review use), `FR-12` (copy and turns), `FR-13`, §5, §6, §7 (DEP-01), §8; `AC-124`–`AC-127`, `AC-143`, `AC-149`–`AC-151`, `AC-160`–`AC-184` | Claude Opus 5.6 | agy gemini-4-neon-high | budget | private |
+| 2026-12-30 | waiver | items of the preceding 2026-12-30 discussion row | Claude Opus 5.6 | none | Owner accepted the text without a last check after the discussion ended on its budget | private |
+| 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
