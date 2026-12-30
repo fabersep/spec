@@ -10,7 +10,6 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start, and
 - [Coding standards (`faber-standards`)](#coding-standards-faber-standards)
 - [faber-discuss in detail](#faber-discuss-in-detail)
 - [faber-pr-review in detail](#faber-pr-review-in-detail)
-- [faber-pr-review-and-fix in detail](#faber-pr-review-and-fix-in-detail)
 - [Updating and removing](#updating-and-removing)
 - [Safety: what it never touches](#safety-what-it-never-touches)
 - [Working from source](#working-from-source)
@@ -23,7 +22,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start, and
 After `npm install -g @fabersep/spec`, running `faber-spec init` does two things:
 
 1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the templates (`templates/`), the nine `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
-2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code. For Codex and Cursor it also stages `~/.faber/spec-skills/`, a copy of the nine skills whose `rules`, `templates` and `standards` link back to `~/.faber/spec/`, and links each skill there. That folder has no plugin manifest above it, so Codex lists the skills by their plain names (`faber-pr-review`, not `faber-spec:faber-pr-review`). If you keep a `.claude-plugin/plugin.json` of your own in a folder above it, such as your home folder, `init` and `status` name it, because Codex may then still add a prefix. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`; a local standards pack added later then reaches Codex and Cursor after the next `init`.
+2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code. For Codex and Cursor it also stages `~/.faber/spec-skills/`, a copy of the skills whose `rules`, `templates` and `standards` link back to `~/.faber/spec/`, and links each skill there. That folder has no plugin manifest above it, so Codex lists the skills by their plain names (`faber-pr-review`, not `faber-spec:faber-pr-review`). If you keep a `.claude-plugin/plugin.json` of your own in a folder above it, such as your home folder, `init` and `status` name it, because Codex may then still add a prefix. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`; a local standards pack added later then reaches Codex and Cursor after the next `init`.
 
 Nothing is written into your project repositories, unless you ask: `faber-spec init --scaffold-agents` creates a missing `AGENTS.md` and `CLAUDE.md`, and skills write only the `docs/` files you ask them for.
 
@@ -95,8 +94,7 @@ Each skill has its own full reference page under [`docs/skills/`](skills/README.
 | [`faber-extract-features`](skills/faber-extract-features.md) | Bringing an existing repository up to the standard, feature by feature | `docs/features/README.md` + one `prd.md` and `acceptance_criteria.md` per feature |
 | [`faber-new-feature`](skills/faber-new-feature.md) | After talking through a feature in chat: confirms a short outline, then writes the spec | `docs/features/<NN>-<slug>/{prd.md, acceptance_criteria.md}` |
 | [`faber-discuss`](skills/faber-discuss.md) | A second opinion from another AI model on a design and its spec | Review ledger + reviewed PRD and BDD |
-| [`faber-pr-review`](skills/faber-pr-review.md) | Deep spec-aware review of a pull request or local branch (`standalone` or `cross-model`, read-only `review` or `fix`, `full` or `compact` output) | Verdict report + out-of-repo ledger with `result.json` under `~/.faber/reviews/` |
-| [`faber-pr-review-and-fix`](skills/faber-pr-review-and-fix.md) | Review, settle disputed findings with a second model, then fix and verify in bounded cycles | Uncommitted fixes + compact summary + ledger under `~/.faber/reviews/` |
+| [`faber-pr-review`](skills/faber-pr-review.md) | Before merging: a peer review of a pull request, branch or your uncommitted changes, then a comparison with your specs | A report in the chat and under `~/.faber/reviews/` |
 | [`faber-standards`](skills/faber-standards.md) | Before writing or changing code: loads universal + matching stack coding standards and repo exceptions | Active Rule ID checklist (rulebooks loaded on demand) |
 
 Skills load only when you call them, so they cost no tokens in a chat that does not use them. If [FaberSEP Atlas](https://github.com/fabersep/atlas) is connected as an MCP server, `faber-init-arch`, `faber-init-master-prd` and `faber-extract-features` use its code map and read far fewer files.
@@ -143,24 +141,9 @@ Needs Python 3 and the reviewer's CLI (`agy`, `claude` or `codex`) signed in.
 
 ## faber-pr-review in detail
 
-`faber-pr-review` runs only when you ask for it on a PR number/URL, a local branch, or an explicit `working-tree` target.
+`faber-pr-review` runs only when you ask for it, on a pull request, a branch, a commit range or your uncommitted changes. Your assistant reviews the change freely, compares it with your specs and rules as they were before the change, and shows one report that ends by asking what to fix. Name another model and that one makes the first review, read-only.
 
-- **Two engine modes.** `standalone` (default) runs entirely inside your active agent; it needs Git and Python 3 (for the `result.json` writer and secret masking), and a remote PR also needs `gh`, `glab` or `az` signed in. `cross-model` also sends a secret-masked review packet to a read-only external reviewer CLI (`claude` or `agy`, or `codex` when you name it) via the shared `discuss_round.py` runner rooted at a temporary worktree for remote PRs and commit-based local targets (or in place for an explicit `working-tree` target or a caller-owned worktree).
-- **One question at a time.** A free review, then a comparison with the project's own documents and one list of all findings.
-- **Base-commit trust.** Governance files (`AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`) and linked feature specs are read from the base commit so a PR cannot relax its own rules. Findings are verified on disk with a `0–100` confidence rubric (`>= 80` by default; low-confidence `BLOCKER` and `security` items are never dropped).
-- **Safe defaults.** Default `action=review` is strictly read-only. The change is built and tried in a throwaway copy, without a question only when GitHub confirms that its author and everyone who pushed has write permission; otherwise the exact commands are shown first. The copy is not a sandbox. Nothing runs in your own checkout. Remote PR comments are never posted without showing a full secret-redacted preview and getting confirmation.
-- **Surgical `fix` mode (`1+1` cap).** `action=fix` patches only verified technical `BLOCKER`/`MAJOR` findings in your working tree (leaving `MINOR`, `Existing Debt`, and `OQ-n` untouched) and runs at most one short verification pass (`verify=on` default, hard cap 2 passes total).
-- **Out-of-repo ledger.** Written by default under `~/.faber/reviews/` (`0700` permissions), outside both your repository and `~/.faber/spec/`, so your repo stays clean and review ledgers survive `init` updates and `uninstall`.
-- **Compact output and handoff file.** `output=compact` prints only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed items, owner questions, uncovered files, and the ledger path. Every run writes a secret-masked `result.json` (schema version `1`) that other tools can read; `review_result.py check <file>` validates one.
-
-## faber-pr-review-and-fix in detail
-
-`faber-pr-review-and-fix` runs only when you ask for it. It performs the `faber-pr-review` steps itself (`output=compact`), so it works the same in every AI tool, and then:
-
-- **Stops early.** `APPROVE`: done, no edits, no extra model calls. `NEEDS_DECISION`: no edits, only the owner questions, unconfirmed items, and uncovered files. A closed or merged PR, or a local checkout that is not at the PR head, also stops before any edit.
-- **Agrees first (`cross-model`).** Findings the active agent disputes on disk are debated on the same reviewer conversation while the prompt cache is warm (`debate_rounds`, default `5`). A finding still held after the second rejection becomes `STALEMATE` and an owner question; it is never fixed. `standalone` has no debate.
-- **Fixes in bounded cycles.** Each cycle patches only settled `BLOCKER`/`MAJOR` findings, re-runs the checks you confirmed (asked once per run, again only after a test/build/CI edit), and verifies the fix in the same review worktree. It stops when nothing is open (`clean`), when a cycle does not lower the open count (`zero progress`), at `max_fix_cycles` (default `5`), or before a reviewer round that would exceed the shared `budget` (default `500000` uncached tokens for review, debate, and verification together).
-- **Leaves you in charge.** Edits stay uncommitted; nothing is committed, pushed, or merged; owner questions are always listed and the PR is never called clean while any remain. The helper commands live in `faber-discuss/discuss_log.py` (`budget`, `cycle`, `redact`).
+It changes nothing in your checkout and asks before it runs someone else's code. Examples and limits are on the [skill page](skills/faber-pr-review.md).
 
 ## Pins (always-on rules)
 
@@ -247,14 +230,14 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rules (specs first, zero depen
 | `status` says `not managed` | Something else is at that path. Run `init` for that tool: it moves the folder to a `.bak` backup and links FaberSEP Spec. |
 | `backed up … (not created by FaberSEP Spec) to: …` | `init` found a folder or link it did not create and kept it there. Look inside; delete it when you no longer need it. |
 | `installed only partially: the pins block in … was not changed` | The skills are linked, but that file has a broken pins block (a start or end marker is missing or repeated). Fix or delete the block, then run `init` again. |
-| A review says there are no changes to review | The range is empty: the branch has no commits beyond its base. Commit your change, name a commit range, or ask for the `working-tree` target to review uncommitted edits. |
-| `python3` is missing, or a skill says Python 3 is required | Install Python 3. `faber-pr-review` needs it even in standalone mode (result file and masking); `faber-discuss` and `cross-model` need it for the reviewer runner. |
+| A review says there are no changes to review | The range is empty: the branch has no commits beyond its base. Commit your change, name a commit range, or ask for a review of your uncommitted changes. |
+| `python3` is missing, or a skill says Python 3 is required | Install Python 3. `faber-discuss` needs it for the reviewer runner. |
 | A remote PR review stops naming `gh`, `glab` or `az` | Sign in to that command-line tool, or check out the branch and review it locally. |
 | `status` shows a tool with fewer skills than the store (`7/8 skills`) after an update | That tool was not part of the update. Run `faber-spec init --engine <that tool>`; it adds the new skills and removes links to dropped ones. |
-| `faber-discuss` or a `cross-model` run stops with a quota, sign-in or "not found" error | A failure, not a decision: the run stopped and nothing was approved, and open findings stay open. Install or sign in to the reviewer's CLI (`agy`, `claude` or `codex`), or choose a fallback per skill: `/faber-discuss continue` (or another reviewer) for `faber-discuss`; accept the offered `standalone` continuation for `faber-pr-review`; or accept `standalone` / resume with `faber-pr-review-and-fix continue <ledger>` for the fix loop. |
-| A run stops because the token allowance is used up | A planned stop, not an approval: the report lists what is still open. For `faber-discuss`, continue with an extra allowance (`continue budget=200K`); for `faber-pr-review`, finish in `standalone` mode; for `faber-pr-review-and-fix`, the run stops before dispatch and reports usage—start a new run with a higher budget or finish the remaining items in `standalone` mode. |
+| `faber-discuss` stops with a quota, sign-in or "not found" error | A failure, not a decision: the run stopped and nothing was approved, and open findings stay open. Install or sign in to the reviewer's CLI (`agy`, `claude` or `codex`), then run `/faber-discuss continue`, or name another reviewer. |
+| A run stops because the token allowance is used up | A planned stop, not an approval: the report lists what is still open. Continue with an extra allowance (`/faber-discuss continue budget=200K`). |
 | A discussion round reports an invalid or changed snapshot | The spec files changed after the round sealed them, so that reply is not used as evidence. Let the skill seal a new pair and run the round again; earlier rounds are kept. |
-| A run asks you a question and waits (owner question, dirty working tree, a detected secret, running checks) | A pause, not a failure. Answer it; the run continues from where it stopped. |
-| A run was interrupted (closed chat, timeout) | Its record stays under `~/.faber/discuss/` or `~/.faber/reviews/`. Ask to continue it (`/faber-discuss continue`, `faber-pr-review-and-fix continue <ledger>`); a review whose target changed meanwhile starts over. |
+| A run asks you a question and waits (an owner question, running code) | A pause, not a failure. Answer it; the run continues from where it stopped. |
+| A run was interrupted (closed chat, timeout) | A discussion keeps its record under `~/.faber/discuss/`: continue it with `/faber-discuss continue`. Start a review again. |
 
 Still stuck? [Open an issue](https://github.com/fabersep/spec/issues).

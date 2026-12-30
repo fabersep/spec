@@ -2,8 +2,8 @@
 id: feature.spec-review-record.prd
 type: prd
 feature: spec-review-record
-status: verified
-last_updated: 2026-12-06
+status: in_review
+last_updated: 2026-12-30
 ---
 
 # Spec Review Record & Discussion Gate — Product Requirements Document (PRD)
@@ -22,7 +22,7 @@ last_updated: 2026-12-06
 | **`faber-new-feature` hands off to discussion** | `v0.6.0` | `P1 (Should Have)` | `faber-new-feature` | `Implemented` |
 | **Docs pin text names the gate** | `v0.6.0` | `P1 (Should Have)` | Users with the `docs` pin on | `Implemented` |
 | **Optional record in master PRD and architecture templates** | `v0.6.0` | `P2 (Nice to Have)` | Spec author | `Implemented` |
-| **`faber-pr-review` notes a missing discussion (advisory)** | `v0.6.0` | `P2 (Nice to Have)` | `faber-pr-review` | `Implemented` |
+| **`faber-pr-review` notes a missing discussion (advisory)** | `v0.6.0` | `P2 (Nice to Have)` | `faber-pr-review` | `Deprecated` |
 
 ---
 
@@ -100,6 +100,7 @@ Every feature PRD carries a short, uniform record of its discussions and its app
 - It stays within the pin limits (`06-pins` `FR-01`: condition plus rule at most 300 characters, all pins at most 1,500) and reaches installed users through pin text upgrades (`06-pins` `FR-08`): global blocks on the next `init`, repository blocks through the refresh command that `faber-spec pins --repo` prints.
 
 ### FR-10: `faber-pr-review` Notes a Missing Discussion (Advisory)
+- **Deprecated** on 2026-12-30: the short review skill has no rule of its own for this. The gate before code (`FR-04`) is unchanged.
 - When a reviewed change implements a behavior change of a feature spec and neither the base nor the head record has a qualifying discussion or waiver row for it, `faber-pr-review` reports one advisory note on the spec-alignment axis. A missing approval row alone does not earn the note; the implementation gate still requires approval. The base record stays the authority for rules; the head record is read as review data.
 - The note never counts as a blocker, major finding or owner question, does not change the verdict, and is never auto-fixed. It appears in both the full and the compact report.
 
@@ -140,7 +141,6 @@ flowchart TD
 | **Discussion ended `cap`, `budget`, `stalemate`, `stopped` or `error`** | Row recorded; gate stays closed until a later `done` row or a waiver. |
 | **Row could not be written** | The run says so; the gate stays closed. |
 | **Ledger is private or unreachable** | The row stays valid; the ledger column says `private` or holds the last known reference. |
-| **The PR adds the qualifying row itself** | `faber-pr-review` reads it from the head and gives no note. |
 | **A behavior edit and an older `done` row land in one commit** | The row does not cover the edited item; a new qualifying row is needed. |
 | **A major finding was routed to the owner and the reviewer said DONE** | The outcome is `stalemate`, not `done`. |
 | **Repository has no record section yet** | The first agent that records an event adds the section from the template. |
@@ -150,7 +150,6 @@ flowchart TD
 ## 7. Docs and Contracts to Update at Implementation
 
 - `templates/feature-prd.md` (new last section), `templates/feature-bdd.md` (pointer to the record), `templates/master-prd.md` and `templates/architecture.md` (optional section).
-- `skills/faber-pr-review/SKILL.md` (advisory note).
 - `rules/documentation-rules.md` (behavior change definition, gate, waiver) and the `docs` pin text.
 - `skills/faber-discuss/SKILL.md` (End of Run writes the row), `skills/faber-new-feature/SKILL.md` (handoff).
 - `docs/guide.md` and `README.md` where the workflow is described.
@@ -178,3 +177,5 @@ flowchart TD
 | 2026-12-05 | approval | whole spec | - | - | approved by the owner | - |
 | 2026-12-06 | waiver | FR-04 (verified set by the implementing pull request), REV-35, REV-54 | - | - | waived by the owner: small change, no discussion needed | - |
 | 2026-12-06 | approval | FR-04, REV-35, REV-54 | - | - | approved by the owner | - |
+| 2026-12-30 | waiver | `FR-10` retired; `REV-23`, `REV-24`, `REV-46`, `REV-47`, `REV-50` | Claude Opus 5.6 | none | Owner asked for the short review skill without a discussion with a second model | private |
+| 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

@@ -28,11 +28,11 @@ Most tools in this space fall into two camps:
 | :--- | :--- | :--- | :--- |
 | **Target repo footprint** | Copy-pasted files per repo | Many generated templates/configs in repo | **Zero boilerplate** — installed once in `~/.faber/spec/`; only the `docs/` you ask for enter the repo |
 | **Idle token overhead** | Grows with every rule added | Often heavy always-on prompts | **778 tokens** per session for the default-on pins (**0** with `--pins none`) |
-| **Multi-tool support** | Usually one tool's format | Often single-tool or custom wrapper | **Claude Code, Antigravity, OpenAI Codex, Cursor** — same `docs/` and same 8 skills |
-| **Second-model critique** | None (single model reviews its own assumptions) | Rarely built in | **Read-only cross-model loops** (`faber-discuss`, `faber-pr-review`, `faber-pr-review-and-fix`) |
-| **PR review trust boundary** | Diff-only; PR can edit its own rules | Usually no deep PR review | **Reads rules & specs from base commit**, verifies every finding on disk, redacts secrets |
-| **Loop & cost discipline** | Unbounded chat loops | Varies | **Explicit round/cycle caps, shared uncached-token budget, strict-progress guard** |
-| **Runtime dependencies** | None | Often heavy CLI / server / accounts | **Zero npm runtime dependencies** (Node >= 20; Python 3 stdlib for review and discussion helpers) |
+| **Multi-tool support** | Usually one tool's format | Often single-tool or custom wrapper | **Claude Code, Antigravity, OpenAI Codex, Cursor** — same `docs/` and same skills |
+| **Second-model critique** | None (single model reviews its own assumptions) | Rarely built in | **Read-only cross-model loops** (`faber-discuss`; `faber-pr-review` when you name another model) |
+| **PR review trust boundary** | Diff-only; PR can edit its own rules | Usually no deep PR review | **Compares the change with rules & specs from the base commit** |
+| **Loop & cost discipline** | Unbounded chat loops | Varies | **A token budget for every discussion; one pass per review** |
+| **Runtime dependencies** | None | Often heavy CLI / server / accounts | **Zero npm runtime dependencies** (Node >= 20; Python 3 stdlib for the discussion helpers) |
 
 ---
 
@@ -44,7 +44,7 @@ FaberSEP Spec lets your active agent (for example Claude Code) brief a **strictl
 
 - The external reviewer cannot edit your files — it inspects the real repository on disk and raises numbered findings (`F-1`, `F-2`, …).
 - Disputed findings are resolved against evidence on disk, not vibes; anything that genuinely requires a product or business decision becomes a numbered owner question (`OQ-n`) with a recommended default.
-- Token budgets and warm prompt-cache windows are tracked explicitly so a design or PR debate never spirals into an expensive runaway loop.
+- A token budget is tracked explicitly so a design debate never spirals into an expensive runaway loop.
 
 ---
 
@@ -52,7 +52,7 @@ FaberSEP Spec lets your active agent (for example Claude Code) brief a **strictl
 
 In automated or agent-assisted workflows, a pull request can modify `AGENTS.md`, `docs/architecture.md`, or a feature's `acceptance_criteria.md` at the same time it modifies code. A reviewer that only reads the PR branch can be tricked — accidentally or intentionally — into approving a PR that relaxed its own rules.
 
-`faber-pr-review` reads governance files, coding standards exceptions, and linked feature specs from the **base commit** first, treats any spec/rule edit in the PR diff as an explicit review signal, and checks every reported defect against real files on disk before reporting it.
+`faber-pr-review` reads the repository instructions and the feature specs from the **base commit** and checks every reported problem against the code before reporting it.
 
 ---
 

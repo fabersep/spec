@@ -2,11 +2,13 @@
 id: feature.pr-review-handoff-and-fix-loop.prd
 type: prd
 feature: pr-review-handoff-and-fix-loop
-status: in_review
+status: deprecated
 last_updated: 2026-12-30
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Product Requirements Document (PRD)
+
+> **Retired on 2026-12-30.** The `faber-pr-review-and-fix` skill, the `result.json` handoff and compact output are removed. Every requirement and scenario below is `Deprecated` and kept as history. A review ends with the question what to fix; see [feature 03](../03-pr-review/prd.md).
 
 > **Purpose:** Defines the intended behavior, functional requirements (`FR-01`–`FR-09`), boundaries, and edge cases for adding a compact output mode and machine-readable handoff file to `faber-pr-review`, plus a dedicated orchestration skill (`faber-pr-review-and-fix`) that chains review, optional cross-model finding alignment, and bounded iterative fixing (**WHAT** and **WHY**). Verification scenarios live in `acceptance_criteria.md`.
 
@@ -293,3 +295,5 @@ flowchart TD
 | 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
 | 2026-12-30 | waiver | `NG-01`, `FR-01` (item 11), `FR-02` (`engine_mode`), `FR-03` (review turns); `AC-101`, `AC-102` | Claude Opus 5.6 | none | Owner accepted the text without a discussion with a second model | private |
 | 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-30 | waiver | Whole spec retired | Claude Opus 5.6 | none | Owner decided to remove the skill without a discussion with a second model | private |
+| 2026-12-30 | approval | item of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

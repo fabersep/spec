@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -105,7 +105,7 @@ last_updated: 2026-12-29
 | `AC-102` | `FR-04` | Unknown Usage | A new conversation or a counter reset keeps the reservation | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-103` | `FR-04` | Unknown Usage | Reserved unknown attempts count toward a phase ceiling | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-104` | `FR-04` | Unknown Usage | Totals, a stopped launch and statistics show measured and reserved usage separately | `Implemented` (`test_ledger_privacy_usage.py`) |
-| `AC-105` | `FR-04` | Unknown Usage | The review-and-fix loop's launch is reserved once | `Implemented` (`test_fix_state.py`) |
+| `AC-105` | `FR-04` | Unknown Usage | The review-and-fix loop's launch is reserved once | `Deprecated` |
 | `AC-106` | `FR-04` | Private Records | An interrupted initialization leaves only owner-only entries | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-107` | `FR-04` | Private Records | An entry replaced between check and use is refused | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-108` | `FR-04` | Unknown Usage | A partial or unreadable attempt marker or accounting record stops spending | `Implemented` (`test_ledger_privacy_usage.py`) |
@@ -174,7 +174,7 @@ last_updated: 2026-12-29
 | `AC-156` | `FR-05` | Finding Decisions | A ledger without decisions can be continued | `Pending` (partial: `test_faber_discuss.py`: `test_ac_152_ac_156_*`) |
 | `AC-157` | `FR-05` | Finding Decisions | A reduced solution is sent back to the reviewer | `Pending` |
 | `AC-158` | `FR-04` | Round Time Limit | A round without a limit option may take 30 minutes | `Pending` (partial: `test_faber_discuss.py`: `test_ac_158_*`) |
-| `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Pending` (partial: `test_fix_state.py`: `test_ac_159_*`) |
+| `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Deprecated` |
 | `AC-160` | `FR-05` | Review Questions | A `MAJOR` is not lowered alone | `Verified` (`test_faber_discuss.py`: `test_ac_160_*`) |
 | `AC-161` | `FR-05` | Review Questions | A valid finding needs a problem family | `Verified` (`test_faber_discuss.py`: `test_ac_161_*`) |
 | `AC-162` | `FR-05` | Review Questions | A later ruling keeps the family | `Verified` (`test_faber_discuss.py`: `test_ac_162_*`) |
@@ -806,7 +806,7 @@ last_updated: 2026-12-29
 - **WHEN:** a launch is stopped by the budget and statistics are written
 - **THEN:** both outputs show 20,000 measured, 30,000 reserved and the remaining allowance on separate labelled lines, AND the reserved line calls the amount an estimate.
 
-#### Scenario AC-105: Review-and-fix launches are reserved once
+#### Scenario AC-105: Review-and-fix launches are reserved once (deprecated: its caller was removed)
 - **GIVEN:** A review-and-fix ledger and a fake reviewer that times out
 - **WHEN:** the fix loop reserves and launches one reviewer attempt with an estimate of 40,000
 - **THEN:** the ledger holds exactly one reservation of 40,000 for that attempt AND the fix loop's usage report shows 40,000 reserved.
@@ -1072,7 +1072,7 @@ last_updated: 2026-12-29
 - **WHEN:** The reviewer is launched.
 - **THEN:** It may take up to 30 minutes before the round ends as a timeout.
 
-#### Scenario AC-159: Fix loop outlasts the round
+#### Scenario AC-159: Fix loop outlasts the round (deprecated: its caller was removed)
 - **GIVEN:** A `faber-pr-review-and-fix` run that starts a reviewer round.
 - **WHEN:** The round uses its full time limit.
 - **THEN:** The round ends with its own timeout result; the fix loop does not stop it earlier.
@@ -1228,7 +1228,7 @@ last_updated: 2026-12-29
 - **THEN:** The call is denied.
 
 #### Scenario AC-190: Every reviewer prompt states the tool limits
-- **GIVEN:** A design discussion, a pull request review or a review-and-fix run with an external reviewer.
+- **GIVEN:** A design discussion with an external reviewer.
 - **WHEN:** The skill starts a reviewer conversation, including a restart without history.
 - **THEN:** The prompt forbids MCP tools and resources, URL access, web search, subagents, workflows and schedules, even when a rule or hook asks for them.
 

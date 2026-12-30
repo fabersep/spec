@@ -1,6 +1,6 @@
 # Decision per Finding (`CRITICAL` / `MUST` / `WORTH` / `SKIP`)
 
-Shared by `faber-pr-review`, `faber-pr-review-and-fix` and `faber-discuss`. The confidence score says how well a finding is proven; this decision says whether it is worth doing, and how much of it.
+Used by `faber-discuss`. The confidence score says how well a finding is proven; this decision says whether it is worth doing, and how much of it.
 
 - Decide on every verified finding at or above the threshold; unconfirmed, rejected, duplicate and below-threshold findings and existing debt get no decision.
 - Ask: (1) What concretely goes wrong, and for whom, if nothing changes? (2) Can it happen in real use, or only in theory? (3) Does the code or spec already cover it, and is it in scope? (4) Is the benefit worth the fix: its size, risk and side effects, the other work it creates, and what it costs each time it runs? A check before every write can often be one check per operation. (5) Does it get more expensive if it waits?

@@ -2,11 +2,13 @@
 id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
-status: in_review
+status: deprecated
 last_updated: 2026-12-30
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
+
+> **Retired on 2026-12-30.** The `faber-pr-review-and-fix` skill, the `result.json` handoff and compact output are removed. Every requirement and scenario below is `Deprecated` and kept as history. A review ends with the question what to fix; see [feature 03](../03-pr-review/prd.md).
 
 > **Purpose:** Defines the testable behavioral contract for `faber-pr-review` compact output, the `result.json` handoff file, and the `faber-pr-review-and-fix` orchestration skill using atomic **GIVEN / WHEN / THEN** scenarios.
 

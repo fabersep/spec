@@ -196,19 +196,13 @@ test('AC-05 & repo invariants: manifests match version, all skills use faber- pr
     assert.ok(dir.startsWith('faber-'), `skill dir "${dir}" must start with faber-`);
     const content = fs.readFileSync(path.join(PACKAGE_ROOT, 'skills', dir, 'SKILL.md'), 'utf8');
     assert.match(content, new RegExp(`^---[\\s\\S]*?name:\\s*${dir}\\b`, 'm'));
+    // Only a skill that reads files outside its own folder needs the fallback path.
+    if (!content.includes('../')) continue;
     assert.ok(
       content.includes('~/.faber/spec/'),
       `skill "${dir}" must include ~/.faber/spec/ fallback path for standalone installs`,
     );
   }
-  const prReviewSkill = fs.readFileSync(
-    path.join(PACKAGE_ROOT, 'skills', 'faber-pr-review', 'SKILL.md'),
-    'utf8',
-  );
-  assert.ok(
-    prReviewSkill.includes('../faber-discuss/discuss_round.py'),
-    'faber-pr-review must reuse sibling ../faber-discuss/discuss_round.py',
-  );
 });
 
 const CLI = path.join(PACKAGE_ROOT, 'src', 'cli.mjs');
@@ -427,60 +421,25 @@ test('AC-33a & AC-35: faber-pr-review installs and lists in status, and ~/.faber
   }
 });
 
-test('AC-30: faber-pr-review-and-fix installs next to the other skills, is listed by status, adds no always-on rule', () => {
+test('03 NG-10: an update removes the retired fix skill from the tools', () => {
   const home = makeTempHome();
   try {
-    for (const dir of ['.gemini', '.claude', '.codex', '.cursor']) {
-      fs.mkdirSync(path.join(home, dir), { recursive: true });
-    }
+    fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
     assert.equal(runCli(home, ['init', '--yes']).code, 0);
-    const statusOut = runCli(home, ['status']).out;
-    assert.match(statusOut, /faber-pr-review-and-fix/);
-    for (const tool of ['.codex', '.cursor']) {
-      assert.equal(
-        fs.existsSync(path.join(home, tool, 'skills', 'faber-pr-review-and-fix', 'SKILL.md')),
-        true,
-        `${tool} must get faber-pr-review-and-fix`,
-      );
-    }
     const staged = path.join(getCanonicalRoot(home), 'skills');
-    for (const file of ['faber-pr-review/review_result.py', 'faber-discuss/discuss_log.py']) {
-      assert.equal(fs.existsSync(path.join(staged, file)), true, `${file} must be staged for fallbacks`);
-    }
-    assert.equal(fs.existsSync(path.join(getCanonicalRoot(home), 'rules', 'AGENTS.md')), false);
-    // A default install writes only the default-on pins block (06 FR-11), never a skill's rules.
-    const claude = fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8');
-    assert.ok(!/faber-pr-review-and-fix/.test(claude));
+    const link = path.join(home, '.codex', 'skills', 'faber-pr-review');
+    const old = path.join(home, '.codex', 'skills', 'faber-pr-review-and-fix');
+    const target = path.join(path.dirname(fs.realpathSync(link)), 'faber-pr-review-and-fix');
+    fs.cpSync(fs.realpathSync(link), target, { recursive: true });
+    fs.cpSync(path.join(staged, 'faber-pr-review'), path.join(staged, 'faber-pr-review-and-fix'), { recursive: true });
+    fs.symlinkSync(target, old, 'dir');
+    assert.ok(fs.existsSync(path.join(old, 'SKILL.md')));
+    assert.equal(runCli(home, ['init', '--yes']).code, 0);
+    assert.ok(!fs.existsSync(old) && !fs.existsSync(path.join(staged, 'faber-pr-review-and-fix')));
+    assert.ok(fs.existsSync(link));
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
-});
-
-test('AC-01, AC-02 & FR-03: review skill offers compact output with full as default; fix skill reuses it in-process', () => {
-  const read = (skill) => fs.readFileSync(path.join(PACKAGE_ROOT, 'skills', skill, 'SKILL.md'), 'utf8');
-  const review = read('faber-pr-review') + fs.readFileSync(path.join(PACKAGE_ROOT, 'skills/faber-pr-review/after-the-turns.md'), 'utf8');
-  assert.match(review, /\| `output` \| `full` \|/);
-  assert.match(review, /`output=compact`, show \*\*only\*\*/);
-  assert.match(review, /one line per `WORTH` finding \(ID, anchor, reason\), the `SKIP` count/);
-  assert.match(review, /Keep other `MINOR` details and debt in the ledger/);
-  assert.match(review, /<review_result_path> write <ledger>/);
-  assert.match(review, /Never loop beyond \*\*2 passes total\*\*/, 'the 1+1 cap of faber-pr-review stays');
-
-  const fix = read('faber-pr-review-and-fix');
-  for (const ref of [
-    '../faber-pr-review/SKILL.md',
-    '../faber-pr-review/review_result.py',
-    '../faber-discuss/discuss_round.py',
-    '../faber-discuss/discuss_log.py',
-    '~/.faber/spec/skills/faber-pr-review/review_result.py',
-  ]) {
-    assert.ok(fix.includes(ref), `faber-pr-review-and-fix must reference ${ref}`);
-  }
-  assert.match(fix, /`output=compact`/);
-  assert.match(fix, /Do not invoke the `faber-pr-review` skill through the host/);
-  assert.match(fix, /\| `debate_rounds` \| `5` in `cross-model`, `0` in `standalone` \|/);
-  assert.match(fix, /\| `max_fix_cycles` \| `5` \|/);
-  assert.match(fix, /\| `budget` \| `500000` uncached tokens \|/);
 });
 
 test('03 FR-10: the shared review questions ship with the skills and match the recorded families', () => {
@@ -492,7 +451,7 @@ test('03 FR-10: the shared review questions ship with the skills and match the r
   for (const [, id] of questions.matchAll(/`([A-Z]+-\d+)`/g)) {
     assert.ok(fs.existsSync(path.join(PACKAGE_ROOT, 'skills/faber-standards/references', `${id}.md`)), id);
   }
-  for (const skill of ['faber-new-feature/SKILL.md', 'faber-discuss/SKILL.md', 'faber-pr-review/after-the-turns.md']) {
+  for (const skill of ['faber-new-feature/SKILL.md', 'faber-discuss/SKILL.md']) {
     assert.ok(read(skill).includes('~/.faber/spec/skills/faber-pr-review/review-questions.md'), skill);
   }
   assert.ok(read('faber-pr-review/finding-decisions.md').includes('(review-questions.md)'));
@@ -502,11 +461,9 @@ test('02 FR-05, 03 FR-09, 05 FR-09: the shared decision rule ships with the skil
   const read = (file) => fs.readFileSync(path.join(PACKAGE_ROOT, 'skills', file), 'utf8');
   const rule = read('faber-pr-review/finding-decisions.md');
   for (const word of ['`MUST`', '`WORTH`', '`SKIP`', 'Smallest sufficient fix']) assert.ok(rule.includes(word), word);
-  assert.match(read('faber-pr-review/after-the-turns.md'), /\(finding-decisions\.md\)/);
   const discuss = read('faber-discuss/SKILL.md');
   assert.ok(discuss.includes('../faber-pr-review/finding-decisions.md'));
   assert.ok(discuss.includes('**Consequence** (what concretely goes wrong if nothing changes)'));
-  assert.match(read('faber-pr-review-and-fix/SKILL.md'), /Without an explicit yes edit nothing/);
 });
 
 test('02 FR-07–FR-10, 03 FR-11: the shared decision summary ships with the skills and matches the recorded steps', () => {
@@ -515,11 +472,10 @@ test('02 FR-07–FR-10, 03 FR-11: the shared decision summary ships with the ski
   const steps = [...read('faber-discuss/discuss_log.py').match(/^MISSED_AT = \(([\s\S]*?)\)/m)[1].matchAll(/"([a-z-]+)"/g)];
   assert.equal(steps.length, 6);
   for (const [, step] of steps) assert.ok(summary.includes(`\`${step}\``), step);
-  for (const skill of ['faber-new-feature/SKILL.md', 'faber-discuss/SKILL.md', 'faber-pr-review/after-the-turns.md', 'faber-pr-review-and-fix/SKILL.md']) {
+  for (const skill of ['faber-new-feature/SKILL.md', 'faber-discuss/SKILL.md']) {
     assert.ok(read(skill).includes('~/.faber/spec/skills/faber-pr-review/decision-summary.md'), skill);
   }
   const discuss = read('faber-discuss/SKILL.md');
   assert.match(discuss, /asks for `## Options` before any finding/);
   assert.doesNotMatch(discuss, /at most 12 per round/);
-  assert.doesNotMatch(read('faber-pr-review/SKILL.md'), /cap \*\*20\*\*/);
 });

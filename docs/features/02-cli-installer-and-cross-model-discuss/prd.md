@@ -3,10 +3,12 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
+
+> **Callers, 2026-12-30:** `faber-discuss` is now the only skill that uses the shared runner and ledger. Rules below that name a `faber-pr-review` or review-and-fix caller describe code that has no shipped caller any more and will be removed with the next change to `faber-discuss`.
 
 > **Purpose:** Defines the `v0.2.x` capabilities of `@fabersep/spec`: a one-command interactive CLI installer supporting Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor, plus the model-agnostic `faber-discuss` review skill. Verification scenarios live in `acceptance_criteria.md`.
 
@@ -334,3 +336,5 @@ flowchart TD
 | 2026-12-28 | approval | items of the preceding 2026-12-28 discussion rows | owner | none | Approved by the owner for implementation | private |
 | 2026-12-29 | discussion | `FR-05` (`CRITICAL`); `AC-142`, `AC-250` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
 | 2026-12-29 | approval | items of the preceding 2026-12-29 discussion row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-30 | waiver | Note on the callers of the shared runner; `AC-105`, `AC-159`; the review callers in `AC-190` | Claude Opus 5.6 | none | Owner asked for the short review skill without a discussion with a second model | private |
+| 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

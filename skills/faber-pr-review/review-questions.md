@@ -1,6 +1,6 @@
 # Review Questions (value, scale and problem families)
 
-Shared by `faber-new-feature`, `faber-discuss`, `faber-pr-review` and `faber-pr-review-and-fix`. Use these questions to think, not to fill in a form: ask only what applies, skip the rest silently, and report nothing when there is no problem. An answer names a real case, a number or a file; "should be fine" is not an answer.
+Shared by `faber-new-feature` and `faber-discuss`. Use these questions to think, not to fill in a form: ask only what applies, skip the rest silently, and report nothing when there is no problem. An answer names a real case, a number or a file; "should be fine" is not an answer.
 
 ## 1. Value questions
 

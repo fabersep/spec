@@ -1,6 +1,6 @@
 # Decision Summary, Record and Rules
 
-Shared by `faber-discuss`, `faber-pr-review`, `faber-pr-review-and-fix` and `faber-new-feature`. The owner often decides on a subject outside their expertise and reads the summary, not the spec. Write for that reader.
+Shared by `faber-discuss` and `faber-new-feature`. The owner often decides on a subject outside their expertise and reads the summary, not the spec. Write for that reader.
 
 ## 1. What goes where
 

@@ -3,7 +3,7 @@ id: feature.pins.prd
 type: prd
 feature: pins
 status: in_review
-last_updated: 2026-12-23
+last_updated: 2026-12-30
 ---
 
 # Pins: Always-On Skill Rules (`faber-spec pins`) — Product Requirements Document (PRD)
@@ -88,7 +88,7 @@ last_updated: 2026-12-23
 | `docs` | `rules/documentation-rules.md` | When editing FaberSEP documents (`docs/architecture.md`, `docs/master-prd.md`, `docs/features/`) | Keep frontmatter and IDs stable, update `last_updated`, and never set `status` to `verified` without the owner's approval. |
 | `release` | new `rules/release-rules.md` | In a repository with `release-please-config.json` | Pull request titles and commit subjects follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:` …); never edit the package version or `CHANGELOG.md` by hand. |
 
-- `faber-init-arch`, `faber-init-master-prd`, `faber-extract-features`, `faber-pr-review`, `faber-pr-review-and-fix` and `faber-discuss` ship without a pin: their rules apply only while they run, and their "start only when the user asks" rule is already in their always-loaded description.
+- `faber-init-arch`, `faber-init-master-prd`, `faber-extract-features`, `faber-pr-review` and `faber-discuss` ship without a pin: their rules apply only while they run, and their "start only when the user asks" rule is already in their always-loaded description.
 - `rules/release-rules.md` is a new rule file holding the full release convention (the pin is its summary). It is packaged and staged like `rules/documentation-rules.md`.
 - Pins added later: the project context pin (`FR-12`), the template pins (`FR-13`), and the decision record and lesson pins of `09-decision-records-and-lessons`.
 
@@ -284,3 +284,5 @@ flowchart TD
 | 2026-12-19 | discussion | FR-12, FR-14, §6, OQ-11; PIN-95–PIN-99 (p2-r2 snapshot; p2-r3 edits to FR-12, OQ-11, PIN-96, PIN-97, PIN-99, PIN-100 unreviewed due to reviewer quota error) | Gemini Neon (Medium) | agy claude-opus-5-5-medium | error | private |
 | 2026-12-19 | discussion | FR-12 (495-char context pin text), FR-14, §6, OQ-11; PIN-95–PIN-100 | Gemini Neon (Medium) | claude opus (medium) | done | private |
 | 2026-12-19 | approval | items of the preceding 2026-12-19 discussion row (FR-12, FR-14, §6, OQ-11; PIN-95–PIN-100) | owner | none | Approved by the owner for implementation | private |
+| 2026-12-30 | waiver | The list of skills without a pin: `faber-pr-review-and-fix` removed | Claude Opus 5.6 | none | Owner decided to remove the skill without a discussion with a second model | private |
+| 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

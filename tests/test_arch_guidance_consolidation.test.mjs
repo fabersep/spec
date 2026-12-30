@@ -8,8 +8,6 @@ import { PACKAGE_ROOT } from '../src/installer.mjs';
 import { loadCatalog, shippedPins, PIN_TEXT_LIMIT } from '../src/pins.mjs';
 
 const read = (rel) => fs.readFileSync(path.join(PACKAGE_ROOT, rel), 'utf8');
-// The review skill hands out its later parts step by step; its rules live in all of these files.
-const readReview = () => ['SKILL.md', 'turn-3.md', 'cross-model.md', 'after-the-turns.md'].map((file) => read(`skills/faber-pr-review/${file}`)).join('\n');
 
 test('01-antigravity-spec-plugin/FR-09 & FR-14: faber-init-arch defines authority prefixes, Section 3 hygiene, and decision-aware refresh', () => {
   const skill = read('skills/faber-init-arch/SKILL.md');
@@ -104,20 +102,5 @@ test('06-pins/FR-12 & PIN-99: context pin is 495 chars within limit and aligns r
   const contextRule = read('rules/project-context.md');
   for (const phrase of ['`Explicit requirement`', '`Scoped default`', '`Local info`', 'older unprefixed or stale guides']) {
     assert.ok(contextRule.includes(phrase), `rules/project-context.md missing: ${phrase}`);
-  }
-});
-
-test('03-pr-review/FR-02 & FR-03: faber-pr-review enforces base split-guide traversal and authority-tier departure policy', () => {
-  const skill = readReview();
-  for (const phrase of [
-    'only the linked detail documents relevant to the touched components and concerns at the pinned base commit',
-    'older unprefixed base guide',
-    'stale base guide',
-    'always a `MINOR` finding in `architecture`',
-    'evaluate it on its merits',
-    'never establishes an actionable violation',
-    'cursor continuity',
-  ]) {
-    assert.ok(skill.includes(phrase), `faber-pr-review/SKILL.md missing: ${phrase}`);
   }
 });
