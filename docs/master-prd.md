@@ -61,7 +61,7 @@ flowchart LR
 1. **Install:** Developer runs `npx @fabersep/spec init` in any terminal.
 2. **Select Tools:** CLI auto-detects installed AI tools (`~/.gemini`, `~/.claude`, `~/.codex`, `~/.cursor`) and displays them pre-checked; developer toggles if needed and presses Enter.
 3. **First Value:** Developer opens any repository in their AI tool and runs `faber-init-arch` followed by `faber-init-master-prd`, receiving evidence-grounded `docs/architecture.md` and `docs/master-prd.md` drafts (`status: draft`, unknowns recorded as `GAP-XX`) with zero template clutter added to the repo.
-4. **Owner Review:** The developer reads the drafts, corrects or confirms the gaps, and only then marks a document `verified` (`rules/documentation-rules.md` §4); an agent never sets `verified` on its own.
+4. **Owner Review:** The developer reads the drafts, corrects or confirms the gaps, and only then marks a document `verified` (`rules/documentation-rules.md` §3); an agent never sets `verified` on its own.
 
 ### Journey 2: Specifying a New Feature (Greenfield Core Loop)
 1. **Talk First:** Developer talks through the feature idea, trade-offs, and boundaries freely in plain chat, then asks `faber-new-feature` to write the spec.

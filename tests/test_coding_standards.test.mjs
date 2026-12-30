@@ -951,33 +951,15 @@ test('AC-87: the installed failure cue points to diagnostic architecture rows wi
   }
 });
 
-test('AC-122: the skill traces reused code and verifies outcomes where they must hold', () => {
-  const skill = readText(path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'SKILL.md'));
-  const plan = skill.slice(skill.indexOf('## Step 4'), skill.indexOf('## Step 5'));
-  const verify = skill.slice(skill.indexOf('## Step 5'), skill.indexOf('## Definition of Done'));
-  assert.match(plan, /state the decision, expected outcome and observable check/);
-  assert.match(plan, /When relying on existing code, trace the relevant path until you find how it enforces that outcome or identify the gap\./);
-  assert.match(verify, /Verify each planned outcome where it must hold\./);
-  assert.match(verify, /how much data the source reads/);
-  assert.match(verify, /Run relevant tests and project gates\./);
-  assert.match(verify, /Cite the source of any claimed project restriction and distinguish it from an environment limitation\./);
-});
-
 test('FR-06, FR-10, FR-12, FR-13: outbound call guidance scopes active rules, bounds stalled transports, preserves retry contracts, and cleans up timers', () => {
   const skillPath = path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'SKILL.md');
   const skill = readText(skillPath);
-  const plan = skill.slice(skill.indexOf('## Step 4'), skill.indexOf('## Step 5'));
   const index = readText(path.join(references, 'README.md'));
   const err03 = readText(path.join(references, 'ERR-03.md'));
   const node06 = readText(path.join(references, 'NODE-06.md'));
 
-  assert.match(plan, /applicable outbound call.*active and unexcepted/);
-  assert.match(plan, /\[ERR-03\]\(references\/ERR-03\.md\)/);
-  assert.match(plan, /\[NODE-06\]\(references\/NODE-06\.md\)/);
   assert.ok(fs.statSync(path.resolve(path.dirname(skillPath), 'references/ERR-03.md')).isFile());
   assert.ok(fs.statSync(path.resolve(path.dirname(skillPath), 'references/NODE-06.md')).isFile());
-  assert.match(plan, /retry and failure contract/);
-  assert.match(plan, /bounded timeout.*release owned timers on every exit/);
 
   assert.match(index, /\[External call or integration\]\(ERR-03\.md\)/);
   assert.match(index, /retry and failure contract.*stalled call/);
@@ -1064,11 +1046,6 @@ test('AC-143: --for-implementation returns the extended JSON contract', () => {
     assert.match(data03.check, /trace source reads through reused helpers/i);
     assert.match(data03.check, /default and maximum cap/i);
 
-    const skill = readText(path.join(PACKAGE_ROOT, 'skills', 'faber-standards', 'SKILL.md'));
-    assert.match(skill, /resolve\.mjs --root <repo-root> \[--for-implementation\]/);
-    assert.match(skill, /Do not edit code until Steps 3 and 4 are complete\./);
-    assert.match(skill, /Reusing an existing helper does not inherit an unchecked guarantee/);
-    assert.match(skill, /Distinguish reusing a helper or passing an existing test suite from observed evidence/);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

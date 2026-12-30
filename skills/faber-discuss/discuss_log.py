@@ -95,13 +95,13 @@ SEVERITIES = ("BLOCKER", "MAJOR", "MINOR")
 DECISIONS = ("CRITICAL", "MUST", "WORTH", "SKIP")
 ALLOWED_DECISIONS = {"BLOCKER": ("CRITICAL",), "MAJOR": ("MUST",), "MINOR": ("WORTH", "SKIP")}
 VALID_RULINGS = ("ACCEPT", "PARTIAL")
-# The problem families of ../faber-pr-review/review-questions.md.
+# The problem families of review-questions.md.
 FAMILIES = ("environment", "growth-cost", "interruption", "concurrency", "data-privacy", "permission-target",
             "version", "definition", "logic", "value")
 AGREEING = ("reviewer", "owner")
 OWNER_COMMENTS = "owner-comments.jsonl"
 OWNER_DECISIONS = "owner-decisions.jsonl"
-# The step that let a later problem through (../faber-pr-review/decision-summary.md).
+# The step that let a later problem through (decision-summary.md).
 MISSED_AT = ("models-missed", "summary-left-out", "shown-accepted", "not-knowable", "implementation-departed", "unknown")
 LOOP_SKILLS = ("faber-new-feature", "faber-discuss", "faber-pr-review", "faber-pr-review-and-fix")
 PHASES = ("both", "discuss", "spec", "review-fix")

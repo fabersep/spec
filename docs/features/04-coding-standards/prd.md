@@ -3,10 +3,12 @@ id: feature.coding-standards.prd
 type: prd
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-20
+last_updated: 2026-12-30
 ---
 
 # Coding Standards — Product Requirements Document (PRD)
+
+> **Short skills, 2026-12-30.** The requirements below say what a result must be. Since this date the skill text names only the goal, the order of the steps, the shared formats and the limits, and leaves the method to the model ([design guide](../../skill-design-methodology.md)). Where a requirement says that a skill must *state* a rule or repeat a check, only the result counts.
 
 > **Purpose:** Defines how `@fabersep/spec` packages, organizes, and delivers universal and stack-specific coding standards to AI coding agents without idle token overhead or external package dependencies. Verification scenarios live in `acceptance_criteria.md`.
 
@@ -335,3 +337,5 @@ For this delivery, update the guide, contributor instructions and relevant proje
 | 2026-12-19 | approval | Items in the immediately preceding 2026-12-19 waiver row | Gemini 4 Neon (medium) | none | Approved by the owner for implementation | private |
 | 2026-12-19 | waiver | FR-05 and AC-147: require a common unexcepted target for the NODE-06 companion link | Codex (GPT-6) | none | Owner waived discussion for this scoped correction to the companion link | private |
 | 2026-12-19 | approval | Items in the immediately preceding waiver row | Codex (GPT-6) | none | Approved by the owner for implementation | private |
+| 2026-12-30 | waiver | Header note; the wording that `FR-03`, `FR-06` and `FR-11`–`FR-14` ask from the skill text | Claude Opus 5.6 | none | Owner asked for short, purpose-driven skills without a discussion with a second model | private |
+| 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

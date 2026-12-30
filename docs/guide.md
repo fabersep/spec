@@ -21,7 +21,7 @@ The [README](../README.md) tells you what FaberSEP Spec is and how to start, and
 
 After `npm install -g @fabersep/spec`, running `faber-spec init` does two things:
 
-1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the templates (`templates/`), the nine `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
+1. **Stages one copy** of the package in `~/.faber/spec/`: the documentation rules (`rules/`), the coding standards (`standards/`), the templates (`templates/`), the eight `faber-*` skills (`skills/`), both plugin manifests (`plugin.json` for Antigravity, `.claude-plugin/plugin.json` for Claude Code) and a marker file `.faber-spec-meta.json` with the version and skill list.
 2. **Links each selected tool** to that copy: a plugin link for Antigravity and Claude Code. For Codex and Cursor it also stages `~/.faber/spec-skills/`, a copy of the skills whose `rules`, `templates` and `standards` link back to `~/.faber/spec/`, and links each skill there. That folder has no plugin manifest above it, so Codex lists the skills by their plain names (`faber-pr-review`, not `faber-spec:faber-pr-review`). If you keep a `.claude-plugin/plugin.json` of your own in a folder above it, such as your home folder, `init` and `status` name it, because Codex may then still add a prefix. Where the system does not allow links (for example Windows without developer mode), it copies the files instead and says `copy`; a local standards pack added later then reaches Codex and Cursor after the next `init`.
 
 Nothing is written into your project repositories, unless you ask: `faber-spec init --scaffold-agents` creates a missing `AGENTS.md` and `CLAUDE.md`, and skills write only the `docs/` files you ask them for.
@@ -40,7 +40,7 @@ Each skill finds the rules and templates next to itself (`../../rules/`, `../../
 To check that a tool really loads the plugin:
 
 ```bash
-agy plugin list                     # Antigravity: faber-spec (enabled, 0.10.0), 9 skills, 4 rules
+agy plugin list                     # Antigravity: faber-spec (enabled, 0.10.0), 8 skills, 4 rules
 claude plugin validate ~/.faber/spec  # Claude Code: lists the 9 faber-spec:* skills
 ```
 
@@ -132,7 +132,7 @@ To except a specific rule within a scope, add a `## Coding Standard Exceptions` 
 - **Read-only reviewer.** File edits and writes are denied on every reviewer CLI, with tool-specific limits: `claude` runs in plan mode with only `Read`, `Glob` and `Grep` (edits, shell, subagents and web denied); `agy` denies `write_file`, `edit_file`, `command`, MCP tools and URL access, while web search, subagents, workflows, schedules and MCP resources are forbidden only by the prompt; `codex` runs in a read-only sandbox whose shell can read and search without writing, and can read any folder your user can.
 - **Two phases.** Phase 1 discusses the design; phase 2 writes the PRD and BDD and has the reviewer check them against the decisions.
 - **Budgets.** The two phases share 500K uncached reviewer tokens by default. You can specify a different total or an optional attempt cap (`"claude opus, 3 rounds, 300K"`).
-- **Ledger.** Every prompt, reply, ruling and token count is saved outside the repository under `~/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` (with `decisions.md`, `stats.md` and `summary.md`) so owner constraints are never accidentally committed to public repositories; pass an explicit `ledger` path if you want it inside the repo.
+- **Ledger.** Every prompt, reply, ruling and token count is saved outside the repository under `~/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` (with a `summary.md`) so owner constraints are never accidentally committed to public repositories; pass an explicit `ledger` path if you want it inside the repo.
 - **The end.** You get a short summary to approve with yes or no, numbered owner questions (`OQ-n`) with recommended answers, and the stats.
 - **The record.** A run that reviewed spec text appends one row to the feature PRD's **Review & Approval Record** (scope, both models, outcome, ledger reference or `private`). A behavior change reaches code only after a `done` row or your waiver, then your approval row (`rules/documentation-rules.md` §6). Small wording fixes need no discussion, and a change to an existing spec is discussed on the changed items only.
 - **Testing the skill** passes `--test`, which allows only the cheapest models (`gemini-4-hydrogen-low` / `haiku` / `gpt-6-luna`).

@@ -10,6 +10,8 @@ last_updated: 2026-12-30
 
 > **Callers, 2026-12-30:** `faber-discuss` is now the only skill that uses the shared runner and ledger. Rules below that name a `faber-pr-review` or review-and-fix caller describe code that has no shipped caller any more and will be removed with the next change to `faber-discuss`.
 
+> **Short skills, 2026-12-30.** The requirements below say what a result must be. Since this date the skill text names only the goal, the order of the steps, the shared formats and the limits, and leaves the method to the model ([design guide](../../skill-design-methodology.md)). Where a requirement says that a skill must *state* a rule or repeat a check, only the result counts. Retired in `faber-discuss`: the delegated author session and the fixed brief headings of `FR-04`, sending the question list to the reviewer (`FR-06`), holding back the author's options and the extra round for them (`FR-07`), and the fixed order rules inside the decision summary (`FR-08`). Records, budget, snapshots and private ledgers stay as they are, in the scripts.
+
 > **Purpose:** Defines the `v0.2.x` capabilities of `@fabersep/spec`: a one-command interactive CLI installer supporting Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor, plus the model-agnostic `faber-discuss` review skill. Verification scenarios live in `acceptance_criteria.md`.
 
 ---
@@ -337,4 +339,6 @@ flowchart TD
 | 2026-12-29 | discussion | `FR-05` (`CRITICAL`); `AC-142`, `AC-250` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
 | 2026-12-29 | approval | items of the preceding 2026-12-29 discussion row | owner | none | Approved by the owner for implementation | private |
 | 2026-12-30 | waiver | Note on the callers of the shared runner; `AC-105`, `AC-159`; the review callers in `AC-190` | Claude Opus 5.6 | none | Owner asked for the short review skill without a discussion with a second model | private |
+| 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-30 | waiver | Header note; `FR-04`, `FR-06`, `FR-07`, `FR-08` as named there; `AC-33`, `AC-34`, `AC-35`, `AC-36`, `AC-42`, `AC-43`, `AC-49`, `AC-148`, `AC-149`, `AC-171`, `AC-196`, `AC-205`, `AC-219`, `AC-220`, `AC-222`, `AC-242` | Claude Opus 5.6 | none | Owner asked for short, purpose-driven skills without a discussion with a second model | private |
 | 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

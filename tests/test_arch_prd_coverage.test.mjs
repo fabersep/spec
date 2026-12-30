@@ -46,26 +46,8 @@ test('AC-34 / AC-35: architecture tables name the component stack and the comman
   assert.deepEqual(numbers, numbers.map((_, i) => i + 1));
 });
 
-test('AC-33: faber-init-arch lists every runtime component before covering them', () => {
-  const skill = read('skills/faber-init-arch/SKILL.md');
-  const list = skill.indexOf('List the runtime components first');
-  const cover = skill.indexOf('Cover each component');
-  assert.ok(list > 0 && cover > list);
-});
-
-test('AC-34: faber-init-arch covers entry, start, storage, commands and one flow per component', () => {
-  const skill = read('skills/faber-init-arch/SKILL.md');
-  for (const item of [
-    'entry point, how it starts', 'startup modes and coordination (flags, locks, child processes and worker types)',
-    'stack (framework, ORM or driver, state management or dependency injection', 'storage it reads or writes',
-    'install, build, start and test commands', 'at least one traced end-to-end flow',
-  ]) {
-    assert.ok(skill.includes(item), item);
-  }
-});
-
-test('AC-35: skill and template agree on working directory and shared command format', () => {
-  for (const file of ['skills/faber-init-arch/SKILL.md', 'templates/architecture.md']) {
+test('AC-35: the template fixes the working directory and shared command format', () => {
+  for (const file of ['templates/architecture.md']) {
     const document = read(file);
     assert.match(document, /repository-relative working directory \(`\.` for (?:the repository )?root\)/);
     assert.match(document, /one component and operation per row/i);
@@ -73,15 +55,12 @@ test('AC-35: skill and template agree on working directory and shared command fo
   }
 });
 
-test('AC-50: split-guide instructions retain the index, tables and cross-component flows', () => {
-  for (const file of ['skills/faber-init-arch/SKILL.md', 'templates/architecture.md']) {
+test('AC-50: the template retains the index, tables and cross-component flows', () => {
+  for (const file of ['templates/architecture.md']) {
     const document = read(file);
     assert.match(document, /(?:linked document|Link large components).*docs\/architecture\//);
     assert.match(document, /(?:Runtime Components and Build, Run & Test tables|Keep this table).*cross-component flows.*main guide/);
   }
-  const skill = read('skills/faber-init-arch/SKILL.md');
-  assert.match(skill, /component or category.*about 150 lines.*about 500 lines/);
-  assert.match(skill, /each detail document's link, covered IDs and three to five key facts in the main guide/);
 });
 
 test('AC-51: architecture concern rows cover infrastructure', () => {
@@ -150,64 +129,11 @@ test('FR-07: template puts local-template overflow and inapplicable concerns bef
   assert.match(template, /^## Further Concerns\n[\s\S]*?^## Not Applicable Concerns\n[\s\S]*?^\| ID \| Concern \| Components \| Reason \|\n[\s\S]*?^## Review & Approval Record$/m);
 });
 
-test('FR-08: skill loads the catalog before writing and requires a self-check summary', () => {
-  const skill = read('skills/faber-init-arch/SKILL.md');
-  assert.match(skill, /Catalog: `\.\.\/\.\.\/rules\/architecture-concerns\.md`.*`~\/\.faber\/spec\/rules\/architecture-concerns\.md`.*stop before writing any files/);
-  assert.match(skill, /^## 5\. Self-check and report$/m);
-  assert.match(skill, /List checked IDs, IDs filled during the self-check .* unchecked categories and IDs/);
-});
-
-test('AC-52: init-prd checks README and FAQ limitations and cites confirmed Non-Goals', () => {
-  const skill = read('skills/faber-init-master-prd/SKILL.md');
-  assert.match(skill, /Read `README\.md`, the FAQ/);
-  assert.match(skill, /numbered Non-Goals marked `None` when confirmed/);
-  assert.match(skill, /State the absent capability, source and relevant places checked together/);
-});
-
-test('AC-53: extract-features quotes assertions while checking and ships file plus test name', () => {
-  const skill = read('skills/faber-extract-features/SKILL.md');
-  assert.match(skill, /quote an actual assertion from that test for each `THEN` outcome/);
-  assert.match(skill, /leave the row `Pending`/);
-  assert.match(skill, /repository-relative test file and exact test name as separate code spans.*without line numbers or the working quotes/);
-});
-
 test('AC-39: shared libraries are module boundaries, not components', () => {
   assert.match(read('skills/faber-init-arch/SKILL.md'), /Shared libraries are module boundaries, not components/);
 });
 
-test('AC-37 / AC-46: faber-init-arch uses None with places checked, N/A with reason, GAP-XX when evidence is short', () => {
-  const skill = read('skills/faber-init-arch/SKILL.md');
-  assert.match(skill, /a missing command is `None` \(say where you checked\) or `N\/A` \(one-line reason\)/i);
-  assert.match(skill, /`GAP-XX` when the evidence is not enough/);
-});
-
-test('AC-45 / AC-38: faber-init-master-prd fills Checked Concerns from implied concerns and not in greenfield', () => {
-  const skill = read('skills/faber-init-master-prd/SKILL.md');
-  assert.match(skill, /Check the concerns implied by the product's scope, interfaces and dependencies/);
-  assert.match(skill, /In greenfield mode the absence of code is not evidence/);
-});
-
-test('AC-122: Master PRD concern rows require evidence of relevance or a fixed template row', () => {
-  const skill = read('skills/faber-init-master-prd/SKILL.md');
-  assert.match(skill, /For each inferred row, name the exact source and the product signal/);
-  assert.match(skill, /Omit inferred concerns without a product signal, even as `N\/A`/);
-  assert.match(skill, /Use `N\/A` for a named fixed concern that does not apply/);
-  assert.match(skill, /scan the saved Checked Concerns table's Mark column for `N\/A` and remove every such row/);
-});
-
 test('AC-21: the Master PRD concern table starts directly after its heading', () => {
   const template = read('templates/master-prd.md');
-  const skill = read('skills/faber-init-master-prd/SKILL.md');
   assert.match(template, /^### Checked Concerns\n\n\| Concern \| Mark \| Evidence or Reason \|$/m);
-  assert.match(skill, /Compare the saved draft against the selected template/);
-  assert.match(skill, /Remove any copied writer instruction, including blockquotes, notes, or text above tables/);
-});
-
-test('AC-124: Master PRD refresh checks the existing heading list and order', () => {
-  const skill = read('skills/faber-init-master-prd/SKILL.md');
-  assert.match(skill, /Preserve its heading list and order, and update only affected sections/);
-  assert.match(skill, /Do not add sections to match the selected template/);
-  assert.match(skill, /This includes subheadings and template tables the saved document does not contain/);
-  assert.match(skill, /compare the saved headings with the original headings at every Markdown heading level/);
-  assert.match(skill, /A source that only corroborates an existing claim belongs in the summary/);
 });

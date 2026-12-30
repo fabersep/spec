@@ -22,7 +22,7 @@ It is like fitting modern uPVC windows to a Victorian house: great windows, wron
   <img src="docs/assets/spec-building.svg" alt="FaberSEP Spec drawn as a Victorian house. The Master PRD is the foundation, the architecture document is the skeleton, and a new feature is a window that fits. A second model gives a second opinion on the plan, 59 coding standards are the building code, and the pull request review is the final inspection." width="840">
 </p>
 
-**[Quick start](#quick-start)** · **[See a real review without installing](docs/examples/invite-expiry.md)** · **[59 coding standards & sources](docs/standards/SOURCES.md)** · [All 9 skills](#all-9-skills-at-a-glance) · [Benchmarks](docs/benchmarks.md) · [FAQ](docs/faq.md)
+**[Quick start](#quick-start)** · **[See a real review without installing](docs/examples/invite-expiry.md)** · **[59 coding standards & sources](docs/standards/SOURCES.md)** · [All 8 skills](#all-8-skills-at-a-glance) · [Benchmarks](docs/benchmarks.md) · [FAQ](docs/faq.md)
 
 ---
 
@@ -62,7 +62,7 @@ See **[Why FaberSEP Spec?](docs/why-faber-spec.md)** for full comparisons and wh
 
 ---
 
-## All 9 skills at a glance
+## All 8 skills at a glance
 
 Jump to any skill below, or see the [full skill reference](docs/skills/README.md):
 

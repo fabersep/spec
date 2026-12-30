@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-20
+last_updated: 2026-12-30
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -137,7 +137,7 @@ last_updated: 2026-12-20
 | `AC-119` | `FR-14` | Verification | A project without BDD retains its workflow | `Pending` |
 | `AC-120` | `FR-14` | Verification | A missing test is reported | `Pending` |
 | `AC-121` | `FR-14` | Verification | An ambiguous scenario is reported | `Pending` |
-| `AC-122` | `FR-06` | Verification | Reused behavior is checked at the relevant operation | `Pending` (partial: `test_coding_standards.test.mjs: AC-122` checks the wording; [live check](../../testing/results/2026-12-17-standards-verification-luna-low.md#customer-list-pass-with-a-reporting-gap) bounded the reads but reported no measured count) |
+| `AC-122` | `FR-06` | Verification | Reused behavior is checked at the relevant operation | `Pending` (partial: [live check](../../testing/results/2026-12-17-standards-verification-luna-low.md#customer-list-pass-with-a-reporting-gap) bounded the reads but reported no measured count) |
 | `AC-123` | `FR-11` | Architecture consumption | Split architecture links lead from Section 3 to component detail rows before editing | `Pending` |
 | `AC-124` | `FR-11` | Architecture consumption | An `Explicit requirement` stays binding in scope while a documented exception stays scoped | `Pending` |
 | `AC-125` | `FR-11` | Architecture consumption | A departure from a `Scoped default` records a rationale in a reviewable location | `Pending` |

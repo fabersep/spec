@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-28
+last_updated: 2026-12-30
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -39,7 +39,7 @@ last_updated: 2026-12-28
 | `AC-21` | `FR-02` | Placeholder Rule | A generated document contains no template example rows or unbracketed template instruction prose | `Pending` |
 | `AC-22` | `FR-04` | Feature Extraction | `faber-extract-features` stops to confirm slices when discovered boundaries are ambiguous | `Pending` |
 | `AC-23` | `FR-04` | Feature Extraction | `faber-extract-features` proceeds directly without stopping when ≤6 clear new slices are found or full extraction was explicitly requested | `Pending` |
-| `AC-24` | `FR-05` | Absent Concerns | Documentation rules define `None` (with where checked), `N/A` (with reason) and `GAP-XX` (unverified) as the one notation for absent concerns | `Verified` (`tests/test_wave1_doc_fixes.test.mjs`) |
+| `AC-24` | `FR-05` | Absent Concerns | Documentation rules define `None` (with where checked), `N/A` (with reason) and `GAP-XX` (unverified) as the one notation for absent concerns | `Verified` (`tests/test_short_skills.test.mjs`) |
 | `AC-25` | `FR-05` | Absent Concerns | A concern relevant to the project but absent from the code is marked `None` with where it was checked in the generated document | `Pending` |
 | `AC-26` | `FR-05` | Absent Concerns | The Master PRD template has a Checked Concerns table | `Verified` (`tests/test_arch_prd_coverage.test.mjs`) |
 | `AC-27` | `FR-02` | Placeholder Rule | The feature PRD template shows the target release as a placeholder, not a literal version | `Verified` (`tests/test_wave1_doc_fixes.test.mjs`) |
@@ -142,7 +142,7 @@ last_updated: 2026-12-28
 | `AC-125` | `FR-12` | Skill Discovery | Fresh installations expose the Master PRD skill under its new name only | `Verified` (`tests/test_installer.test.mjs` · `Feature 01 AC-125–AC-127: Master PRD rename replaces managed entries and preserves an independent skill`) |
 | `AC-126` | `FR-12` | Managed Upgrade | Upgrading replaces the retired managed skill entry | `Verified` (`tests/test_installer.test.mjs` · `Feature 01 AC-125–AC-127: Master PRD rename replaces managed entries and preserves an independent skill`) |
 | `AC-127` | `FR-12` | Independent Install | Upgrading preserves an independently installed entry under the retired name | `Verified` (`tests/test_installer.test.mjs` · `Feature 01 AC-125–AC-127: Master PRD rename replaces managed entries and preserves an independent skill`) |
-| `AC-128` | `FR-13` | Shared PRD Rules | Both skill definitions point to the same PRD authoring rules | `Verified` (`tests/test_skills_audit_behavior.test.mjs` · `Feature 01 AC-128: both PRD writers use one set of shared authoring rules`) |
+| `AC-128` | `FR-13` | Shared PRD Rules | Both skill definitions point to the same PRD authoring rules | `Pending` |
 | `AC-129` | `FR-13` | Feature Input Preflight | An unreadable selected BDD template blocks all feature spec writes | `Pending` |
 | `AC-130` | `FR-13` | PRD Template Override | Each writer follows the layout of its own local PRD template | `Pending` |
 | `AC-131` | `FR-04` | Feature Extraction | One cohesive capability | `Pending` |
