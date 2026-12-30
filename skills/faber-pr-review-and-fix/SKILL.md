@@ -34,13 +34,13 @@ Resolve relative to this `SKILL.md` (`../..`), falling back to `~/.faber/spec/` 
 | Option | Default | Rule |
 | :--- | :--- | :--- |
 | `target` | Current local branch vs merge-base with default branch | PR number/URL, local branch or commit range, or `working-tree` |
-| `engine_mode` | `standalone` | `standalone` (no external CLI) or `cross-model` (read-only external reviewer) |
+| `engine_mode` | `standalone` | `standalone` (no external CLI) or `cross-model` (read-only external reviewer), chosen as in `faber-pr-review`: another model named by the user means `cross-model` |
 | `debate_rounds` | `5` in `cross-model`, `0` in `standalone` | Cap on alignment rounds for disputed findings |
 | `max_fix_cycles` | `5` | Cap on fix + verify cycles |
 | `confidence` | `80` | As in `faber-pr-review` |
 | `cli` / `model` | Opposite vendor CLI (`codex` when the user names it); `opus` / `gemini-4-neon-medium` / `gpt-6-sol` | `cross-model` only; `--test` restricts to cheapest models |
 | `budget` | `500000` uncached tokens | One budget for review, debate, and verification together |
-| `second_turn` | `on` | As in `faber-pr-review` |
+| `second_turn` | `off` | As in `faber-pr-review`: `on` only when the user asks for it |
 | `ledger` | One new folder per run | Path from `python3 <discuss_log_path> new-ledger --repo <repo_root> --target <target> --fix`; created owner-only by `init` |
 
 For an explicit continuation, accept `faber-pr-review-and-fix continue <ledger>` and use the saved target and options. Arguments may come in any order or as natural language. Before starting, print **one line**: resolved target, base/head SHAs (or `working-tree (no head commit hash)`), and every option above.
@@ -73,7 +73,7 @@ For an explicit continuation, accept `faber-pr-review-and-fix continue <ledger>`
 
 ## Step 4: Review Pass (phase 1)
 
-Follow `faber-pr-review` Steps 3 to 5 (three turns in this conversation, then `after-the-turns.md` Step 5) and Step 7 items 2 to 4 yourself, with `action=review`, `output=compact`, `worktree=<owned worktree>`, `ledger=<this ledger>`, and the options from Step 2. In particular:
+Follow `faber-pr-review` Steps 3 to 5 (the turns in this conversation, then `after-the-turns.md` Step 5) and Step 7 items 2 to 4 yourself, with `action=review`, `output=compact`, `worktree=<owned worktree>`, `ledger=<this ledger>`, and the options from Step 2. In particular:
 - Base-commit trust boundary, untrusted-data delimiters, turn helper, disk verification, confidence rubric, strict verdict precedence: unchanged.
 - **Secret pause (`cross-model`):** scan the full input and outgoing packet. Honor `secrets_detected` from the working-tree capture, including new files and link text. The reviewer can read the original checkout even when the packet is filtered. If a secret is found, mask it and wait for explicit confirmation before **any** external call (recommend `standalone`).
 - Use the checkpoint helper for every external reviewer launch (phase 1 for review, phase 2 for debate, phase 3 for verification):

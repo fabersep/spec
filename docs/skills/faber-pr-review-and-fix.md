@@ -52,7 +52,7 @@ Before fixing a commit target, the skill requires Git to confirm the reviewed co
 | `confidence` | `80` | `0–100` | As in `faber-pr-review`. |
 | `cli` / `model` | Opposite vendor; `opus` / `gemini-4-neon-medium` | As in `faber-pr-review` | `cross-model` only. |
 | `budget` | `500000` | Uncached tokens | **One** budget for review, debate, and verification together. |
-| `second_turn` | `on` | `on`, `off` | As in `faber-pr-review`. |
+| `second_turn` | `off` | `on`, `off` | As in `faber-pr-review`. |
 | `ledger` | `~/.faber/reviews/<owner-repository>/YYYY-MM-DD-<target>-fix-<unique>/` | Any path | One `0700` ledger for the whole run. |
 
 ---

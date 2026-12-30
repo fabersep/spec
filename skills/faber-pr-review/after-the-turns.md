@@ -89,7 +89,7 @@ Steps 5 to 7 of `faber-pr-review`, read only when `review_turns.py` says that al
    - **Missing-Discussion Note** (advisory, if any)
    - **Existing Debt** (untouched lines, non-blocking)
    - **Uncovered / Truncated Files** & **Rule Conflicts** (if any)
-   - **What Was Run** (built and tried, or why not; entry points and failure cases left untried; the three turns, and which of them you made in place of the reviewer)
+   - **What Was Run** (built and tried, or why not; entry points and failure cases left untried; the turns, and which of them you made in place of the reviewer)
    - **Checks Status** (ran with counts, or `checks skipped` with exact reason)
    - **Ledger Path** (report reviewer, author and main-context usage separately where available; use `unknown` for missing measurements)
 6. **Remote PR Comment Export:** Never post a comment unless the user explicitly asks. When asked, display the full secret-redacted Markdown comment preview first and post (`gh` / `glab` / `az`) **only** after explicit user confirmation.

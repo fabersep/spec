@@ -93,7 +93,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Ar
 
 <!-- Center Column: Five-Axis Review -->
 <rect class="card-accent" x="306" y="56" width="308" height="294" rx="12"/>
-<text class="h2 accent" x="322" y="82">Three Turns, One Conversation</text>
+<text class="h2 accent" x="322" y="82">One Question at a Time</text>
 <text class="xs muted" x="322" y="100">Runs in your active agent or a read-only external CLI</text>
 
 <rect class="row" x="322" y="114" width="276" height="64" rx="8"/>
@@ -101,7 +101,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Ar
 <text class="xs muted" x="334" y="162">Real defects, found in its own way</text>
 
 <rect class="row" x="322" y="190" width="276" height="64" rx="8"/>
-<text class="sm" x="334" y="217" font-weight="700">2. Six more angles</text>
+<text class="sm" x="334" y="217" font-weight="700">2. Six more angles (on request)</text>
 <text class="xs muted" x="334" y="238">Privacy, special input, honesty, order, growth</text>
 
 <rect class="row" x="322" y="266" width="276" height="64" rx="8"/>

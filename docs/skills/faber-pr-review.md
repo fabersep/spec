@@ -1,6 +1,6 @@
 # `faber-pr-review` — Spec-Aware Deep Pull Request Review
 
-Run an evidence-verified review in three turns of a pull request, local branch, commit range, or uncommitted working tree — either locally inside your active AI tool (`standalone`, default) or with a strictly read-only external reviewer CLI (`cross-model`).
+Run an evidence-verified review of a pull request, local branch, commit range, or uncommitted working tree — either locally inside your active AI tool (`standalone`, default) or with a strictly read-only external reviewer CLI (`cross-model`).
 
 - **Invocation:** Runs **only** when you explicitly ask for `faber-pr-review` or `/faber-pr-review` (never unprompted).
 - **Prerequisites:**
@@ -121,7 +121,7 @@ Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 | `action` | `review` | `review`, `fix` | `review`: read-only; the report ends by asking whether to fix the required findings (`CRITICAL` and `MUST`) or the required and the `WORTH` findings, and edits nothing before your answer. `fix`: patches only disk-verified technical `BLOCKER`/`MAJOR` findings in the working tree (refuses closed/merged PRs or lagging `HEAD`). |
 | `verify` | `on` (when `action=fix` edits files) | `on`, `off` | `on`: runs 1 short verification pass on the pure fix diff (hard cap: 2 passes total). `off`: stops after applying fixes and running confirmed checks. |
 | `output` | `full` | `full`, `compact` | `full`: the nine-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, the Missing-Discussion Note (if any), uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode, plus one line per `WORTH` finding, the `SKIP` count, every lowered finding, what was run and left untried, and which review turns were done and by whom. Other `MINOR` details, `Existing Debt`, and prose stay in `summary.md`. |
-| `second_turn` | `on` | `on`, `off` | `off` leaves out the second of the three review turns, which looks at the change from six more angles. It is cheaper and finds less. |
+| `second_turn` | `off` | `on`, `off` | `on` adds a turn that looks at the change from six more angles. You can also just say "do the second turn too". It costs more and can find defects that the first turn missed. |
 | `confidence` | `80` | Integer `0–100` | Minimum post-verification confidence score for the primary actionable list. Low-confidence `BLOCKER` or `security` findings are **never** dropped — they move to **Unconfirmed (Manual Check)**. |
 | `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy`, `codex` | Used only when `engine_mode=cross-model` (`codex` when named or when a `gpt-6-*` model is chosen). |
 | `model` | `opus` (`claude`), `gemini-4-neon-medium` (`agy`) or `gpt-6-sol` (`codex`) | Any model accepted by the chosen CLI | Used only when `engine_mode=cross-model`. With `--test`, only `haiku` / `gemini-4-hydrogen-low` / `gpt-6-luna` are allowed. |
@@ -156,7 +156,7 @@ flowchart TD
     J -->|No| M["6. Cleanup worktree/ref,<br/>write 0700 ledger & report"]
     H --> T1["Turn 1: free review"]
     I --> T1
-    T1 --> T2["Turn 2: six more angles, only new findings"]
+    T1 --> T2["Turn 2, only when you ask for it:<br/>six more angles, only new findings"]
     T2 --> T3["Turn 3: does it fit the project's documents?<br/>Then one list"]
     T3 --> Q["4. Disk verification and probes"]
     Q --> K["Confidence Rubric, Secret Redaction<br/>& Verdict"]
@@ -180,10 +180,10 @@ flowchart TD
    - Apply explicit base repository rules first, followed by base specs and accepted ADRs, evidenced architecture guidance, consistent conventions, then general heuristics. The ledger identifies optional sources that were absent and any conflicts found.
    - Diff content, PR titles, and commit messages are wrapped as untrusted data (prompt-injection defense).
    - A pre-review secret scan masks known secret patterns before sending packets or writing ledger files. In `cross-model` mode, if a secret is detected, the skill warns that the external vendor can read worktree files and pauses for confirmation (recommending `standalone`).
-3. **Pass 1 — Three Turns in One Conversation:**
+3. **Pass 1 — One Conversation, One Question at a Time:**
    A review that asks everything at once finds less. So a helper (`review_turns.py`) hands out one question at a time, and only when the list of the turn before is saved. The turns follow each other in one conversation, so what was read stays in the cache:
    1. **Free review.** Your agent (or the external reviewer) looks for real defects in its own way.
-   2. **Six more angles.** Privacy and permission, ordinary but special input, honesty of the answer, order and state, regression, growth and tests. Only new findings.
+   2. **Six more angles, only when you ask for it** (`second_turn=on`). Privacy and permission, ordinary but special input, honesty of the answer, order and state, regression, growth and tests. Only new findings.
    3. **Does it fit the project?** It reads the repository instructions, the specs of the feature, the related architecture and decisions, and the flow map if there is one, all from the base commit. Then it makes one list of all findings and gives each an axis (`spec`, `correctness`, `security`, `architecture`, `tests`) and a severity. A project without such documents only gets the list.
 
    Every finding has a number, and a record that loses one is refused. In `cross-model` mode, when the reviewer stops after the first turn (time, budget, a lost conversation), your agent finishes the remaining turns; the report says so and lists what your agent alone rated as minor, dropped or set aside as existing debt. A clearly simpler way to the same result is a finding too; one that needs a redesign becomes a question for you and is never part of "fix all".

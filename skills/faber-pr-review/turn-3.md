@@ -39,7 +39,7 @@ Before you go on, write `## Checked`: one line for each requirement, criterion, 
 
 ## 3. One list
 
-Bring all findings of the three turns together. One defect per row; findings with the same cause and the same fix are one row that names every place. Give each row its numbers (such as `T1-2, T2-1`), its axis and its severity.
+Bring all findings of all turns together. One defect per row; findings with the same cause and the same fix are one row that names every place. Give each row its numbers (such as `T1-2, T2-1`), its axis and its severity.
 
 - **Axis:** `spec`, `correctness`, `security`, `architecture` or `tests`.
 - `BLOCKER`: in ordinary use a security or privacy hole, a crash of a core function, or an answer that silently says all is well or shows outdated results.

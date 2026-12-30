@@ -70,7 +70,7 @@ class HandingOut(Turns):
         self.refused("no finding in this list", review_turns.save, self.ledger, 1, "All good, I think.")
         self.assertIn("in your own way", review_turns.show(self.ledger))
 
-    def test_feature03_AC150_an_empty_first_turn_is_followed_by_the_second(self) -> None:
+    def test_an_empty_first_turn_is_followed_by_the_second(self) -> None:
         self.start()
         self.assertIn("Second turn", self.save(1))
 
@@ -81,6 +81,13 @@ class HandingOut(Turns):
         self.assertIn("- T1-1 Crashes", text)
         for word in ("BLOCKER", "axis", "review-questions", "acceptance"):
             self.assertNotIn(word, text)
+
+    def test_feature03_AC185_AC150_the_second_turn_is_off_by_default(self) -> None:
+        self.assertEqual(self.cli("start", self.ledger, "--engine-mode", "standalone")[0], 0)
+        self.assertIn("Third turn", self.save(1))
+        turns = {number: {"status": "done"} for number in "123"}
+        errors = review_result._turn_errors(self.ledger, {"turns": turns, "candidates": []})
+        self.assertIn("turns.2 says done, but the saved turn is off", errors)
 
     def test_feature03_AC126_the_second_turn_can_be_switched_off(self) -> None:
         self.start(second_turn="off")
@@ -185,7 +192,7 @@ class HandingOut(Turns):
     def test_the_command_line_runs_a_review(self) -> None:
         listed = self.ledger / "list.md"
         listed.write_text("NOTHING FOUND\n")
-        self.assertIn("in your own way", self.cli("start", self.ledger, "--engine-mode", "standalone")[1])
+        self.assertIn("in your own way", self.cli("start", self.ledger, "--engine-mode", "standalone", "--second-turn", "on")[1])
         code, text = self.cli("save", self.ledger, "--turn", 1, "--from", "")
         self.assertEqual((code, "left out" in text), (1, False))
         self.assertIn("Second turn", self.cli("save", self.ledger, "--turn", 1, "--from", listed)[1])

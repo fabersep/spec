@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Hand out the three questions of one review, one at a time, and keep the list of each turn.
+"""Hand out the questions of one review, one at a time, and keep the list of each turn.
 
   review_turns.py start <ledger> --engine-mode standalone|cross-model [--second-turn on|off] [--run ID]
-      Begin the turns of this review and print the text of the first one. While no turn is saved, a cross-model
+      Begin the turns of this review and print the text of the first one. The second turn is off by default. While no turn is saved, a cross-model
       review can start again as standalone.
   review_turns.py save <ledger> --turn N --from FILE|- [--by author|reviewer] [--run ID]
       Save the list of the pending turn, number its findings (T1-1, T1-2, ...) and print the next text.
@@ -183,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     begin = sub.add_parser("start")
     begin.add_argument("--engine-mode", choices=MODES, required=True)
-    begin.add_argument("--second-turn", choices=("on", "off"), default="on")
+    begin.add_argument("--second-turn", choices=("on", "off"), default="off")
     keep = sub.add_parser("save")
     keep.add_argument("--turn", type=int, choices=(1, 2, 3), required=True)
     source = keep.add_mutually_exclusive_group(required=True)

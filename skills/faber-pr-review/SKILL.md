@@ -1,6 +1,6 @@
 ---
 name: faber-pr-review
-description: Deep review of a pull request, local branch or working tree in three turns of one conversation, started only when the user explicitly requests it ("faber-pr-review", /faber-pr-review). The first turn is a free review; a helper hands out the next two. Runs standalone (default) or with a read-only external reviewer (cross-model), verifies every finding on disk, tries the change in a throwaway copy, redacts secrets, writes an out-of-repo ledger under ~/.faber/reviews/ with a machine-readable result.json handoff file, prints a full or compact (output=compact) report, and optionally applies surgical fixes with bounded 1+1 verification.
+description: Deep review of a pull request, local branch or working tree in one conversation, one question at a time, started only when the user explicitly requests it ("faber-pr-review", /faber-pr-review). The first turn is a free review; a helper hands out what comes next. Runs standalone (default) or with a read-only external reviewer (cross-model), verifies every finding on disk, tries the change in a throwaway copy, redacts secrets, writes an out-of-repo ledger under ~/.faber/reviews/ with a machine-readable result.json handoff file, prints a full or compact (output=compact) report, and optionally applies surgical fixes with bounded 1+1 verification.
 ---
 
 # faber-pr-review — Spec-Aware Deep Pull Request Review
@@ -15,7 +15,7 @@ Run an evidence-verified deep review of a pull request, local branch, or explici
 - Never post comments to a remote Git host (`gh`, `glab`, `az`) without an explicit user request, full secret-redacted preview, and confirmation.
 - Never loop beyond **2 passes total** (1 review pass of at most three turns + at most 1 short verification pass after fixes).
 - Respond to the user in the user's language; write ledger files, review packets, and PR comment previews in English.
-- **One question at a time:** the review has three turns. In `standalone` mode do not open `turn-1.md`, `turn-2.md`, `turn-3.md`, `after-the-turns.md` or the source of `review_turns.py`; the helper prints each text when its turn comes. The first turn works best when you do not know what comes later.
+- **One question at a time:** the review has more than one turn. In `standalone` mode do not open `turn-1.md`, `turn-2.md`, `turn-3.md`, `after-the-turns.md` or the source of `review_turns.py`; the helper prints each text when its turn comes. The first turn works best when you do not know what comes later.
 - **Testing the skill itself (`cross-model`):** always pass `--test` to `discuss_round.py` so only the cheapest test models are allowed (`gemini-4-hydrogen-low` for `agy`, `haiku` for `claude`, `gpt-6-luna` for `codex`).
 
 ---
@@ -38,11 +38,11 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 | Option | Default | Rule |
 | :--- | :--- | :--- |
 | `target` | Current local branch vs merge-base with default branch | Accepts PR number/URL, local branch or commit range, or explicit `working-tree` |
-| `engine_mode` | `standalone` | `standalone` (active agent, zero external CLI) or `cross-model` (read-only external CLI) |
+| `engine_mode` | `standalone` | `standalone`: the model of this session reviews, zero external CLI. When the user names another model or CLI for the review, use `cross-model` (read-only external CLI) with that one, without a further option. Naming the current model changes nothing |
 | `action` | `review` | `review` (strictly read-only) or `fix` (surgical patches for the verified required findings) |
 | `verify` | `on` (when `action=fix` edits files) | `on` (1 short verification pass on pure fix diff, hard cap 2 passes total) or `off` |
 | `output` | `full` | `full` or `compact` (actionable findings only); both write the same ledger and `result.json` |
-| `second_turn` | `on` | `on` or `off` (leaves the second turn out) |
+| `second_turn` | `off` | `on` only when the user asks for it, also in plain words such as "do the second turn too". Never suggest it or ask about it |
 | `confidence` | `80` | Minimum final confidence score (`0–100`) for primary actionable findings |
 | `cli` / `model` / `budget` | Opposite vendor CLI (`claude` or `agy`; `codex` when the user names it), default model (`opus` / `gemini-4-neon-medium` / `gpt-6-sol`), `300000` uncached tokens | Used only when `engine_mode=cross-model`; `--test` restricts to cheapest test models |
 | `ledger` | One new folder per run under `${FABER_USER_HOME:-~}/.faber/reviews/` | Get the path with `python3 <discuss_log_path> new-ledger --repo <repo_root> --target <target>`; never build it yourself. Out-of-repo; in-repo path only on explicit user request. Before the first write run `python3 <discuss_log_path> prepare <ledger> --kind pr-review` and keep the printed **run ID**: pass it as `--run <id>` to every `discuss_log.py`, `review_turns.py`, `review_result.py record`/`write`, `probe.py run` and `discuss_round.py` call. The folder of another review is refused (exit `3`): take a new path. Only when the user asks to continue a named review, add `--continue` (a review from before ledger markers also needs `--target <target> --base <sha> --head <sha>`). A caller (such as `faber-pr-review-and-fix`) passes its own ledger and run ID; then skip `prepare`. |
@@ -93,7 +93,7 @@ Resolve paths relative to this `SKILL.md` (`../..`), falling back to `~/.faber/s
 
 ---
 
-## Step 4: Three Turns in One Conversation
+## Step 4: The Turns, in One Conversation
 
 Start with `python3 <review_turns_path> start <ledger> --engine-mode <mode> --second-turn on|off --run <id>`. It prints the first question. Do what it asks, write the list to a file in the ledger, and hand it in:
 ```bash
