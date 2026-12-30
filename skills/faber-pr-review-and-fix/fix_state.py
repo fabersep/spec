@@ -294,8 +294,10 @@ def launch(args, ledger):
         command.extend(["--conversation", args.conversation])
     if args.run:
         command.extend(["--run", args.run])
-    if args.phase in (1, 3):
+    if args.phase == 3:
         command.extend(["--verdicts", "APPROVE,REQUEST_CHANGES,NEEDS_DECISION"])
+    elif args.phase == 1:  # A review turn; the verdict comes from the record.
+        command.extend(["--verdicts", "DONE"])
     if options.get("test"):
         command.append("--test")
         if options["cli"] in ("codex", "claude"):

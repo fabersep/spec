@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+// The review skill hands out its later parts step by step; its rules live in all of these files.
+const readReview = () => ['SKILL.md', 'turn-3.md', 'cross-model.md', 'after-the-turns.md'].map((file) => read(`skills/faber-pr-review/${file}`)).join('\n');
 
 test('F-1 (01 AC-10/16/17): faber-init-arch and faber-init-master-prd separate new docs from refresh status lifecycle', () => {
   for (const rel of ['skills/faber-init-arch/SKILL.md', 'skills/faber-init-master-prd/SKILL.md']) {
@@ -176,7 +178,7 @@ test('02 AC-51..55: discuss uses the shared budget without default attempt or ph
 
 test('03 AC-08, AC-11, AC-37: review consumes the base architecture contract', () => {
   const template = read('templates/architecture.md');
-  const review = read('skills/faber-pr-review/SKILL.md');
+  const review = readReview();
   assert.match(template, /\| ID \| Concern \| Status \| Approach \| Where \| Rule for New Code \|/);
   assert.match(template, /\| `ARC-25` \| Data access pattern/);
   assert.match(review, /base `Rule for New Code` rows/);
@@ -186,7 +188,7 @@ test('03 AC-08, AC-11, AC-37: review consumes the base architecture contract', (
 });
 
 test('03 AC-19, AC-38..40: review reports assumptions and reserves critical choices', () => {
-  const review = read('skills/faber-pr-review/SKILL.md');
+  const review = readReview();
   assert.match(review, /Use explicit owner decisions already in scope/);
   assert.match(review, /Pause dependent decisions and fixes while completing independent review work/);
   assert.match(review, /proposed low-risk assumptions, their reasons and effects, and ask the reviewer for a disposition/);
@@ -199,16 +201,16 @@ test('03 AC-19, AC-38..40: review reports assumptions and reserves critical choi
 });
 
 test('03 AC-36, AC-41..42: review preflights targets and preserves pinned evidence across a pause', () => {
-  const review = read('skills/faber-pr-review/SKILL.md');
+  const review = readReview();
   assert.match(review, /Stop before ledger writes or reviewer calls/);
   assert.match(review, /verify the target before reusing evidence; if changed, preserve the ledger and inspect anew/);
   assert.match(review, /same model and effort, no inherited transcript, and a compact brief/);
   assert.doesNotMatch(review, /skill-design-methodology\.md/);
-  assert.ok(review.split('\n').length <= 250);
+  assert.ok(review.split('\n').length <= 300);
 });
 
 test('03 AC-20: the ledger and compact report use the same verified actionables', () => {
-  const review = read('skills/faber-pr-review/SKILL.md');
+  const review = readReview();
   // The agreement itself is checked with fixtures in tests/test_pr_review_handoff.py (Feature 05 AC-40..AC-45).
   assert.match(review, /<review_result_path> record <ledger>/);
   assert.match(review, /which the writer derives from `verified\.json`/);
@@ -234,7 +236,7 @@ test('Feature 01 AC-15: extraction names the slices before seeking scope confirm
 });
 
 test('03 AC-67..69 and 05 AC-58: working-tree safeguards apply in both fix paths', () => {
-  const review = read('skills/faber-pr-review/SKILL.md');
+  const review = readReview();
   const fix = read('skills/faber-pr-review-and-fix/SKILL.md');
   assert.match(review, /working-tree-fingerprint .*--ledger <ledger> --review-input/);
   assert.match(review, /secrets_detected=true.*same pause/);

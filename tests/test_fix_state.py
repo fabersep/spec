@@ -182,7 +182,7 @@ class FixStateTests(unittest.TestCase):
         self.save("review")
         self.assertIn("p1-r1", self.attempt(1, 30, code=4).stdout)
         failed_files = {path: path.read_bytes() for path in self.ledger.glob("p1-r1-*")}
-        self.reply("VERDICT: REQUEST_CHANGES", 25)
+        self.reply("VERDICT: DONE", 25)
         self.prompt.write_text("Return a verdict for the proposed change.")
         self.assertIn("p1-r2", self.attempt(1, 30).stdout)
         self.assertEqual(failed_files, {path: path.read_bytes() for path in failed_files})
@@ -191,7 +191,7 @@ class FixStateTests(unittest.TestCase):
 
     def test_ac_159_fix_loop_outlasts_the_round_limit(self):
         self.save("review")
-        self.reply("VERDICT: APPROVE", 5)
+        self.reply("VERDICT: DONE", 5)
         self.attempt(1, 30)
         limit = json.loads((self.ledger / "rounds.jsonl").read_text().splitlines()[0])["timeout"]
         with mock.patch.object(fix_state.subprocess, "run", return_value=mock.Mock(returncode=0)) as run, \
@@ -205,7 +205,7 @@ class FixStateTests(unittest.TestCase):
 
     def test_ac_38_retry_spends_original_budget_across_phases(self):
         self.save("review")
-        self.reply("VERDICT: REQUEST_CHANGES", 40)
+        self.reply("VERDICT: DONE", 40)
         self.attempt(1, 50)
         self.record_fix()
         self.reply("NO VERDICT", 35)
@@ -220,7 +220,7 @@ class FixStateTests(unittest.TestCase):
         denied = self.attempt(1, 41, code=10)
         self.assertIn('"reserved_unknown": 60', denied.stdout)
         self.assertIn('"unknown": ["p1-r1"]', denied.stdout)
-        self.reply("VERDICT: APPROVE", 25)
+        self.reply("VERDICT: DONE", 25)
         self.assertIn("p1-r2", self.attempt(1, 40).stdout)
         usage = json.loads(self.cli("usage").stdout)
         self.assertEqual(usage, {"measured": 25, "reserved_unknown": 60, "unknown": ["p1-r1"], "budget": 100})
@@ -231,14 +231,14 @@ class FixStateTests(unittest.TestCase):
         partial = self.ledger / "p1-r1-reply.json"
         partial.write_bytes(b'{"usage":')
         self.assertIn('"reserved_unknown": 60', self.attempt(1, 41, code=10).stdout)
-        self.reply("VERDICT: APPROVE", 25)
+        self.reply("VERDICT: DONE", 25)
         self.assertIn("p1-r2", self.attempt(1, 40).stdout)
         self.assertEqual(partial.read_bytes(), b'{"usage":')
         self.assertIn('"measured": 25', self.cli("usage").stdout)
 
     def test_ac_105_launch_without_usage_is_reserved_once(self):
         self.save("review")
-        response = {"result": "VERDICT: APPROVE", "session_id": "fixture"}
+        response = {"result": "VERDICT: DONE", "session_id": "fixture"}
         self.reviewer.write_text(f"#!/bin/sh\nprintf '%s\\n' '{json.dumps(response)}'\n")
         self.assertIn("p1-r1", self.attempt(1, 40).stdout)
         self.assertEqual(sorted(path.name for path in self.ledger.glob("p1-r1-attempt*")), ["p1-r1-attempt.json"])

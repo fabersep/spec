@@ -11,7 +11,7 @@ Each skill body and full rulebook in `@fabersep/spec` loads only on demand (betw
 | **`faber-new-feature`** | Write a short feature PRD and acceptance examples (BDD) after talking through a feature in chat and confirming an outline | Before coding | [faber-new-feature.md](faber-new-feature.md) |
 | **`faber-discuss`** | Cross-model second-opinion design & spec review loop with a read-only external reviewer | Before coding (high-risk / complex) | [faber-discuss.md](faber-discuss.md) |
 | **`faber-standards`** | Load universal + matching stack coding standards and repo exceptions | Start of implementation | [faber-standards.md](faber-standards.md) |
-| **`faber-pr-review`** | Five-axis spec-aware PR / branch review (`standalone` or `cross-model`, `review` or `fix`, `full` or `compact` output, `result.json` handoff) | Before merging | [faber-pr-review.md](faber-pr-review.md) |
+| **`faber-pr-review`** | Three-turn PR / branch review (`standalone` or `cross-model`, `review` or `fix`, `full` or `compact` output, `result.json` handoff) | Before merging | [faber-pr-review.md](faber-pr-review.md) |
 | **`faber-pr-review-and-fix`** | Review, settle disputed findings with the second model, then fix and verify in bounded cycles; stops when nothing verified is open, a cycle makes no progress, the cycle cap is reached or the allowance runs out | Before merging (fix it for me) | [faber-pr-review-and-fix.md](faber-pr-review-and-fix.md) |
 
 See also: [Main README](../../README.md) · [How it works](../how-it-works.md) · [User Guide & CLI Reference](../guide.md)

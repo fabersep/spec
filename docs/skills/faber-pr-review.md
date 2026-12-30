@@ -1,6 +1,6 @@
 # `faber-pr-review` — Spec-Aware Deep Pull Request Review
 
-Run an evidence-verified, five-axis review of a pull request, local branch, commit range, or uncommitted working tree — either locally inside your active AI tool (`standalone`, default) or with a strictly read-only external reviewer CLI (`cross-model`).
+Run an evidence-verified review in three turns of a pull request, local branch, commit range, or uncommitted working tree — either locally inside your active AI tool (`standalone`, default) or with a strictly read-only external reviewer CLI (`cross-model`).
 
 - **Invocation:** Runs **only** when you explicitly ask for `faber-pr-review` or `/faber-pr-review` (never unprompted).
 - **Prerequisites:**
@@ -120,8 +120,8 @@ Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 | `engine_mode` | `standalone` | `standalone`, `cross-model` | `standalone`: active agent only, zero external CLI calls. `cross-model`: invokes read-only external CLI via `discuss_round.py`. |
 | `action` | `review` | `review`, `fix` | `review`: read-only; the report ends by asking whether to fix the required findings (`CRITICAL` and `MUST`) or the required and the `WORTH` findings, and edits nothing before your answer. `fix`: patches only disk-verified technical `BLOCKER`/`MAJOR` findings in the working tree (refuses closed/merged PRs or lagging `HEAD`). |
 | `verify` | `on` (when `action=fix` edits files) | `on`, `off` | `on`: runs 1 short verification pass on the pure fix diff (hard cap: 2 passes total). `off`: stops after applying fixes and running confirmed checks. |
-| `output` | `full` | `full`, `compact` | `full`: the nine-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, the Missing-Discussion Note (if any), uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode, plus one line per `WORTH` finding, the `SKIP` count every lowered finding, what was run and left untried, and whether there was a second look. Other `MINOR` details, `Existing Debt`, and prose stay in `summary.md`. |
-| `second_look` | `on` | `on`, `off` | `on`: after the first list your agent looks once more, only for what the list lacks. In `cross-model` mode this is one more reviewer round within the budget. |
+| `output` | `full` | `full`, `compact` | `full`: the nine-section report. `compact`: only the verdict, verified `BLOCKER`/`MAJOR` findings, unconfirmed `BLOCKER`/`security` items, `OQ-n`, the Missing-Discussion Note (if any), uncovered files, the ledger path (plus tokens in `cross-model`), and the post-fix status in `fix` mode, plus one line per `WORTH` finding, the `SKIP` count, every lowered finding, what was run and left untried, and which review turns were done and by whom. Other `MINOR` details, `Existing Debt`, and prose stay in `summary.md`. |
+| `second_turn` | `on` | `on`, `off` | `off` leaves out the second of the three review turns, which looks at the change from six more angles. It is cheaper and finds less. |
 | `confidence` | `80` | Integer `0–100` | Minimum post-verification confidence score for the primary actionable list. Low-confidence `BLOCKER` or `security` findings are **never** dropped — they move to **Unconfirmed (Manual Check)**. |
 | `cli` | Opposite vendor of active agent (`claude` or `agy`) | `claude`, `agy`, `codex` | Used only when `engine_mode=cross-model` (`codex` when named or when a `gpt-6-*` model is chosen). |
 | `model` | `opus` (`claude`), `gemini-4-neon-medium` (`agy`) or `gpt-6-sol` (`codex`) | Any model accepted by the chosen CLI | Used only when `engine_mode=cross-model`. With `--test`, only `haiku` / `gemini-4-hydrogen-low` / `gpt-6-luna` are allowed. |
@@ -134,7 +134,7 @@ Smoke-testing the skill itself with the cheapest test models (`--test` guard):
 ## How the Loop Works (Step-by-Step)
 
 <p align="center">
-  <img src="../assets/faber-pr-review.svg" alt="faber-pr-review five-axis review: reads base-commit rules and linked specs as the trust boundary, isolates the PR diff in a temporary worktree with secret masking, runs in standalone or cross-model mode, verifies findings on disk, and optionally applies surgical fixes with a 1+1 verification cap." width="920">
+  <img src="../assets/faber-pr-review.svg" alt="faber-pr-review: reads base-commit rules and linked specs as the trust boundary, isolates the PR diff in a temporary worktree with secret masking, runs in standalone or cross-model mode, verifies findings on disk, and optionally applies surgical fixes with a 1+1 verification cap." width="920">
 </p>
 
 `faber-pr-review` is intentionally bounded to **at most 2 passes (`1 + 1`)** — it does **not** run multi-round debate loops like `faber-discuss`.
@@ -146,18 +146,20 @@ flowchart TD
     B -->|No| C{"Remote PR, dirty local,<br/>or cross-model?"}
     C -->|Yes| D["Create temp git worktree<br/>pinned to PR ref or HEAD"]
     C -->|No| E["Inspect clean local HEAD<br/>(or explicit working-tree)"]
-    D --> F["2. Deterministic Context Collection<br/>(base-commit rules/specs, diff, callers, secret scan)"]
+    D --> F["2. Collect diff, callers and history, scan for secrets,<br/>build a throwaway copy (asks first unless trusted)"]
     E --> F
     F --> G{"engine_mode?"}
-    G -->|standalone| H["3. Pass 1 (p1-r1): Active agent<br/>5-axis review"]
-    G -->|cross-model| I["3. Pass 1 (p1-r1): Secret-masked packet<br/>-> Read-only external CLI at worktree"]
+    G -->|standalone| H["3. Pass 1: Active agent"]
+    G -->|cross-model| I["3. Pass 1 (p1-r1 to p1-r3): Secret-masked packet<br/>-> Read-only external CLI at worktree"]
     I -->|CLI / quota / timeout| J{"Accept standalone<br/>fallback?"}
     J -->|Yes| H
     J -->|No| M["6. Cleanup worktree/ref,<br/>write 0700 ledger & report"]
-    H --> Q["4. Disk verification and probes in a throwaway copy<br/>(asks first unless the change is trusted)"]
-    I --> Q
-    Q --> R["One second look for what the list lacks"]
-    R --> K["Confidence Rubric, Secret Redaction<br/>& Verdict"]
+    H --> T1["Turn 1: free review"]
+    I --> T1
+    T1 --> T2["Turn 2: six more angles, only new findings"]
+    T2 --> T3["Turn 3: does it fit the project's documents?<br/>Then one list"]
+    T3 --> Q["4. Disk verification and probes"]
+    Q --> K["Confidence Rubric, Secret Redaction<br/>& Verdict"]
     K --> L{"action?"}
     L -->|review default| M
     L -->|fix| N["5a. Preconditions + non-destructive snapshot<br/>+ surgical patch for BLOCKER/MAJOR only"]
@@ -173,22 +175,21 @@ flowchart TD
    - Remote PRs are fetched into a namespaced ref (`refs/faber-review/pr-<id>-<uniq>`) and checked out into a unique temporary `git worktree` outside the repo.
    - Local branches with dirty working trees or `cross-model` mode also use a temporary worktree pinned to `HEAD` so both agents read identical committed code.
    - An unreadable target, commit or required diff stops before a ledger or reviewer call. Long reviews in busy conversations use a fresh author with a compact brief where supported.
-2. **Base-Commit Trust Boundary & Context Collection:**
+2. **Base-Commit Trust Boundary & Untrusted Input:**
    - Governance files (`AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`, `docs/master-prd.md`) and linked feature specs (`docs/features/<NN>-<slug>/`) are always read from the **base commit** (`git show <base>:<path>`) so a PR cannot silently relax its own rules. Any PR edits to governance/specs are flagged explicitly.
    - Apply explicit base repository rules first, followed by base specs and accepted ADRs, evidenced architecture guidance, consistent conventions, then general heuristics. The ledger identifies optional sources that were absent and any conflicts found.
    - Diff content, PR titles, and commit messages are wrapped as untrusted data (prompt-injection defense).
    - A pre-review secret scan masks known secret patterns before sending packets or writing ledger files. In `cross-model` mode, if a secret is detected, the skill warns that the external vendor can read worktree files and pauses for confirmation (recommending `standalone`).
-3. **Pass 1 — Five-Axis Deep Review (`p1-r1`):**
-   Evaluates structured candidate findings (`F-n`, no limit on their number) across five axes. A clearly simpler way to the same result is a finding too; one that needs a redesign becomes a question for you and is never part of "fix all":
-   1. **Spec & BDD Alignment (`spec`)** — `FR-XX` / `AC-XX` coverage, governance/spec edits, scope creep.
-   2. **Correctness, Edge Cases & Caller Impact (`correctness`)** — logic bugs, boundary/null states, concurrency, broken cross-file callers.
-   3. **Security & Dependency Safety (`security`)** — secrets, PII, injection vectors, auth/authz, manifest/lockfile changes.
-   4. **Architecture & Repository Rules (`architecture`)** — use relevant base `Rule for New Code` rows and accepted ADRs. Cite the applicable `ARC-XX` ID and changed code for a binding-rule violation.
-   5. **Test Quality & Regression Risk (`tests`)** — real observable assertions vs tautological mocks, recent commit history on touched files.
+3. **Pass 1 — Three Turns in One Conversation:**
+   A review that asks everything at once finds less. So a helper (`review_turns.py`) hands out one question at a time, and only when the list of the turn before is saved. The turns follow each other in one conversation, so what was read stays in the cache:
+   1. **Free review.** Your agent (or the external reviewer) looks for real defects in its own way.
+   2. **Six more angles.** Privacy and permission, ordinary but special input, honesty of the answer, order and state, regression, growth and tests. Only new findings.
+   3. **Does it fit the project?** It reads the repository instructions, the specs of the feature, the related architecture and decisions, and the flow map if there is one, all from the base commit. Then it makes one list of all findings and gives each an axis (`spec`, `correctness`, `security`, `architecture`, `tests`) and a severity. A project without such documents only gets the list.
+
+   Every finding has a number, and a record that loses one is refused. In `cross-model` mode, when the reviewer stops after the first turn (time, budget, a lost conversation), your agent finishes the remaining turns; the report says so and lists what your agent alone rated as minor or dropped. A clearly simpler way to the same result is a finding too; one that needs a redesign becomes a question for you and is never part of "fix all".
 4. **Disk Verification, Confidence Rubric & Strict Verdict:**
-   - Every candidate finding is verified against real files at the pinned review root. Hallucinated paths or misread symbols are dropped and logged in `rejected.md`.
+   - Every candidate finding is verified against real files at the pinned review root. Hallucinated paths or misread symbols are recorded as rejected, with the reason.
    - **Your agent runs the change** in a throwaway copy with an empty home folder and without your tokens, and tries its suspicions there. See [Running the change](#running-the-change).
-   - **Second look:** after the first list it looks once more, only for what is missing.
    - **Confidence rubric:** `90–100` (reproduced failure or exact proof; a finding that was only read gets at most `89`), `80–89` (strong static proof across files/callers), `< 80` (speculative/incomplete).
    - **Scoped anchoring:** Actionable findings must anchor to an added/modified PR line, a deleted base line, a broken caller outside the diff, or an uncovered linked spec line. Pre-existing issues on untouched lines go only under **Existing Debt** and never block the PR. The record helper checks that every quote is at its line and that no added line is called existing debt.
    - **Owner decisions and assumptions:** Reuse explicit owner decisions. Route unresolved consequential choices to numbered `OQ-n` with their effects and recommended options. Report supported low-risk defaults, their reasons and effects, and whether the other model checked them.
@@ -230,9 +231,10 @@ By default, every run (both `standalone` and `cross-model`) writes a `0700`-perm
 ├── result.superseded-<time>.json  # An earlier handoff set aside when a new review records its verified set
 ├── probes.jsonl        # What was run: command, time, result
 ├── probes/             # Masked output of each command
-├── rejected.md         # Candidate findings dropped during disk verification
-├── p1-r1-prompt.md     # (cross-model) Secret-masked pass 1 review packet
-├── p1-r1-reply.md      # (cross-model) Secret-redacted reviewer reply
+├── turns.json          # Which review turns are done, by whom, and the number of every finding
+├── turn-<n>.md         # The list of each review turn
+├── p1-r<n>-prompt.md   # (cross-model) Secret-masked text of each turn
+├── p1-r<n>-reply.md    # (cross-model) Secret-redacted reviewer reply
 ├── p2-r1-prompt.md     # (cross-model + fix + verify) Pure fix diff packet
 └── p2-r1-reply.md      # (cross-model + fix + verify) Pass 2 verification reply
 ```

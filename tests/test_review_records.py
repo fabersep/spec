@@ -1,4 +1,4 @@
-"""Feature 03 FR-04, FR-07, FR-09, FR-13: checked records, the second look and one owner per review ledger."""
+"""Feature 03 FR-04, FR-07, FR-09, FR-13: checked records and one owner per review ledger."""
 
 import contextlib
 import io
@@ -19,6 +19,7 @@ import discuss_log  # noqa: E402
 import ledger_safety  # noqa: E402
 import review_ledger  # noqa: E402
 import review_result  # noqa: E402
+import review_turns  # noqa: E402
 from isolated_home import isolate_home  # noqa: E402
 
 TOKEN = "ghp_" + "Z" * 36
@@ -66,7 +67,7 @@ class ReviewedChange(unittest.TestCase):
         return {"id": "F-1", "severity": "MAJOR", "original_severity": "MAJOR", "axis": "correctness", "confidence": 95,
                 "anchor": "app.py:6", "quote": "return items[0]", "evidence": "crashes", "proposed_fix": "guard",
                 "disposition": "actionable", "decision": "MUST", "decision_reason": "Crashes.", "family": "logic",
-                "proof": "executed", "probe": "python3 x.py -> IndexError", **changes}
+                "proof": "executed", "probe": "python3 x.py -> IndexError", "sources": ["T1-1"], **changes}
 
     def debt(self, **changes) -> dict:
         found = self.finding(disposition="debt", **changes)
@@ -77,9 +78,20 @@ class ReviewedChange(unittest.TestCase):
                 "diff_fingerprint": None, "confidence_threshold": 80, "candidates": list(findings),
                 "owner_questions": [], "uncovered_files": [],
                 "execution": {"ran": ["python3 x.py -> IndexError"], "untried": ["empty cart"]},
-                "second_look": {"status": "done", "examined": ["empty cart"]}, **changes}
+                "turns": {"1": {"status": "done", "examined": ["app.py"]}, "2": {"status": "off", "reason": "Not asked for."},
+                          "3": {"status": "done", "examined": ["AGENTS.md"]}}, **changes}
+
+    def make_turns(self, *run: str) -> None:
+        """A finished review whose only finding is T1-1."""
+        if not (self.ledger / "turns.json").exists():
+            self.ledger.mkdir(mode=0o700, exist_ok=True)
+            review_turns.start(self.ledger, "standalone", "off", *run)
+            review_turns.save(self.ledger, 1, "### Crashes on an empty cart\n- Place: app.py:6\n", None, "", *run)
+            review_turns.save(self.ledger, 3, "NOTHING FOUND\n", None, "", *run)
 
     def record(self, *findings: dict, **changes) -> dict:
+        self.make_turns()
+        findings = findings or (dict(self.debt(), disposition="rejected", reason="Checked again."),)
         path = review_result.record(self.ledger, self.draft(*findings, **changes), [str(self.repo)])
         return json.loads(path.read_text())
 
@@ -97,7 +109,7 @@ class CheckedRecords(ReviewedChange):
 
     def test_feature03_AC129_an_older_record_stays_readable(self) -> None:
         saved = self.record(self.finding(severity="BLOCKER", original_severity="BLOCKER", decision="CRITICAL"))
-        for name in ("rules", "execution", "second_look"):
+        for name in ("rules", "execution", "turns"):
             del saved[name]
         for name in ("proof", "probe", "quote"):
             del saved["candidates"][0][name]
@@ -138,6 +150,7 @@ class CheckedRecords(ReviewedChange):
         self.assertNotIn(TOKEN, str(refused.exception))
 
     def test_quotes_need_a_checkout_with_the_commits(self) -> None:
+        self.make_turns()
         with self.assertRaisesRegex(review_result.Invalid, "no --root is a checkout"):
             review_result.record(self.ledger, self.draft(self.finding()), [str(self.tmp)])
 
@@ -156,6 +169,10 @@ class CheckedRecords(ReviewedChange):
             self.assertEqual(review_result.main(args), 0)
         example = json.loads(out.getvalue())
         self.assertEqual(len(example["verified_record"]["candidates"]), 1)
+        self.ledger.mkdir(mode=0o700)
+        review_turns.start(self.ledger, "standalone", "on")
+        for turn, text in enumerate(("### Example\n- Place: app.py:2", "NOTHING FOUND", "NOTHING FOUND"), 1):
+            review_turns.save(self.ledger, turn, text)
         review_result.record(self.ledger, example["verified_record"], [str(self.repo)])
         review_result.read(review_result.write(self.ledger, example["handoff_draft"], []))
 
@@ -181,31 +198,25 @@ class HardCases(unittest.TestCase):
             self.assertIn(f"- **{case}:**", text)
 
 
-class SecondLookAndExecution(ReviewedChange):
-    def test_feature03_AC149_a_record_without_the_second_look_is_refused(self) -> None:
-        self.refused("second_look.status is missing", second_look=None)
-        self.refused("second_look.examined", second_look={"status": "done", "examined": []})
-        self.refused("second_look.reason", second_look={"status": "not-possible"})
+class TurnsAndExecution(ReviewedChange):
+    def test_feature03_AC149_a_record_without_the_state_of_a_turn_is_refused(self) -> None:
+        turns = self.draft()["turns"]
+        self.refused("turns.2.status is missing", turns={name: turns[name] for name in ("1", "3")})
+        self.refused("turns.1.examined", turns=dict(turns, **{"1": {"status": "done", "examined": []}}))
+        self.refused("turns.2.reason", turns=dict(turns, **{"2": {"status": "off"}}))
+        self.refused("turns.1.status is missing", turns=None)
 
-    def test_feature03_AC150_an_empty_list_records_what_was_examined(self) -> None:
-        self.assertEqual(self.record()["second_look"], {"status": "done", "examined": ["empty cart"]})
-
-    def test_feature03_AC124_the_record_marks_the_second_look(self) -> None:
-        self.assertEqual(self.record(self.finding(look=2))["candidates"][0]["look"], 2)
-
-    def test_feature03_AC122_AC123_AC127_and_feature05_AC101_the_report_says_what_was_run(self) -> None:
+    def test_feature03_AC122_AC123_and_feature05_AC101_the_report_says_what_was_run(self) -> None:
         def block(**changes) -> str:
             self.record(self.finding(), **changes)
             data = review_result.example(str(self.repo), self.base, self.head)["handoff_draft"]
             return review_result.shared_block(review_result.read(review_result.write(self.ledger, data, [])))
 
         tried = block()
-        self.assertIn("- Run:\n  - python3 x.py -> IndexError\n- Untried: empty cart\n- Second look: done (empty cart)", tried)
+        self.assertIn("- Run:\n  - python3 x.py -> IndexError\n- Untried: empty cart\n- Turn 1: done (app.py)\n- Turn 2: off (Not asked for.)", tried)
         self.assertIn("  - MUST: Crashes.\n  - Proof: executed", tried)
-        nothing = block(execution={"ran": [], "untried": ["all"], "reason": "the user declined"},
-                        second_look={"status": "not-possible", "reason": "timed out"})
+        nothing = block(execution={"ran": [], "untried": ["all"], "reason": "the user declined"})
         self.assertIn("- Run: nothing (the user declined)", nothing)
-        self.assertIn("- Second look: not-possible (timed out)", nothing)
         self.refused("execution.reason", execution={"ran": [], "untried": []})
 
 
@@ -269,6 +280,7 @@ class ReviewLedgers(ReviewedChange):
         self.assertEqual(log("owns", self.ledger, "--run", earlier)[0], 0)
         _, text = log("prepare", self.ledger, "--kind", "pr-review", "--continue")
         later = text.split("run ID: ")[1].strip()
+        self.make_turns(later)
         path = review_result.record(self.ledger, self.draft(self.finding()), [str(self.repo)], later)
         saved = path.read_bytes()
         for run in (earlier, None):

@@ -34,9 +34,14 @@ def setUpModule() -> None:
     unquoted = mock.patch.object(review_result, "_source_errors", return_value=[])
     unquoted.start()
     unittest.addModuleCleanup(unquoted.stop)
+    # Nor do they come from saved turns; test_review_turns.py checks those.
+    untraced = [mock.patch.object(review_result, name, return_value=empty) for name, empty in (("_turn_errors", []), ("_source_error", ""))]
+    for patch in untraced:
+        patch.start()
+        unittest.addModuleCleanup(patch.stop)
 
 
-LOOKED = {"execution": {"ran": [], "untried": [], "reason": "Fixture."}, "second_look": {"status": "off", "reason": "Fixture."}}
+LOOKED = {"execution": {"ran": [], "untried": [], "reason": "Fixture."}, "turns": {"1": {"status": "done", "examined": ["app.py"]}, "2": {"status": "off", "reason": "Fixture."}, "3": {"status": "done", "examined": ["AGENTS.md"]}}}
 
 
 def draft(**overrides) -> dict:
@@ -584,7 +589,7 @@ class TestHandoffFile(unittest.TestCase):
         result = self.ledger / "result.json"
         data = json.loads(result.read_text())
         self.assertEqual(data["schema_version"], 1)
-        self.assertEqual(set(review_result.FIELDS) | {"verified_record_sha256", "decisions", "skip_count", *review_result.RUN_FIELDS}, set(data))
+        self.assertEqual(set(review_result.FIELDS) | {"verified_record_sha256", "decisions", "skip_count", *review_result.RUN_FIELDS} - {"author_rated"}, set(data))
         self.assertEqual(stat.S_IMODE(os.stat(self.ledger).st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(os.stat(result).st_mode), 0o600)
         self.assertFalse(path.exists(), "the unmasked draft must not stay in the ledger")

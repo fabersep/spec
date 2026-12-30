@@ -458,7 +458,7 @@ test('AC-30: faber-pr-review-and-fix installs next to the other skills, is liste
 
 test('AC-01, AC-02 & FR-03: review skill offers compact output with full as default; fix skill reuses it in-process', () => {
   const read = (skill) => fs.readFileSync(path.join(PACKAGE_ROOT, 'skills', skill, 'SKILL.md'), 'utf8');
-  const review = read('faber-pr-review');
+  const review = read('faber-pr-review') + fs.readFileSync(path.join(PACKAGE_ROOT, 'skills/faber-pr-review/after-the-turns.md'), 'utf8');
   assert.match(review, /\| `output` \| `full` \|/);
   assert.match(review, /`output=compact`, show \*\*only\*\*/);
   assert.match(review, /one line per `WORTH` finding \(ID, anchor, reason\), the `SKIP` count/);
@@ -492,8 +492,8 @@ test('03 FR-10: the shared review questions ship with the skills and match the r
   for (const [, id] of questions.matchAll(/`([A-Z]+-\d+)`/g)) {
     assert.ok(fs.existsSync(path.join(PACKAGE_ROOT, 'skills/faber-standards/references', `${id}.md`)), id);
   }
-  for (const skill of ['faber-new-feature', 'faber-discuss', 'faber-pr-review']) {
-    assert.ok(read(`${skill}/SKILL.md`).includes('~/.faber/spec/skills/faber-pr-review/review-questions.md'), skill);
+  for (const skill of ['faber-new-feature/SKILL.md', 'faber-discuss/SKILL.md', 'faber-pr-review/after-the-turns.md']) {
+    assert.ok(read(skill).includes('~/.faber/spec/skills/faber-pr-review/review-questions.md'), skill);
   }
   assert.ok(read('faber-pr-review/finding-decisions.md').includes('(review-questions.md)'));
 });
@@ -502,7 +502,7 @@ test('02 FR-05, 03 FR-09, 05 FR-09: the shared decision rule ships with the skil
   const read = (file) => fs.readFileSync(path.join(PACKAGE_ROOT, 'skills', file), 'utf8');
   const rule = read('faber-pr-review/finding-decisions.md');
   for (const word of ['`MUST`', '`WORTH`', '`SKIP`', 'Smallest sufficient fix']) assert.ok(rule.includes(word), word);
-  assert.match(read('faber-pr-review/SKILL.md'), /\(finding-decisions\.md\)/);
+  assert.match(read('faber-pr-review/after-the-turns.md'), /\(finding-decisions\.md\)/);
   const discuss = read('faber-discuss/SKILL.md');
   assert.ok(discuss.includes('../faber-pr-review/finding-decisions.md'));
   assert.ok(discuss.includes('**Consequence** (what concretely goes wrong if nothing changes)'));
@@ -515,8 +515,8 @@ test('02 FR-07–FR-10, 03 FR-11: the shared decision summary ships with the ski
   const steps = [...read('faber-discuss/discuss_log.py').match(/^MISSED_AT = \(([\s\S]*?)\)/m)[1].matchAll(/"([a-z-]+)"/g)];
   assert.equal(steps.length, 6);
   for (const [, step] of steps) assert.ok(summary.includes(`\`${step}\``), step);
-  for (const skill of ['faber-new-feature', 'faber-discuss', 'faber-pr-review', 'faber-pr-review-and-fix']) {
-    assert.ok(read(`${skill}/SKILL.md`).includes('~/.faber/spec/skills/faber-pr-review/decision-summary.md'), skill);
+  for (const skill of ['faber-new-feature/SKILL.md', 'faber-discuss/SKILL.md', 'faber-pr-review/after-the-turns.md', 'faber-pr-review-and-fix/SKILL.md']) {
+    assert.ok(read(skill).includes('~/.faber/spec/skills/faber-pr-review/decision-summary.md'), skill);
   }
   const discuss = read('faber-discuss/SKILL.md');
   assert.match(discuss, /asks for `## Options` before any finding/);

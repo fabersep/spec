@@ -8,6 +8,8 @@ import { PACKAGE_ROOT } from '../src/installer.mjs';
 import { PIN_TEXT_LIMIT, loadCatalog, pinText, shippedPins } from '../src/pins.mjs';
 
 const read = (rel) => fs.readFileSync(path.join(PACKAGE_ROOT, rel), 'utf8');
+// The review skill hands out its later parts step by step; its rules live in all of these files.
+const readReview = () => ['SKILL.md', 'turn-3.md', 'cross-model.md', 'after-the-turns.md'].map((file) => read(`skills/faber-pr-review/${file}`)).join('\n');
 const HEADER = '| Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |';
 
 function lastSection(text) {
@@ -79,7 +81,7 @@ test('REV-19/42: faber-new-feature names discussion next and keeps summary and s
 });
 
 test('REV-23/24/47: faber-pr-review notes a missing discussion without changing the verdict', () => {
-  const skill = read('skills/faber-pr-review/SKILL.md');
+  const skill = readReview();
   assert.match(skill, /Missing-discussion note \(advisory\)/);
   assert.match(skill, /never changes the verdict/);
   assert.match(skill, /`output=compact`, show \*\*only\*\*[^\n]+missing-discussion note/);

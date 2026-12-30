@@ -10,7 +10,8 @@
       decision (CRITICAL, MUST, WORTH or SKIP), one-sentence reason and problem family; every reported
       finding needs its proof and a quote that is found at its anchor in the reviewed version (a --root
       must be a checkout that has the commits). Existing debt on a line the change adds is refused. The
-      record also states what was run and whether there was a second look. Writes <ledger>/verified.json (0600). An earlier result.json in
+      record also states what was run and what each review turn examined, and refers to every finding of the
+      saved turn lists (review_turns.py). Writes <ledger>/verified.json (0600). An earlier result.json in
       the ledger is kept as result.superseded-<time>.json, so it cannot stand in for this run.
       Exit 0 saved, 1 invalid record.
   review_result.py write <ledger> <draft.json> [--root PATH ...] [--local-checkout PATH] [--run ID]
@@ -107,20 +108,23 @@ ENUMS = {
 OPTIONAL_FIELDS: dict[str, tuple] = {"verified_record_sha256": (str,)}
 # Kept apart from actionable_findings: version 1 readers compare those entries key by key.
 DECISION_FIELDS: dict[str, tuple] = {"decisions": (list,), "skip_count": (int,)}
-# What the review ran and whether it looked twice; shown in both report formats.
-RUN_FIELDS: dict[str, tuple] = {"execution": (dict,), "second_look": (dict,)}
+# What the review ran and which turns it made; shown in both report formats. author_rated: what the external
+# reviewer found and the author alone rated MINOR or dropped, because the reviewer did not make the third turn.
+RUN_FIELDS: dict[str, tuple] = {"execution": (dict,), "turns": (dict,), "author_rated": (list,)}
 DECISION_KEYS = ("original_severity", "decision", "decision_reason")
 DECIDED = ("actionable", "minor")
 WORTH_MARKS = ("applied", "undone", "declined", "not-offered")
 FINDING_KEYS = ("id", "severity", "axis", "confidence", "anchor", "evidence", "proposed_fix")
 RECORD_VERSION = 1
-# The rules a record was written under. 2: CRITICAL, proof, checked quotes and debt, execution, second look.
-RECORD_RULES = 2
+# The rules a record was written under. 2: CRITICAL, proof, checked quotes and debt, execution. 3: review turns instead of a second look.
+RECORD_RULES = 3
 PROOFS = ("executed", "exact", "read")
 READ_LIMIT = 89
 REPORTED = ("actionable", "minor", "unconfirmed", "debt")
 SIDES = ("head", "base")
-SECOND_LOOK = ("done", "off", "not-possible")
+TURNS_NAME = "turns.json"
+TURN_STATUS = {"1": ("done",), "2": ("done", "off"), "3": ("done", "not-needed")}
+SOURCE = re.compile(r"T[123]-[1-9]\d*")
 POST_FIX_MARKS = ("ADDRESSED", "NOT_ADDRESSED")
 # How strongly a disposition is reported; a duplicate may only point to one reported at least as strongly.
 REPORT_RANK = {"actionable": 3, "unconfirmed": 2, "minor": 1, "debt": 1, "below-threshold": 1}
@@ -314,8 +318,16 @@ def _proof_error(cand: dict) -> str:
         return "quote is missing: the text at the anchor line"
     if cand.get("side", "head") not in SIDES:
         return "side must be head, or base for a deleted line"
-    if cand.get("look", 1) not in (1, 2):
-        return "look must be 1 or 2"
+    return ""
+
+
+def _source_error(cand: dict) -> str:
+    """Why a candidate cannot be traced to the turn lists, or was dropped without a reason (feature 03 FR-13)."""
+    sources = cand.get("sources")
+    if not _texts(sources) or not all(SOURCE.fullmatch(number) for number in sources):
+        return "sources must list the numbers of its findings, such as T1-2 (empty when found while verifying)"
+    if cand["disposition"] in ("rejected", "duplicate") and not str(cand.get("reason") or "").strip():
+        return f"reason must say why it is {cand['disposition']}"
     return ""
 
 
@@ -324,20 +336,22 @@ def _texts(value) -> bool:
 
 
 def _run_errors(rec: dict) -> list[str]:
-    """What is missing about the execution and the second look of a review."""
+    """What is missing about the execution and the turns of a review."""
     errors = []
     execution = rec.get("execution")
     if not isinstance(execution, dict) or not _texts(execution.get("ran")) or not _texts(execution.get("untried")):
         errors.append("execution must hold the lists ran (command and result) and untried (entry points, failure cases)")
     elif not execution["ran"] and not str(execution.get("reason") or "").strip():
         errors.append("execution.reason must say why nothing was run")
-    look = rec.get("second_look")
-    if not isinstance(look, dict) or look.get("status") not in SECOND_LOOK:
-        errors.append(f"second_look.status is missing: one of {', '.join(SECOND_LOOK)}")
-    elif look["status"] == "done" and not (_texts(look.get("examined")) and look["examined"]):
-        errors.append("second_look.examined must name what the second look examined")
-    elif look["status"] != "done" and not str(look.get("reason") or "").strip():
-        errors.append("second_look.reason must say why there was no second look")
+    turns = rec.get("turns")
+    for number, allowed in TURN_STATUS.items():
+        turn = turns.get(number) if isinstance(turns, dict) else None
+        if not isinstance(turn, dict) or turn.get("status") not in allowed:
+            errors.append(f"turns.{number}.status is missing: one of {', '.join(allowed)}")
+        elif turn["status"] == "done" and not (_texts(turn.get("examined")) and turn["examined"]):
+            errors.append(f"turns.{number}.examined must name what this turn examined")
+        elif turn["status"] != "done" and not str(turn.get("reason") or "").strip():
+            errors.append(f"turns.{number}.reason must say why this turn was left out")
     return errors
 
 
@@ -421,7 +435,7 @@ def validate_record(rec: dict, new: bool = False) -> list[str]:
             errors.append(problem)
         if problem := _decision_error(cand, new, not current):
             errors.append(f"{where}: {problem}")
-        if current and (problem := _proof_error(cand)):
+        if current and (problem := _proof_error(cand) or _source_error(cand)):
             errors.append(f"{where}: {problem}")
         if disp in ("rejected", "debt"):
             continue
@@ -462,6 +476,51 @@ def validate_record(rec: dict, new: bool = False) -> list[str]:
     return errors
 
 
+def load_turns(ledger: Path) -> dict | None:
+    """The saved turns of this review: engine mode, second_turn, and per turn who did it and its findings."""
+    path = ledger / TURNS_NAME
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def _turn_errors(ledger: Path, rec: dict) -> list[str]:
+    """Where the record contradicts the saved turns or loses a finding; also notes who did each turn."""
+    saved = load_turns(ledger)
+    if not saved:
+        return ["this review has no saved turns; make them with review_turns.py"]
+    errors = []
+    for number, turn in rec["turns"].items():
+        off = number == "2" and saved["second_turn"] == "off"
+        kept = saved["turns"].get(number) or {"status": "off" if off else "not finished"}
+        if turn["status"] != kept["status"]:
+            errors.append(f"turns.{number} says {turn['status']}, but the saved turn is {kept['status']}")
+        elif "by" in kept:
+            turn["by"] = kept["by"]
+    rec["engine_mode"] = saved["engine_mode"]
+    numbers = [number for turn in saved["turns"].values() for number in turn["findings"]]
+    named = {number for cand in rec["candidates"] for number in cand["sources"]}
+    if lost := [number for number in numbers if number not in named]:
+        errors.append(f"no candidate names {', '.join(lost)} in its sources; a dropped finding is recorded as rejected")
+    if unknown := sorted(named - set(numbers)):
+        errors.append(f"sources names {', '.join(unknown)}, which no saved turn list has")
+    return errors
+
+
+def _author_rated(rec: dict) -> list[dict] | None:
+    """The external reviewer's findings that the author alone rated MINOR or dropped, or None when that did not happen."""
+    turns = rec.get("turns") or {}
+    if rec.get("engine_mode") != "cross-model" or turns.get("3", {}).get("by") != "author":
+        return None
+    reviewer = {number for number, turn in turns.items() if turn.get("by") == "reviewer"}
+    rated = []
+    for cand in rec["candidates"]:
+        sources = [number for number in cand["sources"] if number[1] in reviewer]
+        if sources and (cand["severity"] == "MINOR" or cand["disposition"] in ("rejected", "duplicate", "below-threshold")):
+            reason = cand.get("reason") or cand.get("decision_reason") or f"confidence {cand['confidence']}"
+            rated.append({"id": cand["id"], "sources": sources, "severity": cand["severity"],
+                          "disposition": cand["disposition"], "reason": reason})
+    return rated
+
+
 def derive(rec: dict) -> dict:
     """The handoff fields that come from the verified record, in handoff form."""
     def pick(disp: str) -> list[dict]:
@@ -479,6 +538,8 @@ def derive(rec: dict) -> dict:
         out["actionable_findings"], out["owner_questions"], out["unconfirmed_critical"], out["uncovered_files"]
     )
     out.update({field: rec[field] for field in RUN_FIELDS if field in rec})
+    if (rated := _author_rated(rec)) is not None:
+        out["author_rated"] = rated
     decided = [c for c in rec["candidates"] if c["disposition"] in DECIDED and "decision" in c]
     if decided:
         # A WORTH finding carries its full detail, because no other handoff field lists it.
@@ -675,7 +736,7 @@ def example(root: str, base: str, head: str) -> dict:
             continue
         candidates.append({
             "id": "F-1", "severity": "MINOR", "original_severity": "MINOR", "axis": "correctness", "confidence": 92,
-            "anchor": f"{path}:{quotable[0]}", "side": "head", "quote": lines[quotable[0] - 1].strip(), "look": 1,
+            "anchor": f"{path}:{quotable[0]}", "side": "head", "quote": lines[quotable[0] - 1].strip(), "sources": ["T1-1"],
             "evidence": "EXAMPLE: what is wrong and how it shows", "proof": "executed",
             "probe": "EXAMPLE: the command that was run -> what it showed",
             "proposed_fix": "EXAMPLE: the smallest fix", "disposition": "minor", "decision": "WORTH",
@@ -687,7 +748,8 @@ def example(root: str, base: str, head: str) -> dict:
             "record_version": RECORD_VERSION, **pins, "diff_fingerprint": None, "confidence_threshold": 80,
             "candidates": candidates, "owner_questions": [], "uncovered_files": [],
             "execution": {"ran": ["EXAMPLE: command -> result"], "untried": ["EXAMPLE: entry point or failure case"]},
-            "second_look": {"status": "done", "examined": ["EXAMPLE: entry point or failure case"]},
+            "turns": {number: {"status": "done", "examined": [f"EXAMPLE: {what}"]}
+                      for number, what in (("1", "entry point"), ("2", "angle"), ("3", "document"))},
         },
         "handoff_draft": {
             "schema_version": SCHEMA_VERSION, **pins, "pr_state": "open", "action": "review",
@@ -700,15 +762,15 @@ def example(root: str, base: str, head: str) -> dict:
 
 def record(ledger: Path, draft: dict, roots: list[str], run: str | None = None) -> Path:
     """Save the verified set; set aside any earlier result.json so it cannot pass as this run's."""
+    _helpers.require_owner(ledger, run)
     plain = relativize(draft, _roots(roots))
     rec = mask(plain)
     # The quotes are looked up before masking, so a quoted secret does not hide its line.
-    errors = validate_record(rec, new=True) or _source_errors(plain, roots)
+    errors = validate_record(rec, new=True) or _turn_errors(ledger, rec) or _source_errors(plain, roots)
     if errors:
         raise Invalid(mask("; ".join(errors)))
     rec["skill"], rec["rules"] = _helpers.skill_version(), RECORD_RULES
     _private_ledger(ledger)
-    _helpers.require_owner(ledger, run)
     old = ledger / "result.json"
     if old.exists():
         stamp = datetime.now().strftime("%Y%m%dT%H%M%S%f")
@@ -766,9 +828,15 @@ def _run_lines(data: dict) -> list[str]:
         lines.append("- Run:" if ran else f"- Run: nothing ({execution['reason']})")
         lines += [f"  - {' '.join(item.split())}" for item in ran]
         lines.append(f"- Untried: {'; '.join(execution['untried']) or 'none named'}")
-    if look := data.get("second_look"):
-        detail = "; ".join(look["examined"]) if look["status"] == "done" else look["reason"]
-        lines.append(f"- Second look: {look['status']} ({detail})")
+    for number, turn in (data.get("turns") or {}).items():
+        by = f" by the {turn['by']}" if data["engine_mode"] == "cross-model" and "by" in turn else ""
+        detail = "; ".join(turn["examined"]) if turn["status"] == "done" else turn["reason"]
+        lines.append(f"- Turn {number}: {turn['status']}{by} ({' '.join(detail.split())})")
+    if (rated := data.get("author_rated")) is not None:
+        lines.append("- The author made the third turn in place of the reviewer, so the severities are the author's own.")
+        for item in rated:
+            what = item["severity"] if item["disposition"] in DECIDED else item["disposition"]
+            lines.append(f"  - {item['id']} ({', '.join(item['sources'])}) {what}: {' '.join(item['reason'].split())}")
     return lines
 
 
