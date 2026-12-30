@@ -2,14 +2,15 @@
 """Hand out the three questions of one review, one at a time, and keep the list of each turn.
 
   review_turns.py start <ledger> --engine-mode standalone|cross-model [--second-turn on|off] [--run ID]
-      Begin the turns of this review and print the text of the first one.
+      Begin the turns of this review and print the text of the first one. While no turn is saved, a cross-model
+      review can start again as standalone.
   review_turns.py save <ledger> --turn N --from FILE|- [--by author|reviewer] [--run ID]
       Save the list of the pending turn, number its findings (T1-1, T1-2, ...) and print the next text.
       Every finding starts with a line "### " and names its place; a turn that found nothing holds the line NOTHING FOUND.
       In cross-model mode --by says who did the turn.
   review_turns.py save <ledger> --turn 3 --not-needed REASON [--run ID]
       Leave the third turn out: only without any finding so far, when there is no document to compare with.
-  review_turns.py show <ledger> [--turn N]
+  review_turns.py show <ledger> [--turn N] [--run ID]
       Print the text of the pending turn again, for example when a review is continued.
 
 Exit 0 done, 1 refused with the reason. The record helper checks the saved lists (review_result.py record)."""
@@ -22,14 +23,15 @@ import re
 import sys
 from pathlib import Path
 
-from review_result import TURNS_NAME, _helpers, _private_write, load_turns, redact_text
+from review_result import TURNS_NAME, _private_write, load_turns, redact_text
+from ledger_safety import require_kind, require_owner, secure_existing  # review_result makes this module findable
 
 HERE = Path(__file__).resolve().parent
 MODES = ("standalone", "cross-model")
 NOTHING = "NOTHING FOUND"
 CLOSING = {
-    "standalone": f"Save the list with `review_turns.py save`; the next question comes with it. If you found nothing, the list is the line `{NOTHING}`.",
-    "cross-model": f"If you found nothing, write the line `{NOTHING}`. End your reply with the line `VERDICT: DONE`.",
+    "standalone": f"Save the list with `review_turns.py save`; the next question comes with it. If this turn found nothing, the list is the line `{NOTHING}`.",
+    "cross-model": f"If this turn found nothing, write the line `{NOTHING}`. End your reply with the line `VERDICT: DONE`.",
 }
 
 
@@ -45,23 +47,40 @@ def pending(state: dict) -> int | None:
     return None
 
 
+def _code_lines(lines: list[str]) -> set[int]:
+    """The lines inside code blocks. A fence that is never closed opens no block, so it hides no finding."""
+    inside, start = set(), 0
+    while start < len(lines):
+        end = start
+        if match := re.match(r"\s*(`{3,}(?=[^`]*$)|~{3,})", lines[start]):
+            fence = match[1]
+            closing = re.compile(rf"\s*{re.escape(fence)}{re.escape(fence[0])}*\s*$")
+            end = next((n for n in range(start + 1, len(lines)) if closing.match(lines[n])), start)
+            inside.update(range(start, end + 1) if end > start else ())
+        start = end + 1
+    return inside
+
+
 def number_findings(text: str, turn: int, strict: bool = True) -> tuple[str, dict[str, str]]:
     """Give each finding heading its number; headings inside a code block are not findings.
 
     When strict, a heading without a place is refused, because it is a section title and not a finding. The reply
     of an external reviewer cannot be written again, so there every heading keeps a number and nothing is lost."""
-    lines, found, fenced, placed = [], {}, False, set()
-    for line in text.splitlines():
-        if line.lstrip().startswith(("```", "~~~")):
-            fenced = not fenced
-        if not fenced and (match := re.match(r"###\s+(?P<claim>\S.*)", line)):
+    lines, found, placed = [], {}, set()
+    code = _code_lines(text.splitlines())
+    for position, line in enumerate(text.splitlines()):
+        if position not in code and (match := re.match(r"###\s+(?P<claim>\S.*)", line)):
             number = f"T{turn}-{len(found) + 1}"
             found[number] = match["claim"].strip()
             line = f"### {number} {found[number]}"
         elif found and re.search(r"\bplace\b", line, re.I):
             placed.add(f"T{turn}-{len(found)}")
         lines.append(line)
-    if not found and not re.search(rf"^\W*{NOTHING}\W*$", text, re.M):
+    # A reviewer that went through the whole turn may leave the closing line out; a new row without a heading is a lost finding.
+    complete = not strict and re.search(r"^(## (Tried|One list)\b|\W*WRONG:)", text, re.M | re.I)
+    if complete and re.search(r"^\|\W*new\b", text, re.M | re.I):
+        complete = None
+    if not found and not complete and not re.search(rf"^\W*{NOTHING}\W*$", text, re.M | re.I):
         raise Refused(f"no finding in this list: start each one with a line '### ', or write the line {NOTHING}")
     if strict and (titles := [claim for number, claim in found.items() if number not in placed]):
         raise Refused(f"no '- Place:' line under: {'; '.join(titles)}. Add it, or use '## ' for a heading that is not a finding")
@@ -94,9 +113,17 @@ def _store(ledger: Path, state: dict) -> None:
     _private_write(ledger / TURNS_NAME, json.dumps(state, indent=2, ensure_ascii=False) + "\n")
 
 
+def _check_ledger(ledger: Path, run: str | None) -> None:
+    secure_existing(ledger)
+    require_kind(ledger, "pr-review")
+    require_owner(ledger, run)
+
+
 def start(ledger: Path, mode: str, second_turn: str, run: str | None = None) -> str:
-    _helpers.require_owner(ledger, run)
-    if load_turns(ledger):
+    _check_ledger(ledger, run)
+    begun = load_turns(ledger)
+    fallback = begun and not begun["turns"] and (begun["engine_mode"], mode) == ("cross-model", "standalone")
+    if begun and not fallback:
         raise Refused("the turns of this review have begun; use show to see the pending one")
     state = {"engine_mode": mode, "second_turn": second_turn, "turns": {}}
     _store(ledger, state)
@@ -120,7 +147,7 @@ def _require_pending(state: dict, turn: int) -> None:
 
 def save(ledger: Path, turn: int, text: str | None, by: str | None = None, not_needed: str = "",
          run: str | None = None) -> str:
-    _helpers.require_owner(ledger, run)
+    _check_ledger(ledger, run)
     state = _state(ledger)
     _require_pending(state, turn)
     if text is None:
@@ -143,7 +170,8 @@ def save(ledger: Path, turn: int, text: str | None, by: str | None = None, not_n
     return "\n".join(saved) + "\n\n" + next_step(state)
 
 
-def show(ledger: Path, turn: int | None = None) -> str:
+def show(ledger: Path, turn: int | None = None, run: str | None = None) -> str:
+    _check_ledger(ledger, run)
     state = _state(ledger)
     if turn is not None:
         _require_pending(state, turn)
@@ -173,11 +201,11 @@ def main(argv: list[str] | None = None) -> int:
             text = start(args.ledger, args.engine_mode, args.second_turn, args.run)
         elif args.command == "save":
             raw = None
-            if args.source:
+            if args.source is not None:
                 raw = sys.stdin.read() if args.source == "-" else Path(args.source).read_text(encoding="utf-8")
             text = save(args.ledger, args.turn, raw, args.by, args.not_needed, args.run)
         else:
-            text = show(args.ledger, args.turn)
+            text = show(args.ledger, args.turn, args.run)
     except (Refused, ValueError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

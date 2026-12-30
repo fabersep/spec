@@ -33,7 +33,7 @@ class Turns(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.ledger = Path(tmp.name).resolve() / "ledger"
-        self.ledger.mkdir(mode=0o700)
+        ledger_safety.prepare(self.ledger, "pr-review", new_run=False)
 
     def start(self, mode: str = "standalone", second_turn: str = "on") -> str:
         return review_turns.start(self.ledger, mode, second_turn)
@@ -102,6 +102,8 @@ class HandingOut(Turns):
         text = review_turns.show(self.ledger)
         self.assertIn("Second turn", text)
         self.assertIn("- T1-1 Crashes", text)
+        self.save(2)
+        self.assertIn("Third turn", review_turns.show(self.ledger))
         self.assertIn("### T1-1 Crashes\n- Place: a.py:1", (self.ledger / "turn-1.md").read_text())
 
     def test_feature03_AC177_the_external_reviewer_is_not_told_to_run_the_change(self) -> None:
@@ -147,12 +149,57 @@ class HandingOut(Turns):
         self.start("cross-model")
         self.assertIn("Saved: T1-2 Examined", review_turns.save(self.ledger, 1, text, "reviewer"))
 
+    def test_code_blocks_hide_no_finding_and_add_none(self) -> None:
+        cases = {"```x``` is inline\n### Two": 2, "```\n~~~\n```\n### Two": 2, "````md\n```\n### quoted\n```\n````\n### Two": 2,
+                 "```\nnever closed\n### Two": 2, "~~~\n### quoted\n~~~": 1}
+        for text, count in cases.items():
+            with self.subTest(text):
+                self.assertEqual(len(review_turns.number_findings(f"### One\n{text}\n", 1, strict=False)[1]), count)
+
+    def test_a_reviewers_complete_reply_without_the_closing_line_is_accepted(self) -> None:
+        for text in ("Nothing found.", "## Checked\n- x\n\n## One list\n| T1-1 | MAJOR |", "WRONG: T1-1 guarded\n\n## Tried\n- x"):
+            self.assertEqual(review_turns.number_findings(text, 3, strict=False)[1], {})
+        for text in ("All good.", "## One list\n| new: crash | MAJOR |"):
+            self.refused("no finding in this list", review_turns.number_findings, text, 3, strict=False)
+        self.refused("no finding in this list", review_turns.number_findings, "## Tried\n- x", 2)
+
+    def test_feature03_AC26_a_failed_first_turn_can_start_again_as_standalone(self) -> None:
+        self.start("cross-model")
+        self.assertNotIn("VERDICT", self.start())
+        self.refused("have begun", self.start, "cross-model")
+        self.save(1, "a")
+        self.refused("have begun", self.start)
+
+    def test_only_a_safe_review_ledger_is_used(self) -> None:
+        self.refused("does not exist", review_turns.start, self.ledger.parent / "missing", "standalone", "on")
+        other = self.ledger.parent / "other"
+        other.mkdir(mode=0o700)
+        self.refused("not a pr-review ledger", review_turns.start, other, "standalone", "on")
+        victim = self.ledger.parent / "victim"
+        victim.write_text("keep")
+        (self.ledger / ".turns.json.tmp").symlink_to(victim)
+        with self.assertRaises((ValueError, OSError)):
+            self.start()
+        self.assertEqual(victim.read_text(), "keep")
+
+    def test_the_command_line_runs_a_review(self) -> None:
+        listed = self.ledger / "list.md"
+        listed.write_text("NOTHING FOUND\n")
+        self.assertIn("in your own way", self.cli("start", self.ledger, "--engine-mode", "standalone")[1])
+        code, text = self.cli("save", self.ledger, "--turn", 1, "--from", "")
+        self.assertEqual((code, "left out" in text), (1, False))
+        self.assertIn("Second turn", self.cli("save", self.ledger, "--turn", 1, "--from", listed)[1])
+        self.assertIn("Second turn", self.cli("show", self.ledger)[1])
+        self.cli("save", self.ledger, "--turn", 2, "--from", listed)
+        self.assertIn("All turns", self.cli("save", self.ledger, "--turn", 3, "--not-needed", "No documents.")[1])
+
     def test_a_run_that_lost_the_ledger_saves_nothing(self) -> None:
         target = self.ledger.parent / "owned"
         earlier = ledger_safety.prepare(target, "pr-review", new_run=False)
         review_turns.start(target, "standalone", "on", earlier)
         ledger_safety.prepare(target, "pr-review", new_run=False, continuing=True)
         self.refused("continued by another run", review_turns.save, target, 1, "### a", None, "", earlier)
+        self.refused("continued by another run", review_turns.show, target, None, earlier)
         self.assertFalse((target / "turn-1.md").exists())
 
 
@@ -220,6 +267,25 @@ class Accounting(Turns):
         self.assertIn("- Turn 3: done by the author", block)
         self.assertIn("the severities are the author's own", block)
         self.assertIn("  - F-1 (T1-1) MINOR: Nobody meets it.\n  - F-2 (T1-2) rejected: The guard is above.", block)
+
+    def test_a_finding_set_aside_as_debt_by_the_author_alone_is_shown(self) -> None:
+        self.turns("cross-model", ("reviewer", "author", "author"))
+        debt = {key: value for key, value in self.found("F-1", "T1-1", "T1-2", disposition="debt").items() if key not in DECIDED}
+        rated = review_result.derive(self.record(debt, self.dropped("F-2", "T2-1")))["author_rated"]
+        self.assertEqual([(item["id"], item["reason"]) for item in rated], [("F-1", "existing debt")])
+
+    def test_turns_done_by_the_author_alone_replace_no_reviewer(self) -> None:
+        self.turns("cross-model", ("author", "author", "author"))
+        self.assertNotIn("author_rated", review_result.derive(self.record(self.dropped("F-1", "T1-1", "T1-2", "T2-1"))))
+
+    def test_an_unknown_turn_or_another_engine_mode_is_refused(self) -> None:
+        self.turns()
+        finding = self.dropped("F-1", "T1-1", "T1-2", "T2-1")
+        self.refused("turns holds 4", self.record, finding, _4="bogus")
+        self.record(finding)
+        draft = {**review_result.example(str(ROOT), "HEAD", "HEAD")["handoff_draft"], "target": "#1", "base_sha": "b", "head_sha": "h",
+                 "engine_mode": "cross-model", "reviewer_cli": "agy", "reviewer_model": "m"}
+        self.refused("engine_mode 'cross-model' does not match", review_result.write, self.ledger, draft, [])
 
     def test_a_reviewers_own_third_turn_adds_no_such_lines(self) -> None:
         self.turns("cross-model", ("reviewer", "reviewer", "reviewer"))

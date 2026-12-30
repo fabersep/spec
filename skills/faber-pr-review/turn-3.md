@@ -9,6 +9,7 @@ A document that a tool cuts off is not read. Read a long one in parts until you 
 - The repository instructions (`AGENTS.md`, `CLAUDE.md`) and the non-goals of `docs/master-prd.md`.
 - The PRD and acceptance criteria of each feature that the change implements. No documents of other features.
 - From `docs/architecture.md`: §3 `Rules for New Code`, `## Coding Standard Exceptions` and the sections about the changed components. When it is a split guide, follow **only the linked detail documents relevant to the touched components and concerns at the pinned base commit**.
+- [standalone] When the change edits FaberSEP documents: `../../rules/documentation-rules.md` from the folder of this skill (fallback: `~/.faber/spec/rules/documentation-rules.md`).
 - The accepted decision records that cover these components, and the flow map (`docs/flows.md`) when there is one.
 - After that, the documents that the change itself adds or edits: as part of the change, never as a rule. Name every edit to governance files, specs, `docs/architecture.md`, `docs/architecture/*.md` or `## Coding Standard Exceptions`.
 
@@ -32,7 +33,7 @@ For list or history pagination also check the read bounds of reused helpers, def
 
 **Missing-discussion note (advisory):** when the change implements a behavior change of a feature spec and neither the base nor the head Review & Approval Record has a qualifying row (a `done` discussion or an owner waiver), add one note that names the change. A missing approval row alone earns no note. It is not a finding, never changes the verdict, and is never fixed automatically.
 
-Write each new defect in the same form as before (one `### ` line each).
+Write each new defect in the same form as before (one `### ` line each). When there is none, write the line `NOTHING FOUND` here; it does not speak about the earlier findings.
 
 Before you go on, write `## Checked`: one line for each requirement, criterion, non-goal and rule that touches the changed code, with `holds` or the finding, and the code line that shows it.
 

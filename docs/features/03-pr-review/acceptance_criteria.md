@@ -196,7 +196,7 @@ last_updated: 2026-12-30
 | `AC-165` | `FR-13` | Review Turns | No finding disappears without a word | `Verified` (`test_review_turns.py`: `test_feature03_AC165_AC174_*`) |
 | `AC-166` | `FR-04` | Review Turns | One cause is one finding | `Pending` |
 | `AC-167` | `FR-04` | Review Turns | A document gap without a consequence is minor | `Pending` |
-| `AC-168` | `FR-13` | Review Turns | The report names the turns that the author did | `Verified` (`test_review_turns.py`: `test_feature03_AC168_AC179_*`) |
+| `AC-168` | `FR-13` | Review Turns | The report names the turns that the author did | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC168_AC179_*`) |
 | `AC-169` | `FR-13` | Review Turns | A change that breaks a flow is reported | `Pending` |
 | `AC-170` | `FR-13` | Review Turns | A withdrawn finding stays in the record | `Verified` (`test_review_turns.py`: `test_feature03_AC170_*`) |
 | `AC-171` | `FR-04` | Review Turns | An early note is not a severity | `Pending` |
@@ -207,10 +207,10 @@ last_updated: 2026-12-30
 | `AC-176` | `FR-05` | Review Turns | An empty turn is a valid reply | `Pending` |
 | `AC-177` | `FR-12` | Review Turns | The external reviewer is not told to run the change | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC177_*`) |
 | `AC-178` | `FR-13` | Review Turns | A record that contradicts a saved turn is refused | `Verified` (`test_review_turns.py`: `test_feature03_AC178_*`) |
-| `AC-179` | `FR-13` | Review Turns | Lower ratings by the author alone are shown | `Verified` (`test_review_turns.py`: `test_feature03_AC168_AC179_*`) |
+| `AC-179` | `FR-13` | Review Turns | Lower ratings by the author alone are shown | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC168_AC179_*`) |
 | `AC-180` | `FR-04` | Review Turns | A constructed case is not a required finding | `Pending` |
 | `AC-181` | `FR-13` | Review Turns | The second turn shows no axes or shared questions | `Verified` (`test_review_turns.py`: `test_feature03_AC181_*`) |
-| `AC-182` | `FR-07` | Review Turns | Findings of a finished turn survive an interruption | `Verified` (`test_review_turns.py`: `test_feature03_AC151_AC182_*`) |
+| `AC-182` | `FR-07` | Review Turns | Findings of a finished turn survive an interruption | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC151_AC182_*`) |
 | `AC-183` | `FR-13` | Review Turns | An empty review without documents ends early | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC183_*`) |
 | `AC-184` | `FR-13` | Review Turns | The spec check reads both documents of the feature | `Pending` |
 

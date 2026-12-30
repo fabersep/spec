@@ -84,7 +84,8 @@ class ReviewedChange(unittest.TestCase):
     def make_turns(self, *run: str) -> None:
         """A finished review whose only finding is T1-1."""
         if not (self.ledger / "turns.json").exists():
-            self.ledger.mkdir(mode=0o700, exist_ok=True)
+            if not self.ledger.exists():
+                ledger_safety.prepare(self.ledger, "pr-review", new_run=False)
             review_turns.start(self.ledger, "standalone", "off", *run)
             review_turns.save(self.ledger, 1, "### Crashes on an empty cart\n- Place: app.py:6\n", None, "", *run)
             review_turns.save(self.ledger, 3, "NOTHING FOUND\n", None, "", *run)
@@ -117,6 +118,12 @@ class CheckedRecords(ReviewedChange):
         (self.ledger / "verified.json").write_text(json.dumps(saved))
         loaded, _ = review_result.load_record(self.ledger)
         self.assertEqual(review_result.derive(loaded)["decisions"][0]["decision"], "MUST")
+        # A record from before the three turns says what the second look did.
+        saved.update(rules=2, second_look={"status": "done", "examined": ["app.py"]})
+        saved["candidates"][0].update(decision="CRITICAL", proof="read", look=2)
+        (self.ledger / "verified.json").write_text(json.dumps(saved))
+        loaded, _ = review_result.load_record(self.ledger)
+        self.assertEqual(review_result.derive(loaded)["decisions"][0]["decision"], "CRITICAL")
 
     def test_feature03_AC131_new_code_is_not_existing_debt(self) -> None:
         for anchor, quote in (("app.py:6", "return items[0]"), ("app.py:2", "start = 1")):
@@ -169,7 +176,7 @@ class CheckedRecords(ReviewedChange):
             self.assertEqual(review_result.main(args), 0)
         example = json.loads(out.getvalue())
         self.assertEqual(len(example["verified_record"]["candidates"]), 1)
-        self.ledger.mkdir(mode=0o700)
+        ledger_safety.prepare(self.ledger, "pr-review", new_run=False)
         review_turns.start(self.ledger, "standalone", "on")
         for turn, text in enumerate(("### Example\n- Place: app.py:2", "NOTHING FOUND", "NOTHING FOUND"), 1):
             review_turns.save(self.ledger, turn, text)

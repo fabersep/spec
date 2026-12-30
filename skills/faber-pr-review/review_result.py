@@ -344,6 +344,8 @@ def _run_errors(rec: dict) -> list[str]:
     elif not execution["ran"] and not str(execution.get("reason") or "").strip():
         errors.append("execution.reason must say why nothing was run")
     turns = rec.get("turns")
+    if isinstance(turns, dict) and (extra := sorted(set(turns) - set(TURN_STATUS))):
+        errors.append(f"turns holds {', '.join(extra)}, but a review has only the turns {', '.join(TURN_STATUS)}")
     for number, allowed in TURN_STATUS.items():
         turn = turns.get(number) if isinstance(turns, dict) else None
         if not isinstance(turn, dict) or turn.get("status") not in allowed:
@@ -506,16 +508,21 @@ def _turn_errors(ledger: Path, rec: dict) -> list[str]:
 
 
 def _author_rated(rec: dict) -> list[dict] | None:
-    """The external reviewer's findings that the author alone rated MINOR or dropped, or None when that did not happen."""
+    """The external reviewer's findings that the author alone rated MINOR, dropped or set aside as existing debt.
+
+    None when the reviewer made the third turn or no turn at all."""
     turns = rec.get("turns") or {}
     if rec.get("engine_mode") != "cross-model" or turns.get("3", {}).get("by") != "author":
         return None
     reviewer = {number for number, turn in turns.items() if turn.get("by") == "reviewer"}
+    if not reviewer:
+        return None
     rated = []
     for cand in rec["candidates"]:
         sources = [number for number in cand["sources"] if number[1] in reviewer]
-        if sources and (cand["severity"] == "MINOR" or cand["disposition"] in ("rejected", "duplicate", "below-threshold")):
-            reason = cand.get("reason") or cand.get("decision_reason") or f"confidence {cand['confidence']}"
+        if sources and (cand["severity"] == "MINOR" or cand["disposition"] in ("rejected", "duplicate", "below-threshold", "debt")):
+            reason = cand.get("reason") or cand.get("decision_reason") or (
+                "existing debt" if cand["disposition"] == "debt" else f"confidence {cand['confidence']}")
             rated.append({"id": cand["id"], "sources": sources, "severity": cand["severity"],
                           "disposition": cand["disposition"], "reason": reason})
     return rated
@@ -563,6 +570,8 @@ def _mismatches(data: dict, rec: dict) -> list[str]:
         for pin in PINS
         if data.get(pin) != rec.get(pin)
     ]
+    if "engine_mode" in rec and data.get("engine_mode") != rec["engine_mode"]:
+        errors.append(f"engine_mode {data.get('engine_mode')!r} does not match the saved turns ({rec['engine_mode']!r})")
     want = derive(rec)
     for field in DERIVED:
         if field not in data or data[field] == want[field]:
@@ -613,7 +622,7 @@ def _masked_json(obj) -> str:
 
 def _private_write(path: Path, text: str) -> None:
     tmp = path.with_name(f".{path.name}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
     with os.fdopen(fd, "w") as handle:
         handle.write(text)
     os.replace(tmp, path)
