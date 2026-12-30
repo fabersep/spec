@@ -667,10 +667,10 @@ last_updated: 2026-12-30
 #### Scenario AC-101: The compact report says what was run
 - **GIVEN:** A compact review that ran one check and left one entry point untried.
 - **WHEN:** The report is shown.
-- **THEN:** It names both, and says which of the three turns were done.
+- **THEN:** It names both, and says which of the review turns were done.
 
 #### Scenario AC-102: An approval comes after the last turn
-- **GIVEN:** A run with default options whose first two turns find nothing and whose third turn finds a `MAJOR`.
+- **GIVEN:** A run with default options whose first turn finds nothing and whose third turn finds a `MAJOR`.
 - **WHEN:** The review pass ends.
 - **THEN:** The run goes on with that finding instead of ending as approved.
 

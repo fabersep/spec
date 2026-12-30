@@ -41,7 +41,7 @@ last_updated: 2026-12-30
 
 ## 3. Explicit Non-Goals
 
-- **NG-01 (No Change to `faber-pr-review` Core `1+1` Cap):** `faber-pr-review` itself never runs multi-round debate loops or more than 2 passes (its three turns are part of the first pass, feature 03 `FR-13`); its existing `action=fix` mode stays backwards-compatible. Multi-round alignment and iterative fix cycles live exclusively in `faber-pr-review-and-fix`.
+- **NG-01 (No Change to `faber-pr-review` Core `1+1` Cap):** `faber-pr-review` itself never runs multi-round debate loops or more than 2 passes (its turns are part of the first pass, feature 03 `FR-13`); its existing `action=fix` mode stays backwards-compatible. Multi-round alignment and iterative fix cycles live exclusively in `faber-pr-review-and-fix`.
 - **NG-02 (No Automatic Commit, Push, Merge, or Release):** Neither skill ever commits, pushes, merges pull requests, or triggers deployments automatically.
 - **NG-03 (No Auto-Fixing `MINOR`, `Existing Debt`, or `OQ-n`):** Only settled, disk-verified technical `BLOCKER` and `MAJOR` findings trigger code edits. The exceptions are `WORTH` findings the user explicitly chose: in the batch of `faber-pr-review-and-fix` (`FR-09`) or in the closing question of `faber-pr-review` (feature 03 `FR-09`).
 - **NG-04 (No Unbounded Token Burn or Infinite Loops):** Although round defaults are generous (`5` for debate and `5` for fix cycles, user-configurable) because warm prompt caches make follow-up rounds cheap, every run enforces one shared uncached token `budget` (default `500000`) covering the review pass, debate, and verification, automatic `STALEMATE` escalation after a second `REJECT` on the same finding, and an automatic zero-progress stop.
@@ -65,7 +65,7 @@ last_updated: 2026-12-30
   8. One line per `WORTH` finding (ID, anchor, reason) and the number of `SKIP` findings (if any),
   9. One line per finding whose severity was lowered (ID, original and final severity, decision, reason), including lowered `SKIP` findings,
   10. The closing question of a `faber-pr-review` run with `action=review` (feature 03 `FR-09`).
-  11. What was built and run or why not, the entry points and failure cases left untried, and which of the three turns were done (feature 03 `FR-12`, `FR-13`), in a few lines.
+  11. What was built and run or why not, the entry points and failure cases left untried, and which of the review turns were done (feature 03 `FR-12`, `FR-13`), in a few lines.
   12. When the author did the third turn in place of the reviewer: that the severities are the author's own, and one line with the reason for every finding of the reviewer that the author rated `MINOR` or dropped (feature 03 `FR-13`).
 - Each finding in item 2 also shows its decision, reason and proof (feature 03 `FR-09`, `FR-04`).
 - Item 12 is never left out: it is also part of every exit report and final summary of `faber-pr-review-and-fix`, including after `APPROVE` and when nothing is left to fix.
@@ -84,7 +84,7 @@ last_updated: 2026-12-30
 | `pr_state` | `open` \| `closed` \| `merged` \| `local` | State of the reviewed target. |
 | `head_matches_local` | boolean | Whether Git confirmed at write time that the original user checkout's `HEAD` equals the pinned reviewed commit. |
 | `action` | `review` \| `fix` | Action of the run that wrote the file. |
-| `engine_mode` | `standalone` \| `cross-model` | Review engine. |
+| `engine_mode` | `standalone` \| `cross-model` | Review engine, chosen as in feature 03 `FR-01`. |
 | `reviewer_cli` / `reviewer_model` | string \| null | External reviewer (`cross-model` only). |
 | `reviewer_conversation_id` | string \| null | Reviewer session to resume (`cross-model` only). |
 | `last_round_timestamp` | ISO-8601 string \| null | End time of the last reviewer round, for warm-cache decisions. |
@@ -113,7 +113,7 @@ last_updated: 2026-12-30
 ### FR-03: Orchestration Skill (`faber-pr-review-and-fix`) — Invocation, Review Pass & Fast-Path Exit
 - Starts only when the user explicitly asks for `faber-pr-review-and-fix` or `/faber-pr-review-and-fix` (never unprompted).
 - Prints a one-line confirmation of resolved target, pinned commits, and options (`engine_mode`, `debate_rounds`, `max_fix_cycles`, `confidence`, `cli`/`model`/`budget`) before starting.
-- Performs the `faber-pr-review` review steps itself (same agent, read-only, `output=compact`) by following that skill's procedure, including the probes and the three turns in one conversation (feature 03 `FR-12`, `FR-13`), writing into the orchestrator's single ledger directory and producing `result.json` there (`NG-06`); the review pass counts against the orchestrator's `budget`.
+- Performs the `faber-pr-review` review steps itself (same agent, read-only, `output=compact`) by following that skill's procedure, including the probes and the review turns in one conversation, without the second turn unless `second_turn=on` (feature 03 `FR-12`, `FR-13`), writing into the orchestrator's single ledger directory and producing `result.json` there (`NG-06`); the review pass counts against the orchestrator's `budget`.
 - Reads the handoff with `review_result.py check <ledger>/result.json --head <pinned head>` (no `--head` for a `working-tree` target) before branching; an invalid, stale or unfinished handoff stops the run with the reason and no fix phase. A continuation saved at stage `review` resumes the review and runs this check once the handoff is written.
 - Branches deterministically on `verdict`:
   - **`APPROVE`:** Confirms concisely that no actionable issues were found and makes zero additional model calls. Without `WORTH` findings it exits immediately with zero edits; with them it makes the offer in `FR-09`, and only an accepted batch edits files.
@@ -290,4 +290,6 @@ flowchart TD
 | 2026-12-29 | approval | items of the preceding 2026-12-29 discussion row | owner | none | Approved by the owner for implementation | private |
 | 2026-12-30 | discussion | `NG-01`, `FR-01` (items 11, 12), `FR-03` (three turns, `NEEDS_DECISION`), `FR-06` (later turns), `FR-07` (budget, round tags), §5; `AC-101`, `AC-102`, `AC-105`, `AC-106`; without the later edits to `FR-01` (item 12 in every exit report), `AC-07` and `AC-107` | Claude Opus 5.6 | agy gemini-4-neon-high | budget | private |
 | 2026-12-30 | waiver | items of the preceding 2026-12-30 discussion row, and the later edits to `FR-01` (item 12 in every exit report), `AC-07` and `AC-107` | Claude Opus 5.6 | none | Owner accepted the text without a last check after the discussion ended on its budget | private |
+| 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-30 | waiver | `NG-01`, `FR-01` (item 11), `FR-02` (`engine_mode`), `FR-03` (review turns); `AC-101`, `AC-102` | Claude Opus 5.6 | none | Owner accepted the text without a discussion with a second model | private |
 | 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

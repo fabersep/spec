@@ -178,8 +178,8 @@ last_updated: 2026-12-30
 | `AC-147` | `FR-12` | Running the Reviewed Code | The throwaway copy is removed | `Pending` (partial: `test_review_probe.py`: `test_feature03_AC147_*`) |
 | `AC-148` | `FR-12` | Running the Reviewed Code | A probe that hangs is stopped | `Verified` (`test_review_probe.py`: `test_feature03_AC148_*`) |
 | `AC-149` | `FR-13` | Review Turns | A record without the state of a turn is refused | `Verified` (`test_review_records.py`: `test_feature03_AC149_*`) |
-| `AC-150` | `FR-13` | Review Turns | An empty first turn is followed by the second | `Verified` (`test_review_turns.py`: `test_feature03_AC150_*`) |
-| `AC-151` | `FR-13` | Review Turns | A continuation does not repeat a finished turn | `Verified` (`test_review_turns.py`: `test_feature03_AC151_AC182_*`) |
+| `AC-150` | `FR-13` | Review Turns | An empty first turn is followed by the next | `Verified` (`test_review_turns.py`: `test_feature03_AC185_AC150_*`) |
+| `AC-151` | `FR-13` | Review Turns | A continuation does not repeat a finished turn | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC151_AC182_*`) |
 | `AC-152` | `FR-04` | Checked Records | A deleted line is checked on the base side | `Verified` (`test_review_records.py`: `test_feature03_AC152_*`) |
 | `AC-153` | `FR-04` | Checked Records | A quote with a secret can be checked | `Verified` (`test_review_records.py`: `test_feature03_AC153_*`) |
 | `AC-154` | `FR-07` | Run Ledger | Two simultaneous starts do not share a folder | `Verified` (`test_review_records.py`: `test_feature03_AC154_*`) |
@@ -213,6 +213,10 @@ last_updated: 2026-12-30
 | `AC-182` | `FR-07` | Review Turns | Findings of a finished turn survive an interruption | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC151_AC182_*`) |
 | `AC-183` | `FR-13` | Review Turns | An empty review without documents ends early | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC183_*`) |
 | `AC-184` | `FR-13` | Review Turns | The spec check reads both documents of the feature | `Pending` |
+| `AC-185` | `FR-13` | Review Turns | A default review leaves the second turn out | `Verified` (`test_review_turns.py`: `test_feature03_AC185_AC150_*`) |
+| `AC-186` | `FR-01` | Review Turns | A request in plain words switches the second turn on | `Pending` |
+| `AC-187` | `FR-01` | Review Turns | Naming another model starts a cross-model review | `Pending` |
+| `AC-188` | `FR-01` | Review Turns | Without another model the current one reviews | `Pending` |
 
 > **Retired before the first release:** `AC-103`, `AC-104`, `AC-106`, `AC-109`, `AC-110`. These scenarios repeated a requirement or tested a rule that was dropped during review. Their IDs are not used again.
 
@@ -999,7 +1003,7 @@ last_updated: 2026-12-30
 ### Review Turns
 
 #### Scenario AC-124: The second turn finds a missed defect
-- **GIVEN:** A default review whose first turn missed a defect in a changed entry point.
+- **GIVEN:** A review with `second_turn=on` whose first turn missed a defect in a changed entry point.
 - **WHEN:** The second turn finds and proves it.
 - **THEN:** The report lists it like the findings of the first turn.
 
@@ -1014,7 +1018,7 @@ last_updated: 2026-12-30
 - **THEN:** The third turn follows.
 
 #### Scenario AC-127: The author replaces a second turn that timed out
-- **GIVEN:** A `cross-model` review whose second turn times out.
+- **GIVEN:** A `cross-model` review with `second_turn=on` whose second turn times out.
 - **WHEN:** The review goes on.
 - **THEN:** The author does the second and the third turn, without another reviewer round.
 
@@ -1023,13 +1027,13 @@ last_updated: 2026-12-30
 - **WHEN:** The review is recorded.
 - **THEN:** The record is refused and says what is missing.
 
-#### Scenario AC-150: An empty first turn is followed by the second
+#### Scenario AC-150: An empty first turn is followed by the next
 - **GIVEN:** A default review whose first turn finds nothing.
 - **WHEN:** The first turn's empty list is saved.
-- **THEN:** The helper hands out the text of the second turn.
+- **THEN:** The helper hands out the text of the third turn.
 
 #### Scenario AC-151: A continuation does not repeat a finished turn
-- **GIVEN:** A review paused after its second turn.
+- **GIVEN:** A review paused after its first turn.
 - **WHEN:** The user continues it.
 - **THEN:** It goes on with the third turn.
 
@@ -1040,12 +1044,12 @@ last_updated: 2026-12-30
 
 #### Scenario AC-161: The next question comes only after the list
 - **GIVEN:** A review whose first turn has no saved list.
-- **WHEN:** The text of the second turn is requested.
+- **WHEN:** The text of the next turn is requested.
 - **THEN:** The helper refuses and says that the first list is missing.
 
 #### Scenario AC-162: All turns share one conversation
 - **GIVEN:** A `cross-model` review with a reviewer that can be continued.
-- **WHEN:** The three turns are done.
+- **WHEN:** The turns are done.
 - **THEN:** All three rounds have the same conversation ID.
 
 #### Scenario AC-163: A project without documents gets no spec check
@@ -1139,24 +1143,44 @@ last_updated: 2026-12-30
 - **THEN:** It is a `MINOR`.
 
 #### Scenario AC-181: The second turn shows no axes or shared questions
-- **GIVEN:** A review whose first list is saved.
+- **GIVEN:** A review with `second_turn=on` whose first list is saved.
 - **WHEN:** The text of the second turn is handed out.
 - **THEN:** It holds the six angles and neither the review axes nor the shared question file.
 
 #### Scenario AC-182: Findings of a finished turn survive an interruption
-- **GIVEN:** A review interrupted during its second turn.
+- **GIVEN:** A review interrupted during the turn after the first.
 - **WHEN:** The user continues it in a new session.
 - **THEN:** The findings of the first turn are in the one list.
 
 #### Scenario AC-183: An empty review without documents ends early
-- **GIVEN:** A `cross-model` review without project documents whose first two turns found nothing.
-- **WHEN:** The second turn ends.
+- **GIVEN:** A default `cross-model` review without project documents whose first turn found nothing.
+- **WHEN:** The first turn ends.
 - **THEN:** No third reviewer round is sent.
 
 #### Scenario AC-184: The spec check reads both documents of the feature
 - **GIVEN:** A change that implements a documented feature.
 - **WHEN:** The review is recorded.
 - **THEN:** The record names the PRD and the acceptance criteria of that feature as examined.
+
+#### Scenario AC-185: A default review leaves the second turn out
+- **GIVEN:** A large change and a review started without naming `second_turn`.
+- **WHEN:** The list of the first turn is saved.
+- **THEN:** The text of the third turn follows, and the record calls the second turn switched off.
+
+#### Scenario AC-186: A request in plain words switches the second turn on
+- **GIVEN:** A user who asks for a review and says that the second turn should be done too.
+- **WHEN:** The options are confirmed.
+- **THEN:** The confirmation shows `second_turn=on`.
+
+#### Scenario AC-187: Naming another model starts a cross-model review
+- **GIVEN:** A user who asks for a review by a model other than the current one and names no engine mode.
+- **WHEN:** The options are confirmed.
+- **THEN:** The confirmation shows `cross-model` with the named model.
+
+#### Scenario AC-188: Without another model the current one reviews
+- **GIVEN:** A user who asks for a review and names no model.
+- **WHEN:** The options are confirmed.
+- **THEN:** The confirmation shows `standalone` and `second_turn=off`, and no external reviewer is started.
 
 ### Critical Level
 
