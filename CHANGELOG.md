@@ -2,6 +2,17 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.17.0](https://github.com/fabersep/spec/compare/v0.16.0...v0.17.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **skills:** faber-pr-review-and-fix, the review options action=fix, output=compact, confidence and budget, result.json and the review helper scripts are removed. Ask the assistant to fix the problems you choose after a review.
+
+### Features
+
+* **skills:** short skills, one review skill and no fix skill ([#119](https://github.com/fabersep/spec/issues/119)) ([3716c9d](https://github.com/fabersep/spec/commit/3716c9dd0547b8cbe81c86959fac48d4a03b4266))
+
 ## [0.16.0](https://github.com/fabersep/spec/compare/v0.15.1...v0.16.0) (2026-12-26)
 
 
