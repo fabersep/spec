@@ -5,16 +5,40 @@
                        --reviewer-cli CLI --reviewer-model R [--budget N] [--rounds N]
                        [--phase both|discuss|spec|review-fix] [--repo PATH ...]
                        the first write of a run: creates the owner-only ledger and run.json
-  discuss_log.py prepare <ledger> --kind pr-review [--target T --base SHA --head SHA]
-                       create or accept an owner-only pull request review ledger before its first write
+  discuss_log.py new-ledger --repo CHECKOUT --target T [--fix]
+                       print an unused review ledger path: ~/.faber/reviews/<repository>/<date>-<target>-<unique>
+  discuss_log.py prepare <ledger> --kind pr-review [--continue | --run ID] [--target T --base SHA --head SHA]
+                       create an owner-only review ledger before its first write and print its run ID; the
+                       folder of another review is refused. --continue takes over the named review
+  discuss_log.py take-over <ledger>
+                       continue a review-and-fix run: prints the new run ID, the earlier run loses the ledger
+  discuss_log.py owns <ledger> --run ID
+                       exit 0 while this run owns the review, 3 after another run continued it
   discuss_log.py protect <ledger>
                        remove group and other access from the ledger without following links
   discuss_log.py rule <ledger> <round-tag> F-n --ruling ACCEPT|REJECT|PARTIAL|OWNER|SETTLED|STALEMATE
                        [--reason wrong-claim|out-of-scope|already-covered|owner-decides|valid] [--note TEXT]
-                       [--decision MUST|WORTH|SKIP --why TEXT] [--severity BLOCKER|MAJOR|MINOR] [--security]
-                       [--lower-agreed-by reviewer|owner] [--skip-agreed-by reviewer|owner]
-                       ACCEPT and PARTIAL need a decision and its reason; the final severity defaults to
-                       the original one. Exit 2 when the decision breaks the rule, nothing is recorded
+                       [--decision CRITICAL|MUST|WORTH|SKIP --why TEXT] [--severity BLOCKER|MAJOR|MINOR] [--security]
+                       [--lower-agreed-by reviewer|owner] [--skip-agreed-by reviewer|owner] [--family NAME]
+                       ACCEPT and PARTIAL need a decision, its reason and the problem family; the final
+                       severity defaults to the original one, and the family to the one already recorded.
+                       Exit 2 when the decision breaks the rule, nothing is recorded
+  discuss_log.py comment <ledger> --text TEXT|- [--about ID ...] [--family NAME] [--answers D-n ...]
+                       save the owner's own words before acting on them; - reads them from standard input.
+                       Prints the comment ID (C-n)
+  discuss_log.py comment-result <ledger> C-n --changed TEXT
+                       record what the comment changed, or why nothing changed
+  discuss_log.py decision <ledger> --text TEXT|- --feature NAME [--project NAME] [--about ID ...]
+                       [--settled [--answer C-n] | --assumption] [--replaces D-n]
+                       save a decision before it is shown; prints its ID (D-n) and the masked text to show.
+                       In a review ledger --settled needs the owner's recorded answer; a choice of the agent
+                       is an --assumption
+  discuss_log.py decision-close <ledger> D-n --why TEXT
+  discuss_log.py decision-outcome <ledger> D-n --problem TEXT [--evidence TEXT] --missed-at STEP ...
+                       a problem that appeared later and the step that let it through
+  discuss_log.py check-records <ledger>
+                       name every record the run should have and does not; exit 0 complete, 1 incomplete.
+                       Decisions that wait for the owner are listed and are not a gap
   discuss_log.py end <ledger> --reason done|cap|budget|error|stalemate|zero-progress [--author-tokens N]
                        [--author-context N] [--plan-5h PCT]
   discuss_log.py outcome <ledger> F-n --was right|wrong [--note TEXT]
@@ -34,10 +58,11 @@
                        mask known secret patterns in every text file of the ledger
   discuss_log.py stats <ledger>
 
-Files in the ledger: run.json, rounds.jsonl, rulings.jsonl, outcomes.jsonl, cycles.jsonl, stats.md,
-transcript.md, usage.jsonl, continuations.jsonl, and per-round p<phase>-r<n>-prompt.md / -reply.json /
+Files in the ledger: run.json, rounds.jsonl, rulings.jsonl, owner-comments.jsonl, owner-decisions.jsonl, outcomes.jsonl,
+cycles.jsonl, stats.md, transcript.md, usage.jsonl, continuations.jsonl, and per-round p<phase>-r<n>-prompt.md / -reply.json /
 -reply.md / -attempt. Every helper validates and tightens the ledger before it reads or writes it; ledger and
-helper errors exit 3 with a recovery step."""
+helper errors exit 3 with a recovery step. Every command takes --run ID; once a review was continued by another
+run, commands without the ID of that run are refused."""
 
 from __future__ import annotations
 
@@ -55,8 +80,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ledger_safety import (  # noqa: E402
-    NOFOLLOW, LedgerError, append_record, ledger_kind, ledger_lock, prepare, secure_existing, write_record,
+    NOFOLLOW, LedgerError, append_record, ledger_kind, ledger_lock, prepare, require_owner, secure_existing,
+    take_over, write_record,
 )
+from review_ledger import new_ledger_path  # noqa: E402
 from usage_ledger import (  # noqa: E402
     CONTINUATIONS, USAGE_RECORDS, AccountingError, attempt_usage, check_launch, markers, phase_cap, read_jsonl,
     phase_attempts, recorded_tags, report_lines, row_state, saved_limits,
@@ -65,8 +92,18 @@ from usage_ledger import (  # noqa: E402
 RULINGS = ("ACCEPT", "REJECT", "PARTIAL", "OWNER", "SETTLED", "STALEMATE")
 REASONS = ("valid", "wrong-claim", "out-of-scope", "already-covered", "owner-decides")
 SEVERITIES = ("BLOCKER", "MAJOR", "MINOR")
-DECISIONS = ("MUST", "WORTH", "SKIP")
+DECISIONS = ("CRITICAL", "MUST", "WORTH", "SKIP")
+ALLOWED_DECISIONS = {"BLOCKER": ("CRITICAL",), "MAJOR": ("MUST",), "MINOR": ("WORTH", "SKIP")}
 VALID_RULINGS = ("ACCEPT", "PARTIAL")
+# The problem families of review-questions.md.
+FAMILIES = ("environment", "growth-cost", "interruption", "concurrency", "data-privacy", "permission-target",
+            "version", "definition", "logic", "value")
+AGREEING = ("reviewer", "owner")
+OWNER_COMMENTS = "owner-comments.jsonl"
+OWNER_DECISIONS = "owner-decisions.jsonl"
+# The step that let a later problem through (decision-summary.md).
+MISSED_AT = ("models-missed", "summary-left-out", "shown-accepted", "not-knowable", "implementation-departed", "unknown")
+LOOP_SKILLS = ("faber-new-feature", "faber-discuss", "faber-pr-review", "faber-pr-review-and-fix")
 PHASES = ("both", "discuss", "spec", "review-fix")
 END_REASONS = ("done", "cap", "budget", "error", "stalemate", "zero-progress")
 TEXT_SUFFIXES = (".md", ".json", ".jsonl", ".txt", ".diff", ".patch", ".log")
@@ -207,7 +244,8 @@ def _round_key(tag: str) -> tuple[int, int]:
 def _jsonl(path: Path) -> list[dict]:
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    # Only a newline ends a row: splitlines() would also cut at U+2028 and similar inside a text.
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
 
 
 def _append(path: Path, row: dict) -> None:
@@ -219,9 +257,27 @@ def _commit(path: str) -> str:
     return done.stdout.strip()
 
 
+def skill_version() -> dict:
+    """The package version plus a fingerprint of the loop skills, so records of a trial copy with an
+    unchanged version number can be told apart. Works without Git, in every installed form."""
+    root = Path(__file__).resolve().parents[2]
+    # The tree for per-skill tools holds no manifest on purpose; the store beside it does.
+    manifest = root.parent / "spec" if root.name == "spec-skills" else root
+    try:
+        version = json.loads((manifest / "plugin.json").read_text(encoding="utf-8")).get("version", "unknown")
+    except (OSError, ValueError):
+        version = "unknown"
+    digest = hashlib.sha256()
+    for name in LOOP_SKILLS:
+        for path in sorted((root / "skills" / name).rglob("*")):
+            if path.suffix in (".md", ".py") and path.is_file():
+                digest.update(path.relative_to(root).as_posix().encode("utf-8") + b"\0" + path.read_bytes() + b"\0")
+    return {"version": version, "fingerprint": digest.hexdigest()[:12]}
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     ledger = Path(args.ledger)
-    prepare(ledger, "review-fix" if args.phase == "review-fix" else "discuss", new_run=True)
+    owned = prepare(ledger, "review-fix" if args.phase == "review-fix" else "discuss", new_run=True)
     run = {
         "topic": args.topic,
         "scenario": args.scenario,
@@ -231,6 +287,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         "budget": args.budget,
         "rounds_per_phase": args.rounds,
         "phase": args.phase,
+        "skill": skill_version(),
         "repos": {repo: _commit(repo) for repo in args.repo},
     }
     if args.author_context is not None:
@@ -239,6 +296,8 @@ def cmd_init(args: argparse.Namespace) -> int:
         run["author"]["plan_5h_start"] = args.plan_5h
     write_record(ledger / "run.json", json.dumps(run, indent=2, ensure_ascii=False).encode("utf-8"), exclusive=True)
     print(f"run.json written: {ledger / 'run.json'}")
+    if owned:
+        print(f"run ID: {owned}")
     return 0
 
 
@@ -247,8 +306,11 @@ def is_lowered(row: dict) -> bool:
     return original in SEVERITIES and SEVERITIES.index(row["severity"]) > SEVERITIES.index(original)
 
 
-def decision_problem(row: dict) -> str:
-    """Why a finding decision breaks the shared rule (feature 03 FR-09), or an empty string."""
+def decision_problem(row: dict, saved_before_families: bool = False, saved_before_critical: bool = False) -> str:
+    """Why a finding decision breaks the shared rule (feature 03 FR-09), or an empty string.
+
+    A record saved before problem families existed could lower a MAJOR alone, and one saved before CRITICAL
+    existed decided a BLOCKER as MUST; both stay readable."""
     severity, decision = row.get("severity"), row.get("decision")
     if severity not in SEVERITIES:
         return f"final severity must be one of {', '.join(SEVERITIES)}"
@@ -256,29 +318,59 @@ def decision_problem(row: dict) -> str:
         return f"a decision is required: {', '.join(DECISIONS)}"
     if not str(row.get("decision_reason") or "").strip():
         return "the decision needs a one-sentence reason"
-    if (decision == "MUST") != (severity != "MINOR"):
-        return f"{severity} cannot be {decision}: BLOCKER and MAJOR are MUST, MINOR is WORTH or SKIP"
+    older_blocker = saved_before_critical and (severity, decision) == ("BLOCKER", "MUST")
+    if decision not in ALLOWED_DECISIONS[severity] and not older_blocker:
+        return f"{severity} cannot be {decision}: BLOCKER is CRITICAL, MAJOR is MUST, MINOR is WORTH or SKIP"
+    for field in ("lower_agreed_by", "skip_agreed_by"):
+        if row.get(field) and row[field] not in AGREEING and not saved_before_families:
+            return f"{field} must be reviewer or owner"
     protected = row.get("security") or row.get("original_severity") == "BLOCKER"
     if is_lowered(row) and protected and not row.get("lower_agreed_by"):
         return "a BLOCKER or security finding is lowered only when the reviewer or the owner agreed"
+    if is_lowered(row) and not row.get("lower_agreed_by") and not saved_before_families:
+        return "a MAJOR is lowered only when the reviewer or the owner agreed; until then it keeps its severity"
     if decision == "SKIP" and row.get("security") and not row.get("skip_agreed_by"):
         return "a security finding is skipped only when the reviewer or the owner agreed to skip it"
     return ""
 
 
+def family_problem(row: dict) -> str:
+    if row.get("family") in FAMILIES:
+        return ""
+    return f"a problem family is required: {', '.join(FAMILIES)}"
+
+
+def _present_severity(rounds: list[dict], ruled: list[dict], fid: str, verified: str | None = None) -> str | None:
+    """The severity a finding has now: its last ruling that states one, else its verified severity, raised by
+    any later round that lists the finding as open with a higher severity. Without either, every round counts."""
+    row = latest_rulings([row for row in ruled if row.get("severity")]).get(fid)
+    base = row["severity"] if row else verified
+    # Phase 1 of a review holds raw suggestions; the verified record already replaced them.
+    since = _round_key(row["round"]) if row else (1, sys.maxsize) if verified else (0, 0)
+    later = [finding["severity"] for entry in rounds if _round_key(entry["tag"]) > since
+             for finding in entry.get("findings", []) if finding["id"] == fid and finding.get("status") == "OPEN"]
+    return min([base, *later] if base else later, key=SEVERITIES.index, default=None)
+
+
 def _original_finding(ledger: Path, fid: str) -> dict:
-    """Severity a finding was first reported with, and whether it is known to be a security finding."""
+    """Severity a finding was first reported with, the severity it has now, whether it is known to be a
+    security finding, and the problem family already recorded for it."""
+    ruled = [row for row in _jsonl(ledger / "rulings.jsonl") if row["id"] == fid]
+    family = next((row["family"] for row in reversed(ruled) if row.get("family")), None)
+    rounds = sorted(_jsonl(ledger / "rounds.jsonl"), key=lambda r: _round_key(r["tag"]))
+    present = _present_severity(rounds, ruled, fid)
     record = ledger / "verified.json"
     if record.exists():
         for cand in json.loads(record.read_text())["candidates"]:
             if cand["id"] == fid:
                 return {"severity": cand.get("original_severity", cand["severity"]),
-                        "security": cand["axis"] == "security"}
-    for row in sorted(_jsonl(ledger / "rounds.jsonl"), key=lambda r: _round_key(r["tag"])):
+                        "present": _present_severity(rounds, ruled, fid, cand["severity"]),
+                        "security": cand["axis"] == "security", "family": family or cand.get("family")}
+    for row in rounds:
         for finding in row.get("findings", []):
             if finding["id"] == fid:
-                return {"severity": finding["severity"], "security": False}
-    return {"severity": None, "security": False}
+                return {"severity": finding["severity"], "present": present, "security": False, "family": family}
+    return {"severity": None, "present": present, "security": False, "family": family}
 
 
 def _decision_row(args: argparse.Namespace, ledger: Path) -> dict:
@@ -292,8 +384,12 @@ def _decision_row(args: argparse.Namespace, ledger: Path) -> dict:
         "security": args.security or original["security"],
         "lower_agreed_by": args.lower_agreed_by or by_owner,
         "skip_agreed_by": args.skip_agreed_by or by_owner,
+        "family": args.family or original["family"],
     }
-    problem = decision_problem(row)
+    # A finding raised after its first report is lowered from the raised severity, not from the first one.
+    known = [severity for severity in (original["severity"], original["present"]) if severity in SEVERITIES]
+    highest = min(known, key=SEVERITIES.index, default=None)
+    problem = decision_problem({**row, "original_severity": highest}) or family_problem(row)
     if problem:
         raise ValueError(f"{args.id}: {problem}")
     return row
@@ -318,11 +414,234 @@ def cmd_rule(args: argparse.Namespace) -> int:
         "ruling": args.ruling,
         "reason": args.reason or ("owner-decides" if args.ruling == "OWNER" else ""),
         "note": args.note,
+        **({"family": args.family} if args.family else {}),
         **decided,
     }
     _append(ledger / "rulings.jsonl", row)
     print(f"{args.id}: {args.ruling} {row['reason']} {row.get('decision', '')}".rstrip())
     return 0
+
+
+def owner_comments(ledger: Path) -> dict[str, dict]:
+    """Every owner comment by ID, with the latest recorded result under "changed"."""
+    comments: dict[str, dict] = {}
+    for row in _jsonl(ledger / OWNER_COMMENTS):
+        comments.setdefault(row["id"], {}).update(row)
+    return comments
+
+
+def owner_decisions(ledger: Path) -> dict[str, dict]:
+    """Every decision text by ID; an answer, a closing or a newer text ends its wait. Outcomes are collected in order."""
+    decisions: dict[str, dict] = {}
+    for row in _jsonl(ledger / OWNER_DECISIONS):
+        if "text" in row:
+            decisions[row["id"]] = {**row, "outcomes": []}
+            if row.get("replaces") in decisions:
+                decisions[row["replaces"]]["replaced_by"] = row["id"]
+        elif "closed" in row:
+            decisions[row["id"]]["closed"] = row["closed"]
+        else:
+            decisions[row["id"]]["outcomes"].append(row)
+    for cid, comment in owner_comments(ledger).items():
+        for did in comment.get("answers", []):
+            if did in decisions:
+                decisions[did].setdefault("answered_by", []).append(cid)
+    return decisions
+
+
+def waiting_decisions(ledger: Path) -> list[str]:
+    ended = ("answered_by", "closed", "replaced_by")
+    return [did for did, row in owner_decisions(ledger).items()
+            if not row["settled"] and not row.get("assumption") and not any(row.get(key) for key in ended)]
+
+
+def _tracked_by_git(path: Path) -> bool:
+    """Whether Git could offer this file for a commit; an unclear answer, or no Git to ask, counts as yes."""
+    try:
+        done = subprocess.run(["git", "-C", str(path.parent), "check-ignore", "-q", path.name], check=False,
+                              capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+    except FileNotFoundError:
+        return any((parent / ".git").exists() for parent in path.resolve().parents)
+    return done.returncode != 0 and "not a git repository" not in done.stderr
+
+
+def _private_text(args: argparse.Namespace, record: str, what: str) -> str | None:
+    """The masked text for an owner-only record, or None (with the reason printed) when it must not be saved."""
+    text = redact_text(sys.stdin.read() if args.text == "-" else args.text)[0]
+    if not text.strip():
+        print(f"Not recorded. {what} empty.", file=sys.stderr)
+        return None
+    if _tracked_by_git(Path(args.ledger) / record):
+        print("Not recorded. This ledger is inside a repository and Git does not clearly ignore it, so the "
+              "owner's words could be committed. Ignore the ledger folder, or use a ledger outside the repository.", file=sys.stderr)
+        return None
+    return text
+
+
+def cmd_comment(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    text = _private_text(args, OWNER_COMMENTS, "The owner's words are")
+    if text is None:
+        return 2
+    family = args.family or next(
+        (known for fid in args.about if (known := _original_finding(ledger, fid)["family"])), None)
+    with ledger_lock(ledger):
+        cid = f"C-{len(owner_comments(ledger)) + 1}"
+        row = {"id": cid, "at": time.time(), "text": text, "about": args.about, "family": family,
+               **({"answers": args.answers} if args.answers else {}), "skill": skill_version()}
+        _append(ledger / OWNER_COMMENTS, row)
+    print(f"{cid} recorded; when you have acted on it, run: comment-result {ledger} {cid} --changed \"<what changed>\"")
+    return 0
+
+
+def cmd_comment_result(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    changed = redact_text(args.changed)[0].strip()
+    with ledger_lock(ledger):
+        known = owner_comments(ledger)
+        if args.id not in known or not changed:
+            why = f"{args.id} is not a recorded comment ({', '.join(known) or 'none yet'})" if changed else "--changed is empty"
+            print(f"Not recorded. {why}.", file=sys.stderr)
+            return 2
+        _append(ledger / OWNER_COMMENTS, {"id": args.id, "changed_at": time.time(), "changed": changed})
+    print(f"{args.id}: result recorded")
+    return 0
+
+
+def cmd_decision(args: argparse.Namespace) -> int:
+    """Save one decision before it is shown, and print the text to show."""
+    ledger = Path(args.ledger)
+    text = _private_text(args, OWNER_DECISIONS, "The decision text is")
+    if text is None:
+        return 2
+    if args.settled and ledger_kind(ledger) in ("pr-review", "review-fix"):
+        answer = owner_comments(ledger).get(args.answer or "")
+        if answer is None:
+            print("Not recorded. Only an answer of the owner settles a decision: save it with comment and pass "
+                  "--answer C-n, or use --assumption for a choice of your own.", file=sys.stderr)
+            return 2
+    with ledger_lock(ledger):
+        known = owner_decisions(ledger)
+        if args.replaces and args.replaces not in known:
+            print(f"Not recorded. {args.replaces} is not a recorded decision ({', '.join(known) or 'none yet'}).", file=sys.stderr)
+            return 2
+        did = f"D-{len(known) + 1}"
+        _append(ledger / OWNER_DECISIONS, {
+            "id": did, "at": time.time(), "text": text, "settled": args.settled, "answer": args.answer, "assumption": args.assumption, "replaces": args.replaces,
+            "project": args.project or ledger.resolve().parent.name, "feature": args.feature, "about": args.about,
+            "skill": skill_version()})
+    print(f"{did} recorded; show this text unchanged:\n{text}")
+    return 0
+
+
+def _known_decision(ledger: Path, did: str) -> bool:
+    known = owner_decisions(ledger)
+    if did not in known:
+        print(f"Not recorded. {did} is not a recorded decision ({', '.join(known) or 'none yet'}).", file=sys.stderr)
+    return did in known
+
+
+def cmd_decision_close(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    with ledger_lock(ledger):
+        if not _known_decision(ledger, args.id):
+            return 2
+        _append(ledger / OWNER_DECISIONS, {"id": args.id, "at": time.time(), "closed": redact_text(args.why)[0]})
+    print(f"{args.id}: closed without an answer")
+    return 0
+
+
+def cmd_decision_outcome(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    if not args.evidence.strip() and args.missed_at != ["unknown"]:
+        print("Not recorded. Without --evidence the step is unknown (--missed-at unknown).", file=sys.stderr)
+        return 2
+    with ledger_lock(ledger):
+        if not _known_decision(ledger, args.id):
+            return 2
+        _append(ledger / OWNER_DECISIONS, {
+            "id": args.id, "at": time.time(), "problem": redact_text(args.problem)[0],
+            "evidence": redact_text(args.evidence)[0], "missed_at": args.missed_at})
+    print(f"{args.id}: outcome recorded ({', '.join(args.missed_at)})")
+    return 0
+
+
+def latest_rulings(rulings: list[dict]) -> dict[str, dict]:
+    """The last ruling of each finding; an author ruling never replaces the owner's."""
+    last: dict[str, dict] = {}
+    for row in rulings:
+        if last.get(row["id"], {}).get("by") == "owner" and row.get("by", "author") != "owner":
+            continue
+        last[row["id"]] = row
+    return last
+
+
+def _undecided(where: str, row: dict) -> list[str]:
+    missing = [name for name in ("decision", "family") if not row.get(name)]
+    return [f"{where}: no {' and no '.join(missing)}"] if missing else []
+
+
+def record_gaps(ledger: Path) -> list[str]:
+    """Records this run should have by now and does not. It cannot see a comment nobody saved."""
+    gaps = [f"{cid}: owner comment without a result" for cid, row in owner_comments(ledger).items()
+            if not row.get("changed")]
+    decisions = owner_decisions(ledger)
+    gaps += [f"{cid}: answers the unknown decision {did}" for cid, row in owner_comments(ledger).items()
+             for did in row.get("answers", []) if did not in decisions]
+    rulings = _jsonl(ledger / "rulings.jsonl")
+    last = latest_rulings(rulings)
+    for fid, row in last.items():
+        if row["ruling"] in VALID_RULINGS:
+            gaps += _undecided(f"{fid} ({row['round']})", row)
+    if (ledger / "run.json").exists():
+        ended = json.loads((ledger / "run.json").read_text()).get("ended_at", 0)
+        if ended <= max((row.get("at", 0) for row in _jsonl(ledger / CONTINUATIONS)), default=0):
+            gaps.append("run.json: the run was not ended (discuss_log.py end)")
+    if ledger_kind(ledger) == "discuss":
+        rounds = sorted(_jsonl(ledger / "rounds.jsonl"), key=lambda r: _round_key(r["tag"]))
+        if not rounds:
+            gaps.append("rounds.jsonl: no reviewer round")
+        raised: dict[str, str] = {}
+        for row in rounds:
+            for finding in row.get("findings", []):
+                if finding["id"] not in raised or finding.get("status") == "OPEN":
+                    raised[finding["id"]] = row["tag"]
+        for fid, tag in sorted(raised.items(), key=lambda item: int(item[0][2:])):
+            # Any later row answers the reviewer; an owner ruling stays the valid one (latest_rulings).
+            if not any(row["id"] == fid and _round_key(row["round"]) >= _round_key(tag) for row in rulings):
+                gaps.append(f"{fid}: no ruling on {tag}")
+        return gaps
+    record = ledger / "verified.json"
+    if not record.exists():
+        gaps.append("verified.json: no verified record (review_result.py record)")
+    else:
+        for cand in json.loads(record.read_text())["candidates"]:
+            if cand["disposition"] in ("actionable", "minor") and cand["id"] not in last:
+                gaps += _undecided(cand["id"], cand)
+        known = {cand["id"] for cand in json.loads(record.read_text())["candidates"]} | set(last)
+        gaps += [f"{fid}: regression without a ruling" for fid in _regressions(ledger) if fid not in known]
+    if not (ledger / "result.json").exists():
+        gaps.append("result.json: no handoff (review_result.py write)")
+    return gaps
+
+
+def _regressions(ledger: Path) -> list[str]:
+    """Finding IDs that verification rounds or the final handoff name (the caller drops the reviewed ones)."""
+    ids = {finding["id"] for row in _jsonl(ledger / "rounds.jsonl") if row["tag"].startswith("p3-")
+           for finding in row.get("findings", [])}
+    result = ledger / "result.json"
+    if result.exists():
+        listed = (json.loads(result.read_text()).get("post_fix") or {}).get("regressions")
+        ids |= set(re.findall(r"\bF-\d+\b", json.dumps(listed)))
+    return sorted(ids, key=lambda fid: int(fid[2:]))
+
+
+def cmd_check_records(args: argparse.Namespace) -> int:
+    gaps = record_gaps(Path(args.ledger))
+    print("\n".join([f"{len(gaps)} missing record(s):", *(f"- {gap}" for gap in gaps)]) if gaps else "records complete")
+    if waiting := waiting_decisions(Path(args.ledger)):
+        print(f"waiting for the owner: {', '.join(waiting)}")
+    return 1 if gaps else 0
 
 
 def cmd_end(args: argparse.Namespace) -> int:
@@ -450,8 +769,26 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     if legacy and not (args.base and args.head):
         print("ERROR: --target needs --base and --head", file=sys.stderr)
         return 2
-    prepare(Path(args.ledger), args.kind, new_run=False, legacy=legacy)
-    print(f"ledger ready: {args.ledger}")
+    owned = prepare(Path(args.ledger), args.kind, new_run=False, legacy=legacy, continuing=args.continuing, run=args.run)
+    print(f"ledger ready: {args.ledger}\nrun ID: {owned}")
+    return 0
+
+
+def cmd_new_ledger(args: argparse.Namespace) -> int:
+    print(new_ledger_path(Path(args.repo), args.target, fix=args.fix))
+    return 0
+
+
+def cmd_take_over(args: argparse.Namespace) -> int:
+    ledger = Path(args.ledger)
+    if ledger_kind(ledger) != "review-fix":
+        raise LedgerError(f"{ledger} is not a review-and-fix ledger; continue a review with prepare --continue")
+    print(f"run ID: {take_over(ledger)}")
+    return 0
+
+
+def cmd_owns(args: argparse.Namespace) -> int:
+    print(f"this run owns {args.ledger}")  # main() already refused a run that does not.
     return 0
 
 
@@ -516,7 +853,7 @@ def cmd_outcome(args: argparse.Namespace) -> int:
 
 
 def decision_lines(rounds: list[dict], last: dict[str, dict]) -> list[str]:
-    """Decision counts, and a table of the MUST, WORTH and lowered findings (latest decision of each)."""
+    """Decision counts, and a table of the CRITICAL, MUST, WORTH and lowered findings (latest decision of each)."""
     valid = [row for row in last.values() if row["ruling"] in VALID_RULINGS]
     if not valid:
         return []
@@ -558,6 +895,8 @@ def stats(ledger: Path) -> str:
             f"- Wall time: {round((run['ended_at'] - run['started_at']) / 60, 1)} min; "
             f"ended: {run.get('end_reason', '?')}"
         )
+    if run.get("skill"):
+        lines.append(f"- Skills: {run['skill']['version']} ({run['skill']['fingerprint']})")
     if "tokens" in author:
         lines.append(f"- Author tokens: {author['tokens']}")
     if "context_start" in author and "context_end" in author:
@@ -597,11 +936,9 @@ def stats(ledger: Path) -> str:
     for row in rounds:
         if row.get("usage_fallback"):
             lines.append(f"\n- {row['tag']} used reported tokens ({row['usage_fallback']}).")
-    last: dict[str, dict] = {}
-    for row in rulings:
-        if last.get(row["id"], {}).get("by") == "owner" and row.get("by", "author") != "owner":
-            continue
-        last[row["id"]] = row
+    last = latest_rulings(rulings)
+    comments = owner_comments(ledger)
+    families = Counter(row["family"] for row in last.values() if row.get("family"))
     by_owner = sum(1 for r in last.values() if r.get("by") == "owner")
     outcomes = {row["id"]: row["was"] for row in _jsonl(ledger / "outcomes.jsonl")}
     severity = Counter(f["severity"] for f in raised.values())
@@ -627,7 +964,12 @@ def stats(ledger: Path) -> str:
         f"- Findings: {len(raised)} ({', '.join(f'{k} {v}' for k, v in sorted(severity.items())) or 'none'})",
         f"- Rulings (last per finding): {', '.join(f'{k} {v}' for k, v in sorted(ruling.items())) or 'none'}",
         f"- Reasons: {', '.join(f'{k} {v}' for k, v in sorted(reason.items())) or 'none'}",
+        f"- Problem families: {', '.join(f'{k} {v}' for k, v in families.most_common()) or 'not recorded'}",
         f"- Rulings set by the owner: {by_owner}",
+        f"- Owner comments: {len(comments)}, without a result: "
+        f"{', '.join(cid for cid, row in comments.items() if not row.get('changed')) or 'none'}",
+        *([f"- Decisions shown or settled: {len(shown_decisions)}, waiting for the owner: "
+           f"{', '.join(waiting_decisions(ledger)) or 'none'}"] if (shown_decisions := owner_decisions(ledger)) else []),
         f"- Later outcomes: right {sum(1 for v in outcomes.values() if v == 'right')}, "
         f"wrong {sum(1 for v in outcomes.values() if v == 'wrong')}",
         f"- Owner questions raised: {len(owner_qs)}",
@@ -695,7 +1037,54 @@ def main() -> int:
     rule.add_argument("--security", action="store_true", help="the finding is about security")
     rule.add_argument("--lower-agreed-by", choices=("reviewer", "owner"))
     rule.add_argument("--skip-agreed-by", choices=("reviewer", "owner"))
+    rule.add_argument("--family", choices=FAMILIES, help="problem family; needed for ACCEPT and PARTIAL")
     rule.set_defaults(func=cmd_rule)
+
+    com = sub.add_parser("comment")
+    com.add_argument("ledger")
+    com.add_argument("--text", required=True, help="the owner's own words, unchanged; - reads standard input")
+    com.add_argument("--about", action="append", default=[], help="related F-n, OQ-n, FR-n or AC-n (repeatable)")
+    com.add_argument("--family", choices=FAMILIES)
+    com.add_argument("--answers", action="append", default=[], help="decision D-n this answers (repeatable; name each)")
+    com.set_defaults(func=cmd_comment)
+
+    res = sub.add_parser("comment-result")
+    res.add_argument("ledger")
+    res.add_argument("id")
+    res.add_argument("--changed", required=True, help="what the comment changed, or why nothing changed")
+    res.set_defaults(func=cmd_comment_result)
+
+    dec = sub.add_parser("decision", help="save a decision text before it is shown to the owner")
+    dec.add_argument("ledger")
+    dec.add_argument("--text", required=True, help="the text as it will be shown; - reads standard input")
+    dec.add_argument("--feature", required=True, help="feature folder or topic")
+    dec.add_argument("--project", default="", help="default: the ledger's project folder")
+    dec.add_argument("--about", action="append", default=[], help="related FR-n, F-n or OQ-n (repeatable)")
+    kind = dec.add_mutually_exclusive_group()
+    kind.add_argument("--settled", action="store_true",
+                      help="needs no answer: settled in a discussion, or by the owner's --answer in a review")
+    kind.add_argument("--assumption", action="store_true", help="a choice of the agent that needs no answer")
+    dec.add_argument("--answer", default="", help="the recorded owner comment (C-n) that settled it")
+    dec.add_argument("--replaces", default="", help="the earlier D-n whose text changed")
+    dec.set_defaults(func=cmd_decision)
+
+    dcl = sub.add_parser("decision-close", help="end the wait for a decision that no longer applies")
+    dcl.add_argument("ledger")
+    dcl.add_argument("id")
+    dcl.add_argument("--why", required=True)
+    dcl.set_defaults(func=cmd_decision_close)
+
+    dout = sub.add_parser("decision-outcome", help="a problem that appeared after a decision")
+    dout.add_argument("ledger")
+    dout.add_argument("id")
+    dout.add_argument("--problem", required=True)
+    dout.add_argument("--evidence", default="")
+    dout.add_argument("--missed-at", action="append", required=True, choices=MISSED_AT, help="repeatable")
+    dout.set_defaults(func=cmd_decision_outcome)
+
+    gap = sub.add_parser("check-records")
+    gap.add_argument("ledger")
+    gap.set_defaults(func=cmd_check_records)
 
     end = sub.add_parser("end")
     end.add_argument("ledger")
@@ -743,7 +1132,23 @@ def main() -> int:
     prep.add_argument("--target", help="continuing a review started before ledger markers: its target")
     prep.add_argument("--base", help="the pinned base commit of that review")
     prep.add_argument("--head", help="the pinned head commit of that review")
+    prep.add_argument("--continue", dest="continuing", action="store_true",
+                      help="the user explicitly continues the review in this ledger")
     prep.set_defaults(func=cmd_prepare)
+
+    fresh = sub.add_parser("new-ledger")
+    fresh.add_argument("--repo", required=True, help="the user's checkout")
+    fresh.add_argument("--target", required=True, help="PR number or URL, branch, or working-tree")
+    fresh.add_argument("--fix", action="store_true", help="for a review-and-fix run")
+    fresh.set_defaults(func=cmd_new_ledger)
+
+    taken = sub.add_parser("take-over")
+    taken.add_argument("ledger")
+    taken.set_defaults(func=cmd_take_over)
+
+    owns = sub.add_parser("owns")
+    owns.add_argument("ledger")
+    owns.set_defaults(func=cmd_owns)
 
     prot = sub.add_parser("protect")
     prot.add_argument("ledger")
@@ -779,10 +1184,16 @@ def main() -> int:
     stat.add_argument("ledger")
     stat.set_defaults(func=cmd_stats)
 
+    for name, command in sub.choices.items():
+        if name not in ("init", "new-ledger"):
+            command.add_argument("--run", help="the run ID printed when the review ledger was prepared")
+
     args = parser.parse_args()
     try:
-        if args.command not in ("init", "prepare"):
+        if args.command not in ("init", "prepare", "new-ledger"):
             secure_existing(Path(args.ledger))
+            if args.command != "take-over":
+                require_owner(Path(args.ledger), args.run)
         return args.func(args)
     except LedgerError as error:
         print(f"ERROR: {error}", file=sys.stderr)

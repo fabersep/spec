@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-19
+last_updated: 2026-12-31
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -39,7 +39,7 @@ last_updated: 2026-12-19
 | `AC-21` | `FR-02` | Placeholder Rule | A generated document contains no template example rows or unbracketed template instruction prose | `Pending` |
 | `AC-22` | `FR-04` | Feature Extraction | `faber-extract-features` stops to confirm slices when discovered boundaries are ambiguous | `Pending` |
 | `AC-23` | `FR-04` | Feature Extraction | `faber-extract-features` proceeds directly without stopping when ≤6 clear new slices are found or full extraction was explicitly requested | `Pending` |
-| `AC-24` | `FR-05` | Absent Concerns | Documentation rules define `None` (with where checked), `N/A` (with reason) and `GAP-XX` (unverified) as the one notation for absent concerns | `Verified` (`tests/test_wave1_doc_fixes.test.mjs`) |
+| `AC-24` | `FR-05` | Absent Concerns | Documentation rules define `None` (with where checked), `N/A` (with reason) and `GAP-XX` (unverified) as the one notation for absent concerns | `Verified` (`tests/test_short_skills.test.mjs`) |
 | `AC-25` | `FR-05` | Absent Concerns | A concern relevant to the project but absent from the code is marked `None` with where it was checked in the generated document | `Pending` |
 | `AC-26` | `FR-05` | Absent Concerns | The Master PRD template has a Checked Concerns table | `Verified` (`tests/test_arch_prd_coverage.test.mjs`) |
 | `AC-27` | `FR-02` | Placeholder Rule | The feature PRD template shows the target release as a placeholder, not a literal version | `Verified` (`tests/test_wave1_doc_fixes.test.mjs`) |
@@ -142,7 +142,7 @@ last_updated: 2026-12-19
 | `AC-125` | `FR-12` | Skill Discovery | Fresh installations expose the Master PRD skill under its new name only | `Verified` (`tests/test_installer.test.mjs` · `Feature 01 AC-125–AC-127: Master PRD rename replaces managed entries and preserves an independent skill`) |
 | `AC-126` | `FR-12` | Managed Upgrade | Upgrading replaces the retired managed skill entry | `Verified` (`tests/test_installer.test.mjs` · `Feature 01 AC-125–AC-127: Master PRD rename replaces managed entries and preserves an independent skill`) |
 | `AC-127` | `FR-12` | Independent Install | Upgrading preserves an independently installed entry under the retired name | `Verified` (`tests/test_installer.test.mjs` · `Feature 01 AC-125–AC-127: Master PRD rename replaces managed entries and preserves an independent skill`) |
-| `AC-128` | `FR-13` | Shared PRD Rules | Both skill definitions point to the same PRD authoring rules | `Verified` (`tests/test_skills_audit_behavior.test.mjs` · `Feature 01 AC-128: both PRD writers use one set of shared authoring rules`) |
+| `AC-128` | `FR-13` | Shared PRD Rules | Both skill definitions point to the same PRD authoring rules | `Pending` |
 | `AC-129` | `FR-13` | Feature Input Preflight | An unreadable selected BDD template blocks all feature spec writes | `Pending` |
 | `AC-130` | `FR-13` | PRD Template Override | Each writer follows the layout of its own local PRD template | `Pending` |
 | `AC-131` | `FR-04` | Feature Extraction | One cohesive capability | `Pending` |
@@ -214,6 +214,11 @@ last_updated: 2026-12-19
 | `AC-197` | `FR-08` | Verification Guidance | Testing strategy records per-component levels and harnesses without prescribing tools or coverage | `Pending` |
 | `AC-198` | `FR-08` | Verification Guidance | Quality gates distinguish merge, release, and unverifiable external gates | `Pending` |
 | `AC-199` | `FR-06` | Verification Guidance | Distinct test levels and gates have separate command rows | `Pending` |
+| `AC-200` | `FR-04` | Review Questions | A feature is tested for value and size | `Pending` |
+| `AC-201` | `FR-04` | Review Questions | The confirmed scale reaches the PRD | `Pending` |
+| `AC-202` | `FR-04` | Review Questions | The outline names the agent's own limits | `Pending` |
+| `AC-203` | `FR-04` | New Feature Flow | The outline names what can go wrong for a user | `Pending` |
+| `AC-204` | `FR-04` | New Feature Flow | Each confirmed risk has a scenario | `Pending` |
 
 ---
 
@@ -1233,3 +1238,28 @@ last_updated: 2026-12-19
 - **GIVEN:** a component defines separate unit, integration, and end-to-end test commands in its manifest or task runner
 - **WHEN:** `faber-init-arch` populates `Build, Run & Test` (`ARC-66`)
 - **THEN:** each distinct test command has its own row with the component, operation name, command, repository-relative working directory, defining file, and underlying tool (or `None` / `GAP-XX` when absent or external-only).
+
+#### Scenario AC-200: A feature is tested for value and size
+- **GIVEN:** A feature idea with one part nobody needs.
+- **WHEN:** It is talked through.
+- **THEN:** The agent says that the part is not needed or that a smaller version is enough, with the reason.
+
+#### Scenario AC-201: The confirmed scale reaches the PRD
+- **GIVEN:** A feature that stores a growing list.
+- **WHEN:** The spec is written after the outline was confirmed.
+- **THEN:** Its expected-scale section has the amounts from the outline for today and in about a year, with a guess marked as an assumption.
+
+#### Scenario AC-202: The outline names the agent's own limits
+- **GIVEN:** A non-goal that the agent added and the owner never mentioned.
+- **WHEN:** The outline is shown.
+- **THEN:** It names that non-goal as the agent's choice.
+
+#### Scenario AC-203: The outline names what can go wrong for a user
+- **GIVEN:** A talked-through feature that changes files in a folder the user already works in, and nobody mentioned those files.
+- **WHEN:** The outline is shown.
+- **THEN:** It names the risk to the user's existing files.
+
+#### Scenario AC-204: Each confirmed risk has a scenario
+- **GIVEN:** An outline with two cases that can go wrong, confirmed by the owner.
+- **WHEN:** The spec is written.
+- **THEN:** The acceptance criteria have a scenario for each of the two cases.

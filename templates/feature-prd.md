@@ -37,9 +37,14 @@ Explain the specific user or developer friction this feature addresses.
 ### 2.2 Expected Outcome
 State the concrete improvement once this feature is in place.
 
+### 2.3 Expected Scale
+State the amounts the design must handle, today and in about a year (records, users, calls, cost per call), or `N/A` when nothing grows. Mark a guess as an assumption.
+
 ---
 
 ## 3. Explicit Non-Goals
+
+> End a non-goal the owner stated with `(owner)`. An unmarked one was chosen by the author and can be questioned with evidence; until it is changed, it is followed.
 
 - **NG-01:** [What this feature deliberately does NOT include]
 - **NG-02:** [Deferred capability or out-of-scope edge case]

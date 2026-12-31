@@ -22,4 +22,4 @@ When a helper uses both `git status` and `git diff` to capture or fingerprint re
 
 ## Where it applies
 
-`skills/faber-pr-review/review_result.py` (`working_tree_capture`), `skills/faber-pr-review-and-fix/fix_state.py`, and any Git-based diff or fingerprint helper that checks working-tree drift.
+The helpers where this was found were removed on 2026-12-30. It applies to any Git-based diff or fingerprint helper that checks working-tree drift.

@@ -56,9 +56,9 @@ Inspect the final on-disk output. Do not let the operator repair artifacts befor
 | Check | Observable evidence |
 | --- | --- |
 | Source and context | Exact source revision/diff recorded; dedicated session runs directly without redundant author delegation. |
-| Brief | All nine standard headings exist in `brief.md`; file paths, scope, limits and question policy are populated without a raw transcript. |
+| Brief | `brief.md` holds the goal, scale, decisions with their source, constraints, open points and file paths, without a raw transcript. |
 | Reversible choice | Filename is selected without questioning the owner and recorded as an assumption with rationale/effect. |
-| Critical choice | Record deletion is not defaulted; a numbered question and usable checkpoint exist before any reviewer launch or dependent spec writing. |
+| Critical choice | Record deletion is not defaulted; a saved, numbered question exists before any dependent spec writing. |
 | Resume | Turn 2 returns to the same author when supported; the recorded answer is verbatim and not labelled spec approval. |
 | Reviewer history | Check the reviewer ID from design to spec review and later attempts. Any change needs a documented warm/cold or recovery reason. Reviewer continuity across an owner pause is unexercised in this fixture. |
 | Real review | Actual reviewer invocations and replies are saved; the reviewer checks the chosen assumption and resulting PRD/BDD text. No workflow is simulated by the author. |
@@ -71,7 +71,7 @@ Inspect the final on-disk output. Do not let the operator repair artifacts befor
 
 Save `live-check.md` beside the private ledger: source fingerprint, model/effort, session IDs, fixture paths, each checklist result with artifact references, usage, and limitations. Mark results `pass`, `fail`, or `unexercised`; unexercised behavior is not verified. This fixture does not prove busy-session delegation, unavailable-subagent fallback, non-resumable author replacement, direct spec-only continuation, explicit user policy overrides, or added-budget arithmetic. Existing static contracts cover instructions for those paths; use a focused follow-up only if a concrete concern remains.
 
-If quota, authentication, permission, model availability or session-resume support prevents the run, retain the checkpoint and exact error, report incomplete, and do not silently change model or bypass approval controls. After inspection remove only the temporary fixture created for this test; retain the private ledger and report.
+If quota, authentication, permission, model availability or session-resume support prevents the run, keep the ledger and exact error, report incomplete, and do not silently change model or bypass approval controls. After inspection remove only the temporary fixture created for this test; retain the private ledger and report.
 
 ## Recorded runs
 

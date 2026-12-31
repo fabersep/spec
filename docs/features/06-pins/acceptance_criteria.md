@@ -162,7 +162,7 @@ last_updated: 2026-12-19
 #### Scenario PIN-06: Skills that only matter while they run ship without a pin
 - **GIVEN:** A fresh install of `v0.5` for Claude Code
 - **WHEN:** The developer runs `faber-spec pins`
-- **THEN:** `faber-init-arch`, `faber-init-master-prd`, `faber-extract-features`, `faber-pr-review`, `faber-pr-review-and-fix` and `faber-discuss` are listed with `—` as their pin
+- **THEN:** `faber-init-arch`, `faber-init-master-prd`, `faber-extract-features`, `faber-pr-review` and `faber-discuss` are listed with `—` as their pin
 
 ### Group B: Target Tools & Listing (`FR-03`, `FR-04`)
 

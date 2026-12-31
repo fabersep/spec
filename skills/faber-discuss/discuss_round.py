@@ -35,7 +35,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discuss_log import _append, _jsonl, check_snapshot, parse_findings, redact_text  # noqa: E402
 from ledger_safety import (  # noqa: E402
-    LedgerError, ledger_lock, publish_record, read_record, require_kind, secure_existing, write_record,
+    LedgerError, ledger_lock, publish_record, read_record, require_kind, require_owner, secure_existing,
+    write_record,
 )
 from usage_ledger import (  # noqa: E402
     AccountingError, attempt_usage, check_launch, phase_cap, recorded_tags, report_lines, row_state,
@@ -647,6 +648,7 @@ def _parse(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--unique-tag", action="store_true", help="reject previously used attempt tags")
     parser.add_argument("--spec-snapshots", action="store_true", help="require a sealed Phase 2 pair")
     parser.add_argument("--test", action="store_true", help="enforce cheapest model for testing the skill itself")
+    parser.add_argument("--run", help="review callers: the run ID printed when the ledger was prepared")
     parser.add_argument("--caller", choices=("discuss", "pr-review", "fix"), default="discuss",
                         help="flow that owns the ledger (default: discuss, which reserves its estimate)")
     parser.add_argument("--estimate", type=int, help="discussion: uncached tokens reserved for this attempt")
@@ -748,6 +750,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         secure_existing(ledger)
         require_kind(ledger, args.caller)
+        require_owner(ledger, args.run)
         prompt = read_record(ledger / f"{args.tag}-prompt.md").decode("utf-8")
     except (LedgerError, FileNotFoundError, UnicodeDecodeError) as error:
         print(f"ERROR: {error}; nothing was dispatched", file=sys.stderr)

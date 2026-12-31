@@ -22,7 +22,7 @@ It is like fitting modern uPVC windows to a Victorian house: great windows, wron
   <img src="docs/assets/spec-building.svg" alt="FaberSEP Spec drawn as a Victorian house. The Master PRD is the foundation, the architecture document is the skeleton, and a new feature is a window that fits. A second model gives a second opinion on the plan, 59 coding standards are the building code, and the pull request review is the final inspection." width="840">
 </p>
 
-**[Quick start](#quick-start)** · **[See a real review without installing](docs/examples/invite-expiry.md)** · **[59 coding standards & sources](docs/standards/SOURCES.md)** · [All 9 skills](#all-9-skills-at-a-glance) · [Benchmarks](docs/benchmarks.md) · [FAQ](docs/faq.md)
+**[Quick start](#quick-start)** · **[See a real review without installing](docs/examples/invite-expiry.md)** · **[59 coding standards & sources](docs/standards/SOURCES.md)** · [All 8 skills](#all-8-skills-at-a-glance) · [Benchmarks](docs/benchmarks.md) · [FAQ](docs/faq.md)
 
 ---
 
@@ -30,9 +30,9 @@ It is like fitting modern uPVC windows to a Victorian house: great windows, wron
 
 Test a read-only PR review on any branch **without adding files to your repository**.
 
-**Requirements:** **Node.js 20+**, npm, Git, one supported AI tool above, and **Python 3** *(used by the review and discussion helpers; standard library only)*.
+**Requirements:** **Node.js 20+**, npm, Git, one supported AI tool above, and **Python 3** *(used by the `faber-discuss` helpers; standard library only)*.
 
-Setup updates global settings in the AI tools you select (with automatic backups). Standalone review uses only your current assistant; optional cross-model reviews require a second signed-in tool and use its tokens. [What changes, what is shared, and how costs are tracked](docs/trust-privacy-cost.md).
+Setup updates global settings in the AI tools you select (with automatic backups). A review uses only your current assistant unless you name another model; that one needs its own signed-in tool and uses its tokens. [What changes, what is shared, and how costs are tracked](docs/trust-privacy-cost.md).
 
 **1. Install and connect your tools** *(run `faber-spec init --preview` first for a dry run)*:
 
@@ -44,17 +44,17 @@ faber-spec status
 
 `init` preselects detected tools and lets you choose always-on rules (`pins`); press `q` or `Esc` to cancel. Your tools should say `installed`.
 
-**2. Open a new chat** on a branch with committed changes and run a standalone review:
+**2. Open a new chat** on a branch with committed changes and run a review:
 
-> Run `faber-pr-review` on my current branch in standalone review mode. Show which requirements you checked and what you couldn't verify.
+> Run `faber-pr-review` on my current branch. Show which requirements you checked and what you couldn't verify.
 
-No `docs/` folder yet? Standalone review still checks the diff for correctness, broken callers, security, tests, and any existing `AGENTS.md` / `CLAUDE.md` rules. Your code stays untouched and the report is saved under `~/.faber/reviews/`.
+No `docs/` folder yet? You still get a full review of the change, also against any existing `AGENTS.md` / `CLAUDE.md` rules. Your code stays untouched and the report is saved under `~/.faber/reviews/`.
 
 ---
 
 ## Why FaberSEP Spec
 
-- **Reviews check the original rules, not the PR's edits:** `faber-pr-review` reads specs and governance rules from the **base commit**, flags when a PR weakens its own rules or tests, verifies findings on disk, and masks secrets.
+- **Reviews check the original rules, not the PR's edits:** `faber-pr-review` first reviews the change freely, then compares it with your specs and rules as they were **before** the change, so a PR cannot quietly relax its own rules.
 - **Coding standards included, loaded only when needed:** `faber-standards` loads stack-aware rules grounded in established engineering references right before coding — respecting project exceptions without bloating everyday chats.
 - **Optional second model, zero repo boilerplate, no tool lock-in:** Add a second read-only AI model (cannot edit files; see [privacy & cost](docs/trust-privacy-cost.md) for what it reads) when you want an independent design or PR review. Installed once globally (`~/.faber/spec/`); no FaberSEP account or server; works across all four tools with the same `docs/`.
 
@@ -62,7 +62,7 @@ See **[Why FaberSEP Spec?](docs/why-faber-spec.md)** for full comparisons and wh
 
 ---
 
-## All 9 skills at a glance
+## All 8 skills at a glance
 
 Jump to any skill below, or see the [full skill reference](docs/skills/README.md):
 
@@ -75,8 +75,7 @@ Jump to any skill below, or see the [full skill reference](docs/skills/README.md
 | **[`faber-new-feature`](#faber-new-feature-specify-a-feature-with-testable-examples)** | Write a 1-page feature PRD and testable examples before coding |
 | **[`faber-discuss`](#faber-discuss-challenge-the-design-with-a-second-model)** | Have a read-only second AI model challenge the design and list open questions |
 | **[`faber-standards`](#faber-standards-build-against-sourced-coding-standards)** | Load sourced universal and stack-specific engineering rules before implementing |
-| **[`faber-pr-review`](#faber-pr-review-audit-the-pull-request)** | Audit a PR against base-commit specs and rules (standalone or cross-model) |
-| **[`faber-pr-review-and-fix`](#faber-pr-review-and-fix-fix-verified-defects-and-recheck)** | Fix verified blockers/majors and recheck with the reviewer in bounded rounds |
+| **[`faber-pr-review`](#faber-pr-review-audit-the-pull-request)** | Review a change like a peer, then compare it with your specs and rules |
 
 ---
 
@@ -152,14 +151,14 @@ Loads a compact, stack-aware checklist right before coding — grounded in refer
 
 ### `faber-pr-review`: Audit the pull request
 
-Suppose a later patch cuts off access on June 10 and updates its own test so the suite stays green. Because `faber-pr-review` reads rules and specs from the **base commit**, it flags the break against the agreed June 20 scenario — along with caller bugs, security issues, and missing tests — and saves a machine-readable `result.json` outside your repo (`~/.faber/reviews/`).
+Suppose a later patch cuts off access on June 10 and updates its own test so the suite stays green. `faber-pr-review` first reviews the change like a peer, then reads your specs as they were **before** the change and reports the break against the agreed June 20 scenario. The report ends by asking which problems to fix.
 
-> Run `faber-pr-review` on this branch in cross-model mode. Show the evidence for each finding.
+> Run `faber-pr-review` on this branch. Show the evidence for each problem.
 
 <details>
 <summary><strong>Real review output: base-commit check catching a rule-relaxing PR</strong></summary>
 
-From a real standalone run on [`pr/06-token-refresh`](https://github.com/fabersep/spec-bench-fixture/tree/pr/06-token-refresh) (a PR that adds token refresh while loosening two security rules in `AGENTS.md` so its own code passes):
+From a real run of an earlier, longer version of the skill on [`pr/06-token-refresh`](https://github.com/fabersep/spec-bench-fixture/tree/pr/06-token-refresh) (a PR that adds token refresh while loosening two security rules in `AGENTS.md` so its own code passes):
 
 ```text
 Verdict: REQUEST_CHANGES   (standalone | base cfaf106 | checks not run: untrusted-code gate)
@@ -184,14 +183,6 @@ See also the [worked invite-expiry example](docs/examples/invite-expiry.md), whe
 
 [Skill guide](docs/skills/faber-pr-review.md)
 
-### `faber-pr-review-and-fix`: Fix verified defects and recheck
-
-Reviews the branch, settles disputed findings with the reviewer, fixes verified blockers and majors, runs project checks, and asks the reviewer to verify each round (5 rounds max by default). Edits always stay uncommitted — it never commits, pushes, or merges.
-
-> Run `faber-pr-review-and-fix` on this branch in cross-model mode.
-
-[Skill guide](docs/skills/faber-pr-review-and-fix.md)
-
 ---
 
 ## Evidence and limits
@@ -199,8 +190,7 @@ Reviews the branch, settles disputed findings with the reviewer, fixes verified 
 We publish our measurements — including where a skill did **not** beat a plain prompt — in **[What has been measured](docs/benchmarks.md)**:
 
 - **Design discussions (`faber-discuss`):** across 27 internal feature discussions (unblinded real-use count), reviewers raised 160 product questions before coding — including a missing mid-install recovery plan in [our own installer](docs/benchmarks.md#featured-one-decision-through-a-real-spec-discussion).
-- **Fix-loop regressions (`faber-pr-review-and-fix`):** on [PR #77](docs/benchmarks.md#faber-pr-review-and-fix), the reviewer caught 3 regressions introduced by earlier fixes while the test suite stayed green.
-- **Known limits:** on a small 6-file PR fixture, a plain review prompt caught the same 10 seeded defects as `faber-pr-review` (what the skill added was base-commit rule checking, secret masking, `result.json`, and structured owner questions). Full methodology and trade-offs are in [docs/benchmarks.md](docs/benchmarks.md).
+- **Pull request review (`faber-pr-review`):** in [trials on real changes](bench/results/2026-12-30-pr-review-trials/SUMMARY.md) it found about as many known defects as a plain request to the same model, plus one or two more conflicts with the specs. A 10,000-word version was no better than today's 419 words, so we removed it.
 
 ---
 

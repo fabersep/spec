@@ -3,10 +3,14 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-24
+last_updated: 2026-12-30
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
+
+> **Callers, 2026-12-30:** `faber-discuss` is now the only skill that uses the shared runner and ledger. Rules below that name a `faber-pr-review` or review-and-fix caller describe code that has no shipped caller any more and will be removed with the next change to `faber-discuss`.
+
+> **Short skills, 2026-12-30.** The requirements below say what a result must be. Since this date the skill text names only the goal, the order of the steps, the shared formats and the limits, and leaves the method to the model ([design guide](../../skill-design-methodology.md)). Where a requirement says that a skill must *state* a rule or repeat a check, only the result counts. Retired in `faber-discuss`: the delegated author session and the fixed brief headings of `FR-04`, sending the question list to the reviewer (`FR-06`), holding back the author's options and the extra round for them (`FR-07`), and the fixed order rules inside the decision summary (`FR-08`). Records, budget, snapshots and private ledgers stay as they are, in the scripts.
 
 > **Purpose:** Defines the `v0.2.x` capabilities of `@fabersep/spec`: a one-command interactive CLI installer supporting Antigravity, Claude Code / Desktop, OpenAI Codex, and Cursor, plus the model-agnostic `faber-discuss` review skill. Verification scenarios live in `acceptance_criteria.md`.
 
@@ -22,6 +26,8 @@ last_updated: 2026-12-24
 | **Cross-Model Design & Spec Review (`faber-discuss`)** | `v0.2.0` | `P0 (Must Have)` | Developer wanting a second-model review | `Implemented` |
 | **Codex as a reviewer CLI (`faber-discuss`, `faber-pr-review` cross-model)** | `v0.7.0` | `P1 (Should Have)` | Developer whose second model is OpenAI Codex | `Implemented` |
 | **Decision per finding in `faber-discuss` (`MUST` / `WORTH` / `SKIP`)** | Next release | `P1 (Should Have)` | Developer deciding which review findings deserve the work | `Implemented` |
+| **Review questions, owner comments and complete records** | Next release | `P1 (Should Have)` | Developer who wants reviews to learn from their own comments | `Implemented` |
+| **Alternatives, decision summary, decision record and questionable rules** | Next release | `P1 (Should Have)` | Owner who decides on work outside their own expertise | `Implemented` |
 
 ---
 
@@ -40,6 +46,9 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 - **NG-01:** Running an MCP server or automated spec linter CLI (deferred to `v0.3`).
 - **NG-02:** Editing user repository files during `init` or `uninstall`, except the explicit opt-in scaffold of `AGENTS.md` and `CLAUDE.md` (`init --scaffold-agents`, or one unchecked item on the interactive screen), which never overwrites a file (`10-agents-md-scaffold` `FR-02`).
 - **NG-03:** Allowing the `faber-discuss` reviewer to edit files, or (for `agy` and `claude`) to execute shell commands. Codex's read-only shell is the one exception (`OQ-02`).
+- **NG-04:** Scoring a decision. Confidence is given in words, never as a percentage or a number of points, and no fixed number of alternatives or decisions is required (`FR-07`, `FR-08`).
+- **NG-05:** Replacing the owner's approval with the agreement of two models, or starting a further model without the owner's request.
+- **NG-06:** A separate tool, database or index for searching decision records. The records are plain files that an agent can search (`FR-09`).
 
 ---
 
@@ -147,13 +156,70 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 - **Compact return and cost reporting:** Return approximately 400 words of narrative to the main session plus a compact statistics table and ledger reference: outcome, critical unanswered questions, all defaulted choices with effects and reviewer disposition, the finding decisions (`FR-05`), review coverage, and next step. Keep full details in `summary.md`; if the assumption list cannot fit, include a concise complete decision table separately rather than omit choices. Distinguish measured reviewer usage, measured author usage when available, and main-context growth. Label unavailable measurements unknown; the reviewer budget is not a total-cost guarantee. The actual loop author model is recorded as the author.
 
 ### FR-05: Decision per Finding (`faber-discuss`)
-- **Shared rule:** every finding the author rules valid, in full or in part, gets a final severity, a decision (`MUST`, `WORTH` or `SKIP`) and a one-sentence reason, following the shared decision rule in feature 03 `FR-09`. The ruling says whether the claim is right; the decision says whether it is worth doing. A rejected finding gets no decision, and a finding that waits for the owner gets one after the answer.
+- **Shared rule:** every finding the author rules valid, in full or in part, gets a final severity, a decision (`CRITICAL`, `MUST`, `WORTH` or `SKIP`) and a one-sentence reason, following the shared decision rule in feature 03 `FR-09`. The ruling says whether the claim is right; the decision says whether it is worth doing. A rejected finding gets no decision, and a finding that waits for the owner gets one after the answer.
 - **Consequence from the reviewer:** each finding the reviewer raises states what concretely goes wrong if nothing changes. When the line is missing, the finding is still checked and the author works out the consequence; a finding is never dropped only because the line is missing.
-- **Lowering a severity:** the author sends the lowered severity, its evidence and the decision with the rulings of the next round, so the reviewer can contest it. A `BLOCKER` or security finding keeps its severity until the reviewer accepts the lower one or the owner decides. A contested change follows the existing stalemate rule; when the author gives in, the finding returns to its earlier severity and is `MUST` again if that is `BLOCKER` or `MAJOR`. When no further round runs, a lowered `MAJOR` is reported as not checked by the reviewer.
+- **Lowering a severity:** the author sends the lowered severity, its evidence and the decision with the rulings of the next round, so the reviewer can contest it. Every finding keeps its severity until the reviewer accepts the lower one or the owner decides; until then its ruling is recorded with the present severity. A contested change follows the existing stalemate rule; when the author gives in, the finding returns to its earlier severity and is `CRITICAL` again if that is `BLOCKER`, or `MUST` if it is `MAJOR`. A contested finding is not applied and stays open under the usual stop rules; when the run ends first, it goes to the owner. A finding that the author or the reviewer raised after its first report is lowered only from the raised severity, also after a ruling that states no severity. A `MAJOR` that an older ledger lowered without agreement is still reported as not checked by the reviewer.
 - **Smaller solution:** when the finding is right but the proposed change is larger than needed, the author rules it `PARTIAL` with the smallest sufficient fix (feature 03 `FR-09`) and says what was left out. The reviewer sees this in the next round and can contest it only by naming a consequence that remains.
-- **Applying decisions:** `MUST` findings are resolved in the design or spec as today. The author applies `WORTH` findings to the draft without asking, before the last round the reviewer reads. A `WORTH` finding alone never starts another round; one that was not applied in time is listed as open. `SKIP` findings change nothing.
-- **Record and report:** the ledger keeps the reviewer's severity, the final severity, the decision and the reason for each finding. The final report shows a table with these fields for `MUST` and `WORTH` findings and for every finding whose severity was lowered, plus the number of `SKIP` findings. When the table does not fit the compact report, it is attached separately. The statistics count the latest decision of each finding once.
+- **Applying decisions:** `CRITICAL` and `MUST` findings are resolved in the design or spec as today. The author applies `WORTH` findings to the draft without asking, before the last round the reviewer reads. A `WORTH` finding alone never starts another round; one that was not applied in time is listed as open. `SKIP` findings change nothing.
+- **Record and report:** the ledger keeps the reviewer's severity, the final severity, the decision and the reason for each finding. The final report shows a table with these fields for `CRITICAL`, `MUST` and `WORTH` findings and for every finding whose severity was lowered, plus the number of `SKIP` findings. When the table does not fit the compact report, it is attached separately. The statistics count the latest decision of each finding once.
+- **Problem family:** each valid finding also carries one problem family from the shared question file (feature 03 `FR-10`), recorded with the ruling. A later ruling of the same finding keeps the family unless a new one is given.
 - **Older ledgers:** a ledger without decisions can still be continued and counted; missing decisions are shown as not recorded and are never guessed.
+
+### FR-06: Review Questions, Owner Comments & Complete Records
+- **Questions in a discussion:** the author states the expected scale and gives the reviewer the value questions and only the problem families and platform questions that apply (feature 03 `FR-10`). An answer that matters becomes a requirement or a scenario. A question without a problem is not reported.
+- **Owner comment first:** when the owner comments on a finding, a fix, the design or the spec, or answers a question, the agent saves the owner's own words, unchanged except for masked secrets, with the related IDs before it acts. A comment takes the problem family of its finding unless another is given. Afterwards it records what the comment changed, or why nothing changed. This holds for discussions, reviews and the review-and-fix loop. Comments made while the feature was talked through are recorded when the discussion starts.
+- **Private:** owner comments stay in the owner-only ledger. The agent never copies the comment record into the repository, a pull request or a commit, and a comment is refused when the chosen ledger is in a folder Git does not clearly ignore. The reviewer is not pointed to the record; it receives the owner constraints and answers the review needs in the owner's words, as before (`FR-04`), and it may read files it has access to. When the owner asks for a ledger inside the repository, the agent says that the brief and the prompts there also hold the owner's words.
+- **Completeness check:** a command names each record a run should have and does not: a finding without a ruling since the reviewer last listed it as open (also when the owner had ruled on it before; the owner's ruling stays valid), a regression without a ruling, a valid finding without a decision or family, an owner comment without a result, a run that was not ended since it was last continued, and a review without its verified record or handoff. The agent runs it at the end of the run and after the owner's approval, completes what the saved replies prove and reports the rest. It never invents a record, and the approval does not wait for it. The command cannot notice a comment that was never saved.
+- **Skill version:** a discussion, a verified review record and an owner comment keep the package version and a fingerprint of the skill files used, so that runs with different skill texts can be compared even when the version number is the same.
+
+### FR-07: Alternatives to the Main Decisions
+- **Which decisions:** the author lists the decisions that are costly to reverse, change the scope or need the owner's answer. The model judges how many there are. The reviewer can add a decision the author treated as minor. Related decisions are grouped; those that do not fit one round move to the next, and a decision left unchecked is named in the final summary.
+- **The reviewer goes first:** in its first answer the reviewer writes its own options for each listed decision before its findings. Doing nothing, doing less and removing something are always considered. When there is no real alternative, it says so with the reason; an option is never invented to fill the list.
+- **Independent options:** the author records its own alternatives before the first round. The first prompt says that they exist without showing them, and names the files the reviewer should read. Options the owner already ruled out are stated from the start. When the reviewer could already have seen the author's options, for example in the spec or earlier in the same conversation, the record says that its options were not independent. A new conversation is never started for independence alone.
+- **Comparison:** the author compares both lists after the first answer and records the chosen option, each rejected option and the reason. The comparison goes to the reviewer with the next round when there is one. If the discussion would otherwise be over, one more round runs only when the author has an alternative that the reviewer has not seen and that could change the recommendation. This is at most one extra round per discussion, inside the existing budget. When the budget does not allow it, the summary names the comparison the reviewer did not see. The other stop rules (`FR-04`) stay the same.
+- **Both kinds of run:** the check also applies when a finished spec is reviewed without an earlier design discussion.
+- **Kept in the spec:** a rejected option that someone is likely to propose again gets a row in the PRD's Decisions & Rejected Alternatives section, by the existing rules for that section.
+
+### FR-08: Decision Summary for the Owner
+- **When:** every time a discussion asks the owner a question or for an approval, it presents the decisions in this form. The form lives in one shared file, which `faber-pr-review` and the review-and-fix loop also use (feature 03 `FR-11`).
+- **Two groups:** first the decisions that need the owner's answer, by the existing risk-based boundary (`FR-04`), which does not change: a small, reversible choice is not asked only because a user can see its effect. Then the technical decisions the models settled, one line each, with any effect a user would notice. When the models disagree on a decision, it comes first in its group.
+- **Each owner decision states:**
+  - what happens, as a plain sentence about the result, not about the technique;
+  - what it is, with every technical term explained in a few words;
+  - its effect on the owner or the user, including the worst likely result in plain words and how likely it is, or that the likelihood is not known;
+  - the options that were rejected, each with its reason, or that there was none;
+  - whether it can be changed later, and what that would cost;
+  - the view of each model that was asked;
+  - the basis of the recommendation;
+  - the recommendation and how sure the author is.
+- **View of each model:** `agreed`, `agreed after a change`, `disagreed` or `no view given`, with the model's name. Silence, or the absence of an objection, is `no view given`. A view from an earlier discussion is shown with its date and only when the decision has not changed since.
+- **Basis:** tested, read in official documentation, seen in the code, or model view only, with the source named (a test, a page, a file) rather than a longer explanation. The author looks up what it can check instead of leaving the research to the owner. When a decision that is hard to reverse rests on model views only, the summary warns the owner in plain words.
+- **How sure:** sure, mostly sure or undecided. The last two also say what would change the recommendation.
+- **Short:** an owner decision takes about 100 words; a term, an effect or a view that adds nothing is left out, except that a missing alternative or view is always stated. A pause shows only new or changed questions. When the technical decisions are more than about ten, they go into a separate table and the summary gives their number and the ones a user would notice. The summary is counted apart from the compact narrative (`FR-04`), and it causes no extra round, and no extra pause except for a priority question that cannot wait.
+- **Priorities first (on trial):** for a decision that is hard to reverse, the agent asks what matters most to the owner before it shows the recommendation, but only when the owner has not said so and the answer could change the recommendation. One short question covers all such decisions of a pause.
+- **Language:** the summary is in the owner's language, and the fixed words above are translated.
+
+### FR-09: Decision Record
+- **What is saved:** for each decision shown to the owner, the ledger keeps the text exactly as it was shown, in the owner's language, together with an ID, the project, the feature and the related requirement, finding and question IDs. Secrets are masked before the text is shown or saved. A decision the models settled is kept with its one line and is marked as information that needs no answer. An owner's answer alone does not show later what was asked.
+- **Expected result:** the sentence that says what happens (`FR-08`) is written so that it can be checked later, when someone looks back.
+- **Order:** the summary is saved before it is shown. The owner's answer is saved as an owner comment (`FR-06`) before the agent acts. When the summary or the answer cannot be saved, the agent says so, and work that depends on the answer waits until the owner tells it to go on without the record.
+- **An answer belongs to one text:** each entry has its own ID. A decision shown again with changed text is a new entry that points to the earlier one, and an answer names the entries it was given to. An answer to an earlier text does not count for the changed one. A short answer such as "yes to all" covers only the questions of the last summary, and the record names each of them. When it is unclear what an answer covers, the agent asks, and only the work that depends on it waits.
+- **An answer is not an approval of the spec:** approving a spec, changing code and every external action stay questions of their own (`rules/documentation-rules.md` §6).
+- **Stopped runs:** a saved decision without an answer is waiting. A continued run shows it again when it still applies, because the owner may never have seen it, and otherwise closes it with the reason. When an answer arrives before that and it is not certain that the owner saw the latest text, the agent shows that text and asks again before it acts on the answer.
+- **Own file:** the entries are kept in their own file in the ledger, next to the owner comments, and not in the PRD, which keeps only its short approval row. The privacy rules for owner comments (`FR-06`) apply. For both records, a ledger inside a repository folder is also refused when it cannot be checked whether Git ignores it, for example because Git is not found. A ledger outside a repository works without Git.
+- **When a problem appears later:** when the owner asks where a problem came from, or a fix shows that a recorded decision caused it, the agent adds an outcome to that decision, in the decision file: what went wrong, the evidence, and the step that let it through. The step is one of: the models missed it; a model raised it but the summary left it out or understated it; it was shown and accepted; it could not be known then; the implementation departed from the decision. Several steps can apply. Without evidence the step is recorded as unknown, and evidence found later is added as a further outcome. Earlier entries are never rewritten. The existing outcomes of findings and their statistics do not change.
+- **Finding a record:** the agent looks only when a problem is investigated, not in every review. It searches the ledgers of the project for the feature or requirement ID.
+- **Completeness:** the completeness check (`FR-06`) also names an answer that belongs to an unknown decision. It lists a decision that still waits for the owner, but does not count it as a missing record.
+- **Older ledgers:** a ledger without this file stays usable. Missing questions are not rebuilt from answers.
+
+### FR-10: Rules Can Be Questioned
+A spec gives direction; it is not a law. The owner usually reads a summary, so many of its limits were chosen by a model.
+- **Whose rule:** every confirmed decision, rule and non-goal in the brief says whether the owner stated it, an existing document holds it, or the agent chose it. Approving a spec lets the work start; it does not turn the agent's choices into the owner's words. In the PRD, a non-goal or decision that the owner stated is marked as the owner's. In a spec without marks the source is unknown and is not guessed.
+- **Shown to the owner:** the decision summary names the rules and non-goals the agent added that limit what a user gets, one line each.
+- **Open to doubt:** the agent and the reviewer question any of them, the owner's own statements included, when evidence shows a contradiction, a mistake or harm. They say plainly what seems wrong, give the evidence and suggest an alternative. They do not agree only to please, and they do not object without a reason. After the owner has answered, the point is raised again only with new evidence.
+- **Not an answer by itself:** a finding is not closed by pointing at a limit the agent chose. When the finding shows an effect that was not known before, that limit is compared again as a decision (`FR-07`).
+- **Questioning is not permission:** until it is changed, a rule is followed, whoever wrote it. The source says where a rule came from, not who may change it: once a spec is approved, changing any of its rules needs the usual review and approval (`rules/documentation-rules.md` §6). Only an assumption in a text that is not approved yet can be changed by the agent alone, by the existing boundary (`FR-04`).
+- **Rejected options stay rejected:** when new evidence speaks for an option that a record has rejected, the agent names the record and the evidence, and proposes the option again only after the owner reopens the decision (`rules/project-context.md` §3). The stop and stalemate rules of a discussion stay the same.
 
 ---
 
@@ -220,7 +286,16 @@ flowchart TD
 
 ---
 
-## 8. Review & Approval Record
+## 8. Decisions & Rejected Alternatives
+
+| Decision | Rejected option(s) | Reason | Link |
+| :--- | :--- | :--- | :--- |
+| Decisions have their own file in the ledger (`FR-09`) | Adding the question to each owner comment | One answer can cover several questions, and a changed question needs its own entry | `private` |
+| The reviewer's options come in the normal first round (`FR-07`) | A separate reviewer call that sees only the problem | Stronger independence, but an extra cold call in every discussion | `private` |
+
+---
+
+## 9. Review & Approval Record
 
 | Date | Kind | Scope | Author model | Reviewer model | Outcome | Ledger |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -252,7 +327,18 @@ flowchart TD
 | 2026-12-22 | waiver | `FR-05` (smaller solution); `AC-157`, changed after the preceding discussion | Claude Opus 5.6 | none | Owner chose to skip another review round for these changes | private |
 | 2026-12-22 | approval | items of the preceding 2026-12-22 discussion and waiver rows | owner | none | Approved by the owner for implementation | private |
 | 2026-12-23 | waiver | `FR-04` (round time limit); `AC-158`, `AC-159` | Claude Opus 5.6 | none | Owner asked directly for a longer default limit after a large review was cut off; no cross-model discussion was run. The 30-minute value is the author's proposal. | private |
+| 2026-12-24 | discussion | §1 (review questions row), `FR-05` (lowering, problem family), `FR-06`; `AC-146`, `AC-155`, `AC-160`–`AC-186` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
+| 2026-12-24 | approval | items of the preceding 2026-12-24 discussion row | owner | none | Approved by the owner for implementation | private |
 | 2026-12-24 | discussion | `FR-04` (`agy` tool limits, empty reply), §6 (denied `agy` tool, success without text); `AC-187`–`AC-191` | Claude Opus 5.6 | agy gemini-4-neon-high | done | private |
 | 2026-12-24 | approval | items of the preceding 2026-12-24 discussion row; the owner accepted the remaining risk of listing the denied `agy` tools | owner | none | Approved by the owner for implementation | private |
 | 2026-12-24 | waiver | `FR-04` (the reviewed folder is data; Codex runs without the user config) and its two §6 rows; `AC-16` (the added option), `AC-192`..`AC-194` | Claude Opus 5.6 | none | Owner accepted the presented security fix without a cross-model discussion. | private |
 | 2026-12-24 | approval | items of the preceding waiver row | Claude Opus 5.6 | none | Approved by the owner | private |
+| 2026-12-28 | discussion | §1 (alternatives row), `NG-04`–`NG-06`, `FR-07`–`FR-09`, §8; `AC-195`–`AC-240` | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
+| 2026-12-28 | discussion | §1 (alternatives row), `NG-04`–`NG-06`, `FR-07`–`FR-10`, §8; `AC-195`–`AC-249` without the retired IDs | Claude Opus 5.6 | codex gpt-6.3-astra (high) | done | private |
+| 2026-12-28 | approval | items of the preceding 2026-12-28 discussion rows | owner | none | Approved by the owner for implementation | private |
+| 2026-12-29 | discussion | `FR-05` (`CRITICAL`); `AC-142`, `AC-250` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
+| 2026-12-29 | approval | items of the preceding 2026-12-29 discussion row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-30 | waiver | Note on the callers of the shared runner; `AC-105`, `AC-159`; the review callers in `AC-190` | Claude Opus 5.6 | none | Owner asked for the short review skill without a discussion with a second model | private |
+| 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-30 | waiver | Header note; `FR-04`, `FR-06`, `FR-07`, `FR-08` as named there; `AC-33`, `AC-34`, `AC-35`, `AC-36`, `AC-42`, `AC-43`, `AC-49`, `AC-148`, `AC-149`, `AC-171`, `AC-196`, `AC-205`, `AC-219`, `AC-220`, `AC-222`, `AC-242` | Claude Opus 5.6 | none | Owner asked for short, purpose-driven skills without a discussion with a second model | private |
+| 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

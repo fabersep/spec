@@ -2,7 +2,7 @@
 
 Read this before you install FaberSEP Spec or point it at a private repository. It answers seven questions: who can see your work, what changes on your machine, what it costs, and what stays behind. It describes version 0.10.0.
 
-**Short answer.** You can use FaberSEP Spec with one AI assistant and no second model. In that case your code goes only where your assistant already sends it, under the model, account and permissions you have set up. A second model reads your work only when you ask for a cross-model review or a design discussion (`faber-discuss`). Setup changes settings in the AI tools you select, for every project. Check your organization's rules before you share code with any provider.
+**Short answer.** You can use FaberSEP Spec with one AI assistant and no second model. In that case your code goes only where your assistant already sends it, under the model, account and permissions you have set up. A second model reads your work only when you name another model for a review or ask for a design discussion (`faber-discuss`). Setup changes settings in the AI tools you select, for every project. Check your organization's rules before you share code with any provider.
 
 ## The modes at a glance
 
@@ -11,29 +11,28 @@ Read this before you install FaberSEP Spec or point it at a private repository. 
 | **Install the package** (`npm install -g`) | npm downloads the package from its registry; none of your project is sent | Adds the `faber-spec` command | — | The global npm package |
 | **Set up your tools** (`faber-spec init`) | Runs only on your machine; no network calls | `~/.faber/spec/`, a link or copy in each selected tool, a pins block in their global instruction files | Two checklists (tools, pins) before any change; preview with `--preview` | Everything until you run `uninstall` |
 | **Write specs** (`faber-new-feature`, `faber-init-*`, `faber-extract-features`) | Your current assistant | Files under `docs/` in your project | `faber-new-feature` shows a short outline and waits for your yes | The documents in your project |
-| **Standalone PR review** (`faber-pr-review`, default) | Your current assistant only | Project code is not changed; a review record is written outside the project | Before running any project check, and before posting any comment | Review record in `~/.faber/reviews/` |
-| **Cross-model PR review** (`faber-pr-review`, `cross-model`) | Your assistant, plus a second model through its command-line tool (`claude`, `agy` or `codex`) | Same as standalone; the second model is read-only | Same as standalone, plus a pause when a known secret pattern is found in the change | Review record in `~/.faber/reviews/`; the provider's own history |
+| **PR review** (`faber-pr-review`) | Your current assistant only | Project code is not changed; a report is written outside the project | Before running someone else's code | Report in `~/.faber/reviews/` |
+| **PR review by another model** (you name it) | Your assistant, plus the named model through its command-line tool (`claude`, `agy` or `codex`) | Same; the other model is asked to work read-only | Same | Report in `~/.faber/reviews/`; the provider's own history |
 | **Design discussion** (`faber-discuss`) | Your assistant, plus a second model | Spec drafts under `docs/features/`; a discussion record outside the project | Only on critical open decisions | Discussion record in `~/.faber/discuss/`; the provider's own history |
-| **Review and fix** (`faber-pr-review-and-fix`, or `faber-pr-review` with `action=fix`) | Your assistant; plus a second model in `cross-model` | Uncommitted edits in your working tree; never commits, pushes or merges | Before running checks, on a dirty working tree, and before editing a file you already changed | Your working-tree edits; review record in `~/.faber/reviews/` |
 
 ## 1. Can my code reach another provider?
 
-Only in two cases: a `cross-model` review (`faber-pr-review`, `faber-pr-review-and-fix`) and a design discussion (`faber-discuss`). There the skill starts a second assistant's command-line tool on your machine (`claude`, `agy` or `codex`), signed in with **that tool's** account. That provider receives the review brief and the files it reads.
+Only in two cases: a review by another model you name (`faber-pr-review`) and a design discussion (`faber-discuss`). There the skill starts a second assistant's command-line tool on your machine (`claude`, `agy` or `codex`), signed in with **that tool's** account. That provider receives the review brief and the files it reads.
 
 Everything else runs in the assistant you are already using. FaberSEP Spec itself sends nothing anywhere: no telemetry, no server, no account. That does not make the work offline. Your assistant still sends what it reads to its own provider, as it does without FaberSEP Spec.
 
-If a repository must stay in an approved environment, use standalone mode in an approved assistant and account, and skip `faber-discuss`. Choosing a local branch as the review target does not decide where a model runs. Use made-up data to try the workflow first.
+If a repository must stay in an approved environment, use an approved assistant and account, name no other model for a review, and skip `faber-discuss`. Choosing a local branch as the review target does not decide where a model runs. Use made-up data to try the workflow first.
 
 ## 2. What can a reviewer read, even after masking?
 
-The second model runs with read-only tools: it can read and search files but cannot edit them or run commands. Read-only still means it can **read** sensitive material:
+In a design discussion the second model runs with read-only tools: it can read and search files but cannot edit them or run commands. For a review by another model, your assistant starts that model's tool and is told to do it read-only; no FaberSEP script enforces it. Read-only still means it can **read** sensitive material:
 
-- **What it is sent.** In a PR review, a brief with the change, the relevant base-commit rules and spec excerpts. In a discussion, your proposal, your constraints in your own words, and whole spec documents.
+- **What it is sent.** In a PR review, a short request and the two commits. In a discussion, your proposal, your constraints in your own words, and whole spec documents.
 - **What it can open by itself.** Files in the project or review folder. Its tool settings may also let it read outside that folder: the `codex` read-only sandbox can read any folder your user account can read.
-- **What `agy` cannot block.** The skill denies file writes, shell commands, MCP tools and URL access for `agy`. It has no working rule for web search, subagents, workflows, schedules and MCP resources: the prompt forbids them, but nothing blocks them. A tool that `agy` adds later can also run until FaberSEP Spec denies it. If that matters for your repository, use `claude` as the reviewer: it gets only `Read`, `Glob` and `Grep`.
-- **Masking.** Before a PR review brief is sent, known secret patterns (API keys, tokens, passwords, private keys) are masked in the brief, and saved records and reports are masked too. One exception: a `claude` transcript kept in a `faber-discuss` ledger (see section 3) is saved unmasked. Masking does not change the files the reviewer can open, and a pattern scan can miss values. In a cross-model PR review, a detected secret makes the skill warn you and wait for your confirmation before any external call. `faber-discuss` has no such pause.
+- **What `agy` cannot block.** `faber-discuss` denies file writes, shell commands, MCP tools and URL access for `agy`. It has no working rule for web search, subagents, workflows, schedules and MCP resources: the prompt forbids them, but nothing blocks them. A tool that `agy` adds later can also run until FaberSEP Spec denies it. If that matters for your repository, use `claude` as the reviewer: it gets only `Read`, `Glob` and `Grep`.
+- **Masking.** `faber-discuss` masks known secret patterns (API keys, tokens, passwords, private keys) in the brief and in its saved records. One exception: a `claude` transcript kept in a `faber-discuss` ledger (see section 3) is saved unmasked. Masking does not change the files the reviewer can open, and a pattern scan can miss values. `faber-pr-review` has no masking script: the model is only told never to show or save a secret.
 
-Do not rely on masking as your only protection. Keep secrets out of the repository, or use standalone mode.
+Do not rely on masking as your only protection. Keep secrets out of the repository, or use one assistant only.
 
 ## 3. Which files change on my computer?
 
@@ -56,13 +55,13 @@ Check the result with `faber-spec status`, then start a new chat in your assista
 
 ## 4. Can I use one assistant?
 
-Yes. Install into one tool (`faber-spec init --engine claude-code`, or untick the others) and use standalone mode. Seven of the eight skills work with your assistant alone. `faber-discuss` always calls a second assistant's command-line tool (it can be the same provider in a fresh conversation), and so does `cross-model` review; both need Python 3 and that tool signed in.
+Yes. Install into one tool (`faber-spec init --engine claude-code`, or untick the others) and do not name another model for reviews. Only `faber-discuss` always calls a second assistant's command-line tool (it can be the same provider in a fresh conversation); it needs Python 3 and that tool signed in.
 
 **A low-commitment first try.** On a branch with a committed change, ask your assistant:
 
-> *"Run faber-pr-review on this branch in standalone mode. Do not run project checks, edit project files or post comments. Show what you could verify."*
+> *"Run faber-pr-review on this branch. Do not run any code. Show what you could verify."*
 
-You get the reviewed range, a verdict, the findings and a review record in `~/.faber/reviews/`. A remote pull request needs your Git host's command-line tool (for example `gh`) signed in. Running project checks can execute repository scripts, so the skill shows the exact command and waits for your yes. Posting a comment and applying fixes are separate requests.
+You get a verdict, the problems and a report in `~/.faber/reviews/`. A remote pull request needs your Git host's command-line tool (for example `gh`) signed in. Fixing problems and posting a comment are separate requests.
 
 ## 5. How is usage counted?
 
@@ -70,22 +69,19 @@ There are three separate kinds of usage. None of them is your bill.
 
 **Background instructions (pins).** The default-on pins add an estimated **778 tokens** to each session. `--pins none` makes it 0. Run `faber-spec pins` to see the size of your own block. The estimate is the text length divided by four, rounded up; the real count depends on the model. Your assistant's own instructions and project files add to this.
 
-**Active work.** When a skill runs, your assistant uses tokens to read, reason and reply, on its own account. Larger changes, retries, discussion rounds and repeated verification use more. In our [six-branch benchmark](../bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md), standalone review used about 2.2× the tokens of a plain review prompt on a tiny repository; your numbers will differ.
+**Active work.** When a skill runs, your assistant uses tokens to read, reason and reply, on its own account. Larger changes, retries, discussion rounds and repeated verification use more. In our [trials on real changes](../bench/results/2026-12-30-pr-review-trials/SUMMARY.md), one review used about 160,000 to 225,000 uncached tokens, close to a plain review request; your numbers will differ.
 
-**Second-model allowance.** Cross-model work has a token allowance for the **second model only**:
+**Second-model allowance.** A design discussion has a token allowance for the **second model only**:
 
 | Workflow | Default allowance (uncached tokens) | What it covers | Round limits |
 | :--- | ---: | :--- | :--- |
-| Standalone review or fix | — | No second model | `faber-pr-review-and-fix`: up to 5 fix-and-verify cycles |
-| Cross-model PR review | 300,000 | The review | — |
 | Design discussion | 500,000 | Both phases and every attempt, including retries | **No default cap.** Ask for one: *"3 rounds"* caps attempts per phase |
-| Cross-model review and fix | 500,000 | Review, debate and verification together | Up to 5 debate rounds and 5 fix cycles |
 
 Uncached tokens are input plus output, including cache writes; cache reads are counted separately. Your assistant's own usage is outside this allowance.
 
 These allowances are planning limits, not a forecast and not a spending cap. Before each call the skill estimates its cost and stops when the remaining allowance cannot cover it, but the estimate can be wrong, and the provider bills what it actually used. A call that times out or is interrupted may still be charged, and when the tool reports no usage, the charge is unknown, not zero. Reaching a limit is a stop, not an approval: open findings stay open and are listed in the report. Check the usage pages of every account involved.
 
-To keep a first trial small, review one committed change in standalone mode. For a second opinion, name the reviewer, the topic and a smaller allowance (*"claude sonnet, 2 rounds, 150K"*).
+A review by another model has no allowance. To keep a first trial small, review one committed change with your own assistant. For a discussion, name the reviewer, the topic and a smaller allowance (*"claude sonnet, 2 rounds, 150K"*).
 
 ## 6. What remains after removal?
 
@@ -98,7 +94,7 @@ To keep a first trial small, review one committed change in standalone mode. For
 | Review records (`~/.faber/reviews/`) and discussion records (`~/.faber/discuss/`) | Stay. They are kept apart from the installation on purpose. |
 | History at the AI providers | Governed by each provider and account. |
 
-Review and discussion records can hold prompts, your constraints, spec snapshots, source excerpts, reviewer replies, decisions and a `result.json`. Treat them as sensitive. Review and discussion folders are created readable only by you (`0700`) on macOS and Linux. Windows and some network or synced folders do not enforce these permissions, so check who can read them there. On Windows two discussion rounds started at the same moment are also not locked against each other, so both may start although the allowance covers only one; run one at a time. To remove a record, delete that run's folder; a deleted run cannot be continued later. Do not delete the whole `~/.faber/` folder: other FaberSEP tools may keep their data there.
+Review and discussion records can hold prompts, your constraints, spec snapshots, source excerpts, reviewer replies and decisions. Treat them as sensitive. Discussion folders are created readable only by you (`0700`) on macOS and Linux. Windows and some network or synced folders do not enforce these permissions, so check who can read them there. On Windows two discussion rounds started at the same moment are also not locked against each other, so both may start although the allowance covers only one; run one at a time. To remove a record, delete that run's folder; a deleted run cannot be continued later. Do not delete the whole `~/.faber/` folder: other FaberSEP tools may keep their data there.
 
 ## 7. What do teammates get without installing it?
 
@@ -113,4 +109,4 @@ Open a [public issue](https://github.com/fabersep/spec/issues) for ordinary bugs
 ## More detail
 
 - [User guide](guide.md): what gets installed where, every command, updating and removing.
-- [`faber-pr-review`](skills/faber-pr-review.md), [`faber-pr-review-and-fix`](skills/faber-pr-review-and-fix.md) and [`faber-discuss`](skills/faber-discuss.md): every option and default.
+- [`faber-pr-review`](skills/faber-pr-review.md) and [`faber-discuss`](skills/faber-discuss.md): every option and default.

@@ -2,8 +2,8 @@
 id: feature.spec-review-record.acceptance_criteria
 type: acceptance_criteria
 feature: spec-review-record
-status: verified
-last_updated: 2026-12-06
+status: in_review
+last_updated: 2026-12-30
 ---
 
 # Spec Review Record & Discussion Gate — Acceptance Criteria (BDD)
@@ -60,13 +60,13 @@ last_updated: 2026-12-06
 | `REV-43` | `FR-09` | Boundary | The docs pin stays within the pin limits | `Implemented` |
 | `REV-44` | `FR-09` | Happy Path | A global docs pin is upgraded on the next init | `Pending` |
 | `REV-45` | `FR-09` | Boundary | A repository docs pin gets the refresh command | `Pending` |
-| `REV-23` | `FR-10` | Happy Path | `faber-pr-review` notes a missing discussion | `Implemented` |
-| `REV-24` | `FR-10` | Boundary | The note does not change the verdict | `Implemented` |
-| `REV-46` | `FR-10` | Boundary | A qualifying row added in the PR head prevents the note | `Pending` |
-| `REV-47` | `FR-10` | Happy Path | The note appears in the compact report | `Implemented` |
+| `REV-23` | `FR-10` | Happy Path | `faber-pr-review` notes a missing discussion | `Deprecated` |
+| `REV-24` | `FR-10` | Boundary | The note does not change the verdict | `Deprecated` |
+| `REV-46` | `FR-10` | Boundary | A qualifying row added in the PR head prevents the note | `Deprecated` |
+| `REV-47` | `FR-10` | Happy Path | The note appears in the compact report | `Deprecated` |
 | `REV-49` | `FR-03` | Boundary | A BDD edit after the row in the same commit is not covered | `Pending` |
 | `REV-53` | `FR-03` | Boundary | A behavior edit between the reviewer's DONE and the row is not covered | `Implemented` |
-| `REV-50` | `FR-10` | Boundary | A `done` row without approval earns no note | `Pending` |
+| `REV-50` | `FR-10` | Boundary | A `done` row without approval earns no note | `Deprecated` |
 | `REV-51` | `FR-01` | Boundary | A major finding left with the owner makes the outcome `stalemate` | `Implemented` |
 | `REV-52` | `FR-01` | Boundary | A no-progress stop is recorded as `stopped` and does not qualify | `Implemented` |
 | `REV-48` | `FR-11` | Error Handling | A behavior change without a spec edit starts with the spec | `Pending` |
@@ -315,22 +315,22 @@ last_updated: 2026-12-06
 - **WHEN:** the user lists the repository's pins
 - **THEN:** the output reports the older text and prints the command that refreshes it
 
-#### Scenario REV-23: `faber-pr-review` notes a missing discussion
+#### Scenario REV-23: `faber-pr-review` notes a missing discussion (deprecated: its caller was removed)
 - **GIVEN:** a pull request that implements a new acceptance scenario while neither the base nor the head record has a qualifying discussion or waiver row for it
 - **WHEN:** `faber-pr-review` reviews it
 - **THEN:** the report holds one advisory note on the spec-alignment axis naming the missing discussion
 
-#### Scenario REV-24: The note does not change the verdict
+#### Scenario REV-24: The note does not change the verdict (deprecated: its caller was removed)
 - **GIVEN:** a pull request whose only issue is the missing-discussion note
 - **WHEN:** `faber-pr-review` reviews it
 - **THEN:** the verdict is `APPROVE`, the note is not counted as a blocker, major finding or owner question, and no fix is applied for it
 
-#### Scenario REV-46: A qualifying row added in the PR head prevents the note
+#### Scenario REV-46: A qualifying row added in the PR head prevents the note (deprecated: its caller was removed)
 - **GIVEN:** a pull request that adds a `done` discussion row, and no approval row, for the change it implements
 - **WHEN:** `faber-pr-review` reviews it
 - **THEN:** the report holds no missing-discussion note
 
-#### Scenario REV-47: The note appears in the compact report
+#### Scenario REV-47: The note appears in the compact report (deprecated: its caller was removed)
 - **GIVEN:** a pull request that earns the missing-discussion note
 - **WHEN:** `faber-pr-review` runs with `output=compact`
 - **THEN:** the compact report shows the note
@@ -345,7 +345,7 @@ last_updated: 2026-12-06
 - **WHEN:** the owner is asked to approve
 - **THEN:** the agent reports that `AC-04` changed after its row and writes no approval row for it
 
-#### Scenario REV-50: A `done` row without approval earns no note
+#### Scenario REV-50: A `done` row without approval earns no note (deprecated: its caller was removed)
 - **GIVEN:** a pull request implementing a change that has a `done` discussion row and no approval row
 - **WHEN:** `faber-pr-review` reviews it
 - **THEN:** the report holds no missing-discussion note

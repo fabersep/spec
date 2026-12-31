@@ -74,7 +74,7 @@ cd spec-bench-fixture
 
 Then open a new assistant session in that folder and give it the range without the expected answer:
 
-> *"Run faber-pr-review on cfaf106504f664547134640ed4e2cdc0ecbab46a..04f215371f3f8070e9a02b1d2beeeff1035030bb in standalone review mode with compact output. Do not run project checks or post comments. Show the evidence for your verdict."*
+> *"Run faber-pr-review on cfaf106504f664547134640ed4e2cdc0ecbab46a..04f215371f3f8070e9a02b1d2beeeff1035030bb. Do not run any code. Show the evidence for your verdict."*
 
 Check that the reported base and head match those two commits. A fresh run uses your own assistant and can word things differently, or reach a different result; judge it by the evidence it shows.
 

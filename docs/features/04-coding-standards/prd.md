@@ -3,10 +3,12 @@ id: feature.coding-standards.prd
 type: prd
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-20
+last_updated: 2026-12-31
 ---
 
 # Coding Standards — Product Requirements Document (PRD)
+
+> **Short skills, 2026-12-30.** The requirements below say what a result must be. Since this date the skill text names only the goal, the order of the steps, the shared formats and the limits, and leaves the method to the model ([design guide](../../skill-design-methodology.md)). Where a requirement says that a skill must *state* a rule or repeat a check, only the result counts.
 
 > **Purpose:** Defines how `@fabersep/spec` packages, organizes, and delivers universal and stack-specific coding standards to AI coding agents without idle token overhead or external package dependencies. Verification scenarios live in `acceptance_criteria.md`.
 
@@ -162,6 +164,7 @@ A developer installs `@fabersep/spec` once (upgrading from `0.2.1` to `v0.3.0`) 
 ### FR-06: Apply standards to the current change
 
 - For implementation, read the project instructions and the relevant architecture and feature contracts alongside the active rules. Apply project sources in this precedence order: explicit repository instructions and configuration; linked feature spec, BDD, and published contracts; accepted ADRs and `Explicit requirement` architecture rows (honoring matching documented scoped exceptions); `Scoped default` architecture rows; verified consistent conventions (`Local info` informs local choices only and never binds). Follow `Scoped default` guidance unless a brief rationale is recorded in the PR description, commit message, code comment, or linked spec/decision so review can evaluate the departure on its merits; retain compatible rules elsewhere. A legacy example cannot override a documented requirement. Keep formal exceptions scoped as in FR-04. Surface unresolved conflicts (including a stale `Explicit requirement` conflicting with the published contract) and pause to ask the owner before making the affected decision.
+- Before the first edit, work out what can go wrong for a user: their existing files and settings, unexpected folders, interrupted or repeated commands, and missing or wrong arguments. Handle each case and try it before the change is called done.
 - For a checklist lookup, finish after FR-03 without loading detailed pages. A reader may also request a rule by ID. This opens its page without starting implementation or activating that rule elsewhere.
 - For implementation, use the compact task guide in FR-08 to identify the changes being made. Combine matches across tasks. A rule is critical when the change directly introduces or alters the behavior that the rule protects. Include each applicable critical rule, even on an unlisted task. Filter per path for active packs, exceptions and applicability before consulting details. Keep other applicable rules in force.
 - Before editing, read the individual pages for those critical rules, even when familiar. Other relevant pages are available on demand. Translate each selected ID into a concrete decision for this change, its expected outcome and an observable check. When relying on existing code, trace the relevant path until you find how it enforces that outcome or identify the gap. Keep this plan concise. An ID list alone is insufficient. If no rule directly applies, proceed with the compact checklist and explain why no detail was needed.
@@ -335,3 +338,7 @@ For this delivery, update the guide, contributor instructions and relevant proje
 | 2026-12-19 | approval | Items in the immediately preceding 2026-12-19 waiver row | Gemini 4 Neon (medium) | none | Approved by the owner for implementation | private |
 | 2026-12-19 | waiver | FR-05 and AC-147: require a common unexcepted target for the NODE-06 companion link | Codex (GPT-6) | none | Owner waived discussion for this scoped correction to the companion link | private |
 | 2026-12-19 | approval | Items in the immediately preceding waiver row | Codex (GPT-6) | none | Approved by the owner for implementation | private |
+| 2026-12-30 | waiver | Header note; the wording that `FR-03`, `FR-06` and `FR-11`–`FR-14` ask from the skill text | Claude Opus 5.6 | none | Owner asked for short, purpose-driven skills without a discussion with a second model | private |
+| 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
+| 2026-12-31 | waiver | `FR-06` (what can go wrong, before the first edit and at the check); `AC-148` | Claude Opus 5.6 | none | Owner asked to add the step after a model comparison, without a discussion with a second model | private |
+| 2026-12-31 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

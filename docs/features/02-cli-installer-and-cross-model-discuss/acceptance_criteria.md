@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-24
+last_updated: 2026-12-30
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -36,11 +36,11 @@ last_updated: 2026-12-24
 | `AC-18` | `FR-04` | Codex Usage Ledger | Codex JSON events are normalized into the ledger's usage keys, reply text and status | `Verified` |
 | `AC-19` | `FR-04` | Codex Test Guard & Inference | `--test` allows only `gpt-6-luna` at low effort for Codex, and a `gpt-6-*` model selects Codex | `Verified` |
 | `AC-20` | `FR-04` | Hydrogen Test Models | `--test` with `agy` allows only the Gemini 4 Hydrogen test models | `Verified` |
-| `AC-21` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` Phase 2 proceeds directly without an outline pause when zero `OWNER` items remain | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
-| `AC-22` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` reviews a new spec without `decisions.md` as `whole spec` | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
-| `AC-23` | `FR-04` | Out-of-Repo Discuss Ledger | `faber-discuss` defaults its ledger to `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-21` | `FR-04` | Phase 2 Outline Exemption | `faber-discuss` Phase 2 proceeds directly without an outline pause when zero `OWNER` items remain | `Pending` |
+| `AC-22` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` reviews a new spec without `decisions.md` as `whole spec` | `Pending` |
+| `AC-23` | `FR-04` | Out-of-Repo Discuss Ledger | `faber-discuss` defaults its ledger to `${FABER_USER_HOME:-~}/.faber/discuss/<repo-slug>/YYYY-MM-DD-<reviewer>-<topic>/` | `Pending` |
 | `AC-24` | `FR-04` | Critical Owner Decision | An unresolved critical decision is checkpointed before another review round or dependent spec writing | `Pending` |
-| `AC-25` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` scopes an existing spec edit without `decisions.md` to changed items (or `whole spec` if unsure) | `Verified` (`test_skills_audit_behavior.test.mjs: F-4, F-12, F-13`) |
+| `AC-25` | `FR-04` | Direct Spec Handoff | `faber-discuss` `phase=spec` scopes an existing spec edit without `decisions.md` to changed items (or `whole spec` if unsure) | `Pending` |
 | `AC-26` | `FR-04` | Codex Resume Accounting | Per-round deltas drive run totals and budget checks | `Verified` (`test_faber_discuss.py`) |
 | `AC-27` | `FR-04` | Codex Resume Accounting | An older ledger without raw counters records a fallback | `Verified` (`test_faber_discuss.py`) |
 | `AC-28` | `FR-04` | Discuss Project Context | Architecture and Master PRD are given to the reviewer when present | `Pending` |
@@ -48,23 +48,23 @@ last_updated: 2026-12-24
 | `AC-30` | `FR-04` | Discuss Owner Boundary | Consequential access and security choices go to the owner | `Pending` |
 | `AC-31` | `FR-04` | Discuss Spec Coverage | An uncovered feature-shaping concern is reported in spec review | `Pending` |
 | `AC-32` | `FR-04` | Discuss Missing Input | A missing spec path stops the run before any round | `Pending` |
-| `AC-33` | `FR-04` | Execution Context | A busy main session delegates without inheriting its transcript | `Pending` |
-| `AC-34` | `FR-04` | Execution Context | A dedicated fresh session runs directly | `Pending` |
-| `AC-35` | `FR-04` | Execution Context | Unavailable isolation is disclosed | `Pending` |
-| `AC-36` | `FR-04` | Brief | Direct spec review retains the standard brief | `Pending` |
+| `AC-33` | `FR-04` | Execution Context | A busy main session delegates without inheriting its transcript | `Deprecated` |
+| `AC-34` | `FR-04` | Execution Context | A dedicated fresh session runs directly | `Deprecated` |
+| `AC-35` | `FR-04` | Execution Context | Unavailable isolation is disclosed | `Deprecated` |
+| `AC-36` | `FR-04` | Brief | Direct spec review retains the standard brief | `Deprecated` |
 | `AC-37` | `FR-04` | Assumptions | A low-risk choice does not interrupt the run | `Pending` |
 | `AC-38` | `FR-04` | Assumptions | The other model checks the chosen default | `Pending` |
 | `AC-39` | `FR-04` | Outcome | Selecting a default does not close a technical blocker | `Pending` |
 | `AC-40` | `FR-04` | Outcome | Reviewed low-risk assumptions allow completion | `Pending` |
 | `AC-41` | `FR-04` | User Instructions | Explicit instructions to ask are respected | `Pending` |
-| `AC-42` | `FR-04` | Resume | An owner answer returns to the retained author session | `Pending` |
-| `AC-43` | `FR-04` | Resume | Replacing the author preserves the reviewer conversation | `Pending` |
+| `AC-42` | `FR-04` | Resume | An owner answer returns to the retained author session | `Deprecated` |
+| `AC-43` | `FR-04` | Resume | Replacing the author preserves the reviewer conversation | `Deprecated` |
 | `AC-44` | `FR-04` | Resume | A spec-only run resumes without Phase 1 decisions | `Pending` |
 | `AC-45` | `FR-04` | Budget | An added allowance includes prior spending | `Pending` |
 | `AC-46` | `FR-04` | Resume | Continued rounds preserve prior attempts | `Pending` (partial: `test_faber_discuss.py` `test_ac46_*` cover the used-tag rejection, preserved attempts and snapshots, and rejection of a changed pair; the [snapshot integrity run](../../testing/results/2026-12-13-discuss-snapshot-integrity.md) exercised continuation on a test relay, ended at its attempt cap and recorded one capped discussion row; adding a later discussion event while an earlier recorded outcome is preserved is not shown) |
 | `AC-47` | `FR-04` | Reporting | Chosen defaults are reported completely | `Pending` |
 | `AC-48` | `FR-04` | Reporting | Unavailable author cost is not reported as zero | `Pending` |
-| `AC-49` | `FR-04` | Execution Context | The loop author does not recursively delegate | `Pending` |
+| `AC-49` | `FR-04` | Execution Context | The loop author does not recursively delegate | `Deprecated` |
 | `AC-50` | `FR-04` | User Instructions | Existing owner decisions are reused | `Pending` |
 | `AC-51` | `FR-04` | Review Depth | A new run can reach a sixth reviewer attempt by default | `Pending` |
 | `AC-52` | `FR-04` | Shared Budget | Phase 1 can use more than half the total by default | `Pending` |
@@ -105,7 +105,7 @@ last_updated: 2026-12-24
 | `AC-102` | `FR-04` | Unknown Usage | A new conversation or a counter reset keeps the reservation | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-103` | `FR-04` | Unknown Usage | Reserved unknown attempts count toward a phase ceiling | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-104` | `FR-04` | Unknown Usage | Totals, a stopped launch and statistics show measured and reserved usage separately | `Implemented` (`test_ledger_privacy_usage.py`) |
-| `AC-105` | `FR-04` | Unknown Usage | The review-and-fix loop's launch is reserved once | `Implemented` (`test_fix_state.py`) |
+| `AC-105` | `FR-04` | Unknown Usage | The review-and-fix loop's launch is reserved once | `Deprecated` |
 | `AC-106` | `FR-04` | Private Records | An interrupted initialization leaves only owner-only entries | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-107` | `FR-04` | Private Records | An entry replaced between check and use is refused | `Implemented` (`test_ledger_privacy_usage.py`) |
 | `AC-108` | `FR-04` | Unknown Usage | A partial or unreadable attempt marker or accounting record stops spending | `Implemented` (`test_ledger_privacy_usage.py`) |
@@ -163,8 +163,8 @@ last_updated: 2026-12-24
 | `AC-145` | `FR-05` | Finding Decisions | A finding without a consequence line is still checked | `Pending` |
 | `AC-146` | `FR-05` | Finding Decisions | The next round carries a lowered severity with its evidence | `Pending` |
 | `AC-147` | `FR-05` | Finding Decisions | A `BLOCKER` keeps its severity without agreement | `Pending` (partial: `test_faber_discuss.py`: `test_ac_147_*`) |
-| `AC-148` | `FR-05` | Finding Decisions | A `WORTH` finding is in the text the reviewer reads last | `Pending` |
-| `AC-149` | `FR-05` | Finding Decisions | A `WORTH` finding alone starts no extra round | `Pending` |
+| `AC-148` | `FR-05` | Finding Decisions | A `WORTH` finding is in the text the reviewer reads last | `Deprecated` |
+| `AC-149` | `FR-05` | Finding Decisions | A `WORTH` finding alone starts no extra round | `Deprecated` |
 | `AC-150` | `FR-05` | Finding Decisions | The report has a decision table and a `SKIP` count | `Pending` (partial: `test_faber_discuss.py`: `test_ac_150_ac_151_*`) |
 | `AC-151` | `FR-05` | Finding Decisions | A skipped finding that was lowered is listed | `Pending` (partial: `test_faber_discuss.py`: `test_ac_150_ac_151_*`) |
 | `AC-152` | `FR-05` | Finding Decisions | A ledger without decisions can still be counted | `Verified` (`test_faber_discuss.py`: `test_ac_152_ac_156_*`) |
@@ -174,7 +174,34 @@ last_updated: 2026-12-24
 | `AC-156` | `FR-05` | Finding Decisions | A ledger without decisions can be continued | `Pending` (partial: `test_faber_discuss.py`: `test_ac_152_ac_156_*`) |
 | `AC-157` | `FR-05` | Finding Decisions | A reduced solution is sent back to the reviewer | `Pending` |
 | `AC-158` | `FR-04` | Round Time Limit | A round without a limit option may take 30 minutes | `Pending` (partial: `test_faber_discuss.py`: `test_ac_158_*`) |
-| `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Pending` (partial: `test_fix_state.py`: `test_ac_159_*`) |
+| `AC-159` | `FR-04` | Round Time Limit | The fix loop does not stop a round before its own limit | `Deprecated` |
+| `AC-160` | `FR-05` | Review Questions | A `MAJOR` is not lowered alone | `Verified` (`test_faber_discuss.py`: `test_ac_160_*`) |
+| `AC-161` | `FR-05` | Review Questions | A valid finding needs a problem family | `Verified` (`test_faber_discuss.py`: `test_ac_161_*`) |
+| `AC-162` | `FR-05` | Review Questions | A later ruling keeps the family | `Verified` (`test_faber_discuss.py`: `test_ac_162_*`) |
+| `AC-163` | `FR-06` | Review Questions | The owner's words are saved unchanged | `Verified` (`test_faber_discuss.py`: `test_ac_163_*`) |
+| `AC-164` | `FR-06` | Review Questions | A secret in a comment is masked | `Verified` (`test_faber_discuss.py`: `test_ac_164_*`) |
+| `AC-165` | `FR-06` | Review Questions | A comment gets a result | `Verified` (`test_faber_discuss.py`: `test_ac_165_*`) |
+| `AC-166` | `FR-06` | Review Questions | A result for an unknown comment is refused | `Verified` (`test_faber_discuss.py`: `test_ac_166_*`) |
+| `AC-167` | `FR-06` | Review Questions | Missing discussion records are named | `Verified` (`test_faber_discuss.py`: `test_ac_167_*`) |
+| `AC-168` | `FR-06` | Review Questions | A complete discussion passes the check | `Verified` (`test_faber_discuss.py`: `test_ac_168_*`) |
+| `AC-169` | `FR-06` | Review Questions | A run names the skill text it used | `Verified` (`test_faber_discuss.py`: `test_ac_169_*`) |
+| `AC-170` | `FR-06` | Review Questions | A comment is saved before the agent acts | `Pending` |
+| `AC-171` | `FR-06` | Review Questions | Only the families that apply reach the reviewer | `Deprecated` |
+| `AC-172` | `FR-06` | Review Questions | Approval completes the records | `Pending` |
+| `AC-173` | `FR-05` | Review Questions | A raised finding is not lowered alone | `Verified` (`test_faber_discuss.py`: `test_ac_173_*`) |
+| `AC-174` | `FR-06` | Review Questions | A comment is refused where Git would commit it | `Verified` (`test_faber_discuss.py`: `test_ac_174_*`) |
+| `AC-175` | `FR-06` | Review Questions | A continued run is incomplete until it ends again | `Verified` (`test_faber_discuss.py`: `test_ac_175_*`) |
+| `AC-176` | `FR-06` | Review Questions | A reopened finding needs a new ruling | `Verified` (`test_faber_discuss.py`: `test_ac_176_*`) |
+| `AC-177` | `FR-06` | Review Questions | A comment takes the family of its finding | `Verified` (`test_faber_discuss.py`: `test_ac_177_*`) |
+| `AC-178` | `FR-06` | Review Questions | Per-skill tools record the package version | `Verified` (`test_faber_discuss.py`: `test_ac_178_*`) |
+| `AC-179` | `FR-05` | Review Questions | A contested finding is not applied | `Pending` |
+| `AC-180` | `FR-06` | Review Questions | A lost comment does not stop the approval | `Pending` |
+| `AC-181` | `FR-05` | Review Questions | A raised severity survives a ruling without one | `Verified` (`test_faber_discuss.py`: `test_ac_181_*`) |
+| `AC-182` | `FR-05` | Review Questions | A reviewer's later escalation counts | `Verified` (`test_faber_discuss.py`: `test_ac_182_*`) |
+| `AC-183` | `FR-06` | Review Questions | New evidence against an owner ruling needs an answer | `Verified` (`test_faber_discuss.py`: `test_ac_183_*`) |
+| `AC-184` | `FR-06` | Review Questions | Unusual line separators do not break the record | `Verified` (`test_faber_discuss.py`: `test_ac_184_*`) |
+| `AC-185` | `FR-06` | Review Questions | An unclear answer from Git refuses the comment | `Verified` (`test_faber_discuss.py`: `test_ac_185_*`) |
+| `AC-186` | `FR-05` | Review Questions | An escalation after a rejection counts | `Verified` (`test_faber_discuss.py`: `test_ac_186_*`) |
 | `AC-187` | `FR-04` | Antigravity Tool Limits | A denied MCP call does not end an `agy` round | `Verified` (`test_faber_discuss.py`: `test_ac187_*`; live round through the runner, 2026-12-24) |
 | `AC-188` | `FR-04` | Empty Reply Reason | A successful status without text exits `4` and prints the reason the CLI gave | `Verified` (`test_ac188_*`) |
 | `AC-189` | `FR-04` | Antigravity Tool Limits | An `agy` reviewer cannot open a URL | `Pending` (partial: `test_faber_discuss.py`: `test_ac187_*`) |
@@ -183,6 +210,45 @@ last_updated: 2026-12-24
 | `AC-192` | `FR-04` | Reviewed Folder Is Data | Hooks and MCP servers of the reviewed folder do not run in a reviewer round | `Pending` (partial: `test_faber_discuss.py`: `test_ac192_*`) |
 | `AC-193` | `FR-04` | Reviewed Folder Is Data | The reviewer still reads the files of the reviewed folder | `Pending` (partial: `test_faber_discuss.py`: `test_ac193_*`) |
 | `AC-194` | `FR-04` | Reviewed Folder Is Data | An `agy` conversation from an older version is not resumed | `Verified` (`test_faber_discuss.py`: `test_ac194_*`) |
+| `AC-195` | `FR-07` | Alternatives | Reviewer gives its own options first | `Pending` |
+| `AC-196` | `FR-07` | Alternatives | The author's options are held back | `Deprecated` |
+| `AC-198` | `FR-07` | Alternatives | No alternative is invented | `Pending` |
+| `AC-199` | `FR-07` | Alternatives | More than three decisions are compared | `Pending` |
+| `AC-201` | `FR-07` | Alternatives | A finished spec is also checked | `Pending` |
+| `AC-202` | `FR-08` | Decision Summary | A decision is understandable without the technique | `Pending` |
+| `AC-203` | `FR-08` | Decision Summary | The owner's decisions come first | `Pending` |
+| `AC-204` | `FR-08` | Decision Summary | Silence is not agreement | `Pending` |
+| `AC-205` | `FR-08` | Decision Summary | Disagreement comes first | `Deprecated` |
+| `AC-206` | `FR-08` | Decision Summary | A weak basis is announced | `Pending` |
+| `AC-209` | `FR-09` | Decision Record | The question is kept with the answer | `Verified` (`test_faber_discuss.py`: `test_ac_209_ac_210_*`) |
+| `AC-210` | `FR-09` | Decision Record | The summary is saved before it is shown | `Verified` (`test_faber_discuss.py`: `test_ac_209_ac_210_*`) |
+| `AC-213` | `FR-09` | Decision Record | A later problem is added to its decision | `Verified` (`test_faber_discuss.py`: `test_ac_213_ac_214_*`) |
+| `AC-214` | `FR-09` | Decision Record | An unproven cause stays unknown | `Verified` (`test_faber_discuss.py`: `test_ac_213_ac_214_*`) |
+| `AC-215` | `FR-09` | Decision Record | An open decision is listed as waiting | `Verified` (`test_faber_discuss.py`: `test_ac_215_*`) |
+| `AC-218` | `FR-09` | Decision Record | An older ledger can continue | `Verified` (`test_faber_discuss.py`: `test_ac_218_*`) |
+| `AC-219` | `FR-07` | Alternatives | No extra round without a new alternative | `Deprecated` |
+| `AC-220` | `FR-07` | Alternatives | A strong new alternative gets one more round | `Deprecated` |
+| `AC-222` | `FR-07` | Alternatives | Options seen before are not called independent | `Deprecated` |
+| `AC-223` | `FR-08` | Decision Summary | A small visible change is not asked | `Pending` |
+| `AC-227` | `FR-09` | Decision Record | An answer does not cover a changed text | `Verified` (`test_faber_discuss.py`: `test_ac_227_*`) |
+| `AC-230` | `FR-09` | Decision Record | Yes to all does not approve the spec | `Pending` |
+| `AC-231` | `FR-09` | Decision Record | A stopped run shows its open question again | `Pending` |
+| `AC-233` | `FR-09` | Decision Record | Work waits when the record fails | `Pending` |
+| `AC-235` | `FR-09` | Decision Record | A secret is masked before it is shown | `Verified` (`test_faber_discuss.py`: `test_ac_235_*`) |
+| `AC-237` | `FR-09` | Decision Record | Finding statistics stay the same | `Verified` (`test_faber_discuss.py`: `test_ac_237_*`) |
+| `AC-238` | `FR-09` | Decision Record | An answer to an unseen text is not applied | `Pending` |
+| `AC-239` | `FR-09` | Decision Record | A private record is refused when Git cannot be checked | `Verified` (`test_faber_discuss.py`: `test_ac_239_*`) |
+| `AC-241` | `FR-08` | Decision Summary | The bad result is said plainly | `Pending` |
+| `AC-242` | `FR-08` | Decision Summary | Priorities come before the recommendation | `Deprecated` |
+| `AC-244` | `FR-10` | Questionable Rules | The agent's own limits are shown | `Pending` |
+| `AC-245` | `FR-10` | Questionable Rules | A limit the agent chose does not close a finding | `Pending` |
+| `AC-246` | `FR-10` | Questionable Rules | A mistaken statement of the owner is raised | `Pending` |
+| `AC-247` | `FR-10` | Questionable Rules | A rule in doubt is still followed | `Pending` |
+| `AC-248` | `FR-10` | Questionable Rules | An approved rule is not changed by its author | `Pending` |
+| `AC-249` | `FR-10` | Questionable Rules | A rejected option waits for the owner | `Pending` |
+| `AC-250` | `FR-05` | Finding Decisions | A blocker returns to `CRITICAL` when the author gives in | `Verified` (`test_faber_discuss.py`: `test_ac_250_*`) |
+
+> **Retired before the first release:** `AC-197`, `AC-200`, `AC-207`, `AC-208`, `AC-211`, `AC-212`, `AC-216`, `AC-217`, `AC-221`, `AC-224`–`AC-226`, `AC-228`, `AC-229`, `AC-232`, `AC-234`, `AC-236`, `AC-240`, `AC-243`. These scenarios repeated a requirement and were removed during review. Their IDs are not used again.
 
 ---
 
@@ -364,22 +430,22 @@ last_updated: 2026-12-24
 - **WHEN:** `faber-discuss` starts with `phase=spec`
 - **THEN:** No reviewer round runs and no file is written, and the developer sees the missing path and the suggestion to create the spec with `faber-new-feature` first.
 
-#### Scenario AC-33: A busy main session delegates without inheriting its transcript
+#### Scenario AC-33: A busy main session delegates without inheriting its transcript (deprecated: the short skill leaves this to the model)
 - **GIVEN:** A main session with substantial unrelated history and a host supporting subagents
 - **WHEN:** the developer requests a discussion
 - **THEN:** the loop runs in a fresh author subagent of the same model and effort, supplied with the compact brief and files rather than the main transcript.
 
-#### Scenario AC-34: A dedicated fresh session runs directly
+#### Scenario AC-34: A dedicated fresh session runs directly (deprecated: the short skill leaves this to the model)
 - **GIVEN:** A fresh session opened only for the requested discussion
 - **WHEN:** the discussion starts
 - **THEN:** the loop runs in that session with the dedicated-session reason recorded and no extra author subagent.
 
-#### Scenario AC-35: Unavailable isolation is disclosed
+#### Scenario AC-35: Unavailable isolation is disclosed (deprecated: the short skill leaves this to the model)
 - **GIVEN:** A busy main session on a host without subagents
 - **WHEN:** the discussion starts
 - **THEN:** the developer is told that the loop will grow the main context before it runs there.
 
-#### Scenario AC-36: Direct spec review retains the standard brief
+#### Scenario AC-36: Direct spec review retains the standard brief (deprecated: the short skill leaves this to the model)
 - **GIVEN:** A direct spec review with owner constraints and a known changed scope
 - **WHEN:** the initial brief is saved
 - **THEN:** it contains the standard headings including the spec paths, constraints, changed scope, question policy and execution limits, without the raw transcript.
@@ -409,12 +475,12 @@ last_updated: 2026-12-24
 - **WHEN:** a low-risk unresolved choice appears
 - **THEN:** the author asks the owner instead of applying its usual default.
 
-#### Scenario AC-42: An owner answer returns to the retained author session
+#### Scenario AC-42: An owner answer returns to the retained author session (deprecated: the short skill leaves this to the model)
 - **GIVEN:** A paused critical question and a host able to resume the author subagent
 - **WHEN:** the owner answers
 - **THEN:** the same author session receives the verbatim answer and checkpoint reference.
 
-#### Scenario AC-43: Replacing the author preserves the reviewer conversation
+#### Scenario AC-43: Replacing the author preserves the reviewer conversation (deprecated: the short skill leaves this to the model)
 - **GIVEN:** A paused run whose author session cannot resume but whose reviewer conversation is available
 - **WHEN:** the owner answers
 - **THEN:** the replacement author resumes the recorded reviewer conversation subject to the existing vendor-specific warm/cold policy.
@@ -444,7 +510,7 @@ last_updated: 2026-12-24
 - **WHEN:** the cost report is produced
 - **THEN:** reviewer usage is identified separately and author usage is labelled unknown.
 
-#### Scenario AC-49: The loop author does not recursively delegate
+#### Scenario AC-49: The loop author does not recursively delegate (deprecated: the short skill leaves this to the model)
 - **GIVEN:** An author subagent already designated to execute the loop
 - **WHEN:** it loads the discussion workflow
 - **THEN:** it executes the loop itself rather than creating another author for that same loop.
@@ -740,7 +806,7 @@ last_updated: 2026-12-24
 - **WHEN:** a launch is stopped by the budget and statistics are written
 - **THEN:** both outputs show 20,000 measured, 30,000 reserved and the remaining allowance on separate labelled lines, AND the reserved line calls the amount an estimate.
 
-#### Scenario AC-105: Review-and-fix launches are reserved once
+#### Scenario AC-105: Review-and-fix launches are reserved once (deprecated: its caller was removed)
 - **GIVEN:** A review-and-fix ledger and a fake reviewer that times out
 - **WHEN:** the fix loop reserves and launches one reviewer attempt with an estimate of 40,000
 - **THEN:** the ledger holds exactly one reservation of 40,000 for that attempt AND the fix loop's usage report shows 40,000 reserved.
@@ -924,7 +990,7 @@ last_updated: 2026-12-24
 #### Scenario AC-142: Valid finding gets a decision
 - **GIVEN:** A discussion round in which the author rules one finding valid.
 - **WHEN:** The ruling is saved.
-- **THEN:** The ledger holds the reviewer's severity, the final severity, one of `MUST`, `WORTH` or `SKIP`, and a one-sentence reason for that finding.
+- **THEN:** The ledger holds the reviewer's severity, the final severity, one of `CRITICAL`, `MUST`, `WORTH` or `SKIP`, and a one-sentence reason for that finding.
 
 #### Scenario AC-143: Rejected finding gets no decision
 - **GIVEN:** A finding the author rejects as a wrong claim.
@@ -942,21 +1008,21 @@ last_updated: 2026-12-24
 - **THEN:** The finding has a ruling based on the files on disk.
 
 #### Scenario AC-146: Lowered severity reaches the reviewer
-- **GIVEN:** A `MAJOR` finding the author lowers to `MINOR`, and another round that is due.
+- **GIVEN:** A `MAJOR` finding the author wants to lower to `MINOR`, and another round that is due.
 - **WHEN:** That round is sent.
-- **THEN:** It shows both severities, the evidence and the decision for the finding.
+- **THEN:** It shows the present and the proposed severity, the evidence and the decision for the finding.
 
 #### Scenario AC-147: Blocker is not lowered alone
 - **GIVEN:** A `BLOCKER` finding the author considers `MINOR`, with no acceptance from the reviewer or the owner.
 - **WHEN:** The run ends.
 - **THEN:** The finding is reported as an open `BLOCKER`.
 
-#### Scenario AC-148: Useful findings are applied before the last read
+#### Scenario AC-148: Useful findings are applied before the last read (deprecated: the short skill leaves this to the model)
 - **GIVEN:** A `WORTH` finding on the draft spec and another round that is due.
 - **WHEN:** That round is sent.
 - **THEN:** The spec text given to the reviewer contains the change.
 
-#### Scenario AC-149: Late useful finding starts no round
+#### Scenario AC-149: Late useful finding starts no round (deprecated: the short skill leaves this to the model)
 - **GIVEN:** A reply with no open `BLOCKER` or `MAJOR` finding and one new `WORTH` finding.
 - **WHEN:** The author finishes ruling.
 - **THEN:** The run ends without another reviewer call and lists the finding as open.
@@ -987,7 +1053,7 @@ last_updated: 2026-12-24
 - **THEN:** The finding is counted once, as `MUST`.
 
 #### Scenario AC-155: Unchecked lowering is labelled
-- **GIVEN:** A `MAJOR` lowered after the last round.
+- **GIVEN:** An older ledger with a `MAJOR` that was lowered after the last round without agreement.
 - **WHEN:** The final report is shown.
 - **THEN:** The finding is marked as not checked by the reviewer.
 
@@ -1006,10 +1072,145 @@ last_updated: 2026-12-24
 - **WHEN:** The reviewer is launched.
 - **THEN:** It may take up to 30 minutes before the round ends as a timeout.
 
-#### Scenario AC-159: Fix loop outlasts the round
+#### Scenario AC-159: Fix loop outlasts the round (deprecated: its caller was removed)
 - **GIVEN:** A `faber-pr-review-and-fix` run that starts a reviewer round.
 - **WHEN:** The round uses its full time limit.
 - **THEN:** The round ends with its own timeout result; the fix loop does not stop it earlier.
+
+#### Scenario AC-160: A `MAJOR` is not lowered alone
+- **GIVEN:** A `MAJOR` finding and no agreement from the reviewer or the owner.
+- **WHEN:** The author records it as `MINOR`.
+- **THEN:** Nothing is recorded and the message says whose agreement is missing.
+
+#### Scenario AC-161: A valid finding needs a problem family
+- **GIVEN:** A valid finding with a decision, a reason and no family.
+- **WHEN:** The ruling is recorded.
+- **THEN:** It is refused and the message lists the families.
+
+#### Scenario AC-162: A later ruling keeps the family
+- **GIVEN:** A finding already ruled with a family.
+- **WHEN:** It is ruled again without naming one.
+- **THEN:** The new ruling has the same family.
+
+#### Scenario AC-163: The owner's words are saved unchanged
+- **GIVEN:** An owner comment with quotes and special characters.
+- **WHEN:** The agent records it.
+- **THEN:** The ledger holds the same words with the related finding.
+
+#### Scenario AC-164: A secret in a comment is masked
+- **GIVEN:** An owner comment that contains an access token.
+- **WHEN:** It is recorded.
+- **THEN:** The ledger shows a mask instead of the token.
+
+#### Scenario AC-165: A comment gets a result
+- **GIVEN:** A recorded owner comment.
+- **WHEN:** The agent records what it changed.
+- **THEN:** The comment shows that result.
+
+#### Scenario AC-166: A result for an unknown comment is refused
+- **GIVEN:** A ledger without the named comment.
+- **WHEN:** A result is recorded for it.
+- **THEN:** It is refused and the known comments are named.
+
+#### Scenario AC-167: Missing discussion records are named
+- **GIVEN:** A discussion with an unruled finding, a comment without a result and no end record.
+- **WHEN:** The completeness check runs.
+- **THEN:** It names all three and reports the run as incomplete.
+
+#### Scenario AC-168: A complete discussion passes the check
+- **GIVEN:** A discussion where every finding, comment and the end are recorded.
+- **WHEN:** The completeness check runs.
+- **THEN:** It reports complete records.
+
+#### Scenario AC-169: A run names the skill text it used
+- **GIVEN:** Two copies with the same version number and different skill texts.
+- **WHEN:** Each starts a discussion.
+- **THEN:** The two run records have different fingerprints.
+
+#### Scenario AC-170: A comment is saved before the agent acts
+- **GIVEN:** A running discussion.
+- **WHEN:** The owner comments on a finding.
+- **THEN:** The comment is in the ledger before the draft changes.
+
+#### Scenario AC-171: Only the families that apply reach the reviewer (deprecated: the short skill leaves this to the model)
+- **GIVEN:** A design for a command-line tool that one person runs, without stored data or an external service.
+- **WHEN:** The first round is prepared.
+- **THEN:** The packet has the expected scale, the `environment`, `interruption` and `definition` families and the command-line questions, and leaves out `concurrency` and the mobile and web questions.
+
+#### Scenario AC-172: Approval completes the records
+- **GIVEN:** An owner comment that was not recorded during the run and can still be read in the conversation.
+- **WHEN:** The owner approves the spec.
+- **THEN:** The missing comment is recorded and the approval is not delayed.
+
+#### Scenario AC-173: A raised finding is not lowered alone
+- **GIVEN:** A finding reported as `MINOR` and later ruled `MAJOR`.
+- **WHEN:** The author records it as `MINOR` without agreement.
+- **THEN:** Nothing is recorded.
+
+#### Scenario AC-174: A comment is refused where Git would commit it
+- **GIVEN:** A ledger inside a repository that Git does not ignore.
+- **WHEN:** An owner comment is recorded.
+- **THEN:** It is refused, no comment is written, and the message names both ways out.
+
+#### Scenario AC-175: A continued run is incomplete until it ends again
+- **GIVEN:** A completed discussion that was continued.
+- **WHEN:** The completeness check runs before the new end record.
+- **THEN:** It says that the run was not ended.
+
+#### Scenario AC-176: A reopened finding needs a new ruling
+- **GIVEN:** A ruled finding that the reviewer lists as open in a later round.
+- **WHEN:** The completeness check runs.
+- **THEN:** It names the finding and that round.
+
+#### Scenario AC-177: A comment takes the family of its finding
+- **GIVEN:** A finding ruled with a family.
+- **WHEN:** A comment about it is recorded without a family.
+- **THEN:** The comment has the finding's family.
+
+#### Scenario AC-178: Per-skill tools record the package version
+- **GIVEN:** The managed skill tree used by tools that link single skills.
+- **WHEN:** A discussion starts from it.
+- **THEN:** The run record has the version of the installed package.
+
+#### Scenario AC-179: A contested finding is not applied
+- **GIVEN:** A `MAJOR` whose severity the author contests.
+- **WHEN:** The author edits the draft for the next round.
+- **THEN:** The draft has no change for that finding and the finding stays open.
+
+#### Scenario AC-180: A lost comment does not stop the approval
+- **GIVEN:** A comment whose words can no longer be read.
+- **WHEN:** The owner approves the spec.
+- **THEN:** The loss is reported, no words are invented and the approval goes on.
+
+#### Scenario AC-181: A raised severity survives a ruling without one
+- **GIVEN:** A finding reported as `MINOR`, ruled `MAJOR` and then left to the owner.
+- **WHEN:** The author records it as `MINOR` without agreement.
+- **THEN:** Nothing is recorded.
+
+#### Scenario AC-182: A reviewer's later escalation counts
+- **GIVEN:** A finding ruled `MINOR` that the reviewer lists as an open `MAJOR` in the next round.
+- **WHEN:** The author records it as `MINOR` again without agreement.
+- **THEN:** Nothing is recorded.
+
+#### Scenario AC-183: New evidence against an owner ruling needs an answer
+- **GIVEN:** A finding the owner ruled on, which the reviewer lists as open in a later round.
+- **WHEN:** The completeness check runs.
+- **THEN:** It names the finding and that round.
+
+#### Scenario AC-184: Unusual line separators do not break the record
+- **GIVEN:** An owner comment with a Unicode line separator inside.
+- **WHEN:** The comment is read again.
+- **THEN:** The words are the same and later comments can still be recorded.
+
+#### Scenario AC-185: An unclear answer from Git refuses the comment
+- **GIVEN:** A ledger where Git fails without saying that it is outside a repository.
+- **WHEN:** An owner comment is recorded.
+- **THEN:** It is refused.
+
+#### Scenario AC-186: An escalation after a rejection counts
+- **GIVEN:** A finding reported as `MINOR` and rejected, which the reviewer lists as an open `MAJOR` in the next round.
+- **WHEN:** The author accepts it as `MINOR` without agreement.
+- **THEN:** Nothing is recorded.
 
 #### Scenario AC-187: Antigravity reviewer has no MCP tools
 - **GIVEN:** A user whose Antigravity setup has MCP servers, and a review round with `agy`.
@@ -1027,7 +1228,7 @@ last_updated: 2026-12-24
 - **THEN:** The call is denied.
 
 #### Scenario AC-190: Every reviewer prompt states the tool limits
-- **GIVEN:** A design discussion, a pull request review or a review-and-fix run with an external reviewer.
+- **GIVEN:** A design discussion with an external reviewer.
 - **WHEN:** The skill starts a reviewer conversation, including a restart without history.
 - **THEN:** The prompt forbids MCP tools and resources, URL access, web search, subagents, workflows and schedules, even when a rule or hook asks for them.
 
@@ -1035,6 +1236,7 @@ last_updated: 2026-12-24
 - **GIVEN:** A reviewer CLI that reports success, returns no text and writes a reason that contains a known secret pattern.
 - **WHEN:** The round ends.
 - **THEN:** The printed reason shows the secret masked.
+
 #### Scenario AC-192: Reviewed folder cannot start commands
 - **GIVEN:** A reviewed folder that the user trusts and that holds hooks and MCP servers for the reviewer CLI.
 - **WHEN:** A reviewer round runs with `agy`, `claude` or `codex`.
@@ -1049,3 +1251,192 @@ last_updated: 2026-12-24
 - **GIVEN:** A ledger whose `agy` conversation was started by a version that opened the reviewed folder directly.
 - **WHEN:** The next round asks to resume that conversation.
 - **THEN:** The runner exits `8` without starting the reviewer and asks for a new conversation.
+
+---
+
+### Group K: Alternatives, Decision Summary & Decision Record (`FR-07`–`FR-09`)
+
+#### Scenario AC-195: Reviewer gives its own options first
+- **GIVEN:** A design discussion with one decision that is costly to reverse.
+- **WHEN:** The reviewer answers the first round.
+- **THEN:** Its options for that decision come before its findings.
+
+#### Scenario AC-196: The author's options are held back (deprecated: the short skill leaves this to the model)
+- **GIVEN:** An author who recorded two alternatives before the first round.
+- **WHEN:** The first prompt is written.
+- **THEN:** It says that the author has options but does not contain them.
+
+#### Scenario AC-198: No alternative is invented
+- **GIVEN:** A listed decision with only one workable option.
+- **WHEN:** The options are compared.
+- **THEN:** The record says that there is no real alternative and why.
+
+#### Scenario AC-199: More than three decisions are compared
+- **GIVEN:** A discussion with ten decisions that are costly to reverse and enough budget.
+- **WHEN:** The discussion ends.
+- **THEN:** Each of the ten has a recorded comparison.
+
+#### Scenario AC-201: A finished spec is also checked
+- **GIVEN:** An existing spec that had no design discussion.
+- **WHEN:** It is reviewed directly.
+- **THEN:** The reviewer gives options for its main decisions.
+
+#### Scenario AC-202: A decision is understandable without the technique
+- **GIVEN:** A decision about a file format the owner does not know.
+- **WHEN:** The summary is shown.
+- **THEN:** It explains the term and states the effect on the owner or user.
+
+#### Scenario AC-203: The owner's decisions come first
+- **GIVEN:** Thirty decisions, of which two need the owner's answer.
+- **WHEN:** The summary is shown.
+- **THEN:** The two are explained in full before the other twenty-eight are listed or counted.
+
+#### Scenario AC-204: Silence is not agreement
+- **GIVEN:** A decision the reviewer did not mention.
+- **WHEN:** The summary is shown.
+- **THEN:** The view of that model is "no view given".
+
+#### Scenario AC-205: Disagreement comes first (deprecated: the short skill leaves this to the model)
+- **GIVEN:** Three owner decisions, one of which the models disagree on.
+- **WHEN:** The summary is shown.
+- **THEN:** The disputed decision is the first one.
+
+#### Scenario AC-206: A weak basis is announced
+- **GIVEN:** A decision that is hard to reverse and rests on model views only.
+- **WHEN:** The summary is shown.
+- **THEN:** It warns the owner that nothing was tested or looked up.
+
+#### Scenario AC-209: The question is kept with the answer
+- **GIVEN:** A summary with one decision that the owner answers with "yes".
+- **WHEN:** The ledger is read later.
+- **THEN:** The decision text as shown is found through the ID in the answer.
+
+#### Scenario AC-210: The summary is saved before it is shown
+- **GIVEN:** A run that stops right after the summary was shown.
+- **WHEN:** The ledger is opened.
+- **THEN:** It holds the decisions that were shown.
+
+#### Scenario AC-213: A later problem is added to its decision
+- **GIVEN:** A problem with evidence that a recorded decision caused it.
+- **WHEN:** The agent finishes the investigation.
+- **THEN:** The decision has an outcome with the evidence and the step that let the problem through.
+
+#### Scenario AC-214: An unproven cause stays unknown
+- **GIVEN:** A problem without evidence of which step let it through.
+- **WHEN:** The outcome is recorded.
+- **THEN:** The step is unknown.
+
+#### Scenario AC-215: An open decision is listed as waiting
+- **GIVEN:** A decision that was shown and not answered yet, and no other gap.
+- **WHEN:** The completeness check runs.
+- **THEN:** It lists the decision as waiting and reports no missing record.
+
+#### Scenario AC-218: An older ledger can continue
+- **GIVEN:** A ledger with owner comments and no decision file.
+- **WHEN:** The discussion is continued.
+- **THEN:** It continues without an error about the missing file.
+
+#### Scenario AC-219: No extra round without a new alternative (deprecated: the short skill leaves this to the model)
+- **GIVEN:** A first round that ends the discussion, and an author without a further alternative.
+- **WHEN:** The options are compared.
+- **THEN:** The discussion ends without another round.
+
+#### Scenario AC-220: A strong new alternative gets one more round (deprecated: the short skill leaves this to the model)
+- **GIVEN:** A first round that ends the discussion, enough budget, and an author alternative that the reviewer has not seen and that could change the recommendation.
+- **WHEN:** The options are compared.
+- **THEN:** One more round shows it to the reviewer.
+
+#### Scenario AC-222: Options seen before are not called independent (deprecated: the short skill leaves this to the model)
+- **GIVEN:** A spec that lists the author's rejected options.
+- **WHEN:** The reviewer has read it and gives its options.
+- **THEN:** The record says that they were not independent.
+
+#### Scenario AC-223: A small visible change is not asked
+- **GIVEN:** A reversible wording choice that a user can see.
+- **WHEN:** The summary is shown.
+- **THEN:** It is listed as settled, with its visible effect, and asks nothing.
+
+#### Scenario AC-227: An answer does not cover a changed text
+- **GIVEN:** A decision answered with "yes" whose text then changed.
+- **WHEN:** The changed decision is saved.
+- **THEN:** It is waiting for an answer, and the original text with its answer is still there.
+
+#### Scenario AC-230: Yes to all does not approve the spec
+- **GIVEN:** A summary without a question about approving the spec.
+- **WHEN:** The owner answers "yes to all".
+- **THEN:** No approval is recorded for the spec.
+
+#### Scenario AC-231: A stopped run shows its open question again
+- **GIVEN:** A run that stopped after a decision was saved and before it was answered.
+- **WHEN:** The run is continued and the decision still applies.
+- **THEN:** The question is shown again.
+
+#### Scenario AC-233: Work waits when the record fails
+- **GIVEN:** A decision that cannot be saved.
+- **WHEN:** The owner answers it.
+- **THEN:** Work that depends on it starts only after the owner agrees to go on without the record.
+
+#### Scenario AC-235: A secret is masked before it is shown
+- **GIVEN:** A decision whose text contains a known secret pattern.
+- **WHEN:** The summary is shown.
+- **THEN:** The shown text and the saved text both have it masked.
+
+#### Scenario AC-237: Finding statistics stay the same
+- **GIVEN:** A ledger with outcomes of findings.
+- **WHEN:** An outcome is added to a decision.
+- **THEN:** The statistics count the same outcomes of findings as before.
+
+#### Scenario AC-238: An answer to an unseen text is not applied
+- **GIVEN:** A shown proposal, and a changed one that was saved before the run stopped.
+- **WHEN:** The owner returns with "yes to all".
+- **THEN:** The changed proposal is shown and asked before the agent acts on it.
+
+#### Scenario AC-239: A private record is refused when Git cannot be checked
+- **GIVEN:** A ledger inside a repository folder, and no Git command available.
+- **WHEN:** A decision or an owner comment is saved.
+- **THEN:** The save is refused with the reason.
+
+#### Scenario AC-241: The bad result is said plainly
+- **GIVEN:** A decision that makes some results wrong for the user.
+- **WHEN:** The summary is shown.
+- **THEN:** It says that the user will see wrong results and how likely that is.
+
+#### Scenario AC-242: Priorities come before the recommendation (deprecated: the short skill leaves this to the model)
+- **GIVEN:** A decision that is hard to reverse, and an unknown priority of the owner that could change the recommendation.
+- **WHEN:** The agent brings it to the owner.
+- **THEN:** It asks for the priority before it shows the recommendation.
+
+#### Scenario AC-244: The agent's own limits are shown
+- **GIVEN:** A spec with a non-goal that the agent added and that limits what a user gets.
+- **WHEN:** The summary is shown.
+- **THEN:** It names the non-goal as chosen by the agent.
+
+#### Scenario AC-245: A limit the agent chose does not close a finding
+- **GIVEN:** A finding with a newly found harm, and a limit chosen by the agent that forbids the fix.
+- **WHEN:** The author rules on the finding.
+- **THEN:** The limit is compared again as a decision.
+
+#### Scenario AC-246: A mistaken statement of the owner is raised
+- **GIVEN:** An owner statement that the code contradicts.
+- **WHEN:** The agent works on the spec.
+- **THEN:** It names the contradiction with the evidence and asks.
+
+#### Scenario AC-247: A rule in doubt is still followed
+- **GIVEN:** A rule stated by the owner that the agent thinks is wrong.
+- **WHEN:** The owner has not answered yet.
+- **THEN:** The agent does not act against the rule.
+
+#### Scenario AC-248: An approved rule is not changed by its author
+- **GIVEN:** An approved spec with a rule that the agent chose itself and now thinks is wrong.
+- **WHEN:** The agent works on the feature.
+- **THEN:** It raises the point and leaves the rule unchanged until the change is approved.
+
+#### Scenario AC-249: A rejected option waits for the owner
+- **GIVEN:** A rejected option in the PRD and new evidence for it.
+- **WHEN:** The agent finds the evidence.
+- **THEN:** It reports the record and the evidence without proposing the option again.
+
+#### Scenario AC-250: A blocker returns to `CRITICAL` when the author gives in
+- **GIVEN:** A `BLOCKER` the author wanted to lower, and a reviewer who refused.
+- **WHEN:** The author accepts the refusal and rules again.
+- **THEN:** The latest decision of the finding is `CRITICAL` with severity `BLOCKER`.

@@ -4,7 +4,7 @@
 
 Four things that work together rather than in isolation:
 
-- **A second AI model in read-only mode:** Instead of asking one model to grade its own homework, `faber-discuss` and `faber-pr-review` bring in a second model (for example Claude Code paired with Codex or Antigravity) to challenge designs and pull requests against real files on disk.
+- **A second AI model in read-only mode:** Instead of asking one model to grade its own homework, `faber-discuss`, and `faber-pr-review` when you ask for it, bring in a second model (for example Claude Code paired with Codex or Antigravity) to challenge designs and pull requests against real files on disk.
 - **Base-commit trust boundary:** `faber-pr-review` reads governance rules and feature specs from the **base commit**, so a PR cannot quietly relax its own tests, specs, or `AGENTS.md` rules to pass.
 - **Sourced coding standards built in:** Rather than stopping at Markdown templates, `faber-standards` loads 59 stack-aware engineering rules grounded in established references right before coding — and respects project exceptions.
 - **No repo boilerplate and no tool lock-in:** Installed once globally (`~/.faber/spec/`), works across Claude Code, Antigravity, OpenAI Codex, and Cursor with the same `docs/`, and adds **778 tokens** idle (or **0** with `--pins none`). Setup updates only your selected AI tools' global settings (with backups).

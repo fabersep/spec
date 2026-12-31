@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-20
+last_updated: 2026-12-31
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -137,7 +137,7 @@ last_updated: 2026-12-20
 | `AC-119` | `FR-14` | Verification | A project without BDD retains its workflow | `Pending` |
 | `AC-120` | `FR-14` | Verification | A missing test is reported | `Pending` |
 | `AC-121` | `FR-14` | Verification | An ambiguous scenario is reported | `Pending` |
-| `AC-122` | `FR-06` | Verification | Reused behavior is checked at the relevant operation | `Pending` (partial: `test_coding_standards.test.mjs: AC-122` checks the wording; [live check](../../testing/results/2026-12-17-standards-verification-luna-low.md#customer-list-pass-with-a-reporting-gap) bounded the reads but reported no measured count) |
+| `AC-122` | `FR-06` | Verification | Reused behavior is checked at the relevant operation | `Pending` (partial: [live check](../../testing/results/2026-12-17-standards-verification-luna-low.md#customer-list-pass-with-a-reporting-gap) bounded the reads but reported no measured count) |
 | `AC-123` | `FR-11` | Architecture consumption | Split architecture links lead from Section 3 to component detail rows before editing | `Pending` |
 | `AC-124` | `FR-11` | Architecture consumption | An `Explicit requirement` stays binding in scope while a documented exception stays scoped | `Pending` |
 | `AC-125` | `FR-11` | Architecture consumption | A departure from a `Scoped default` records a rationale in a reviewable location | `Pending` |
@@ -163,6 +163,7 @@ last_updated: 2026-12-20
 | `AC-145` | `FR-05` | Boundary | `--for-implementation` omits the companion link for an inactive rule | `Verified` (`test_coding_standards.test.mjs: AC-145`) |
 | `AC-146` | `FR-05` | Boundary | `--for-implementation` returns a null index when local references are unavailable | `Verified` (`test_coding_standards.test.mjs: AC-146`) |
 | `AC-147` | `FR-05` | Boundary | Implementation guidance omits a companion link when the two rules share no unexcepted target | `Verified` (`test_coding_standards.test.mjs: AC-147`) |
+| `AC-148` | `FR-06` | Edge Case | A likely interruption is tried before the change is done | `Pending` |
 
 ---
 
@@ -964,3 +965,8 @@ last_updated: 2026-12-20
 - **GIVEN:** two targets where `ERR-03` and `NODE-06` are each active on a different unexcepted target and have no common unexcepted target
 - **WHEN:** a caller runs the resolver with `--for-implementation` for both targets
 - **THEN:** the `ERR-03` check omits the `NODE-06` companion link.
+
+#### Scenario AC-148: A likely interruption is tried before the change is done
+- **GIVEN:** A coding task for a command that can be stopped halfway, and a spec that does not mention this.
+- **WHEN:** The agent implements it with `faber-standards`.
+- **THEN:** Its report names the interruption as a case it tried, with the result.

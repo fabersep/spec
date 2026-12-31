@@ -106,16 +106,18 @@ Spec automates the coordination around an engineering decision. That includes br
 
 ### faber-pr-review
 
-- **What it does:** reviews a pull request against the rules and specs as they were at the base commit, verifies each finding, writes a machine-readable result and leaves product choices to the owner.
-- **What was tested:** controlled checks on a synthetic two-commit export-preview change, with `gpt-6-luna` at low effort alone and with an Antigravity `gemini-4-hydrogen-low` reviewer.
+- **What it does:** reviews a change like a peer, then compares it with the specs and rules as they were at the base commit.
+- **What was tested:** the short skill of today in [trials on real changes](../bench/results/2026-12-30-pr-review-trials/SUMMARY.md). The checks below are of an earlier, longer version with a machine-readable result, which is removed: controlled checks on a synthetic two-commit export-preview change, with `gpt-6-luna` at low effort alone and with an Antigravity `gemini-4-hydrogen-low` reviewer.
 - **What happened:** every run found the real defect. The base commit's architecture rule `ARC-25` requires preview and export to agree, but the changed line `src/preview.py:2` included archived records that export leaves out. Every run kept the permanent-deletion question open for the owner. The first run would not pick a default for a low-risk label. The second dropped the verified `MAJOR` from its machine-readable result and returned the wrong verdict. The third agreed in the report and the result file, but filed the finding as correctness rather than architecture. The cross-model run classified it correctly, but the first reviewer launch was blocked by the sandbox and an operator restarted it. That run also under-reported reviewer usage (3,932 instead of 23,460 tokens). The accounting is now fixed and covered by tests.
 - **What a person still did:** in the cross-model run, an operator relaunched the blocked reviewer. Otherwise nothing.
-- **Limitations:** one small fixture. An [earlier benchmark](../bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md) found all 10 seeded defects with the skill and with a plain review prompt alike. Its baseline could reach globally installed tools, and its token figures cover the primary agent only (about 2.2–2.7 times the plain prompt). It cannot show better detection.
+- **Limitations:** one small fixture. An [earlier benchmark](../bench/results/2026-12-03-hydrogen-sonnet/SUMMARY.md) found all 10 seeded defects with the skill and with a plain review prompt alike. Its baseline could reach globally installed tools, and its token figures cover the primary agent only (about 2.2–2.7 times the plain prompt). It cannot show better detection. [Trials on real changes](../bench/results/2026-12-30-pr-review-trials/SUMMARY.md) (2026-12-29 and 2026-12-30, single runs or pairs) showed no clear gain over a plain request to the same model, and none from a long skill text over a short one.
 - **Evidence:** [standalone check](testing/results/2026-12-12-pr-review-luna-low.md) (2026-12-12, final retest 22,759 uncached tokens) · [cross-model check](testing/results/2026-12-12-pr-review-agy-hydrogen-low.md) (173,979 uncached tokens in total)
 
-### faber-pr-review-and-fix
+### faber-pr-review-and-fix (removed)
 
-- **What it does:** reviews a change, settles disputed findings with the reviewer, then fixes verified `BLOCKER` and `MAJOR` findings in bounded cycles. It runs the project's checks after each cycle and has the reviewer verify each fix. It never commits, pushes or merges.
+This skill was removed on 2026-12-30. The record stays.
+
+- **What it did:** reviews a change, settles disputed findings with the reviewer, then fixes verified `BLOCKER` and `MAJOR` findings in bounded cycles. It runs the project's checks after each cycle and has the reviewer verify each fix. It never commits, pushes or merges.
 - **What was tested:** one real run on this repository's own pull request, and one controlled interruption.
 - **What happened:** real use on 2026-12-15 (author Claude Opus 5.5, reviewer Codex `gpt-6.2-sol` at medium effort) on [fabersep/spec#77](https://github.com/fabersep/spec/pull/77). The reviewer raised 18 findings and the author added one. After discussion, 12 `MAJOR` findings were fixed, 3 were dropped and 3 `MINOR` findings were left as notes. The fixes took three cycles: the reviewer caught three regressions introduced by earlier fixes, and the next cycle repaired them. The test suite passed before the first cycle and after each one, and the reviewer approved the final fix. The edits were left uncommitted for the owner, and a Windows locking question was left open for the owner. The reviewer used 488,710 of its 500,000-token allowance. In the controlled case, an interrupted run resumed from its recorded fix without losing earlier work.
 - **What a person still did:** allowed the test suite to run when the agent asked, and afterwards approved the commit and push.
@@ -154,6 +156,6 @@ No matched manual run was recorded, so this table does not estimate time saved. 
 
 ## What is not measured yet
 
-- **Comparisons with a plain prompt** for spec writing, discussion and coding standards. These are planned in the [benchmark suite](features/08-benchmark-suite/prd.md) and have not been run. Only pull request review has a head-to-head result, and it showed no difference in detection.
+- **Comparisons with a plain prompt** for spec writing, discussion and coding standards. These are planned in the [benchmark suite](features/08-benchmark-suite/prd.md) and have not been run. Only pull request review has head-to-head results, and they showed no clear difference in detection.
 - **Blind grading** of real discussion findings by a judge from a third model family, and seeded-gap specs that compare one model with two.
 - **Other models and projects.** Most controlled checks used one low-cost model on one small fixture, so results depend on the model, the project and the context supplied.

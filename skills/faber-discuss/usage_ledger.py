@@ -38,7 +38,7 @@ def read_jsonl(path: Path) -> list[dict]:
     except UnicodeDecodeError as error:
         raise AccountingError(f"{path} cannot be read ({error}); inspect or restore it") from error
     rows = []
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(text.split("\n"), 1):
         if not line.strip():
             continue
         try:

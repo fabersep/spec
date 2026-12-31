@@ -61,39 +61,3 @@ test('REV-43: the docs pin stays within the pin limits', () => {
   const docs = pins.find((p) => p.id === 'docs');
   assert.ok(pinText(docs).length <= PIN_TEXT_LIMIT, String(pinText(docs).length));
 });
-
-test('REV-17/38/51/52: faber-discuss records one row with the agreed outcome mapping', () => {
-  const skill = read('skills/faber-discuss/SKILL.md');
-  assert.match(skill, /a `phase=discuss` run writes no row/);
-  assert.match(skill, /append the discussion row even when the segment ends at a cap, on a budget stop, or at an owner-question checkpoint/);
-  assert.match(skill, /`zero-progress` gives `stopped`/);
-  assert.match(skill, /left with the owner or in stalemate gives `stalemate`/);
-  assert.match(skill, /never write an approval or waiver row/);
-});
-
-test('REV-19/42: faber-new-feature names discussion next and keeps summary and standards reminder', () => {
-  const skill = read('skills/faber-new-feature/SKILL.md');
-  assert.match(skill, /next step is a discussion of the whole spec/);
-  assert.match(skill, /short key-point summary/);
-  assert.match(skill, /faber-standards/);
-});
-
-test('REV-23/24/47: faber-pr-review notes a missing discussion without changing the verdict', () => {
-  const skill = read('skills/faber-pr-review/SKILL.md');
-  assert.match(skill, /Missing-discussion note \(advisory\)/);
-  assert.match(skill, /never changes the verdict/);
-  assert.match(skill, /`output=compact`, show \*\*only\*\*[^\n]+missing-discussion note/);
-});
-
-test('REV-53: faber-discuss reviews snapshots and leaves later edits out of the row scope', () => {
-  const skill = read('skills/faber-discuss/SKILL.md');
-  assert.match(skill, /this round's PRD and BDD snapshots/);
-  assert.match(skill, /snapshot pair of the final round the reviewer answered/);
-  assert.match(skill, /whole spec except AC-04/);
-});
-
-test('REV-35: the implementing pull request sets verified and the merge approves it', () => {
-  const rules = read('rules/documentation-rules.md');
-  assert.match(rules, /sets it back to `verified` in the same pull request/);
-  assert.match(rules, /owner's merge of that pull request is the owner's approval of `verified`/);
-});

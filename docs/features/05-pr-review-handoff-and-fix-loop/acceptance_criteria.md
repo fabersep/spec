@@ -2,11 +2,13 @@
 id: feature.pr-review-handoff-and-fix-loop.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review-handoff-and-fix-loop
-status: in_review
-last_updated: 2026-12-22
+status: deprecated
+last_updated: 2026-12-30
 ---
 
 # PR Review Handoff & Iterative Fix Loop (`faber-pr-review-and-fix`) — Acceptance Criteria (BDD)
+
+> **Retired on 2026-12-30.** The `faber-pr-review-and-fix` skill, the `result.json` handoff and compact output are removed. Every requirement and scenario below is `Deprecated` and kept as history. A review ends with the question what to fix; see [feature 03](../03-pr-review/prd.md).
 
 > **Purpose:** Defines the testable behavioral contract for `faber-pr-review` compact output, the `result.json` handoff file, and the `faber-pr-review-and-fix` orchestration skill using atomic **GIVEN / WHEN / THEN** scenarios.
 
@@ -106,6 +108,23 @@ last_updated: 2026-12-22
 | `AC-88` | `FR-09` | Finding Decisions | A continuation does not start an interrupted batch | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_88_*`) |
 | `AC-89` | `FR-09` | Finding Decisions | A continuation names the files the batch changed | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_89_ac_90_*`) |
 | `AC-90` | `FR-09` | Finding Decisions | A continuation does not touch a half-finished batch | `Pending` (partial: `test_fix_state.py`: `test_feature05_ac_89_ac_90_*`) |
+| `AC-91` | `FR-02` | Review Questions | A record without a family is refused | `Verified` (`test_pr_review_handoff.py`: `test_AC91_*`) |
+| `AC-92` | `FR-02` | Review Questions | An older record with a lowered `MAJOR` stays readable | `Verified` (`test_pr_review_handoff.py`: `test_AC92_*`) |
+| `AC-93` | `FR-02` | Review Questions | The handoff keeps its shape | `Verified` (`test_pr_review_handoff.py`: `test_AC93_*`) |
+| `AC-94` | `FR-02` | Review Questions | Missing review records are named | `Verified` (`test_pr_review_handoff.py`: `test_AC94_*`) |
+| `AC-95` | `FR-04` | Review Questions | A severity dispute uses the debate only | `Pending` |
+| `AC-96` | `FR-05` | Review Questions | A late comment has a result at the end | `Pending` |
+| `AC-97` | `FR-05` | Review Questions | A regression without a decision is named | `Verified` (`test_pr_review_handoff.py`: `test_AC97_*`) |
+| `AC-98` | `FR-05` | Review Questions | The first review does not run the completeness check | `Pending` |
+| `AC-99` | `FR-09` | Decision Record | A late answer does not restart an interrupted offer | `Pending` |
+| `AC-100` | `FR-03` | Decision Summary | A stopped run asks in the shared form | `Pending` |
+| `AC-101` | `FR-01` | Compact Output | The compact report says what was run | `Pending` (partial: `test_review_records.py`: `test_feature03_AC122_*`) |
+| `AC-102` | `FR-03` | Fast-Path Exit | An approval comes after the last turn | `Pending` |
+| `AC-103` | `FR-05` | Safety Gates | Trust does not cover the user's working tree | `Pending` |
+| `AC-104` | `FR-07` | Run Ownership | An earlier run edits nothing after a takeover | `Pending` (partial: `test_review_records.py`: `test_feature03_AC159_*`) |
+| `AC-105` | `FR-07` | Budget | A later review turn that does not fit does not end the run | `Pending` |
+| `AC-106` | `FR-01` | Compact Output | The compact report shows lower ratings by the author alone | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC168_AC179_*`) |
+| `AC-107` | `FR-01` | Compact Output | An approval does not hide lower ratings by the author alone | `Pending` (partial: `test_review_turns.py`: `test_feature03_AC168_AC179_*`) |
 
 ---
 
@@ -193,7 +212,7 @@ last_updated: 2026-12-22
 #### Scenario AC-07: Fast-path exit on clean `APPROVE`
 - **GIVEN:** A branch with no verified `BLOCKER`/`MAJOR` or `WORTH` findings, no owner questions, and full diff coverage.
 - **WHEN:** The user runs `faber-pr-review-and-fix`.
-- **THEN:** The skill reports that no actionable issues were found, the working tree is unchanged, and the ledger shows exactly one review round.
+- **THEN:** The skill reports that no actionable issues were found, the working tree is unchanged, and the ledger shows no debate or verification round.
 
 #### Scenario AC-08: Safe stop on `NEEDS_DECISION`
 - **GIVEN:** A review whose verdict is `NEEDS_DECISION` with owner questions `OQ-1` and `OQ-2` and no verified `BLOCKER`/`MAJOR` defect.
@@ -596,3 +615,88 @@ last_updated: 2026-12-22
 - **GIVEN:** A run interrupted after the batch edited two files.
 - **WHEN:** The run is continued.
 - **THEN:** Both files are exactly as the interruption left them.
+
+#### Scenario AC-91: A record without a family is refused
+- **GIVEN:** A decided finding without a problem family.
+- **WHEN:** The verified set is recorded.
+- **THEN:** It is refused and names the finding.
+
+#### Scenario AC-92: An older record with a lowered `MAJOR` stays readable
+- **GIVEN:** A record saved before problem families, with a `MAJOR` lowered without agreement.
+- **WHEN:** The handoff is written and checked.
+- **THEN:** Both succeed.
+
+#### Scenario AC-93: The handoff keeps its shape
+- **GIVEN:** A record with families and a skill version.
+- **WHEN:** The handoff is written.
+- **THEN:** The handoff contains neither, and the record contains both.
+
+#### Scenario AC-94: Missing review records are named
+- **GIVEN:** A review with a verified record and no handoff.
+- **WHEN:** The completeness check runs.
+- **THEN:** It names the missing handoff.
+
+#### Scenario AC-95: A severity dispute uses the debate only
+- **GIVEN:** A `cross-model` review-and-fix run with a contested severity.
+- **WHEN:** The dispute is settled.
+- **THEN:** It takes place in a debate round and no separate severity round was sent.
+
+#### Scenario AC-96: A late comment has a result at the end
+- **GIVEN:** An owner comment made while the `WORTH` question is open.
+- **WHEN:** The run ends.
+- **THEN:** The comment and its result are in the ledger.
+
+#### Scenario AC-97: A regression without a decision is named
+- **GIVEN:** A verification round that found a regression with no recorded decision.
+- **WHEN:** The completeness check runs.
+- **THEN:** It names the regression.
+
+#### Scenario AC-98: The first review does not run the completeness check
+- **GIVEN:** A review-and-fix run that has just finished its first review.
+- **WHEN:** It goes on to the debate or the fixes.
+- **THEN:** No completeness check has run and the run is still open.
+
+#### Scenario AC-99: A late answer does not restart an interrupted offer
+- **GIVEN:** A run that was interrupted while the `WORTH` question was open.
+- **WHEN:** The owner answers "all of them" in a later session.
+- **THEN:** The answer is recorded and no file is edited.
+
+#### Scenario AC-100: A stopped run asks in the shared form
+- **GIVEN:** A review that ends as `NEEDS_DECISION` with one owner question.
+- **WHEN:** The report is shown.
+- **THEN:** The question states its effect and the recommendation in plain words.
+
+#### Scenario AC-101: The compact report says what was run
+- **GIVEN:** A compact review that ran one check and left one entry point untried.
+- **WHEN:** The report is shown.
+- **THEN:** It names both, and says which of the review turns were done.
+
+#### Scenario AC-102: An approval comes after the last turn
+- **GIVEN:** A run with default options whose first turn finds nothing and whose third turn finds a `MAJOR`.
+- **WHEN:** The review pass ends.
+- **THEN:** The run goes on with that finding instead of ending as approved.
+
+#### Scenario AC-103: Trust does not cover the user's working tree
+- **GIVEN:** A trusted change that the review ran without a question.
+- **WHEN:** The fix loop wants to run checks in the user's working tree.
+- **THEN:** The command is shown and does not run before the user agrees.
+
+#### Scenario AC-104: An earlier run edits nothing after a takeover
+- **GIVEN:** A review-and-fix run that another run explicitly continued.
+- **WHEN:** The earlier run is about to apply a fix.
+- **THEN:** It stops, and the user's working tree is unchanged by it.
+
+#### Scenario AC-105: A later review turn that does not fit does not end the run
+- **GIVEN:** A run whose second review turn does not fit the budget.
+- **WHEN:** The budget is checked before that turn.
+- **THEN:** The handoff holds a finished review.
+
+#### Scenario AC-106: The compact report shows lower ratings by the author alone
+- **GIVEN:** A compact review whose third turn was done by the author, who rated one finding of the reviewer as `MINOR` and `SKIP`.
+- **WHEN:** The report is shown.
+- **THEN:** It lists this finding with the reason for the rating.
+
+#### Scenario AC-107: An approval does not hide lower ratings by the author alone
+- **GIVEN:** A run whose third turn was done by the author, who rated every finding of the reviewer as `MINOR` and `SKIP`.
+- **WHEN:** The run ends as `APPROVE`.
+- **THEN:** The exit report lists these findings with the reasons.
