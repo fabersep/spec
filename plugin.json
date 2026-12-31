@@ -2,7 +2,7 @@
   "name": "faber-spec",
   "displayName": "FaberSEP Spec",
   "description": "Spec-driven engineering templates, tiered coding standards, and skills (Master PRD, Architecture, Feature PRD, BDD Acceptance Criteria, Cross-Model Design Discussion, Pull Request Review, and Coding Standards) for AI coding agents.",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "author": {
     "name": "FaberSEP",
     "url": "https://fabersep.dev"
