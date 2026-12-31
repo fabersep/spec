@@ -24,10 +24,11 @@ While you talk, assume a small feature and use `docs/master-prd.md` and `docs/ar
 
 ## 3. Confirm the outline
 
-Think through scope, existing features and data, states, access, failures and limits, as far as they fit this feature. Ask what is still open and important. Then show about ten lines and **wait for the owner's yes before you write any file**:
+Think through scope, existing features and data, states, access, failures and limits, as far as they fit this feature. Write down what can go wrong for a user: their existing files and settings, unexpected places, interrupted or repeated actions, missing or wrong input, two people or machines at once. Ask what is still open and important. Then show about ten lines and **wait for the owner's yes before you write any file**:
 
 - **Requirements** as numbered titles, and the main **flow**
 - **Non-goals**, marking those you added yourself
+- **What can go wrong:** the cases that matter; each becomes a scenario
 - **Expected scale**, when the feature stores, lists or repeats something
 - **Assumptions:** small, reversible defaults only. Money, data deletion, access and scope are never assumptions.
 - **Open questions**

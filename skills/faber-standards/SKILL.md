@@ -33,7 +33,8 @@ Read `universal.md` and the matching packs. Leave out deprecated rules and those
 - Find your task in the [index](references/README.md) and read the page of each rule whose behavior you add or change.
 - For each of these rules say what must hold and how you will see it. **A helper you reuse proves nothing until you read it:** follow the call to the place that really reads, sends or writes.
 - Two rules are missed most often. A list has a default and a maximum size, where the data is read as well as in the answer ([DATA-03](references/DATA-03.md)). A call to another service ends at a deadline ([ERR-03](references/ERR-03.md), for Node.js also [NODE-06](references/NODE-06.md)).
+- Write down what can go wrong for a user: their existing files and settings, unexpected folders, interrupted or repeated commands, missing or wrong arguments. Then handle each case.
 
 ## 4. Check the change
 
-Look at your diff for new risks. Check each planned outcome where it must hold; a passing test suite that does not touch it is no proof. Run the project's tests and gates. When the project has a spec for this feature, bring its requirement and scenario up to date in the same change. Report the evidence per rule, and name every check that failed or that you could not run.
+Look at your diff for new risks. Try each case you wrote down. Check each planned outcome where it must hold; a passing test suite that does not touch it is no proof. Run the project's tests and gates. When the project has a spec for this feature, bring its requirement and scenario up to date in the same change. Report the evidence per rule, and name every check that failed or that you could not run.

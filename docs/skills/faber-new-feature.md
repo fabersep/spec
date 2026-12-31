@@ -37,7 +37,7 @@ If you invoke `faber-new-feature` before discussing the feature (or with a desig
 
 Before creating or editing any files:
 1. **Talk first, write on go:** The skill checks whether the feature has been talked through in chat and you explicitly asked to write. If not, it stops and returns to plain conversation — it never bypasses the talk by assuming defaults on its own.
-2. **Confirm a short outline:** Once you say write, it shows a concise ~10-line outline (**FR titles**, **non-goals**, **flow**, **assumptions**, **open questions**) and waits for your explicit yes before writing files.
+2. **Confirm a short outline:** Once you say write, it shows a concise ~10-line outline (**FR titles**, **non-goals**, **flow**, **what can go wrong**, **assumptions**, **open questions**) and waits for your explicit yes before writing files.
 
 ---
 

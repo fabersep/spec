@@ -3,7 +3,7 @@ id: feature.coding-standards.acceptance_criteria
 type: acceptance_criteria
 feature: coding-standards
 status: in_review
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 ---
 
 # Coding Standards — Acceptance Criteria (BDD)
@@ -163,6 +163,7 @@ last_updated: 2026-12-30
 | `AC-145` | `FR-05` | Boundary | `--for-implementation` omits the companion link for an inactive rule | `Verified` (`test_coding_standards.test.mjs: AC-145`) |
 | `AC-146` | `FR-05` | Boundary | `--for-implementation` returns a null index when local references are unavailable | `Verified` (`test_coding_standards.test.mjs: AC-146`) |
 | `AC-147` | `FR-05` | Boundary | Implementation guidance omits a companion link when the two rules share no unexcepted target | `Verified` (`test_coding_standards.test.mjs: AC-147`) |
+| `AC-148` | `FR-06` | Edge Case | A likely interruption is tried before the change is done | `Pending` |
 
 ---
 
@@ -964,3 +965,8 @@ last_updated: 2026-12-30
 - **GIVEN:** two targets where `ERR-03` and `NODE-06` are each active on a different unexcepted target and have no common unexcepted target
 - **WHEN:** a caller runs the resolver with `--for-implementation` for both targets
 - **THEN:** the `ERR-03` check omits the `NODE-06` companion link.
+
+#### Scenario AC-148: A likely interruption is tried before the change is done
+- **GIVEN:** A coding task for a command that can be stopped halfway, and a spec that does not mention this.
+- **WHEN:** The agent implements it with `faber-standards`.
+- **THEN:** Its report names the interruption as a case it tried, with the result.

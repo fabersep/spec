@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -217,6 +217,8 @@ last_updated: 2026-12-30
 | `AC-200` | `FR-04` | Review Questions | A feature is tested for value and size | `Pending` |
 | `AC-201` | `FR-04` | Review Questions | The confirmed scale reaches the PRD | `Pending` |
 | `AC-202` | `FR-04` | Review Questions | The outline names the agent's own limits | `Pending` |
+| `AC-203` | `FR-04` | New Feature Flow | The outline names what can go wrong for a user | `Pending` |
+| `AC-204` | `FR-04` | New Feature Flow | Each confirmed risk has a scenario | `Pending` |
 
 ---
 
@@ -1251,3 +1253,13 @@ last_updated: 2026-12-30
 - **GIVEN:** A non-goal that the agent added and the owner never mentioned.
 - **WHEN:** The outline is shown.
 - **THEN:** It names that non-goal as the agent's choice.
+
+#### Scenario AC-203: The outline names what can go wrong for a user
+- **GIVEN:** A talked-through feature that changes files in a folder the user already works in, and nobody mentioned those files.
+- **WHEN:** The outline is shown.
+- **THEN:** It names the risk to the user's existing files.
+
+#### Scenario AC-204: Each confirmed risk has a scenario
+- **GIVEN:** An outline with two cases that can go wrong, confirmed by the owner.
+- **WHEN:** The spec is written.
+- **THEN:** The acceptance criteria have a scenario for each of the two cases.

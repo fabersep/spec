@@ -80,7 +80,7 @@ It prints structured JSON containing `packs`, `active_ids`, `deprecated_ids`, `e
 
 ## Applying a rule
 
-Ask for `DATA-03` to open its [page](../../skills/faber-standards/references/DATA-03.md) alone. A checklist request stops after resolution. During implementation the agent combines [task cues](../../skills/faber-standards/references/README.md), reads each critical page before editing and checks the actual diff. For a list it looks up local navigation, checks an oversized request and follows the next page. It reports skipped or blocked checks and keeps scenario links current.
+Ask for `DATA-03` to open its [page](../../skills/faber-standards/references/DATA-03.md) alone. A checklist request stops after resolution. During implementation the agent combines [task cues](../../skills/faber-standards/references/README.md), reads each critical page before editing, writes down what can go wrong for a user (existing files, interrupted or repeated commands, wrong arguments), handles and tries each case, and checks the actual diff. For a list it looks up local navigation, checks an oversized request and follows the next page. It reports skipped or blocked checks and keeps scenario links current.
 
 ## Defining Project-Level Exceptions
 
