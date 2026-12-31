@@ -214,7 +214,7 @@ An older `<skill>.bak.<timestamp>` entry inside the engine's skills directory ca
 ```bash
 git clone https://github.com/fabersep/spec.git
 cd spec
-npm test                      # Node installer tests + Python faber-discuss and PR review tests
+npm test                      # Node installer tests + Python faber-discuss tests
 node src/cli.mjs init --link  # your tools now read this checkout directly
 node src/cli.mjs status       # shows "Linked checkout: <path>"
 ```

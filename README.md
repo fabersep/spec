@@ -30,7 +30,7 @@ It is like fitting modern uPVC windows to a Victorian house: great windows, wron
 
 Test a read-only PR review on any branch **without adding files to your repository**.
 
-**Requirements:** **Node.js 20+**, npm, Git, one supported AI tool above, and **Python 3** *(used by the review and discussion helpers; standard library only)*.
+**Requirements:** **Node.js 20+**, npm, Git, one supported AI tool above, and **Python 3** *(used by the `faber-discuss` helpers; standard library only)*.
 
 Setup updates global settings in the AI tools you select (with automatic backups). A review uses only your current assistant unless you name another model; that one needs its own signed-in tool and uses its tokens. [What changes, what is shared, and how costs are tracked](docs/trust-privacy-cost.md).
 

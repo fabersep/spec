@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 ---
 
 # FaberSEP Spec — Architecture Guide
@@ -104,7 +104,7 @@ sequenceDiagram
   - `--help`, `--version`
 - **Plugin Manifests:**
   - `plugin.json` (Antigravity) and `.claude-plugin/plugin.json` (Claude Code / Desktop), synchronized with the `package.json` version
-- **Agent Skills (`skills/faber-*/SKILL.md`, 9 total):**
+- **Agent Skills (`skills/faber-*/SKILL.md`, 8 total):**
   - `faber-init-arch` -> writes `docs/architecture.md`
   - `faber-init-agents` -> writes `AGENTS.md` (and a one-line `CLAUDE.md` when absent)
   - `faber-init-master-prd` -> writes `docs/master-prd.md`
