@@ -16,7 +16,7 @@ Without a target it reviews the current branch against the default branch. A rem
 
 ## What happens
 
-1. **Review.** Your assistant looks for every real problem in its own way and writes down severity, place, evidence, consequence and a proposed fix. It says what it ran and what it only read.
+1. **Review.** Your assistant gets the purpose first: after the merge no user should lose data, publish something by accident, or be told that something worked when it did not. It looks for breaks of this and for every other real problem in its own way, and writes down severity, place, evidence, consequence and a proposed fix. It says what it ran and what it only read.
 2. **Compare with the specs.** Only then it reads the repository instructions, the PRD and acceptance criteria of the features the change touches, and the related architecture and decisions, **as they were before the change**. A project without them skips this step.
 3. **Report.** Each problem is checked once more. You see a verdict, the problems with the worst first, questions only you can answer, and what was not checked.
 
@@ -41,7 +41,7 @@ Name another model or its command-line tool (`claude`, `agy`, `codex`) and that 
 
 ## Does it find more than a plain request?
 
-Not clearly. In our [trials on real changes](../../bench/results/2026-12-30-pr-review-trials/SUMMARY.md) it found about as many known defects as a plain request to the same model, and one or two more conflicts with the project's specs. No review found everything.
+Not clearly. In our [trials on real changes](../../bench/results/2026-12-30-pr-review-trials/SUMMARY.md) it found about as many known defects as a plain request to the same model, and one or two more conflicts with the project's specs. Saying the purpose in the first sentence helped one of three models in a [later trial](../../bench/results/2027-01-02-pr-review-purpose/SUMMARY.md). No review found everything.
 
 ## Coming from an earlier version
 

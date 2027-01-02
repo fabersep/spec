@@ -27,7 +27,7 @@ It runs only when you ask for it. It needs Python 3 and the other model's comman
 1. **Brief.** Your assistant writes down the goal, what is decided and by whom, your constraints and the files to read.
 2. **Findings.** The other model gives its own options for the decisions that are hard to reverse, then numbered findings (`F-1`, `F-2`, …) and owner questions (`OQ-1`, …).
 3. **Work.** Your assistant checks each finding against the files, rejects wrong ones with evidence and makes the smallest change for right ones. Then the other model looks again, until nothing important is open, a round brings nothing new, or the allowance ends.
-4. **Spec.** A discussed design becomes a PRD and acceptance criteria, which the other model checks too.
+4. **Spec.** A discussed design becomes a PRD and acceptance criteria, which the other model checks too. It is asked which implementation could pass every scenario and still lose a user's data, publish something by accident, or report success after a failure, and proposes the missing scenario. In a [small trial](../../bench/results/2027-01-02-spec-purpose-question/SUMMARY.md) one model found more with this question.
 5. **Summary.** You get your decisions first, each with its effect, the rejected options and a recommendation. Then what was settled, every default your assistant chose, what is still open and the tokens used.
 
 You are asked about money, data loss, access and security, outside settings and a larger scope. Small, reversible choices are made for you and listed.

@@ -3,7 +3,7 @@ id: feature.pr-review.prd
 type: prd
 feature: pr-review
 status: in_review
-last_updated: 2026-12-30
+last_updated: 2027-01-02
 ---
 
 # Pull Request Review (`faber-pr-review`) — Product Requirements Document (PRD)
@@ -50,6 +50,7 @@ One short instruction. The model reviews in its own way, then compares the chang
 
 ### FR-14: Peer Review First
 - The skill runs only when the user asks for it by name. The target is a pull request, a branch, a commit range or the working tree; by default the current branch against the default branch. The base and head are fixed at the start.
+- The first step opens with the purpose of the review: after the merge, no user loses data, publishes something by accident, or is told that something worked when it did not. It asks where the change breaks this, and for every other real problem. It gives the reviewer no role.
 - The first step asks for every real problem with its severity, file and line, evidence, consequence and proposed fix, and what was run and what was only read.
 - The project's specs are not named before this step is done, and its list is saved first.
 
@@ -106,6 +107,7 @@ Retired on 2026-12-30 with the long form of the skill. Their text is in the [las
 
 | Decision | Rejected option(s) | Reason | Link |
 | :--- | :--- | :--- | :--- |
+| The first step says the purpose | A role ("you are a peer reviewing this change") | With the purpose one model found 13 and 12 of 27 known defects, against 9 and 8 with the role; two other models showed no gain and no clear loss | [trial](../../../bench/results/2027-01-02-pr-review-purpose/SUMMARY.md) |
 | One short file | About 10,000 words in ten files with helper scripts | In trials in the same setup both found about as many known defects | [trials](../../../bench/results/2026-12-30-pr-review-trials/SUMMARY.md) |
 | Two steps, specs second | One step for both; specs first | One step was not better, and the owner wants the specs as a check of their own | [trials](../../../bench/results/2026-12-30-pr-review-trials/SUMMARY.md) |
 | No extra turn with more angles | Six more angles, always or on request | The gain seen on one change did not repeat on two others | [trials](../../../bench/results/2026-12-30-pr-review-trials/SUMMARY.md) |
@@ -151,3 +153,5 @@ Retired on 2026-12-30 with the long form of the skill. Their text is in the [las
 | 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
 | 2026-12-30 | waiver | Whole spec in its short form: `FR-14`–`FR-19`, `NG-09`, `NG-10`, the retired items in section 6; `AC-189`–`AC-202` | Claude Opus 5.6 | none | Owner chose the short skill after the trials and asked for it without a discussion with a second model | private |
 | 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
+| 2027-01-02 | waiver | `FR-14` (purpose in the first step), section 7 (purpose row); `AC-203` | Claude Opus 5.6 | none | Owner asked to add the sentence after a trial, without a discussion with a second model | private |
+| 2027-01-02 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
