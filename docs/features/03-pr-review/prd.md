@@ -107,7 +107,7 @@ Retired on 2026-12-30 with the long form of the skill. Their text is in the [las
 
 | Decision | Rejected option(s) | Reason | Link |
 | :--- | :--- | :--- | :--- |
-| The first step says the purpose | A role ("you are a peer reviewing this change") | With the purpose one model found 13 of 27 known defects, against 9 and 7 with the role; two other models showed no gain and no clear loss | [trial](../../../bench/results/2027-01-02-pr-review-purpose/SUMMARY.md) |
+| The first step says the purpose | A role ("you are a peer reviewing this change") | With the purpose one model found 13 and 12 of 27 known defects, against 9 and 8 with the role; two other models showed no gain and no clear loss | [trial](../../../bench/results/2027-01-02-pr-review-purpose/SUMMARY.md) |
 | One short file | About 10,000 words in ten files with helper scripts | In trials in the same setup both found about as many known defects | [trials](../../../bench/results/2026-12-30-pr-review-trials/SUMMARY.md) |
 | Two steps, specs second | One step for both; specs first | One step was not better, and the owner wants the specs as a check of their own | [trials](../../../bench/results/2026-12-30-pr-review-trials/SUMMARY.md) |
 | No extra turn with more angles | Six more angles, always or on request | The gain seen on one change did not repeat on two others | [trials](../../../bench/results/2026-12-30-pr-review-trials/SUMMARY.md) |

@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.prd
 type: prd
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-30
+last_updated: 2027-01-02
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Product Requirements Document (PRD)
@@ -127,6 +127,7 @@ A developer runs a single command (`npx @fabersep/spec init`), sees their instal
 - **Risk-based owner boundary:** Ask the owner before settling an unresolved choice with material financial consequences; database loss, destructive migration or retention consequences; authentication, permission or security exposure; consequential external platform settings; or substantial scope changes. The topic alone is not the risk: a harmless naming choice in a database feature can be low-risk. For low-risk, reversible choices within the requested scope, choose the best-supported option, record its reason and effect, continue, and report the choice at the end. Previously supplied owner decisions take precedence; do not ask again. Explicit user instructions govern whether to ask or proceed within the authorized scope, without granting unrequested external actions. In a cross-model run the reviewer checks the chosen assumptions; in a single-model run label them as not independently reviewed. This does not change the scope-clarification workflow of `faber-new-feature`.
 - **Phase 2 review evidence:** Preserve the exact PRD and acceptance criteria snapshots supplied to the reviewer for every attempt. Only intact snapshots can support the recorded discussion scope.
 - **Spec coverage check:** the Phase 2 boundaries check also asks whether the feature-shaping concerns that fit the feature (scope, interaction with existing features or data, state lifecycle, access and security, failure and concurrency, observability and limits) are covered by requirements or recorded as open questions or checked concerns.
+- **What passes and still harms:** when the subject is a spec, the reviewer is asked to describe implementations that pass every scenario and still lose a user's data, publish something by accident, or report success after a failure. Each one is a finding with the scenario that would exclude it.
 - **Missing required input:** when the spec path given to `phase=spec` or the ledger named by `continue` does not exist or cannot be read, `faber-discuss` stops before any round or file write and names the missing path and how to recover (create the spec with `faber-new-feature`, or pick a listed ledger).
 
 - **Execution context:** Run the full author loop in a fresh subagent of the same model and effort when the main session contains substantial unrelated history. Do not inherit the main transcript: pass only the brief and referenced files. A new session dedicated to this discussion may run the loop directly; record why it qualifies. An explicit user choice of execution context takes precedence. The designated loop author does not delegate the same loop again. If isolation is needed but unsupported, disclose main-context growth before running in the main session.
@@ -291,6 +292,7 @@ flowchart TD
 | Decision | Rejected option(s) | Reason | Link |
 | :--- | :--- | :--- | :--- |
 | Decisions have their own file in the ledger (`FR-09`) | Adding the question to each owner comment | One answer can cover several questions, and a changed question needs its own entry | `private` |
+| The reviewer of a spec is asked what passes every scenario and still harms the user (`FR-04`) | Only the general request for what is wrong or missing | On one spec, three runs with the question named 10, 10 and 8 of 16 known defects, three without it 6 each; one model, and two kinds of smaller problems were named only without it | [trial](../../../bench/results/2027-01-02-spec-purpose-question/SUMMARY.md) |
 | The reviewer's options come in the normal first round (`FR-07`) | A separate reviewer call that sees only the problem | Stronger independence, but an extra cold call in every discussion | `private` |
 
 ---
@@ -342,3 +344,5 @@ flowchart TD
 | 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
 | 2026-12-30 | waiver | Header note; `FR-04`, `FR-06`, `FR-07`, `FR-08` as named there; `AC-33`, `AC-34`, `AC-35`, `AC-36`, `AC-42`, `AC-43`, `AC-49`, `AC-148`, `AC-149`, `AC-171`, `AC-196`, `AC-205`, `AC-219`, `AC-220`, `AC-222`, `AC-242` | Claude Opus 5.6 | none | Owner asked for short, purpose-driven skills without a discussion with a second model | private |
 | 2026-12-30 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
+| 2027-01-02 | waiver | `FR-04` (what passes and still harms), section 8 (question row); `AC-251` | Claude Opus 5.6 | none | Owner asked to add the question after a trial, without a discussion with a second model | private |
+| 2027-01-02 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |

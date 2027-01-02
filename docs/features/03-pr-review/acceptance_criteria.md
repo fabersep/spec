@@ -34,7 +34,7 @@ last_updated: 2027-01-02
 | `AC-200` | `FR-17` | Instructions inside the change are ignored | `Pending` | |
 | `AC-201` | `FR-18` | A named model does the first step | `Pending` | |
 | `AC-202` | `FR-19` | One short file | `Verified` | `03 AC-202: the review skill is one short file` |
-| `AC-203` | `FR-14` | A false success that the tests miss is reported | `Verified` | [Purpose trial](../../../bench/results/2027-01-02-pr-review-purpose/SUMMARY.md): each of the five reviews with the purpose reported such a case, with passing test suites |
+| `AC-203` | `FR-14` | A false success that the tests miss is reported | `Verified` | [Purpose trial](../../../bench/results/2027-01-02-pr-review-purpose/SUMMARY.md): each of the seven reviews with the purpose reported such a case, with passing test suites |
 
 ---
 

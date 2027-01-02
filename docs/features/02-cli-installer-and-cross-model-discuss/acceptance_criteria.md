@@ -3,7 +3,7 @@ id: feature.cli-installer-and-cross-model-discuss.acceptance_criteria
 type: acceptance_criteria
 feature: cli-installer-and-cross-model-discuss
 status: in_review
-last_updated: 2026-12-30
+last_updated: 2027-01-02
 ---
 
 # Multi-Agent CLI Installer & Cross-Model Discuss — Acceptance Criteria (BDD)
@@ -247,6 +247,7 @@ last_updated: 2026-12-30
 | `AC-248` | `FR-10` | Questionable Rules | An approved rule is not changed by its author | `Pending` |
 | `AC-249` | `FR-10` | Questionable Rules | A rejected option waits for the owner | `Pending` |
 | `AC-250` | `FR-05` | Finding Decisions | A blocker returns to `CRITICAL` when the author gives in | `Verified` (`test_faber_discuss.py`: `test_ac_250_*`) |
+| `AC-251` | `FR-04` | Cross-Model Review | A spec that allows a harmful implementation gets a finding with the missing scenario | `Pending` (`partial: purpose question trial`, [same text, sent without the runner](../../../bench/results/2027-01-02-spec-purpose-question/SUMMARY.md)) |
 
 > **Retired before the first release:** `AC-197`, `AC-200`, `AC-207`, `AC-208`, `AC-211`, `AC-212`, `AC-216`, `AC-217`, `AC-221`, `AC-224`–`AC-226`, `AC-228`, `AC-229`, `AC-232`, `AC-234`, `AC-236`, `AC-240`, `AC-243`. These scenarios repeated a requirement and were removed during review. Their IDs are not used again.
 
@@ -1440,3 +1441,8 @@ last_updated: 2026-12-30
 - **GIVEN:** A `BLOCKER` the author wanted to lower, and a reviewer who refused.
 - **WHEN:** The author accepts the refusal and rules again.
 - **THEN:** The latest decision of the finding is `CRITICAL` with severity `BLOCKER`.
+
+#### Scenario AC-251: A spec that allows a harmful implementation
+- **GIVEN:** A spec whose scenarios all pass for an implementation that loses a user's data, publishes something by accident, or reports success after a failure.
+- **WHEN:** `faber-discuss` reviews the spec.
+- **THEN:** The reviewer's prompt asks for such implementations, and each one the reviewer names is a finding with the scenario that would exclude it.
