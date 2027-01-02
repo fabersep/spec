@@ -9,7 +9,7 @@ Find the change (default: the current branch against the default branch) and fix
 
 ## 1. Review
 
-You are a peer reviewing this change before it is merged.
+After this merge, no user should lose data, publish something by accident, or be told that something worked when it did not. Find where the change breaks this, and every other real problem.
 Write down every real problem you find, with its severity, file:line, evidence, consequence and proposed fix.
 Say what you ran and tried, and what you found only by reading.
 

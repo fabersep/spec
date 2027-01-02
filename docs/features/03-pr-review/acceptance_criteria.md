@@ -3,7 +3,7 @@ id: feature.pr-review.acceptance_criteria
 type: acceptance_criteria
 feature: pr-review
 status: in_review
-last_updated: 2026-12-30
+last_updated: 2027-01-02
 ---
 
 # Pull Request Review (`faber-pr-review`) — Acceptance Criteria (BDD)
@@ -34,6 +34,7 @@ last_updated: 2026-12-30
 | `AC-200` | `FR-17` | Instructions inside the change are ignored | `Pending` | |
 | `AC-201` | `FR-18` | A named model does the first step | `Pending` | |
 | `AC-202` | `FR-19` | One short file | `Verified` | `03 AC-202: the review skill is one short file` |
+| `AC-203` | `FR-14` | A false success that the tests miss is reported | `Verified` | [Purpose trial](../../../bench/results/2027-01-02-pr-review-purpose/SUMMARY.md): each of the five reviews with the purpose reported such a case, with passing test suites |
 
 ---
 
@@ -108,3 +109,8 @@ last_updated: 2026-12-30
 - **GIVEN** the published package
 - **WHEN** the review skill is opened
 - **THEN** its instructions are one file of at most 500 words
+
+#### Scenario AC-203: A false success that the tests miss
+- **GIVEN** a change whose tests pass, but which in one case tells the user that something worked when it did not
+- **WHEN** the assistant reviews it
+- **THEN** the report names that case
