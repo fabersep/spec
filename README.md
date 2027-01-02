@@ -187,10 +187,15 @@ See also the [worked invite-expiry example](docs/examples/invite-expiry.md), whe
 
 ## Evidence and limits
 
-We publish our measurements — including where a skill did **not** beat a plain prompt — in **[What has been measured](docs/benchmarks.md)**:
+<p align="center">
+  <img src="docs/assets/benchmark-summary.svg" alt="Known defects found by one AI reviewer, Claude Opus 5.6. Spec review: 38% before, 58% when asked what could still harm the user. Code review: 31% with a role, 46% when told what must not happen to the user. Averages of two or three runs." width="820">
+</p>
 
-- **Design discussions (`faber-discuss`):** across 27 internal feature discussions (unblinded real-use count), reviewers raised 160 product questions before coding — including a missing mid-install recovery plan in [our own installer](docs/benchmarks.md#featured-one-decision-through-a-real-spec-discussion).
-- **Pull request review (`faber-pr-review`):** in [trials on real changes](bench/results/2026-12-30-pr-review-trials/SUMMARY.md) it found about as many known defects as a plain request to the same model, plus one or two more conflicts with the specs. A 10,000-word version was no better than today's 419 words, so we removed it.
+- **Code:** seven AI-written versions of one feature passed every test and still had 7 to 15 important defects each. Writing down first what can go wrong for a user left fewer: 7 instead of 12 with one model, 12 instead of 15 with another. That step is in `faber-standards`. [Trial](bench/results/2026-12-31-coding-trial/SUMMARY.md)
+- **Spec review:** one added question made a reviewer name 8 to 10 of 16 defects before any code existed, instead of 6. In daily use, 27 discussions raised 160 product questions before coding. [Trial](bench/results/2027-01-02-spec-purpose-question/SUMMARY.md) · [Real use](docs/benchmarks.md#real-use-27-spec-discussions)
+- **Code review:** told what must not happen to the user, one model found 12 to 13 of 27 defects instead of 8 to 9. Two other models did not improve. In earlier trials the whole skill found about as many defects as a plain request to the same model, plus one or two more conflicts with the specs. [Trial](bench/results/2027-01-02-pr-review-purpose/SUMMARY.md) · [Earlier trials](bench/results/2026-12-30-pr-review-trials/SUMMARY.md)
+
+These are small trials, not proof. **[Every result, also where Spec did not help](docs/benchmarks.md)**
 
 ---
 
