@@ -2,6 +2,13 @@
 
 All notable changes to `@fabersep/spec`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.18.1](https://github.com/fabersep/spec/compare/v0.18.0...v0.18.1) (2027-01-02)
+
+
+### Performance Improvements
+
+* **skills:** shorten what faber-init-arch reads ([#124](https://github.com/fabersep/spec/issues/124)) ([c01ee4b](https://github.com/fabersep/spec/commit/c01ee4bb28dc3faeedec2008be70aa4f5526bf07))
+
 ## [0.18.0](https://github.com/fabersep/spec/compare/v0.17.0...v0.18.0) (2027-01-02)
 
 
