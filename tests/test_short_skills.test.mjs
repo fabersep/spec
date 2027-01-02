@@ -16,6 +16,8 @@ const names = fs.readdirSync(path.join(PACKAGE_ROOT, 'skills'));
 test('every skill stays within its word limit', () => {
   for (const name of names) assert.ok(words(skill(name)) <= (LIMITS[name] ?? 550), `${name}: ${words(skill(name))} words`);
   assert.ok(words(read('rules/documentation-rules.md')) <= 850);
+  assert.ok(words(read('rules/architecture-concerns.md')) <= 2500);
+  assert.ok(words(read('templates/architecture.md')) <= 1900);
   assert.ok(words(read('docs/skill-design-methodology.md')) <= 1000);
 });
 

@@ -2,7 +2,7 @@
 id: project.architecture
 type: architecture
 status: draft
-last_updated: 2026-12-31
+last_updated: 2027-01-02
 ---
 
 # FaberSEP Spec — Architecture Guide
@@ -82,7 +82,7 @@ sequenceDiagram
     participant Repo as Target Project Repo
     Dev->>Agent: Invoke faber-init-arch / faber-init-master-prd / etc.
     Agent->>Store: Read skills/<skill>/SKILL.md
-    Agent->>Store: Read rules/documentation-rules.md & templates/*.md
+    Agent->>Store: Read rules/documentation-rules.md, templates/*.md & (faber-init-arch) rules/architecture-concerns.md
     opt Atlas MCP connected
         Agent->>Atlas: map / hubs / brief
         Atlas-->>Agent: Compact structural map
