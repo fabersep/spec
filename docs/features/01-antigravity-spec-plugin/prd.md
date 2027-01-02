@@ -304,3 +304,4 @@ flowchart TD
 | 2026-12-31 | waiver | `FR-04` (what can go wrong, in the outline and the scenarios); `AC-203`, `AC-204` | Claude Opus 5.6 | none | Owner asked to add the step after a model comparison, without a discussion with a second model | private |
 | 2026-12-31 | approval | items of the preceding waiver row | owner | none | Approved by the owner for implementation | private |
 | 2027-01-02 | discussion | `FR-08` (one home for the catalog, template rows, comparison before shortening), §4.1; `AC-58`, `AC-59`, `AC-64`, `AC-196`, `AC-205`..`AC-207` | Claude Opus 5.6 | codex gpt-6.3-astra (medium) | done | private |
+| 2027-01-02 | approval | items of the preceding 2027-01-02 discussion row | owner | none | Approved by the owner for implementation | private |
