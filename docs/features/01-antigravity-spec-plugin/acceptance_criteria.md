@@ -3,7 +3,7 @@ id: feature.antigravity-spec-plugin.acceptance_criteria
 type: acceptance_criteria
 feature: antigravity-spec-plugin
 status: draft
-last_updated: 2026-12-31
+last_updated: 2027-01-02
 ---
 
 # Antigravity Spec Plugin — Acceptance Criteria (BDD)
@@ -73,13 +73,13 @@ last_updated: 2026-12-31
 | `AC-55` | `FR-07` | Audience-Ordered Guide | A generated guide names the architecture style of each component with the evidence for it | `Pending` |
 | `AC-56` | `FR-07` | Audience-Ordered Guide | A generated guide states whether the layer dependency direction is enforced, naming the enforcing configuration or the places checked | `Pending` |
 | `AC-57` | `FR-07` | Audience-Ordered Guide | A concern handled differently by two components has one row per component | `Pending` |
-| `AC-58` | `FR-08` | Concern Catalog | The shipped concern catalog holds every concern ID of the PRD catalog with its questions, where to look and the archetypes it applies to | `Verified` (`AC-58: shipped concern catalog matches PRD section 4.1`) |
+| `AC-58` | `FR-08` | Concern Catalog | The shipped concern catalog holds every concern ID once, with its questions and the archetypes it applies to | `Verified` (`AC-58: the concern catalog holds every concern once with questions and applicability`) |
 | `AC-59` | `FR-08` | Concern Catalog | The architecture template has one row for every catalog concern | `Verified` (`AC-59: template has one row per catalog concern in its assigned section`) |
 | `AC-60` | `FR-08` | Concern Catalog | A generated guide has a row with a status for every catalog concern | `Pending` |
 | `AC-61` | `FR-08` | Concern Catalog | A repository without a logging library or helper gets a logging row marked `None` with the places checked | `Pending` |
 | `AC-62` | `FR-08` | Concern Catalog | A concern that does not apply to a library is marked `N/A` with a one-line reason | `Pending` |
 | `AC-63` | `FR-08` | Concern Catalog | The final summary reports the catalog self-check | `Pending` |
-| `AC-64` | `FR-08` | Concern Catalog | A generated guide contains no catalog questions or where-to-look hints | `Pending` |
+| `AC-64` | `FR-08` | Concern Catalog | A generated guide contains no catalog questions | `Pending` |
 | `AC-65` | `FR-09` | Rules for New Code | A logging helper used consistently across a component with no counterexample gets a `Scoped default` prefix citing an exemplar and consistency check | `Pending` |
 | `AC-66` | `FR-09` | Rules for New Code | Inconsistent logging gives a `Partial` row naming the dominant way and the remaining other way | `Pending` |
 | `AC-67` | `FR-09` | Rules for New Code | No rule is written for a concern the code does not handle in one consistent or configured way | `Pending` |
@@ -219,6 +219,9 @@ last_updated: 2026-12-31
 | `AC-202` | `FR-04` | Review Questions | The outline names the agent's own limits | `Pending` |
 | `AC-203` | `FR-04` | New Feature Flow | The outline names what can go wrong for a user | `Pending` |
 | `AC-204` | `FR-04` | New Feature Flow | Each confirmed risk has a scenario | `Pending` |
+| `AC-205` | `FR-08` | Concern Catalog | A shorter catalog or template does not lose answers | `Pending` (`partial: bench/results/2027-01-02-arch-catalog-single-home/SUMMARY.md`) |
+| `AC-206` | `FR-08` | Verification Guidance | A recorded manual accessibility check counts as evidence | `Pending` |
+| `AC-207` | `FR-08` | Concern Catalog | MCP resources and prompts are public interfaces | `Pending` |
 
 ---
 
@@ -527,15 +530,15 @@ last_updated: 2026-12-31
 - **WHEN:** the developer runs `faber-init-arch`
 - **THEN:** the guide has one logging row for the server and one for the mobile app, each naming its own way of logging.
 
-#### Scenario AC-58: Shipped catalog matches the PRD catalog
-- **GIVEN:** the shipped concern catalog and the concern catalog of this PRD
-- **WHEN:** the two are compared
-- **THEN:** every concern ID of the PRD catalog appears in the shipped catalog with its questions, where to look and the archetypes it applies to.
+#### Scenario AC-58: The catalog is complete
+- **GIVEN:** the shipped concern catalog
+- **WHEN:** its rows are read
+- **THEN:** each ID from `ARC-01` to `ARC-68` appears in exactly one row with a name, at least one question and the archetypes it applies to.
 
 #### Scenario AC-59: Template has a row for every catalog concern
 - **GIVEN:** the shipped architecture template and the shipped concern catalog
 - **WHEN:** the template rows are compared with the catalog
-- **THEN:** every catalog concern ID has a row in the template.
+- **THEN:** every catalog concern ID has a row in the template, in catalog order, with empty cells except the four table links.
 
 #### Scenario AC-60: Generated guide answers every catalog concern
 - **GIVEN:** a brownfield repository
@@ -560,7 +563,7 @@ last_updated: 2026-12-31
 #### Scenario AC-64: Questions stay out of the finished guide
 - **GIVEN:** a guide written by `faber-init-arch`
 - **WHEN:** it is compared with the shipped concern catalog
-- **THEN:** it contains none of the catalog's questions or where-to-look hints.
+- **THEN:** it contains none of the catalog's questions.
 
 #### Scenario AC-65: Consistent logging helper becomes an observed scoped default
 - **GIVEN:** a repository with no explicit logging rule in which a component-wide check shows all modules log through one logging helper and none write to the console
@@ -1220,7 +1223,7 @@ last_updated: 2026-12-31
 - **THEN:** the refresh summary records the retirement provenance for that exception.
 
 #### Scenario AC-196: Client accessibility separates static lint from runtime journey checks
-- **GIVEN:** a client component with static accessibility lint rules in configuration and no automated runtime accessibility tests
+- **GIVEN:** a client component with static accessibility lint rules in configuration and neither automated runtime accessibility tests nor a recorded manual check
 - **WHEN:** `faber-init-arch` documents `ARC-61` for that component
 - **THEN:** the `ARC-61` row records the static lint check with its configuration path and explicitly marks runtime or journey accessibility verification as `Partial` with a `GAP-XX` or `None` with checked locations rather than claiming full accessibility coverage.
 
@@ -1263,3 +1266,18 @@ last_updated: 2026-12-31
 - **GIVEN:** An outline with two cases that can go wrong, confirmed by the owner.
 - **WHEN:** The spec is written.
 - **THEN:** The acceptance criteria have a scenario for each of the two cases.
+
+#### Scenario AC-205: A shorter catalog or template does not lose answers
+- **GIVEN:** several guides written with the shorter text and as many written with the text it replaces, for the same project by the same model
+- **WHEN:** the two groups are compared
+- **THEN:** the guides of the shorter text answer at least as many concerns for every component, cite only repository paths that exist, have on average at least as many correct statuses, key facts and project rules per component, have at least once every rule that all guides of the replaced text have, and add no `Explicit requirement` or `Scoped default` without evidence.
+
+#### Scenario AC-206: A recorded manual accessibility check counts
+- **GIVEN:** a web client without automated accessibility tests whose documentation records a manual check of a user journey
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the UI system and accessibility row cites that record as its runtime check.
+
+#### Scenario AC-207: MCP resources and prompts are public interfaces
+- **GIVEN:** a server that offers only MCP resources and prompts
+- **WHEN:** the developer runs `faber-init-arch`
+- **THEN:** the Public Interfaces table lists those resources and prompts.

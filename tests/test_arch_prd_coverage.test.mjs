@@ -65,7 +65,7 @@ test('AC-50: the template retains the index, tables and cross-component flows', 
 
 test('AC-51: architecture concern rows cover infrastructure', () => {
   const template = read('templates/architecture.md');
-  const rows = new Map(concernRows(template).map(([, id, content]) => [id, content.split(' [Component scope]')[0]]));
+  const rows = new Map(concernRows(template).map(([, id, content]) => [id, content.split(' |')[0]]));
   for (const [id, name] of [
     ['ARC-24', 'Persistence'], ['ARC-30', 'File & blob storage'],
     ['ARC-36', 'Messaging & queues'], ['ARC-38', 'Scheduling'], ['ARC-42', 'Payments'],
@@ -87,12 +87,20 @@ test('AC-54: template has twelve architecture sections in reader order', () => {
   assert.match(template.split(/^## 7\./m)[0].split(/^## 6\./m)[1], /^### Core Data & Execution Flows$/m);
 });
 
-test('AC-58: shipped concern catalog matches PRD section 4.1', () => {
+test('AC-58: the concern catalog holds every concern once with questions and applicability', () => {
+  const rows = concernRows(read('rules/architecture-concerns.md'));
+  const ids = rows.map(([, id]) => id).sort();
+  assert.deepEqual(ids, Array.from({ length: 68 }, (_, i) => `ARC-${String(i + 1).padStart(2, '0')}`));
+  for (const [, id, row] of rows) {
+    const cells = row.split(' | ');
+    assert.equal(cells.length, 3, id);
+    assert.ok(cells[0].trim() && cells[2].trim(), id);
+    assert.match(cells[1], /\?/, id);
+  }
   const prd = read('docs/features/01-antigravity-spec-plugin/prd.md');
-  const normative = prd.match(/^### 4\.1 Architecture Concern Catalog\n[\s\S]+?(?=\n---\n\n## 5\.)/m)[0];
-  const shipped = read('rules/architecture-concerns.md');
-  assert.ok(concernRows(normative).length > 0);
-  assert.equal(shipped.slice(shipped.indexOf('### 4.1 Architecture Concern Catalog')).trimEnd(), normative.trimEnd());
+  assert.equal(concernRows(prd).length, 0, 'the catalog has one home');
+  const link = prd.match(/^### 4\.1 [^\n]+\n[\s\S]*?\]\(([^)]+)\)/m)[1];
+  assert.equal(path.resolve(PACKAGE_ROOT, 'docs/features/01-antigravity-spec-plugin', link), path.join(PACKAGE_ROOT, 'rules/architecture-concerns.md'));
 });
 
 test('AC-59: template has one row per catalog concern in its assigned section', () => {
@@ -101,6 +109,11 @@ test('AC-59: template has one row per catalog concern in its assigned section', 
   assert.deepEqual(concernRows(template).map(([, id]) => id), concernRows(catalog).map(([, id]) => id));
   const sections = template.split(/^## /m);
   const categories = catalog.split(/(?=^#### Category )/m).slice(1);
+  assert.equal(categories.map((category) => category.match(/^#### Category (\w)/)[1]).join(''), 'ABCDEFGHI');
+  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const order = [...range(1, 18), 61, 67, ...range(19, 60), 68, ...range(62, 66)];
+  assert.deepEqual(categories.flatMap((category) => concernRows(category).map(([, id]) => Number(id.slice(4)))), order);
+  const tables = { 'ARC-06': 'Runtime Components', 'ARC-12': 'Module Boundaries', 'ARC-43': 'Public Interfaces', 'ARC-66': 'Build, Run & Test' };
   for (const category of categories) {
     const [, first, last] = category.match(/^#### Category .*\(template sections? (\d+)(?:–(\d+))?/);
     for (const [, id, row] of concernRows(category)) {
@@ -110,8 +123,12 @@ test('AC-59: template has one row per catalog concern in its assigned section', 
       const [name] = row.split(' | ');
       const entry = concernRows(body).find(([, rowId]) => rowId === id);
       assert.ok(entry, `${id} belongs in section ${expectedSection}`);
-      assert.equal(entry[2].split(' | ')[0], `${name} [Component scope]`);
-      assert.equal(entry[2].split(' | ').length, 5);
+      assert.equal(entry[2].split(' |')[0], name);
+      const cells = entry[0].split('|').map((cell) => cell.trim());
+      assert.equal(cells.length, 8, id);
+      const [status, approach, where, rule] = cells.slice(3, 7);
+      assert.deepEqual([status, where, rule], ['', '', ''], id);
+      assert.match(approach, tables[id] ? new RegExp(`^\\[${tables[id]}\\]\\(#[\\w-]+\\)$`) : /^$/, id);
     }
   }
   for (const [id, title, anchor] of [

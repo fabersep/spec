@@ -37,7 +37,7 @@ If no source code exists yet, the skill stops to talk through the runtime, arche
 
 ## How the Flow Works
 
-1. Loads `rules/documentation-rules.md` and resolves the architecture template (`docs/templates/architecture.md` first if present, else `../../templates/architecture.md` / `~/.faber/spec/templates/architecture.md`).
+1. Loads `rules/documentation-rules.md` and resolves the architecture template (`docs/templates/architecture.md` first if present, else `../../templates/architecture.md` / `~/.faber/spec/templates/architecture.md`). It also loads the concern catalog `rules/architecture-concerns.md`, which holds the questions the guide answers, also when the project has its own template.
 2. **Brownfield mode:**
    - Calls Atlas MCP (`map` zoom 0/1, `hubs`) when connected, then verifies manifests (`package.json`, `pyproject.toml`, `pubspec.yaml`, `Cargo.toml`, etc.), entry points, CLI/API/MCP definitions, config files, and test setup directly on disk.
    - Lists every runtime component first (server, web client, mobile app, worker, service; shared libraries are module boundaries), then covers each one: entry point, how it starts, storage, install/build/start/test commands with working directory and defining file, and at least one traced flow.
@@ -49,4 +49,4 @@ If no source code exists yet, the skill stops to talk through the runtime, arche
 
 ## Outputs
 
-- **`docs/architecture.md`** (`status: draft` for new docs; on refresh, preserves `status` for minor wording/date fixes and moves `verified` or `stale` to `in_review` for substantive refreshes — never resets to `draft`; `last_updated: YYYY-MM-DD`) — runtime components, modules, flows per component, a verified **Build, Run & Test** table, cross-cutting concerns (`Implemented`, `Partial`, `None`, `N/A` or `GAP-XX`), and numbered `GAP-XX` items.
+- **`docs/architecture.md`** (`status: draft` for new docs; on refresh, preserves `status` for minor wording/date fixes and moves `verified` or `stale` to `in_review` for substantive refreshes — never resets to `draft`; `last_updated: YYYY-MM-DD`) — runtime components, modules, flows per component, a verified **Build, Run & Test** table, one answer per architecture concern and component, shared when it is the same (`Implemented`, `Partial`, `None`, `N/A` or `GAP-XX`, and `Planned` before code exists), and numbered `GAP-XX` items.
