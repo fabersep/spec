@@ -1,6 +1,29 @@
 # What has been measured
 
-This page answers two questions for each of the eight skills:
+Small trials and real use of FaberSEP Spec, with the results that went against us. Each row links to its setup, every number and its limits.
+
+## In short
+
+| What we asked | What we saw | How sure |
+| :--- | :--- | :--- |
+| Are passing tests enough? | Seven AI-written versions of one feature passed all tests and all 14 acceptance scenarios. Each still had **7 to 15 important defects**. [Trial](../bench/results/2026-12-31-coding-trial/SUMMARY.md) | One feature; every defect was run |
+| Does it help to think about harm before coding? | With the step that is now in `faber-standards`, defects left went from **12 to 7** with one model and from **15 to 12** with another. [Trial](../bench/results/2026-12-31-coding-trial/SUMMARY.md) | One feature, one run each |
+| Can a spec review catch defects before there is code? | Asked what could pass every scenario and still harm the user, a reviewer named **10, 10 and 8 of 16** defects that the later code had. Without the question: 6, 6 and 6. [Trial](../bench/results/2027-01-02-spec-purpose-question/SUMMARY.md) | One model, three runs each, counted blind; a smaller gain on a second spec |
+| Role or purpose for a code reviewer? | Told what must not happen to the user, one model found **13 and 12 of 27** defects. With a role: 9 and 8. Two other models did not improve. [Trial](../bench/results/2027-01-02-pr-review-purpose/SUMMARY.md) | Two runs each, counted blind |
+| Do spec discussions find anything in daily work? | In 27 discussions of real features a second model raised 479 findings and **160 product questions** before the code. [Real use](#real-use-27-spec-discussions) | Our own projects; the author model judged the findings |
+
+## Where we saw no gain
+
+- **Review skill against a plain request:** about as many known defects, plus one or two more conflicts with the specs. [Trials](../bench/results/2026-12-30-pr-review-trials/SUMMARY.md)
+- **A long skill against a short one:** 10,000 words found no more than 419, so the long one is gone. [Trials](../bench/results/2026-12-30-pr-review-trials/SUMMARY.md)
+- **Documents that only lie in the repository:** a low-cost agent opened them in 1 of 18 runs. With the documents in its prompt it followed a rule written only there in 3 of 12 runs, without them in none. [Benchmark](../bench/results/2026-12-06-context-codex-luna/SUMMARY.md)
+- **Architecture guide:** coding agents reached 10 of 10 convention checks with the new guide and with an older one. [Benchmark](../bench/results/2026-12-11-r4-catalog-arch/SUMMARY.md)
+- **Time and cost:** we have not shown that Spec saves either. The step before coding made the two runs 1.4 and 1.7 times as expensive.
+- **No review found everything.** In the latest trials a single code review found about half of the known defects at best.
+
+## What this page covers
+
+For each of the eight skills, the entries below answer two questions:
 
 1. **Did the workflow run?** Did the agent carry out the steps the skill describes, in order, without a person driving each step?
 2. **Did it leave something useful?** Is there a saved file, finding or decision that someone can open and check?
@@ -9,11 +32,12 @@ A third question is whether a skill beats a plain prompt. It is answered only wh
 
 ## How to read an entry
 
-Each entry has the same parts: what the skill does, what was tested, what happened, what a person still did, the limitations, and links to the evidence. Evidence comes in four kinds, and each entry says which kind it uses:
+Each entry has the same parts: what the skill does, what was tested, what happened, what a person still did, the limitations, and links to the evidence. Evidence comes in five kinds, and each entry says which kind it uses:
 
 - **Real use:** the maintainers working on their own projects, including this repository. The run records stay private. This page publishes counts and links to public results such as merged specs and pull requests.
 - **Controlled check:** one run on a small synthetic project, scored against a checklist fixed before the run. Each has a saved report.
 - **Benchmark:** repeated runs scored against a hidden answer key, with a summary of every run.
+- **Trial:** a few runs on a real change or spec, scored against a list of known defects.
 - **Deterministic test:** an automated test in `npm test` that checks an instruction or helper, not a model's behavior.
 
 Run reports include the model, date and token usage where available. "Uncached tokens" means input not served from the provider's cache plus output, the usage that costs the most. Cache reads are listed separately where they were measured.
@@ -33,7 +57,7 @@ Spec automates the coordination around an engineering decision. That includes br
 1. In round 1 the reviewer raised a `MAJOR` finding. The spec had no recovery rule if a backup or a swap failed partway, and one acceptance criterion even expected the backup to happen before the new copy was prepared.
 2. The author accepted the finding and changed the requirement: prepare the new copy first and keep the existing path in place until it is ready.
 3. In round 2 the reviewer asked for a failed swap to restore the original path. That became [`AC-68`](features/02-cli-installer-and-cross-model-discuss/acceptance_criteria.md#scenario-ac-68-swap-failure-restores-an-existing-unowned-or-managed-store). In round 3 it asked for separate scenarios for staging and backup failures, which became [`AC-71` and `AC-72`](features/02-cli-installer-and-cross-model-discuss/acceptance_criteria.md#scenario-ac-71-staging-failure-leaves-existing-store-intact).
-4. The discussion ended with `DONE`. The PRD gained a discussion row, followed by a separate owner approval row ([Review & Approval Record](features/02-cli-installer-and-cross-model-discuss/prd.md#8-review--approval-record)). The fix and its tests shipped in [fabersep/spec#70](https://github.com/fabersep/spec/pull/70). The three scenarios are now marked `Implemented`, each with a named test.
+4. The discussion ended with `DONE`. The PRD gained a discussion row, followed by a separate owner approval row ([Review & Approval Record](features/02-cli-installer-and-cross-model-discuss/prd.md#9-review--approval-record)). The fix and its tests shipped in [fabersep/spec#70](https://github.com/fabersep/spec/pull/70). The three scenarios are now marked `Implemented`, each with a named test.
 
 **The whole run:** 6 rounds in one reviewer conversation over 15 minutes. 11 findings (2 `BLOCKER`, 9 `MAJOR`): 10 accepted in full, 1 in part, none sent to the owner and no owner questions. The reviewer used 128,763 uncached tokens (119,625 input and 9,138 output) plus 1,444,224 cache-read tokens. The host's session log shows 140,704 uncached input and 59,100 output tokens for the author during the discussion. The run record itself lists author usage as unknown.
 
@@ -156,6 +180,7 @@ No matched manual run was recorded, so this table does not estimate time saved. 
 
 ## What is not measured yet
 
-- **Comparisons with a plain prompt** for spec writing, discussion and coding standards. These are planned in the [benchmark suite](features/08-benchmark-suite/prd.md) and have not been run. Only pull request review has head-to-head results, and they showed no clear difference in detection.
+- **Comparisons with a plain prompt** for spec writing, discussion and coding standards as a whole. These are planned in the [benchmark suite](features/08-benchmark-suite/prd.md) and have not been run. Only pull request review was compared with a plain request. The trials of the step before coding and of the question for a spec compare one sentence, not a whole skill.
+- **Code from a better spec:** whether code written from a spec that was improved with the new question has fewer defects.
 - **Blind grading** of real discussion findings by a judge from a third model family, and seeded-gap specs that compare one model with two.
 - **Other models and projects.** Most controlled checks used one low-cost model on one small fixture, so results depend on the model, the project and the context supplied.
